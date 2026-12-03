@@ -53,6 +53,9 @@ SIDON is in product definition and architecture planning. The first implementati
 - Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
 - Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
+- Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
+- Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
+- Phase 0 desktop/runtime spike: [planning/implementation/phase-0-desktop-runtime-spike.md](planning/implementation/phase-0-desktop-runtime-spike.md)
 - Multi-venture and organization model: [docs/architecture/multi-venture-portfolio.md](docs/architecture/multi-venture-portfolio.md)
 - Future SaaS transition: [docs/product/saas-transition.md](docs/product/saas-transition.md)
 - SaaS readiness standard: [docs/product/readiness-standard.md](docs/product/readiness-standard.md)
@@ -69,6 +72,10 @@ SIDON is in product definition and architecture planning. The first implementati
 - Roadmap: [ROADMAP.md](ROADMAP.md)
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
+
+## AI continuity
+
+Any AI assistant continuing SIDON must begin with [AI-START-HERE.md](AI-START-HERE.md). The repository's [continuity protocol](docs/continuity/README.md), [current project state](docs/continuity/current-state.md) and dated [session logs](docs/continuity/session-log/) preserve decisions and handoffs across conversations. Important project knowledge must not live only in chats.
 
 ## Decision status
 
