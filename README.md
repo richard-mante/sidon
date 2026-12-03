@@ -54,6 +54,7 @@ SIDON is in product definition and architecture planning. The first implementati
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
 - Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
 - Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
+- Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
 - Multi-venture and organization model: [docs/architecture/multi-venture-portfolio.md](docs/architecture/multi-venture-portfolio.md)
 - Future SaaS transition: [docs/product/saas-transition.md](docs/product/saas-transition.md)
 - SaaS readiness standard: [docs/product/readiness-standard.md](docs/product/readiness-standard.md)
