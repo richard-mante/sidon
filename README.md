@@ -31,6 +31,9 @@ SIDON is in discovery and architecture definition. This repository is the source
 ## Documentation
 - Vision: docs/vision/vision.md
 - Architecture: docs/architecture/overview.md
+- Desktop-first architecture: docs/architecture/desktop-first.md
+- Future operating environment: docs/architecture/future-operating-environment.md
+- Desktop platform research: docs/technology/desktop-platform-research.md
 - Agent harness: docs/agent-system/agent-harness.md
 - Business lifecycle: docs/business-lifecycle/lifecycle.md
 - Intelligence and learning: docs/intelligence-and-learning/learning-system.md
