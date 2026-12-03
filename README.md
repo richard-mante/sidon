@@ -2,28 +2,32 @@
 
 **The intelligence behind enterprise.**
 
-SIDON is an AI company operating system: a coordinated environment of specialized agents, tools, workflows, memory, and human governance that discovers opportunities, challenges ideas, validates demand, builds products, and operates ventures.
+SIDON is an AI company operating system: a coordinated environment of specialized agents, tools, workflows, memory, and human governance that discovers opportunities, challenges ideas, validates demand, creates businesses, builds products, and operates an independent portfolio of ventures across industries.
 
-**Working definition:** SIDON turns objectives into evidence-backed decisions and verified outcomes, while improving the systems that produce those outcomes.
+**Working definition:** SIDON turns objectives into evidence-backed decisions and verified outcomes, while continuously improving the systems that produce those outcomes.
 
 ## The lifecycle
-1. **Discover** — research markets, problems, customers, competitors, and opportunities.
+1. **Discover** — continuously research markets, problems, customers, competitors, and opportunities across industries.
 2. **Challenge** — submit opportunities to an independent, adversarial AI board.
 3. **Validate** — test assumptions with real people and observable behavior.
-4. **Design** — define product strategy, requirements, experience, and architecture.
-5. **Build** — plan, implement, test, review, and release products under controlled permissions.
-6. **Operate** — monitor customers, reliability, finances, and business performance.
-7. **Evolve** — learn from outcomes and safely improve memory, skills, prompts, routing, and models.
+4. **Establish** — prepare a venture, its strategy, leadership, operating model, finances, and launch plan.
+5. **Create** — design and build products, services, processes, and infrastructure.
+6. **Operate** — run each venture independently, monitor customers, reliability, finances, and business performance.
+7. **Evolve** — learn from books, courses, videos, documentation, research, and outcomes; evaluate and safely improve memory, skills, workflows, routing, and models.
 
 ## Principles
 - Evidence before confidence; real-world validation before major investment.
-- Specialized agents with explicit roles, boundaries, and measurable deliverables.
-- Central coordination through durable workflows and an auditable task/event system.
-- Human approval for consequential actions, with autonomy granted by policy.
-- Learning is evaluated and versioned; agents do not silently rewrite organizational truth.
+- Any industry is in scope; capabilities and playbooks must fit the actual industry's requirements.
+- Each venture has independent leadership, objectives, operations, financial records, budgets, and private data.
+- SIDON Central provides portfolio oversight, shared infrastructure, specialist services, and financial intelligence without erasing venture independence.
+- Specialized agents have explicit roles, boundaries, and measurable deliverables.
+- Central coordination uses durable workflows and an auditable task/event system.
+- Human approval is required for consequential actions, with autonomy granted by policy.
+- Continuous learning is proactive, evidence-based, budget-aware, and evaluated through experiments.
+- Learning is versioned; agents do not silently rewrite organizational truth or production systems.
 - Provider- and model-agnostic architecture; local inference is a first-class capability.
-- Multiple ventures may share infrastructure while isolating data, credentials, budgets, and permissions.
 - Desktop, mobile, and voice are interfaces to one shared SIDON runtime—not separate brains.
+- Personal assistant data is outside the initial company operating scope and must remain isolated if introduced later.
 - Build a thin, working vertical slice before expanding the organization.
 
 ## Current status
@@ -37,6 +41,7 @@ SIDON is in discovery and architecture definition. This repository is the source
 - Voice and JARVIS experience: docs/voice/voice-experience.md
 - JARVIS-like assistant research: docs/research/jarvis-like-assistants.md
 - Multi-venture portfolio model: docs/architecture/multi-venture-portfolio.md
+- Financial intelligence and portfolio management: docs/finance/financial-intelligence.md
 - Proposed source repository structure: docs/architecture/repository-structure.md
 - Controlled autonomy policy: docs/security-and-governance/controlled-autonomy.md
 - Implementation plan: planning/implementation/README.md
