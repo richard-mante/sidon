@@ -15,7 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @sidon/runtime test
       - run: pnpm --filter @sidon/runtime typecheck
@@ -31,7 +30,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
