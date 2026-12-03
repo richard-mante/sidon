@@ -2,7 +2,7 @@ name: Phase 0 checks
 on:
   workflow_dispatch:
   push:
-    branches: [main, "implementation/**"]
+    branches: [main, "implementation/**", "fix/**"]
   pull_request:
     branches: [main]
 jobs:
