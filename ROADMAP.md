@@ -6,11 +6,12 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 - [x] Create SIDON repository and initial documentation baseline.
 - [x] Record initial vision, lifecycle, and architectural principles.
 - [x] Define desktop-first architecture and long-term OS evolution path.
-- [ ] Decide initial operating scope: own ventures, multiple managed ventures, or external platform.
-- [ ] Decide autonomy and approval policy.
-- [ ] Decide local/cloud deployment and data residency posture.
+- [x] Decide initial scope: multi-venture portfolio factory.
+- [x] Decide autonomy: controlled, with approval for consequential actions.
+- [x] Decide deployment: hybrid local and optional remote execution.
+- [x] Decide desktop target: Linux first.
+- [x] Record accepted foundational decisions in ADR 0006.
 - [ ] Benchmark candidate desktop, runtime, workflow, storage, and model technologies.
-- [ ] Record accepted architecture decision records.
 
 ## Phase 1 — Desktop foundation and local runtime
 - Tauri 2 desktop-shell technical spike and architecture decision.
@@ -25,8 +26,11 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 **Exit condition:** SIDON launches as a desktop app, starts its local runtime, creates and runs a bounded agent task, persists its trace and artifacts, survives restart, and remains useful offline for supported local work.
 
 ## Phase 2 — Factory foundation and command centre
-- Organization, venture, project, department, agent, task, and workflow domain model.
+- Organization, multi-venture portfolio, project, department, agent, task, and workflow domain model.
+- Venture-private data, memory, credentials, artifacts, and budgets isolated by default.
+- Portfolio-level reporting and explicit cross-venture sharing controls.
 - Agent registry, tool registry, policy engine, approval inbox, and event bus.
+- Controlled-autonomy action classes, payload-bound approvals, budget enforcement, and emergency pause controls.
 - Minimal command centre with runtime health, agent activity, tasks, approvals, and usage.
 - Local knowledge and artifact management with venture-level isolation.
 - Observability for traces, logs, model usage, latency, and cost.
