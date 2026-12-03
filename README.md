@@ -73,6 +73,10 @@ SIDON is in product definition and architecture planning. The first implementati
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
 
+## AI continuity
+
+Any AI assistant continuing SIDON must begin with [AI-START-HERE.md](AI-START-HERE.md). The repository's [continuity protocol](docs/continuity/README.md), [current project state](docs/continuity/current-state.md) and dated [session logs](docs/continuity/session-log/) preserve decisions and handoffs across conversations. Important project knowledge must not live only in chats.
+
 ## Decision status
 
 - **Accepted:** explicitly confirmed product or architecture direction.
