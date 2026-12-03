@@ -89,4 +89,4 @@ Record important discussion outcomes, not just code commits: accepted decisions,
 
 ## Immediate next action
 
-Continue with [Phase 0 desktop/runtime spike](planning/implementation/phase-0-desktop-runtime-spike.md). The founder needs to provide the local repository checkout path/status or clone the repository so implementation and Linux verification can happen on the target machine. PR #2 is currently an open documentation PR; verify its live status before acting on it.
+After the documentation foundation PR is merged, obtain the local repository checkout path and terminal status from the founder's Linux machine. Then begin the [Phase 0 desktop/runtime spike](planning/implementation/phase-0-desktop-runtime-spike.md) on a focused implementation branch. Verify the live repository state before acting; no Phase 0 application code or Linux tests exist yet.
