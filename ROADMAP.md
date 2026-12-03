@@ -12,6 +12,7 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 - [x] Decide desktop target: Linux first.
 - [x] Record accepted foundational decisions in ADR 0006.
 - [x] Define mobile companion and voice experience direction.
+- [x] Select Android as the first mobile platform.
 - [x] Research comparable open-source voice assistants and realtime voice patterns.
 - [ ] Benchmark candidate desktop, runtime, workflow, storage, mobile, voice, and model technologies.
 
@@ -39,22 +40,23 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 
 **Exit condition:** a human can create a task, assign a bounded agent, inspect evidence and outputs, approve a consequential step, and resume a durable workflow.
 
-## Phase 3 — Mobile companion and remote access
-- Shared conversation and task contracts across desktop and mobile.
-- Secure device registration, authentication, revocation, and remote access gateway.
+## Phase 3 — Android companion and remote access
+- Shared conversation and task contracts across desktop and Android.
+- Secure Android device registration, authentication, revocation, and remote access gateway.
 - Venture/task status views, push notifications, and deep links.
 - Approval inbox, workflow pause/resume/cancel, and remote delegation.
 - Offline cached history and explicit queued-command behavior.
+- Keep API and domain contracts portable for potential future iOS support.
 
-**Exit condition:** the owner can securely inspect and manage the same durable SIDON workflows from mobile without creating a second independent runtime.
+**Exit condition:** the owner can securely inspect and manage the same durable SIDON workflows from Android without creating a second independent runtime.
 
 ## Phase 4 — Voice and JARVIS experience
-- Push-to-talk voice sessions on mobile and desktop.
+- Push-to-talk voice sessions on Android and desktop.
 - Realtime speech-to-speech benchmark against chained STT/agent/TTS and local speech pipelines.
 - Shared conversation state, natural turn-taking, interruption, transcript visibility, and voice settings.
 - Voice-to-task creation using typed commands and the shared policy-aware tool broker.
 - Spoken briefings and approval read-backs.
-- Optional wake-word and phone-call access research after the in-app experience is reliable.
+- Optional Android wake-word and phone-call access research after the in-app experience is reliable.
 
 **Exit condition:** voice can initiate and follow a durable task, handle interruption, and cannot bypass the same permission and approval controls as text.
 
