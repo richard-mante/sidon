@@ -26,7 +26,8 @@ See the ADR register and individual ADRs. The current code stack is a prototype 
 
 ## Phase 0 implementation
 
-Branch: implementation/phase-0-runtime-v1
+Branch: implementation/phase-0-runtime-v1  
+PR: https://github.com/richard-mante/sidon/pull/3 (open draft)
 
 Implemented in code on this branch:
 - Tauri 2 Linux desktop shell with React/TypeScript UI.
@@ -37,7 +38,7 @@ Implemented in code on this branch:
 - SQLite task persistence, Zod validation, idempotent task creation and task listing.
 - Manual runtime restart and diagnostic crash simulation.
 - Runtime integration tests for authentication, validation, idempotency and database persistence after runtime restart.
-- GitHub Actions workflow for runtime tests/typechecking and Linux desktop typechecking/Cargo check.
+- GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
 - Local run/test guide: docs/implementation/phase-0-test-guide.md.
 
 The runtime is started from TypeScript source with Node and tsx. The app is currently a development build. Packaged sidecar distribution, installer/bundle generation, multi-venture administration, agents, model calls, policy engine, audit/event outbox, backups and automatic crash supervision are not implemented.
@@ -57,16 +58,16 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - Default branch: main
 - PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
 - PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
-- Current implementation branch: implementation/phase-0-runtime-v1
-- Implementation PR: not yet opened.
-- CI: not yet verified; do not assume checks pass.
+- Implementation branch: implementation/phase-0-runtime-v1
+- PR #3: open draft; head at last check 48929b7af474e3059a96d89c76c1f215440492b8.
+- GitHub Actions workflow run 47160287723 failed before exposing any job steps or logs; failed jobs were requeued once. Do not treat CI as passing.
 - No local Linux build or test has been run by the founder or in this session.
 
 ## Not yet done
 
-- Confirm GitHub Actions passes; fix any failures.
+- Determine why the initial GitHub Actions jobs failed before any steps/logs were available; verify the retry.
 - Review and test the full diff for correctness and security.
-- Commit a reproducible dependency lockfile after CI/package resolution.
+- Commit a reproducible dependency lockfile after package resolution.
 - Add a Rust host/runtime process integration test and improve process supervision.
 - Test the app on the founder's Zorin OS machine.
 - Decide whether to retain or replace candidate technologies based on actual benchmark evidence.
@@ -75,9 +76,9 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Immediate next actions
 
-1. Finish online review and CI validation of the implementation branch.
-2. Open a focused PR to main, leaving it unmerged until checks and code review are satisfactory.
-3. Once ready, provide the founder with the exact local setup and verification commands.
+1. Inspect the retried GitHub Actions run and resolve any visible failures.
+2. Review the complete PR diff; keep PR #3 in draft until checks and review are satisfactory.
+3. Provide the founder with exact local setup and verification commands once online validation is complete.
 4. Use test results to close Phase 0 gaps before adding agents or model integration.
 
 ## Session handoff rule
