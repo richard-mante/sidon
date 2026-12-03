@@ -1,9 +1,9 @@
 # SIDON Implementation Plan
 
 **Planning baseline:** 2026-12-03  
-**Product direction:** multi-venture portfolio · controlled autonomy · hybrid execution · Linux-first desktop · mobile companion · voice-first interaction
+**Product direction:** multi-venture portfolio · controlled autonomy · hybrid execution · Linux-first desktop · Android-first mobile companion · voice-first interaction
 
-This plan is organized around demonstrable capabilities and acceptance criteria, not merely a list of technologies. The first goal is a reliable desktop foundation that can execute one bounded agent workflow safely. Mobile and voice are additional interfaces to the same shared core, not separate agent platforms.
+This plan is organized around demonstrable capabilities and acceptance criteria, not merely a list of technologies. The first goal is a reliable desktop foundation that can execute one bounded agent workflow safely. Android and voice are additional interfaces to the same shared core, not separate agent platforms.
 
 ## Workstream 0 — Product definition and governance
 
@@ -119,15 +119,16 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Model or skill promotion requires benchmark results and policy approval.
 - Users can inspect local model resource requirements before installation.
 
-## Workstream 7 — Mobile companion and remote access
+## Workstream 7 — Android companion and remote access
 
 ### Deliverables
-- Shared conversation/task APIs used by desktop and mobile.
-- Secure device registration, session management, device revocation, and step-up authentication.
+- Shared conversation/task APIs used by desktop and Android.
+- Secure Android device registration, session management, device revocation, and step-up authentication.
 - Authenticated remote access gateway or explicitly configured relay.
-- Push notification event outbox, preference controls, and deep links.
+- Push notification event outbox, Android push delivery, preference controls, and deep links.
 - Mobile venture/task views, approval inbox, and workflow controls.
 - Cached read-only mode and explicit queued-command handling.
+- Portable API contracts so iOS can be evaluated later without changing SIDON Core.
 
 ### Acceptance criteria
 - A task started on either client appears on the other with the same durable ID.
@@ -140,11 +141,12 @@ Organization, venture, project, department, agent definition, agent run, task, w
 ### Deliverables
 - Audio capture/playback abstraction and voice session lifecycle.
 - Provider-neutral voice session gateway and short-lived client credentials.
-- Push-to-talk on mobile and desktop.
+- Push-to-talk on Android and desktop.
 - Benchmark of realtime speech-to-speech, chained STT/agent/TTS, and local speech.
 - Shared conversation state, transcript, interruption, and turn detection.
 - Typed voice commands routed through the same policy-aware tool broker.
 - Configurable voice persona, speech rate, retention, and privacy settings.
+- Android audio focus, headset/Bluetooth routing, foreground-session behavior, and reconnect testing.
 
 ### Acceptance criteria
 - Voice conversations can access the same authorized context as text.
@@ -152,6 +154,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Voice cannot bypass permissions, approval requirements, or venture isolation.
 - Materially uncertain transcription is surfaced for correction before execution.
 - Provider secrets never ship in client applications.
+- Microphone and background behavior comply with Android permissions and foreground-service rules.
 
 ## Workstream 9 — First business workflow: opportunity research
 
