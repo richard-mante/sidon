@@ -1,64 +1,79 @@
 # SIDON
 
-**The intelligence behind enterprise.**
+**The intelligence and technical backbone behind organizations.**
 
-SIDON is an AI company operating system: a coordinated environment of specialized agents, tools, workflows, memory, and human governance that discovers opportunities, challenges ideas, validates demand, creates businesses, builds products, and operates an independent portfolio of ventures across industries.
+SIDON is an AI-powered agent operations platform. It coordinates specialized AI agents, tools, workflows, knowledge and software systems to research opportunities, build and operate software products, and automate authorized technical operations.
 
-**Working definition:** SIDON turns objectives into evidence-backed decisions and verified outcomes, while continuously improving the systems that produce those outcomes.
+SIDON is being built for its founder first. The founder will use it in real work, learn where it succeeds and fails, and guide its evolution. Commercial SaaS is a later possibility—not the initial product or a reason to compromise the private system's usefulness.
 
-## The lifecycle
-1. **Discover** — continuously research markets, problems, customers, competitors, and opportunities across industries.
-2. **Challenge** — submit opportunities to an independent, adversarial AI board.
-3. **Validate** — test assumptions with real people and observable behavior.
-4. **Establish** — prepare a venture, its strategy, leadership, operating model, finances, and launch plan.
-5. **Create** — design and build products, services, processes, and infrastructure.
-6. **Operate** — run each venture independently, monitor customers, reliability, finances, and business performance.
-7. **Evolve** — learn from books, courses, videos, documentation, research, and outcomes; evaluate and safely improve memory, skills, workflows, routing, and models.
+**Working definition:** SIDON turns objectives into evidence-backed plans and verified outcomes, while continuously improving the systems and agent capabilities that produce those outcomes.
 
-## Principles
-- Evidence before confidence; real-world validation before major investment.
-- Any industry is in scope; capabilities and playbooks must fit the actual industry's requirements.
-- Each venture has independent leadership, objectives, operations, financial records, budgets, and private data.
-- SIDON Central provides portfolio oversight, shared infrastructure, specialist services, and financial intelligence without erasing venture independence.
-- Specialized agents have explicit roles, boundaries, and measurable deliverables.
-- Central coordination uses durable workflows and an auditable task/event system.
-- Human approval is required for consequential actions, with autonomy granted by policy.
-- Continuous learning is proactive, evidence-based, budget-aware, and evaluated through experiments.
-- Learning is versioned; agents do not silently rewrite organizational truth or production systems.
-- Provider- and model-agnostic architecture; local inference is a first-class capability.
-- Desktop, mobile, and voice are interfaces to one shared SIDON runtime—not separate brains.
-- Personal assistant data is outside the initial company operating scope and must remain isolated if introduced later.
-- Build a thin, working vertical slice before expanding the organization.
+## Product stages
+
+1. **Private platform:** one founder-controlled organization and a portfolio of independent software ventures.
+2. **Real-world proving ground:** use SIDON on actual products, customers, infrastructure and operations; measure reliability, cost, quality and required human intervention.
+3. **Evolution:** identify limitations, research alternatives, experiment in isolation, improve or rebuild components, benchmark changes and safely promote validated versions.
+4. **Commercial readiness:** meet explicit security, isolation, reliability, usability, supportability and cost standards.
+5. **SaaS edition:** if justified, let other organizations subscribe and configure SIDON for their own authorized operations.
+
+## Initial scope
+
+- Software product discovery, research, validation, design, engineering, testing, deployment and maintenance.
+- Technical operations and software systems that can support organizations across many industries.
+- AI agent orchestration, durable workflows, integrations, monitoring, knowledge and evidence.
+- Multiple independent software ventures within the founder's private organization.
+- Continuous learning and controlled self-improvement.
+
+SIDON does **not** initially operate physical businesses or replace the people and professional expertise required for real-world, regulated or physical operations. It does not manage human employees. It manages AI agents, software systems and automated workflows. Human interaction remains available for founder decisions, customer research, approvals, professional review and tasks that genuinely require people.
+
+## Foundational principles
+
+- Founder-first, private-by-default; commercialization is deferred until proven.
+- Software-first capabilities, adaptable to the technical needs of organizations in different industries.
+- Evidence before confidence; real customer behavior before major investment.
+- Agents have explicit roles, scoped permissions, budgets and measurable deliverables.
+- Agents never grant themselves permissions or approve their own consequential actions.
+- Consequential external actions require explicit human authorization.
+- Each venture has isolated objectives, projects, memory, credentials, finances, budgets and records.
+- Shared specialists and platform capabilities are explicitly scoped and audited.
+- Continuous learning is proactive, licensed, evidence-based and evaluated through experiments.
+- Self-improvement is versioned, benchmarked, reversible and separated from production.
+- SIDON may redesign or rebuild itself, but cannot silently rewrite trusted policies or bypass release controls.
+- Local-first ownership with optional remote models and workers under explicit data policy.
+- Desktop-first on Linux; Android and voice are companion interfaces to one durable runtime.
+- Personal-assistant data, if ever added, remains a separate environment.
 
 ## Current status
-SIDON is in discovery and architecture definition. This repository is the source of truth for decisions, research, specifications, and implementation planning. Technology choices remain provisional until recorded as accepted decisions.
+
+SIDON is in product definition and architecture planning. The first implementation target is a private, Linux-first desktop application with a supervised local runtime and a narrow, reliable agent workflow. Technology candidates remain provisional until evaluated and accepted in decision records.
 
 ## Documentation
-- Vision: docs/vision/vision.md
-- Architecture: docs/architecture/overview.md
-- Desktop-first architecture: docs/architecture/desktop-first.md
-- Mobile companion: docs/architecture/mobile-companion.md
-- Voice and JARVIS experience: docs/voice/voice-experience.md
-- JARVIS-like assistant research: docs/research/jarvis-like-assistants.md
-- Multi-venture portfolio model: docs/architecture/multi-venture-portfolio.md
-- Financial intelligence and portfolio management: docs/finance/financial-intelligence.md
-- Proposed source repository structure: docs/architecture/repository-structure.md
-- Controlled autonomy policy: docs/security-and-governance/controlled-autonomy.md
-- Implementation plan: planning/implementation/README.md
-- Accepted foundational decisions: docs/decisions/0006-scope-autonomy-deployment-linux.md
-- Future operating environment: docs/architecture/future-operating-environment.md
-- Desktop platform research: docs/technology/desktop-platform-research.md
-- Agent harness: docs/agent-system/agent-harness.md
-- Business lifecycle: docs/business-lifecycle/lifecycle.md
-- Intelligence and learning: docs/intelligence-and-learning/learning-system.md
-- Security and governance: docs/security-and-governance/governance.md
-- Integrations: docs/integrations/integration-model.md
-- Roadmap: ROADMAP.md
-- Open questions: planning/open-questions/README.md
-- Decision records: docs/decisions/README.md
 
-## Status vocabulary
-- Proposed — candidate direction, not yet approved.
-- Accepted — explicit project decision.
-- Superseded — replaced by a later decision.
-- Rejected — considered and intentionally not selected.
+- Product vision: [docs/vision/vision.md](docs/vision/vision.md)
+- Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
+- System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
+- Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
+- Multi-venture and organization model: [docs/architecture/multi-venture-portfolio.md](docs/architecture/multi-venture-portfolio.md)
+- Future SaaS transition: [docs/product/saas-transition.md](docs/product/saas-transition.md)
+- SaaS readiness standard: [docs/product/readiness-standard.md](docs/product/readiness-standard.md)
+- Agent workforce: [docs/agent-system/agent-workforce.md](docs/agent-system/agent-workforce.md)
+- Agent harness: [docs/agent-system/agent-harness.md](docs/agent-system/agent-harness.md)
+- Intelligence and learning: [docs/intelligence-and-learning/learning-system.md](docs/intelligence-and-learning/learning-system.md)
+- SIDON Evolution Engine: [docs/intelligence-and-learning/evolution-engine.md](docs/intelligence-and-learning/evolution-engine.md)
+- Controlled autonomy: [docs/security-and-governance/controlled-autonomy.md](docs/security-and-governance/controlled-autonomy.md)
+- Security and governance: [docs/security-and-governance/governance.md](docs/security-and-governance/governance.md)
+- Financial intelligence: [docs/finance/financial-intelligence.md](docs/finance/financial-intelligence.md)
+- Mobile companion: [docs/architecture/mobile-companion.md](docs/architecture/mobile-companion.md)
+- Voice experience: [docs/voice/voice-experience.md](docs/voice/voice-experience.md)
+- Implementation plan: [planning/implementation/README.md](planning/implementation/README.md)
+- Roadmap: [ROADMAP.md](ROADMAP.md)
+- Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
+- Decision records: [docs/decisions/README.md](docs/decisions/README.md)
+
+## Decision status
+
+- **Accepted:** explicitly confirmed product or architecture direction.
+- **Proposed:** candidate design awaiting evidence or a founder decision.
+- **Open:** unresolved question.
+- **Superseded:** replaced by a later decision.
+- **Rejected:** considered and intentionally not selected.
