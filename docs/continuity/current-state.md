@@ -1,9 +1,9 @@
 # SIDON Current Project State
 
-> Live handoff snapshot. Update it at the end of every meaningful work session. Verify GitHub state before relying on branch and PR details.
+> Live handoff snapshot. Verify GitHub state before relying on branch, PR and commit details.
 
 **Last updated:** 2026-12-03  
-**Project phase:** Product definition and technical architecture; Phase 0 implementation not started in the repository.
+**Project phase:** Product definition and technical architecture; Phase 0 implementation not started.
 
 ## Product direction
 
@@ -42,12 +42,13 @@ Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeS
 
 - Repository: richard-mante/sidon
 - Default branch: main
-- Latest previously verified baseline on main: 39afd3fc471820b735acf3dbf04b020959ed72bf (PR #1 documentation baseline).
-- Open PR #2: [docs: define technical foundation evaluation plan](https://github.com/richard-mante/sidon/pull/2)
-- PR #2 branch: architecture/technical-foundation-audit
-- Last verified PR #2 head before continuity additions: c13a8bd1f55af03e5dd642545c5b715caa6be082
-- PR #2 was open and mergeable when last checked; it was **not merged**.
-- This continuity documentation is being added to the same PR branch; verify live head and PR status after these additions.
+- Main baseline before PR #2: `39afd3fc471820b735acf3dbf04b020959ed72bf` (PR #1 documentation baseline).
+- PR #2: [docs: define technical foundation evaluation plan](https://github.com/richard-mante/sidon/pull/2)
+- PR branch: `architecture/technical-foundation-audit`
+- PR #2 head at the start of review: `cef16b75352d5cb273580626a4ce36b7338f4828`; the AI handoff file was subsequently refreshed on the same branch.
+- Review completed: documentation scope, product constraints, runtime trust boundaries, candidate-vs-accepted technology status, Phase 0 scope and continuity handoff were inspected.
+- GitHub reported the PR as open and mergeable. No submitted reviews, inline review threads or commit status checks were present at review time.
+- The PR contains documentation only; no application code was added and no local Linux build or tests were run.
 
 ## Work completed
 
@@ -58,6 +59,8 @@ Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeS
 - Established architecture evaluation plan and kept stack choice open.
 - Defined desktop UI/native host/local runtime trust boundaries and Linux IPC candidate.
 - Specified Phase 0 implementation proof and acceptance tests.
+- Added mandatory AI handoff entry point, continuity protocol, current-state snapshot and dated session log.
+- Reviewed PR #2 and refreshed its AI handoff entry point to remove stale next-step instructions.
 
 ## Not yet done
 
@@ -70,11 +73,10 @@ Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeS
 
 ## Immediate next actions
 
-1. Verify and review PR #2, including the continuity documentation added to its branch.
-2. Merge PR #2 only after review/approval.
-3. Get the repository cloned on the founder's Zorin OS machine and capture pwd, git status --short --branch and current branch.
-4. Start Phase 0 implementation on a focused branch.
-5. Run and document the proof on the actual Linux target; do not report tests as passing before they run.
+1. Merge the reviewed documentation PR #2.
+2. Get the repository cloned on the founder's Linux machine and capture `pwd`, `git status --short --branch` and the current branch.
+3. Start Phase 0 implementation on a focused branch.
+4. Run and document the proof on the actual Linux target; do not report tests as passing before they run.
 
 ## Session handoff rule
 
