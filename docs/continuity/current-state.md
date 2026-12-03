@@ -37,7 +37,7 @@ Implemented in code on this branch:
 - Versioned newline-delimited request/response protocol.
 - SQLite task persistence, Zod validation, idempotent task creation and task listing.
 - Manual runtime restart and diagnostic crash simulation.
-- Runtime integration tests for authentication, validation, idempotency and database persistence after runtime restart.
+- Runtime integration tests for authentication, validation, idempotent retries, idempotency-key conflicts, task-list limits and database persistence after runtime restart.\n- Runtime startup cleanup closes the database and removes the socket if socket permission setup fails.
 - GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
 - Local run/test guide: docs/implementation/phase-0-test-guide.md.
 
@@ -59,8 +59,8 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
 - PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
 - Implementation branch: implementation/phase-0-runtime-v1
-- PR #3: open draft; head at last check 48929b7af474e3059a96d89c76c1f215440492b8.
-- GitHub Actions workflow run 47160287723 failed before exposing any job steps or logs; failed jobs were requeued once. Do not treat CI as passing.
+- PR #3: open draft; head at last check 739862a00c79d25fb6559c01effcc539c1c61d74.
+- GitHub Actions workflow run 47161020310 failed before runner assignment: both jobs completed with `runner_id: 0`, no steps and no available logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
 - No local Linux build or test has been run by the founder or in this session.
 
 ## Not yet done
