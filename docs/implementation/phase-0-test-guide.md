@@ -2,7 +2,7 @@
 
 This is the first SIDON desktop/runtime vertical slice. It is a development build, not a distributable installer.
 
-## Implemented in this branch
+## Implemented in this implementation
 
 - Tauri 2 Linux desktop shell with a React workspace.
 - Native Rust host starts and supervises a separate Node.js runtime process.
@@ -105,6 +105,6 @@ cargo check --manifest-path native/tauri/src-tauri/Cargo.toml
 - The workspace has one founder organization and one sandbox venture. Multi-venture administration is not implemented.
 - Tasks persist but agents do not execute them yet.
 - Socket directory/socket permissions and per-launch authentication are implemented. This is not a complete defense against a compromised process running as the same OS user.
-- No local Linux build or test result is claimed yet. GitHub Actions could not provide job steps/logs in the first attempt and retry; CI and founder-machine verification remain outstanding.
+- No local Linux build or test result is claimed yet. GitHub Actions jobs failed before runner assignment and no job logs were available; CI and founder-machine verification remain outstanding.
 
 Phase 0 acceptance is limited to desktop/runtime lifecycle, authenticated IPC, durable tasks and restart recovery. Agent orchestration and model calls remain out of scope.
