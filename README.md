@@ -32,6 +32,11 @@ SIDON is in discovery and architecture definition. This repository is the source
 - Vision: docs/vision/vision.md
 - Architecture: docs/architecture/overview.md
 - Desktop-first architecture: docs/architecture/desktop-first.md
+- Multi-venture portfolio model: docs/architecture/multi-venture-portfolio.md
+- Proposed source repository structure: docs/architecture/repository-structure.md
+- Controlled autonomy policy: docs/security-and-governance/controlled-autonomy.md
+- Implementation plan: planning/implementation/README.md
+- Accepted foundational decisions: docs/decisions/0006-scope-autonomy-deployment-linux.md
 - Future operating environment: docs/architecture/future-operating-environment.md
 - Desktop platform research: docs/technology/desktop-platform-research.md
 - Agent harness: docs/agent-system/agent-harness.md
