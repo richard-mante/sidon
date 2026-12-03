@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-03
+- Hardened Phase 0 runtime startup cleanup and expanded protocol/idempotency/task-list integration coverage.
+- Updated continuity records with the latest PR state and diagnosed the Actions jobs failing before runner assignment; CI remains unverified.
 - Opened draft PR #3 for the Phase 0 desktop/runtime implementation.
 - Started Phase 0 desktop/runtime implementation on implementation/phase-0-runtime-v1: Tauri shell, React workspace, Rust runtime supervisor, authenticated Unix socket, Node/TypeScript runtime, SQLite task queue, runtime tests, Linux CI and local test guide.
 - Added per-launch capability delivery over an inherited private socket pair and restrictive runtime data/socket permissions.
