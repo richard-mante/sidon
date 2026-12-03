@@ -38,17 +38,19 @@ The first vertical proof is specified in [Phase 0 desktop/runtime spike](../../p
 
 Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeScript runtime (Node LTS; compare Bun if useful), SQLite and authenticated Unix domain socket. No final technology stack has been accepted. See ADR 0007 and the technical evaluation plan.
 
-## Current repository / review state
+## Current repository state
 
 - Repository: richard-mante/sidon
-- Default branch: main
-- Main baseline before PR #2: `39afd3fc471820b735acf3dbf04b020959ed72bf` (PR #1 documentation baseline).
+- Default branch: `main`
+- PR #1 documentation baseline: `39afd3fc471820b735acf3dbf04b020959ed72bf`
 - PR #2: [docs: define technical foundation evaluation plan](https://github.com/richard-mante/sidon/pull/2)
-- PR branch: `architecture/technical-foundation-audit`
-- PR #2 head at the start of review: `cef16b75352d5cb273580626a4ce36b7338f4828`; the AI handoff file was subsequently refreshed on the same branch.
-- Review completed: documentation scope, product constraints, runtime trust boundaries, candidate-vs-accepted technology status, Phase 0 scope and continuity handoff were inspected.
-- GitHub reported the PR as open and mergeable. No submitted reviews, inline review threads or commit status checks were present at review time.
-- The PR contains documentation only; no application code was added and no local Linux build or tests were run.
+- PR #2 status: **merged** on 2026-12-03.
+- PR #2 merge commit on `main`: `9524295ea34df4aab91553a43f41f79184c55426`
+- PR #2 head: `6df77663e38a79829a3dfdb548e823cd1a0f2087`
+- Merge method: squash.
+- PR #2 changed 11 files and added the architecture evaluation plan, runtime boundary, Phase 0 spike plan, open ADR 0007 and AI continuity documentation.
+- Review was performed in this session. No formal GitHub reviews, inline review threads or commit status checks were present.
+- No application code was added. No local Linux build, automated tests or benchmarks were run.
 
 ## Work completed
 
@@ -60,7 +62,7 @@ Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeS
 - Defined desktop UI/native host/local runtime trust boundaries and Linux IPC candidate.
 - Specified Phase 0 implementation proof and acceptance tests.
 - Added mandatory AI handoff entry point, continuity protocol, current-state snapshot and dated session log.
-- Reviewed PR #2 and refreshed its AI handoff entry point to remove stale next-step instructions.
+- Reviewed and merged PR #2.
 
 ## Not yet done
 
@@ -73,10 +75,9 @@ Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeS
 
 ## Immediate next actions
 
-1. Merge the reviewed documentation PR #2.
-2. Get the repository cloned on the founder's Linux machine and capture `pwd`, `git status --short --branch` and the current branch.
-3. Start Phase 0 implementation on a focused branch.
-4. Run and document the proof on the actual Linux target; do not report tests as passing before they run.
+1. Get the repository cloned on the founder's Linux machine and capture `pwd`, `git status --short --branch` and the current branch.
+2. Start Phase 0 implementation on a focused branch after confirming the local working tree is clean.
+3. Run and document the proof on the actual Linux target; do not report tests as passing before they run.
 
 ## Session handoff rule
 
