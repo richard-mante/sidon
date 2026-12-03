@@ -26,7 +26,13 @@ Install system packages:
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+sudo apt install -y build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev
+
+# Zorin 17 / Ubuntu 22.04:
+sudo apt install -y libwebkit2gtk-4.0-dev
+
+# Zorin 18 / Ubuntu 24.04:
+sudo apt install -y libwebkit2gtk-4.1-dev
 ```
 
 If Node.js 24 is not installed, install it with nvm:
