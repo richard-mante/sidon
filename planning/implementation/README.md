@@ -1,7 +1,7 @@
 # SIDON Implementation Plan
 
 **Planning baseline:** 2026-12-03  
-**Product direction:** multi-venture portfolio · controlled autonomy · hybrid execution · Linux-first desktop · Android-first mobile companion · voice-first interaction
+**Product direction:** multi-industry venture portfolio · independent venture operations · controlled autonomy · hybrid execution · Linux-first desktop · Android-first mobile companion · voice-first interaction · continuous learning
 
 This plan is organized around demonstrable capabilities and acceptance criteria, not merely a list of technologies. The first goal is a reliable desktop foundation that can execute one bounded agent workflow safely. Android and voice are additional interfaces to the same shared core, not separate agent platforms.
 
@@ -9,16 +9,19 @@ This plan is organized around demonstrable capabilities and acceptance criteria,
 
 ### Deliverables
 - Confirm first pilot venture and initial users.
-- Define venture lifecycle states: candidate, researching, validating, approved, building, operating, paused, archived.
+- Define venture lifecycle states: candidate, researching, validating, approved, forming, building, operating, paused, archived, closing.
 - Define action-risk classes and approval matrix.
-- Define organization/venture roles and approver responsibilities.
-- Set default budgets, concurrency, and resource limits.
+- Define organization/venture roles, AI CEO responsibilities, and approver responsibilities.
+- Define reserved founder decisions: legal formation/dissolution, major capital commitments, financing, acquisitions, inter-venture transactions, and other material obligations.
+- Set default budgets, concurrency, resource limits, and delegated authority.
 - Define data classifications and remote-processing policy.
+- Define portfolio prioritization and financial authority principles.
 
 ### Acceptance criteria
 - Every action type has a policy classification.
 - Every agent run has a venture scope, budget, and permission set.
 - The system can explain why an action is allowed, blocked, or awaiting approval.
+- Venture executive authority is explicit, bounded, and auditable.
 
 ## Workstream 1 — Linux desktop shell
 
@@ -51,22 +54,26 @@ This plan is organized around demonstrable capabilities and acceptance criteria,
 - Unauthorized local clients cannot issue runtime commands.
 - Long-running tasks do not depend on the UI window remaining open.
 
-## Workstream 3 — Multi-venture data foundation
+## Workstream 3 — Multi-venture data foundation and independent operations
 
 ### Core entities
-Organization, venture, project, department, agent definition, agent run, task, workflow, artifact, evidence, decision, approval, integration, credential reference, budget, usage record, memory entry, skill, model profile, audit event.
+Organization, venture, venture executive assignment, department, project, agent definition, agent run, task, workflow, artifact, evidence, decision, approval, integration, credential reference, budget, financial account reference, transaction/import record, forecast, usage record, memory entry, skill, model profile, audit event.
 
 ### Deliverables
 - SQLite schema and versioned migrations.
 - Repository/service boundaries for domain operations.
 - Venture-scoped query and authorization enforcement.
+- Venture-specific operating objectives, leadership, workflows, and reporting.
+- Shared-specialist request and scoped service access model.
 - Artifact metadata and content storage.
 - Backup, restore, export, and integrity-check workflows.
 - Encryption and key-management design for sensitive local data.
 
 ### Acceptance criteria
-- A user can create and manage multiple ventures.
+- A user can create and manage multiple independent ventures.
+- Each venture can have an AI CEO/operating lead and its own agents, departments, budgets, and objectives.
 - Cross-venture reads and writes are denied by default and tested.
+- Shared services are explicitly requested, scoped, attributable, and auditable.
 - Deleting or archiving a venture follows explicit retention and export policy.
 - Database upgrades are recoverable and tested against backups.
 
@@ -79,12 +86,14 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Budgets and quota enforcement.
 - Append-only audit trail for consequential actions.
 - Emergency pause and stop-all controls.
+- Exact-payload approval binding for financial and external actions.
 
 ### Acceptance criteria
 - An agent cannot elevate its own permissions.
 - A denied or unapproved action cannot be executed by the tool broker.
 - Approval is bound to a specific action payload and expires when that payload changes.
 - Pause and cancellation stop eligible work and prevent new side effects.
+- No payment or financial commitment can bypass the policy engine.
 
 ## Workstream 5 — Agent harness and model gateway
 
@@ -103,7 +112,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Remote calls are disabled when prohibited by data policy.
 - Tool failures, timeouts, retries, and cancellation have explicit outcomes.
 
-## Workstream 6 — Intelligence and local inference
+## Workstream 6 — Intelligence and continuous learning
 
 ### Deliverables
 - Memory entry schema with provenance, scope, confidence, and lifecycle.
@@ -111,13 +120,20 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Skill library with versioning and tests.
 - Model registry and benchmark harness.
 - Local model installation/availability checks and resource-aware routing.
-- Learning proposals and human-reviewed promotion process.
+- Continuous research scheduler and source registry for books, courses, videos, documentation, articles, papers, and other permitted materials.
+- Knowledge-gap detection tied to project needs, evaluation failures, and observed outcomes.
+- Learning plans, free/paid resource comparison, and purchase approval requests.
+- Isolated experiments and before/after evaluation of newly learned techniques.
+- Controlled knowledge and skill promotion, with provenance and rollback.
 
 ### Acceptance criteria
 - A previous verified decision can be retrieved within its authorized venture scope.
 - Unverified run output cannot silently become trusted memory.
-- Model or skill promotion requires benchmark results and policy approval.
+- A learning resource is not treated as a proven capability until its techniques are tested.
+- Paid learning resources require approval before purchase.
+- Skill or model promotion requires benchmark results and policy approval.
 - Users can inspect local model resource requirements before installation.
+- Learning activity respects source access, licensing, privacy, and budget controls.
 
 ## Workstream 7 — Android companion and remote access
 
@@ -156,21 +172,23 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Provider secrets never ship in client applications.
 - Microphone and background behavior comply with Android permissions and foreground-service rules.
 
-## Workstream 9 — First business workflow: opportunity research
+## Workstream 9 — Opportunity discovery and research
 
 ### Deliverables
-- Research brief and bounded research agent.
+- Continuous, scheduled research across industries and geographies.
+- Research brief and bounded research agents.
 - Source capture and citation records.
-- Competitor, customer problem, market, and alternative analysis templates.
-- Evidence quality and assumption tracking.
+- Competitor, customer problem, market, regulation, and business-model analysis templates.
+- Evidence quality, assumptions, uncertainty, and opportunity scoring.
 - Opportunity dossier artifact and review interface.
 
 ### Acceptance criteria
 - Material factual claims have source references or are explicitly marked as assumptions.
 - The dossier identifies evidence gaps and confidence limitations.
-- Research results are stored under the correct venture.
+- Research results are stored under the correct venture or approved organization-level scope.
+- Research cadence and spending respect configured budgets.
 
-## Workstream 10 — Boardroom and validation
+## Workstream 10 — Boardroom and real-world validation
 
 ### Deliverables
 - Independent reviewer assignments and blind initial assessments.
@@ -185,21 +203,59 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Board outcomes preserve disagreement and evidence provenance.
 - An opportunity cannot be marked validated solely by AI-generated consensus.
 
-## Workstream 11 — Integrations and venture operations
+## Workstream 11 — Product and business creation
+
+### Deliverables
+- Business plan, business model, operating model, and venture readiness templates.
+- Product strategy, PRD, customer journeys, UX, architecture, and delivery planning for software ventures.
+- End-to-end engineering task decomposition, implementation, testing, reviews, and deployment preparation.
+- Industry-specific playbook discovery for non-software ventures.
+- Brand, supplier/customer workflows, operating procedures, and launch readiness artifacts.
+- Legal, regulatory, licensing, and professional-advice checkpoints by jurisdiction.
+
+### Acceptance criteria
+- Software projects can be delivered through a traceable, tested workflow without requiring the founder to write code.
+- Non-software venture plans identify real-world dependencies, expertise, permits, facilities, suppliers, and capital requirements.
+- Legal formation and regulated commitments remain subject to human authorization and appropriate professional review.
+
+## Workstream 12 — Financial intelligence and portfolio management
+
+### Deliverables
+- Venture-level financial domain model, separate budgets, financial records, forecasts, and reporting.
+- Revenue, expenses, cash flow, runway, pricing, unit economics, and profitability analysis where data supports them.
+- Actual-versus-forecast distinction, source provenance, currency handling, and reconciliation status.
+- Purchase requests, spending limits, budget alerts, and approval workflows.
+- Portfolio financial dashboard with authorized aggregates and venture comparisons.
+- Capital allocation and multi-launch capacity scenarios.
+- Portfolio risk, concentration, anomaly, and resource constraint reporting.
+- Financial data integrations only after least-privilege access, reconciliation, and audit requirements are met.
+- Explicit inter-venture service and cost-allocation records.
+
+### Acceptance criteria
+- Financial records are isolated by venture and actuals are distinguishable from estimates and forecasts.
+- Portfolio views disclose missing data, currency basis, and comparison limitations.
+- SIDON can evaluate simultaneous venture launches against capital, cash runway, operating capacity, downside risk, and opportunity cost.
+- Payments, transfers, borrowing, investments, payroll, filings, and other financial commitments require the configured human approval.
+- Every financial action and adjustment has provenance and an audit record.
+- SIDON never fabricates balances, transactions, or financial statements.
+
+## Workstream 13 — Integrations and venture operations
 
 ### Deliverables
 - Integration registry and credential references.
 - Webhook receiver where reachable, event normalization, signature validation, and deduplication.
 - GitHub integration for issues, pull requests, and CI events.
 - Email/CRM/analytics integrations based on pilot needs.
-- Customer feedback, support, operational and financial reporting.
+- Customer feedback, support, marketing, sales, and operational reporting.
+- Venture-specific social media planning, content creation, scheduling, and analytics with account-level permissions.
 
 ### Acceptance criteria
 - Every inbound event is authenticated, scoped, deduplicated, and traceable.
 - External side effects are permission checked and auditable.
 - Integration failures are visible and recoverable.
+- Social publishing and public responses follow explicit venture account permissions and approval rules.
 
-## Workstream 12 — Hybrid synchronization and remote workers
+## Workstream 14 — Hybrid synchronization and remote workers
 
 ### Deliverables
 - Explicitly opt-in encrypted backup/synchronization design.
@@ -214,7 +270,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - The user can see which data is synced and where processing occurs.
 - Remote workers cannot bypass local venture isolation or approvals.
 
-## Workstream 13 — Release engineering and supportability
+## Workstream 15 — Release engineering and supportability
 
 ### Deliverables
 - Signed application updates and rollback.
