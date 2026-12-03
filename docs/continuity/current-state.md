@@ -3,7 +3,7 @@
 > Live handoff snapshot. Verify GitHub state and CI before relying on repository details.
 
 **Last updated:** 2026-12-03  
-**Project phase:** Phase 0 desktop/runtime foundation implemented; founder-machine verification pending.
+**Project phase:** Phase 0 foundation merged; code-level follow-up corrections merged; founder-machine verification pending.
 
 ## Product direction
 
@@ -29,7 +29,7 @@ See the ADR register and individual ADRs. The current code stack is a prototype 
 - Default branch: `main`
 - Implementation PR: [#3](https://github.com/richard-mante/sidon/pull/3) — **merged**
 - Merge commit: `dc4dd8b17f81df1631617fdb3401f9d0ccaaed87`
-- Follow-up branch: `fix/phase-0-test-and-continuity` — newline-framing test correction and documentation synchronization in progress.
+- Follow-up PR: [#4](https://github.com/richard-mante/sidon/pull/4) — **merged** as `87e823958f18b10bedb82c7a4ec3ad915ecf815d`; corrected malformed-frame test delimiters and synchronized continuity documents.
 
 Implemented:
 - Tauri 2 Linux desktop shell with React/TypeScript UI.
@@ -51,7 +51,7 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - The latest observed GitHub Actions run for its head, `47163473988`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs.
 - This does not establish that the source tests failed, but it also does not verify that they pass. CI remains **unverified**.
 - No local Linux build or test has been run in this session.
-- The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. A follow-up branch corrects those test strings; its CI result must be checked before considering them verified.
+- The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. PR #4 corrected those test strings and was merged. The corrected tests have not been executed in a working CI runner or on the founder's machine.
 
 ## Architecture and security caveats
 
