@@ -12,12 +12,13 @@ This is the first SIDON desktop/runtime vertical slice. It is a development buil
 - SQLite task persistence, Zod input validation and idempotent task creation.
 - Runtime restart and a diagnostic crash simulation to test persistence after process termination.
 - Runtime integration tests and GitHub Actions checks.
+- Sora font files are bundled locally; the app does not fetch its font from a third-party host.
 
 ## Requirements
 
 - Zorin OS / Ubuntu-based Linux.
 - Node.js 24 or newer.
-- pnpm 10.
+- pnpm 10.12.1.
 - Rust stable toolchain and Cargo.
 - Tauri Linux development dependencies.
 
@@ -28,7 +29,31 @@ sudo apt update
 sudo apt install -y build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
 ```
 
-Install Node 24, pnpm 10 and Rust using their official installation instructions. Confirm:
+If Node.js 24 is not installed, install it with nvm:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 24
+nvm use 24
+```
+
+Enable pnpm 10.12.1:
+
+```bash
+corepack enable
+corepack prepare pnpm@10.12.1 --activate
+```
+
+If Rust is not installed:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+rustup default stable
+```
+
+Confirm the toolchain:
 
 ```bash
 node --version
@@ -48,7 +73,7 @@ pnpm dev
 
 The first Tauri/Rust build may take several minutes. Keep the terminal open while testing.
 
-## Verify
+## Verify the runtime
 
 1. Wait for **Runtime connected**.
 2. Create a task and confirm it appears in the queue.
@@ -63,16 +88,17 @@ Automated checks:
 ```bash
 pnpm test
 pnpm typecheck
+pnpm --filter @sidon/desktop build
 cargo check --manifest-path native/tauri/src-tauri/Cargo.toml
 ```
 
 ## Explicit limitations
 
-- The runtime is launched from checked-out TypeScript source using the local Node installation and `tsx`. Packaged sidecar distribution is not implemented.
+- The runtime is launched from checked-out TypeScript source using the local Node installation and tsx. Packaged sidecar distribution is not implemented.
 - Tauri installer bundling is disabled until sidecar packaging, icons, signing and installer lifecycle are designed and tested.
 - The workspace has one founder organization and one sandbox venture. Multi-venture administration is not implemented.
 - Tasks persist but agents do not execute them yet.
 - Socket directory/socket permissions and per-launch authentication are implemented. This is not a complete defense against a compromised process running as the same OS user.
-- No local Linux build or test result is claimed yet. CI and founder-machine verification are still required.
+- No local Linux build or test result is claimed yet. GitHub Actions could not provide job steps/logs in the first attempt and retry; CI and founder-machine verification remain outstanding.
 
 Phase 0 acceptance is limited to desktop/runtime lifecycle, authenticated IPC, durable tasks and restart recovery. Agent orchestration and model calls remain out of scope.
