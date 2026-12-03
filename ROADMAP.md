@@ -11,7 +11,19 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 - [ ] Research candidate orchestration, workflow, storage, and model-serving technologies.
 - [ ] Create accepted architecture decision records.
 
-## Phase 1 — Factory foundation
+## Phase 1 — Desktop foundation and factory runtime
+- Tauri 2 desktop-shell technical spike and architecture decision.
+- Portable SIDON Core separated from UI and OS-specific APIs.
+- Supervised local runtime with authenticated IPC and health checks.
+- SQLite-backed local persistence, migrations, backups, and recovery.
+- Agent harness, tool broker, permissions, audit log, and durable task execution.
+- Local model gateway and optional remote model adapters.
+- Offline queueing and explicit synchronization behavior.
+- Native packaging, signed updates, and rollback strategy.
+
+**Exit condition:** SIDON launches as a desktop app, starts its local runtime, creates and runs a bounded agent task, persists its trace and artifacts, survives restart, and remains useful offline for supported local work.
+
+## Phase 2 — Factory foundation and command centre
 - Organization, venture, project, department, agent, task, and workflow data model.
 - Standard agent harness and tool permission registry.
 - Durable workflow execution, retries, checkpoints, and human approval gates.
