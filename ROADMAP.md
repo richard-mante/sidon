@@ -1,126 +1,139 @@
 # SIDON Roadmap
 
-This roadmap is directional. Scope and sequencing will be revised as assumptions are tested. SIDON is desktop-first, with a portable core and a long-term path toward an AI-native operating environment.
+This roadmap reflects the accepted founder-first, software-first direction. Dates and technology selections remain provisional. The first release is a private Linux desktop product; SaaS is a later, conditional stage.
 
-## Phase 0 — Define the system
-- [x] Create SIDON repository and initial documentation baseline.
-- [x] Record initial vision, lifecycle, and architectural principles.
-- [x] Define desktop-first architecture and long-term OS evolution path.
-- [x] Decide initial scope: multi-venture portfolio factory, capable of serving businesses across industries.
-- [x] Decide autonomy: controlled, with approval for consequential actions.
-- [x] Decide deployment: hybrid local and optional remote execution.
-- [x] Decide desktop target: Linux first.
-- [x] Record accepted foundational decisions in ADR 0006.
-- [x] Define mobile companion and voice experience direction.
-- [x] Select Android as the first mobile platform.
-- [x] Establish independent venture operations with AI executive leadership and shared central services.
-- [x] Establish continuous research, learning, experimentation, and evaluated skill improvement as a core capability.
-- [x] Establish venture-level financial management and central portfolio financial intelligence as required capabilities.
-- [x] Establish founder approval for major legal, financial, and strategic commitments.
-- [ ] Benchmark candidate desktop, runtime, workflow, storage, mobile, voice, and model technologies.
-- [ ] Define financial authority matrix, initial budget controls, and pilot venture.
+## Phase 0 — Product definition and governance
 
-## Phase 1 — Desktop foundation and local runtime
-- Tauri 2 desktop-shell technical spike and architecture decision.
-- Portable SIDON Core separated from UI and OS-specific APIs.
+- [x] Define founder-first private platform and deferred SaaS direction.
+- [x] Define initial software and technical operations scope.
+- [x] Explicitly exclude human employee management.
+- [x] Establish controlled autonomy and founder approval for consequential actions.
+- [x] Establish organization → ventures → projects domain direction.
+- [x] Establish continuous learning and controlled self-improvement.
+- [x] Establish Evolution Engine direction, including isolated rebuilding and rollback.
+- [x] Establish Linux-first desktop, hybrid deployment and Android-first companion direction.
+- [ ] Select first real software venture/pilot workflow.
+- [ ] Define numeric budget, approval and evaluation thresholds.
+- [ ] Complete technology spikes and record accepted stack decisions.
+
+## Phase 1 — Private desktop and runtime foundation
+
+- Tauri 2 desktop-shell spike and accepted decision.
+- Portable SIDON Core separated from UI and OS APIs.
 - Supervised local runtime with authenticated IPC and health checks.
-- SQLite-backed local persistence, migrations, backups, and recovery.
-- Agent harness, tool broker, permissions, audit log, and durable task execution.
-- Local model gateway and optional remote model adapters.
-- Offline queueing and explicit synchronization behavior.
-- Native packaging, signed updates, and rollback strategy.
+- Durable local persistence, migrations, backup and recovery.
+- Agent harness, task contracts, tool broker, policy engine and audit.
+- Local model gateway and optional remote adapters.
+- Sandboxed execution and untrusted-content handling.
+- Basic observability for traces, errors, model usage, latency and cost.
 
-**Exit condition:** SIDON launches as a desktop app, starts its local runtime, creates and runs a bounded agent task, persists its trace and artifacts, survives restart, and remains useful offline for supported local work.
+**Exit:** desktop app reliably runs a bounded agent task, persists trace and artifacts, survives restart, enforces scope and approval, and supports defined offline work.
 
-## Phase 2 — Factory foundation and command centre
-- Organization, multi-venture portfolio, independent venture leadership, project, department, agent, task, and workflow domain model.
-- Venture-private data, memory, credentials, financial records, artifacts, and budgets isolated by default.
-- Portfolio-level reporting and explicit cross-venture sharing controls.
-- Agent registry, tool registry, policy engine, approval inbox, and event bus.
-- Controlled-autonomy action classes, payload-bound approvals, budget enforcement, and emergency pause controls.
-- Minimal command centre with runtime health, agent activity, tasks, approvals, and usage.
-- Local knowledge and artifact management with venture-level isolation.
-- Observability for traces, logs, model usage, latency, and cost.
+## Phase 2 — Founder command centre and organization foundation
 
-**Exit condition:** a human can create a task, assign a bounded agent, inspect evidence and outputs, approve a consequential step, and resume a durable workflow.
+- Founder organization and multiple independent software ventures.
+- Venture/project/task/workflow/agent/artifact/evidence domain model.
+- Organization and venture data isolation.
+- Agent registry, skill registry, tool registry and workflow engine.
+- Approval inbox, budget controls and emergency stop.
+- Runtime health, task activity, agent traces, approvals and usage UI.
+- Backup, export and recovery workflows.
 
-## Phase 3 — Android companion and remote access
-- Shared conversation and task contracts across desktop and Android.
-- Secure Android device registration, authentication, revocation, and remote access gateway.
-- Venture/task status views, push notifications, and deep links.
-- Approval inbox, workflow pause/resume/cancel, and remote delegation.
-- Offline cached history and explicit queued-command behavior.
-- Keep API and domain contracts portable for potential future iOS support.
+**Exit:** founder can create ventures, delegate bounded work, inspect evidence, approve consequential actions and recover workflows after restart.
 
-**Exit condition:** the owner can securely inspect and manage the same durable SIDON workflows from Android without creating a second independent runtime.
+## Phase 3 — First useful software workflow
 
-## Phase 4 — Voice and JARVIS experience
-- Push-to-talk voice sessions on Android and desktop.
-- Realtime speech-to-speech benchmark against chained STT/agent/TTS and local speech pipelines.
-- Shared conversation state, natural turn-taking, interruption, transcript visibility, and voice settings.
-- Voice-to-task creation using typed commands and the shared policy-aware tool broker.
-- Spoken briefings and approval read-backs.
-- Optional Android wake-word and phone-call access research after the in-app experience is reliable.
+- Choose one actual software venture and an end-to-end workflow.
+- Research and requirements capture.
+- Product planning and architecture.
+- Engineering workspace and code execution sandbox.
+- Tests, review, security checks and preview deployment.
+- Release approval, monitoring and operational feedback.
 
-**Exit condition:** voice can initiate and follow a durable task, handle interruption, and cannot bypass the same permission and approval controls as text.
+**Exit:** SIDON produces and operates a useful software deliverable in a real workflow with measurable quality and owner acceptance.
 
-## Phase 5 — Opportunity discovery and research
-- Continuous, scheduled opportunity research across industries and geographies.
-- Problem, customer, competitor, trend, regulation, and business-model analysis.
-- Source capture, evidence grading, uncertainty and assumption tracking.
-- Opportunity dossiers with repeatable scoring criteria.
-- Research budget, source quality, recency, and coverage controls.
+## Phase 4 — Android companion and voice
 
-**Exit condition:** SIDON produces traceable opportunity dossiers whose material claims link to sources and can be reviewed without treating AI-generated consensus as market validation.
+- Secure Android connection to the same runtime.
+- Shared tasks, conversations, notifications and approvals.
+- Push-to-talk and natural in-app voice.
+- Interruption, transcript visibility and clear queued/offline states.
+- Wake-word exploration only after reliability and privacy requirements pass.
 
-## Phase 6 — AI Boardroom
-- Independent assessments before group discussion.
-- Structured critique, rebuttal, evidence requests, and chair synthesis.
-- Proceed, revise, hold, or reject decisions with recorded rationale.
-- Portfolio capacity and financial feasibility considered in venture recommendations.
+**Exit:** owner can inspect and control permitted workflows securely from Android without creating a second independent runtime or bypassing approvals.
 
-**Exit condition:** decisions are reproducible from evidence, dissent, and documented reasoning.
+## Phase 5 — Research and opportunity intelligence
 
-## Phase 7 — Real-world validation
-- Interview and experiment planning, consent-aware research records.
-- Landing pages, prototypes, surveys, usability tests, and behavioral evidence.
-- Validation reports distinguishing stated interest from actual behavior.
+- Continuous software opportunity and technical research.
+- Source capture, provenance, recency and evidence grading.
+- Customer problem, competitor and market analysis.
+- Independent adversarial review and boardroom synthesis.
+- Validation planning and consent-aware evidence capture.
+- Proceed/revise/hold/reject recommendations.
 
-**Exit condition:** an opportunity cannot be marked validated solely from agent-generated opinions or hypothetical personas.
+**Exit:** opportunity dossiers are traceable to evidence and are not labeled validated based only on agent opinions.
 
-## Phase 8 — Product and business creation
-- Product/service strategy, business plan, operating model, requirements, customer journeys, UX, architecture, and delivery planning.
-- End-to-end software creation, testing, review, security checks, preview environments, and release approvals.
-- Non-software venture playbooks selected and adapted to the relevant industry.
-- Venture formation workspace, brand, team structure, operating plan, and launch readiness.
-- Legal registration and regulated activities remain human-authorized and jurisdiction-aware.
+## Phase 6 — Product creation and technical operations
 
-## Phase 9 — Venture operations, finance, and growth
-- Independent venture leadership and daily operating workflows.
-- Venture-level budgets, revenue, expenses, cash flow, forecasts, pricing, and financial reporting.
-- Central portfolio financial intelligence, resource allocation, and multi-venture capacity planning.
-- Integrations, customer feedback, analytics, support, marketing, sales, and growth experiments.
-- Anomaly detection, incident workflows, venture health monitoring, and portfolio reporting.
-- Explicit approval and audit for payments, financial commitments, inter-venture transfers, and reserved matters.
+- Product strategy, UX, architecture and delivery plans.
+- Frontend, backend, mobile, API and infrastructure workflows.
+- QA, accessibility, security, performance and release checks.
+- Deployment, monitoring, support, analytics and maintenance.
+- Technical systems and automation for problems across different sectors.
+- Escalation for physical-world, legal, regulated and professional tasks.
 
-**Exit condition:** each venture can operate independently with traceable financial records, while SIDON Central can produce an authorized portfolio view and evidence-backed resource recommendations.
+**Exit:** multiple software products can be built and operated with clear boundaries, quality gates and measurable outcomes.
 
-## Phase 10 — Continuous intelligence and adaptive learning
-- Continuous discovery of useful books, courses, videos, documentation, articles, research, and technical/design resources.
-- Knowledge-gap detection and learning plans tied to observed performance or upcoming work.
-- Free-versus-paid resource comparison and approval requests for purchases.
-- Experiments that apply new knowledge and measure actual improvement.
-- Evaluated memory and versioned skill improvement.
-- Benchmark-driven model routing and specialized model profiles.
-- Curated fine-tuning pipelines and model registry.
-- Offline evaluation, controlled promotion, monitoring, and rollback.
+## Phase 7 — Portfolio and financial intelligence
 
-Learning foundations begin early. Fine-tuning is introduced only when high-quality data and measurable benefit justify it.
+- Venture budgets, revenue, expenses, forecasts and usage.
+- Infrastructure/model cost allocation and unit economics.
+- Portfolio reporting, risk and capacity analysis.
+- Approval-bound purchases and financial commitments.
+- Transparent actuals versus estimates and forecasts.
+
+**Exit:** founder can understand venture and portfolio performance without mixing private records or bypassing approvals.
+
+## Phase 8 — Continuous intelligence and Evolution Engine
+
+- Continuous learning resource discovery.
+- Gap detection based on real performance and upcoming work.
+- Versioned memory, skills, prompts, model profiles and evaluation suites.
+- Self-observation, diagnostics and improvement proposals.
+- Isolated code and architecture experiments.
+- Benchmarking, staged promotion, monitoring and rollback.
+- Rebuild/migration workflows for components where redesign is justified.
+
+**Exit:** SIDON demonstrates repeatable improvement against recorded baselines while preserving policy, data, security and recovery guarantees.
+
+## Phase 9 — Private platform hardening
+
+- Real-world operational history across multiple workflows and ventures.
+- Reliability, security, usability and cost baselines.
+- Failure and recovery exercises.
+- Documentation, support runbooks and data lifecycle controls.
+- Independent review of critical security boundaries.
+- Product readiness evidence register.
+
+**Exit:** private SIDON is demonstrably useful, stable, secure and maintainable.
+
+## Phase 10 — Conditional SaaS preparation
+
+- Tenant model and isolation design.
+- Organization configuration, users, roles and customer-owned agents.
+- Tenant-scoped integrations, knowledge, workflows and budgets.
+- Usage metering, entitlements, subscription and billing.
+- Provisioning, suspension, export, deletion and retention.
+- Support operations, incident response and service objectives.
+- Design-partner pilot and independent tenant-isolation assessment.
+
+**Exit:** readiness standard passes and founder explicitly approves a commercial pilot. No automatic public launch.
 
 ## Long-term exploration — SIDON OS
-- Evolve the local runtime into a stable, supervised platform service.
-- Integrate approved applications, devices, local models, and system services.
-- Evaluate a Linux-based distribution or desktop environment with SIDON pre-integrated.
-- Build recovery, signed system updates, hardware-aware scheduling, and system-wide permission controls.
 
-This is not part of the first release. Prove the desktop product and runtime before attempting an operating-system distribution.
+- Evolve the local runtime into a stable supervised platform service.
+- Integrate approved applications, devices, models and system services.
+- Evaluate a Linux distribution or desktop environment with SIDON pre-integrated.
+- Recovery, signed updates, hardware-aware scheduling and system-wide permissions.
+
+This remains long-term exploration. Prove the product and runtime first.

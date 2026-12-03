@@ -1,37 +1,50 @@
-# Open Architectural Questions
+# SIDON Open Questions
 
-Foundational product decisions are recorded in ADR 0006 and ADR 0008. This document tracks only questions that remain unresolved.
+This file tracks decisions that remain unresolved. Accepted product direction is recorded in ADR 0006, 0008, 0009 and 0010.
 
-## Remaining product and governance questions
-1. What is the initial venture portfolio and which venture should be the first pilot?
-2. Which human roles can approve strategy, spending, external communications, production changes, and model promotion?
-3. What are the default per-venture and per-workflow spending limits, including separate limits for recurring and one-off commitments?
-4. Which actions may run autonomously, which require review, and which are prohibited?
-5. What financial authority thresholds should apply to the founder, venture executives, and delegated agents?
-6. Which jurisdictions and industries should be supported first, and what legal, accounting, tax, and regulatory expertise must be involved?
+## First pilot and product definition
 
-## Desktop and runtime questions
-7. Which Linux distributions and desktop environments are in the first support matrix?
-8. Should the local runtime run only while SIDON is open initially, or offer an explicitly enabled background service?
-9. What is the minimum supported hardware profile for the desktop shell, local runtime, and optional local inference?
-10. What is the local IPC mechanism and how will runtime identity and authentication work?
+1. Which existing or new software venture should be SIDON's first real pilot?
+2. What is the first complete workflow to automate end-to-end?
+3. Which integrations are essential for that pilot?
+4. What measurable acceptance criteria define a successful agent run and useful product outcome?
 
-## Data and synchronization questions
-11. Which records and artifacts are eligible for remote backup or synchronization?
-12. What is the conflict-resolution policy for edits made on multiple devices?
-13. What retention, export, deletion, and backup guarantees are required?
-14. What financial data sources and accounting integrations are needed for the first pilot, and what reconciliation controls are required?
+## Governance and operating limits
 
-## Engineering and evaluation questions
-15. Which first vertical slice will be built: research → boardroom → validation, or task/runtime foundation followed by that slice?
-16. Which integrations are essential for the first pilot venture?
-17. What measurable acceptance criteria define a successful agent run and workflow?
-18. Which orchestration, persistence, and model-serving candidates pass the technical spike?
-19. What evaluation metrics should determine whether a learning resource or new skill measurably improves SIDON?
+5. What are the default organization, venture, workflow and agent budgets?
+6. Which external actions may be delegated within small limits, and which always require approval?
+7. What are the founder's approval thresholds for one-off and recurring spending?
+8. Which actions should be prohibited entirely in the first release?
 
-## Commercial and future OS questions
-20. Is SIDON strictly internal infrastructure initially, with commercialization deferred?
-21. What is the long-term approach to shared-service pricing and portfolio cost allocation?
-22. What capabilities would justify evolving from desktop app to a SIDON Linux distribution?
+## Desktop and runtime
 
-See [ADR 0006](../../docs/decisions/0006-scope-autonomy-deployment-linux.md) for deployment and autonomy decisions, and [ADR 0008](../../docs/decisions/0008-independent-ventures-and-financial-intelligence.md) for the venture and financial model.
+9. Which Linux distributions and desktop environments are in the first support matrix?
+10. Should the runtime run only while SIDON is open initially or as an explicitly enabled background service?
+11. What is the minimum supported hardware profile for desktop, runtime and optional local inference?
+12. Which IPC mechanism and runtime authentication design pass the security spike?
+
+## Data, privacy and sync
+
+13. Which records and artifacts may be backed up remotely?
+14. What are the conflict-resolution, retention, export and deletion guarantees?
+15. What are the default data-processing rules for local versus remote models?
+
+## Engineering and evaluation
+
+16. Which orchestration, persistence, model-serving and sandbox candidates pass technical spikes?
+17. Which benchmark suite should be mandatory for agent, skill, model and architecture changes?
+18. What numeric regression thresholds block promotion?
+19. Which security-critical changes always require independent review?
+
+## Future SaaS
+
+20. Which deployment models would actual target customers require?
+21. Which organization configuration capabilities are most important to external users?
+22. What pricing and usage dimensions best reflect cost-to-serve and customer value?
+23. Which legal jurisdictions, privacy obligations and support commitments must be met before a pilot?
+
+## Future SIDON OS
+
+24. What capabilities and operational maturity would justify a SIDON-integrated Linux distribution?
+
+Do not resolve open questions by silently assuming defaults. Record accepted decisions in an ADR and update the affected specifications.
