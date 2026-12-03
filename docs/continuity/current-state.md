@@ -1,9 +1,9 @@
 # SIDON Current Project State
 
-> Live handoff snapshot. Verify GitHub state before relying on branch, PR and commit details.
+> Live handoff snapshot. Verify GitHub state and CI before relying on branch, PR and commit details.
 
 **Last updated:** 2026-12-03  
-**Project phase:** Product definition and technical architecture; Phase 0 implementation not started.
+**Project phase:** Phase 0 desktop/runtime implementation spike in progress.
 
 ## Product direction
 
@@ -22,62 +22,64 @@ The first installation is for the founder and supports a portfolio of independen
 - AI agents and software systems are managed; human employees are not.
 - Continuous learning and self-improvement must be evidence-led, versioned, isolated, benchmarked and reversible.
 
-See the [ADR register](../decisions/README.md) and individual ADRs.
+See the ADR register and individual ADRs. The current code stack is a prototype candidate, not an accepted final architecture decision.
 
-## Technical state
+## Phase 0 implementation
 
-No application code or workspace implementation has been established yet. The current work is architecture and implementation planning.
+Branch: implementation/phase-0-runtime-v1  
+PR: https://github.com/richard-mante/sidon/pull/3 (open draft)
 
-The first vertical proof is specified in [Phase 0 desktop/runtime spike](../../planning/implementation/phase-0-desktop-runtime-spike.md). It should validate:
-1. Linux desktop shell and independently supervised local runtime.
-2. Authenticated local IPC with narrow typed commands.
-3. SQLite persistence and migration strategy.
-4. Task creation, retrieval and durable state.
-5. Graceful shutdown, crash recovery and reconnect behavior.
-6. Tests for authorization boundaries and duplicate side effects.
+Implemented in code on this branch:
+- Tauri 2 Linux desktop shell with React/TypeScript UI.
+- Rust native host that starts and supervises a separate Node.js 24 runtime process.
+- Private Unix-domain socket under an application-specific data directory.
+- Per-launch 256-bit capability sent over an inherited socket pair; only the descriptor number is placed in the child environment.
+- Versioned newline-delimited request/response protocol.
+- SQLite task persistence, Zod validation, idempotent task creation and task listing.
+- Manual runtime restart and diagnostic crash simulation.
+- Runtime integration tests for authentication, malformed protocol frames, validation, idempotent retries, idempotency-key conflicts, task-list limits and database persistence after runtime restart.\n- Runtime startup cleanup closes the database and removes the socket if socket permission setup fails.
+- GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
+- Local run/test guide: docs/implementation/phase-0-test-guide.md.
 
-Candidate spike stack only: Tauri 2, React/TypeScript, Rust host, separate TypeScript runtime (Node LTS; compare Bun if useful), SQLite and authenticated Unix domain socket. No final technology stack has been accepted. See ADR 0007 and the technical evaluation plan.
+The runtime is started from TypeScript source with Node and tsx. The app is currently a development build. Packaged sidecar distribution, installer/bundle generation, multi-venture administration, agents, model calls, policy engine, audit/event outbox, backups and automatic crash supervision are not implemented.
+
+## Architecture and security caveats
+
+- The desktop renderer only calls narrow Tauri commands; it has no generic shell, filesystem or secret API.
+- Runtime socket directory is set to mode 0700; socket mode 0600; SQLite database mode 0600; runtime process umask is 0077.
+- Native host creates a fresh 256-bit capability per runtime launch and passes the secret over a private inherited socket pair, not CLI arguments or environment variables.
+- The capability and filesystem permissions are not a complete defense against a compromised process running as the same OS user. Linux peer-credential verification and stronger sandboxing remain follow-up work.
+- Requests are serialized by a host-side mutex in this first slice.
+- Runtime restart is currently manual. A process crash does not yet trigger an autonomous supervisor restart.
 
 ## Current repository state
 
 - Repository: richard-mante/sidon
-- Default branch: `main`
-- PR #1 documentation baseline: `39afd3fc471820b735acf3dbf04b020959ed72bf`
-- PR #2: [docs: define technical foundation evaluation plan](https://github.com/richard-mante/sidon/pull/2)
-- PR #2 status: **merged** on 2026-12-03.
-- PR #2 merge commit on `main`: `9524295ea34df4aab91553a43f41f79184c55426`
-- PR #2 head: `6df77663e38a79829a3dfdb548e823cd1a0f2087`
-- Merge method: squash.
-- PR #2 changed 11 files and added the architecture evaluation plan, runtime boundary, Phase 0 spike plan, open ADR 0007 and AI continuity documentation.
-- Review was performed in this session. No formal GitHub reviews, inline review threads or commit status checks were present.
-- No application code was added. No local Linux build, automated tests or benchmarks were run.
-
-## Work completed
-
-- Established product identity, founder-first/software-first scope and explicit no-people-management boundary.
-- Documented multi-venture portfolio model and isolation.
-- Documented controlled autonomy, governance, financial intelligence, learning and Evolution Engine direction.
-- Documented future SaaS transition and measurable readiness standard.
-- Established architecture evaluation plan and kept stack choice open.
-- Defined desktop UI/native host/local runtime trust boundaries and Linux IPC candidate.
-- Specified Phase 0 implementation proof and acceptance tests.
-- Added mandatory AI handoff entry point, continuity protocol, current-state snapshot and dated session log.
-- Reviewed and merged PR #2.
+- Default branch: main
+- PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
+- PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
+- Implementation branch: implementation/phase-0-runtime-v1
+- PR #3: open draft; current head: verify the live PR #3 metadata before using a commit SHA.
+- Repeated GitHub Actions runs on the branch failed before runner assignment: jobs report `runner_id: 0`, empty step lists and unavailable logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
+- No local Linux build or test has been run by the founder or in this session.
 
 ## Not yet done
 
-- No local checkout path or terminal status has been supplied in this working thread.
-- No Phase 0 app code has been created.
-- No local Linux build, runtime test or benchmark has been run.
-- No technology candidate has been promoted to the final stack.
-- First pilot venture and detailed first end-to-end software workflow remain undecided.
-- Concrete budget limits, approval thresholds and performance acceptance targets remain to be defined.
+- Determine why the initial GitHub Actions jobs failed before any steps/logs were available; verify the retry.
+- Review and test the full diff for correctness and security.
+- Commit a reproducible dependency lockfile after package resolution.
+- Add a Rust host/runtime process integration test and improve process supervision.
+- Test the app on the founder's Zorin OS machine.
+- Decide whether to retain or replace candidate technologies based on actual benchmark evidence.
+- Select the first pilot venture and first end-to-end agent workflow.
+- Define budget caps, approval thresholds and quality targets.
 
 ## Immediate next actions
 
-1. Get the repository cloned on the founder's Linux machine and capture `pwd`, `git status --short --branch` and the current branch.
-2. Start Phase 0 implementation on a focused branch after confirming the local working tree is clean.
-3. Run and document the proof on the actual Linux target; do not report tests as passing before they run.
+1. Inspect the retried GitHub Actions run and resolve any visible failures.
+2. Review the complete PR diff; keep PR #3 in draft until checks and review are satisfactory.
+3. Provide the founder with exact local setup and verification commands once online validation is complete.
+4. Use test results to close Phase 0 gaps before adding agents or model integration.
 
 ## Session handoff rule
 

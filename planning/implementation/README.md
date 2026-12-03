@@ -6,6 +6,8 @@ This plan prioritizes demonstrable end-to-end capabilities. Do not build broad f
 
 **Immediate execution:** [Phase 0 — Desktop and Runtime Foundation Spike](phase-0-desktop-runtime-spike.md). This is the first implementation proof; the technology candidates remain provisional until its acceptance gates pass.
 
+**Implementation status:** the first development vertical slice is being built on the dedicated implementation branch. See [Phase 0 local test guide](../../docs/implementation/phase-0-test-guide.md) for the current code scope and founder verification steps. CI and target-machine testing must pass before Phase 0 is considered accepted.
+
 ## Workstream 0 — Product definition and governance
 
 ### Deliverables
