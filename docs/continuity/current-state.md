@@ -1,9 +1,9 @@
 # SIDON Current Project State
 
-> Live handoff snapshot. Verify GitHub state and CI before relying on branch, PR and commit details.
+> Live handoff snapshot. Verify GitHub state and CI before relying on repository details.
 
 **Last updated:** 2026-12-03  
-**Project phase:** Phase 0 desktop/runtime implementation spike in progress.
+**Project phase:** Phase 0 desktop/runtime foundation implemented; founder-machine verification pending.
 
 ## Product direction
 
@@ -26,22 +26,32 @@ See the ADR register and individual ADRs. The current code stack is a prototype 
 
 ## Phase 0 implementation
 
-Branch: implementation/phase-0-runtime-v1  
-PR: https://github.com/richard-mante/sidon/pull/3 (open draft)
+- Default branch: `main`
+- Implementation PR: [#3](https://github.com/richard-mante/sidon/pull/3) — **merged**
+- Merge commit: `dc4dd8b17f81df1631617fdb3401f9d0ccaaed87`
+- Follow-up branch: `fix/phase-0-test-and-continuity` — newline-framing test correction and documentation synchronization in progress.
 
-Implemented in code on this branch:
+Implemented:
 - Tauri 2 Linux desktop shell with React/TypeScript UI.
-- Rust native host that starts and supervises a separate Node.js 24 runtime process.
+- Rust native host that launches a separate Node.js 24 runtime process.
 - Private Unix-domain socket under an application-specific data directory.
 - Per-launch 256-bit capability sent over an inherited socket pair; only the descriptor number is placed in the child environment.
 - Versioned newline-delimited request/response protocol.
 - SQLite task persistence, Zod validation, idempotent task creation and task listing.
 - Manual runtime restart and diagnostic crash simulation.
-- Runtime integration tests for authentication, malformed protocol frames, validation, idempotent retries, idempotency-key conflicts, task-list limits and database persistence after runtime restart.\n- Runtime startup cleanup closes the database and removes the socket if socket permission setup fails.
+- Runtime integration tests for authentication, malformed frames, validation, idempotency conflicts, task-list limits and persistence after runtime restart.
 - GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
-- Local run/test guide: docs/implementation/phase-0-test-guide.md.
+- Local run/test guide: [Phase 0 test guide](../implementation/phase-0-test-guide.md).
 
 The runtime is started from TypeScript source with Node and tsx. The app is currently a development build. Packaged sidecar distribution, installer/bundle generation, multi-venture administration, agents, model calls, policy engine, audit/event outbox, backups and automatic crash supervision are not implemented.
+
+## Verification status
+
+- PR #3 was merged at the founder's explicit request.
+- The latest observed GitHub Actions run for its head, `47163473988`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs.
+- This does not establish that the source tests failed, but it also does not verify that they pass. CI remains **unverified**.
+- No local Linux build or test has been run in this session.
+- The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. A follow-up branch corrects those test strings; its CI result must be checked before considering them verified.
 
 ## Architecture and security caveats
 
@@ -51,36 +61,28 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - The capability and filesystem permissions are not a complete defense against a compromised process running as the same OS user. Linux peer-credential verification and stronger sandboxing remain follow-up work.
 - Requests are serialized by a host-side mutex in this first slice.
 - Runtime restart is currently manual. A process crash does not yet trigger an autonomous supervisor restart.
-
-## Current repository state
-
-- Repository: richard-mante/sidon
-- Default branch: main
-- PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
-- PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
-- Implementation branch: implementation/phase-0-runtime-v1
-- PR #3: open draft; current head: verify the live PR #3 metadata before using a commit SHA.
-- Repeated GitHub Actions runs on the branch failed before runner assignment: jobs report `runner_id: 0`, empty step lists and unavailable logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
-- No local Linux build or test has been run by the founder or in this session.
+- Runtime source execution and dependency resolution currently assume a development checkout; packaged sidecar lifecycle is not implemented.
 
 ## Not yet done
 
-- Determine why the initial GitHub Actions jobs failed before any steps/logs were available; verify the retry.
-- Review and test the full diff for correctness and security.
-- Commit a reproducible dependency lockfile after package resolution.
-- Add a Rust host/runtime process integration test and improve process supervision.
-- Test the app on the founder's Zorin OS machine.
-- Decide whether to retain or replace candidate technologies based on actual benchmark evidence.
-- Select the first pilot venture and first end-to-end agent workflow.
-- Define budget caps, approval thresholds and quality targets.
+1. Verify the newline-framing test correction with a working CI runner and local test run.
+2. Diagnose why GitHub Actions jobs were not assigned runners; inspect repository Actions settings/runner availability if the failure persists.
+3. Generate and commit pnpm and Cargo lockfiles after successful dependency resolution.
+4. Run TypeScript tests/typechecks, desktop build and Rust `cargo check` on a real Linux environment.
+5. Add Rust host/runtime process integration tests and improve process supervision.
+6. Test the app on the founder's Zorin OS machine.
+7. Complete a security review of IPC, process lifecycle, filesystem permissions and same-user threat assumptions.
+8. Decide whether to retain or replace candidate technologies based on actual benchmark evidence.
+9. Select the first pilot venture and first end-to-end agent workflow.
+10. Define budget caps, approval thresholds and quality targets.
 
 ## Immediate next actions
 
-1. Inspect the retried GitHub Actions run and resolve any visible failures.
-2. Review the complete PR diff; keep PR #3 in draft until checks and review are satisfactory.
-3. Provide the founder with exact local setup and verification commands once online validation is complete.
-4. Use test results to close Phase 0 gaps before adding agents or model integration.
+1. Finish the focused follow-up PR for test framing and continuity corrections.
+2. Verify CI status without claiming success if runners remain unavailable.
+3. Give the founder exact local test instructions and collect actual terminal results.
+4. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
 
 ## Session handoff rule
 
-At the end of the next session, replace stale repository/PR/commit facts above with verified live values, record completed work and test results, add a dated session log, and state one exact next action.
+At the end of each session, update this snapshot with verified repository/PR/commit facts, completed work and actual test results, add a dated session log, and state one exact next action.
