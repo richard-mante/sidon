@@ -1,9 +1,9 @@
 # SIDON Implementation Plan
 
 **Planning baseline:** 2026-12-03  
-**Product direction:** multi-venture portfolio · controlled autonomy · hybrid execution · Linux-first desktop
+**Product direction:** multi-venture portfolio · controlled autonomy · hybrid execution · Linux-first desktop · mobile companion · voice-first interaction
 
-This plan is organized around demonstrable capabilities and acceptance criteria, not merely a list of technologies. The first goal is a reliable desktop foundation that can execute one bounded agent workflow safely. Departments and business lifecycle capabilities are layered on top.
+This plan is organized around demonstrable capabilities and acceptance criteria, not merely a list of technologies. The first goal is a reliable desktop foundation that can execute one bounded agent workflow safely. Mobile and voice are additional interfaces to the same shared core, not separate agent platforms.
 
 ## Workstream 0 — Product definition and governance
 
@@ -119,7 +119,41 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Model or skill promotion requires benchmark results and policy approval.
 - Users can inspect local model resource requirements before installation.
 
-## Workstream 7 — First business workflow: opportunity research
+## Workstream 7 — Mobile companion and remote access
+
+### Deliverables
+- Shared conversation/task APIs used by desktop and mobile.
+- Secure device registration, session management, device revocation, and step-up authentication.
+- Authenticated remote access gateway or explicitly configured relay.
+- Push notification event outbox, preference controls, and deep links.
+- Mobile venture/task views, approval inbox, and workflow controls.
+- Cached read-only mode and explicit queued-command handling.
+
+### Acceptance criteria
+- A task started on either client appears on the other with the same durable ID.
+- Lost/revoked devices cannot continue issuing commands.
+- Notifications reveal minimal sensitive information by default.
+- Mobile commands use the same policy engine, audit trail, and venture authorization as desktop.
+
+## Workstream 8 — Voice and conversational interface
+
+### Deliverables
+- Audio capture/playback abstraction and voice session lifecycle.
+- Provider-neutral voice session gateway and short-lived client credentials.
+- Push-to-talk on mobile and desktop.
+- Benchmark of realtime speech-to-speech, chained STT/agent/TTS, and local speech.
+- Shared conversation state, transcript, interruption, and turn detection.
+- Typed voice commands routed through the same policy-aware tool broker.
+- Configurable voice persona, speech rate, retention, and privacy settings.
+
+### Acceptance criteria
+- Voice conversations can access the same authorized context as text.
+- User can interrupt SIDON and recover the conversation naturally.
+- Voice cannot bypass permissions, approval requirements, or venture isolation.
+- Materially uncertain transcription is surfaced for correction before execution.
+- Provider secrets never ship in client applications.
+
+## Workstream 9 — First business workflow: opportunity research
 
 ### Deliverables
 - Research brief and bounded research agent.
@@ -133,7 +167,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - The dossier identifies evidence gaps and confidence limitations.
 - Research results are stored under the correct venture.
 
-## Workstream 8 — Boardroom and validation
+## Workstream 10 — Boardroom and validation
 
 ### Deliverables
 - Independent reviewer assignments and blind initial assessments.
@@ -148,7 +182,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - Board outcomes preserve disagreement and evidence provenance.
 - An opportunity cannot be marked validated solely by AI-generated consensus.
 
-## Workstream 9 — Integrations and venture operations
+## Workstream 11 — Integrations and venture operations
 
 ### Deliverables
 - Integration registry and credential references.
@@ -162,7 +196,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - External side effects are permission checked and auditable.
 - Integration failures are visible and recoverable.
 
-## Workstream 10 — Hybrid synchronization and remote workers
+## Workstream 12 — Hybrid synchronization and remote workers
 
 ### Deliverables
 - Explicitly opt-in encrypted backup/synchronization design.
@@ -177,7 +211,7 @@ Organization, venture, project, department, agent definition, agent run, task, w
 - The user can see which data is synced and where processing occurs.
 - Remote workers cannot bypass local venture isolation or approvals.
 
-## Workstream 11 — Release engineering and supportability
+## Workstream 13 — Release engineering and supportability
 
 ### Deliverables
 - Signed application updates and rollback.
