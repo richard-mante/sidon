@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-03
+- Started Phase 0 desktop/runtime implementation on implementation/phase-0-runtime-v1: Tauri shell, React workspace, Rust runtime supervisor, authenticated Unix socket, Node/TypeScript runtime, SQLite task queue, runtime tests, Linux CI and local test guide.
+- Added per-launch capability delivery over an inherited private socket pair and restrictive runtime data/socket permissions.
 - Merged PR #2, establishing the technical evaluation plan, runtime trust boundary, Phase 0 implementation proof, open technology ADR and durable AI continuity system.
 - Reviewed the technical foundation and continuity documentation; refreshed the AI handoff, current-state snapshot and session log with verified review findings and next steps.
 - Added an AI handoff entry point, canonical current-state snapshot, continuity protocol and dated session log so new assistants can resume work from the repository.
