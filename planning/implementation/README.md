@@ -4,6 +4,8 @@
 
 This plan prioritizes demonstrable end-to-end capabilities. Do not build broad feature surfaces before the runtime, agent boundaries, data model and first real workflow are reliable.
 
+**Immediate execution:** [Phase 0 — Desktop and Runtime Foundation Spike](phase-0-desktop-runtime-spike.md). This is the first implementation proof; the technology candidates remain provisional until its acceptance gates pass.
+
 ## Workstream 0 — Product definition and governance
 
 ### Deliverables
