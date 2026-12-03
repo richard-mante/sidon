@@ -121,3 +121,8 @@ Separate release channels for desktop shell, local runtime, agent/skill packages
 - Installing models or downloading multi-gigabyte assets without explicit user action.
 - Silent background execution, telemetry, or data upload.
 - Full multi-device collaboration before local durability and recovery are proven.
+
+
+## Accepted product constraints
+
+The accepted product decisions are recorded in [ADR 0006](../decisions/0006-scope-autonomy-deployment-linux.md): SIDON manages a portfolio of multiple independent ventures; autonomy is controlled with human approval for consequential actions; deployment is hybrid with local ownership and optional remote execution; Linux is the first desktop target. These constraints apply to every layer described above.
