@@ -37,7 +37,7 @@ Implemented in code on this branch:
 - Versioned newline-delimited request/response protocol.
 - SQLite task persistence, Zod validation, idempotent task creation and task listing.
 - Manual runtime restart and diagnostic crash simulation.
-- Runtime integration tests for authentication, validation, idempotent retries, idempotency-key conflicts, task-list limits and database persistence after runtime restart.\n- Runtime startup cleanup closes the database and removes the socket if socket permission setup fails.
+- Runtime integration tests for authentication, malformed protocol frames, validation, idempotent retries, idempotency-key conflicts, task-list limits and database persistence after runtime restart.\n- Runtime startup cleanup closes the database and removes the socket if socket permission setup fails.
 - GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
 - Local run/test guide: docs/implementation/phase-0-test-guide.md.
 
@@ -59,8 +59,8 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
 - PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
 - Implementation branch: implementation/phase-0-runtime-v1
-- PR #3: open draft; head at last check d3a330e77d335cc3d6ca5ddf2399ea7db292fcb5.
-- GitHub Actions runs 47161020310, 47163029946 and 47163045269 failed before runner assignment: jobs report `runner_id: 0`, empty step lists and unavailable logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
+- PR #3: open draft; current head: verify the live PR #3 metadata before using a commit SHA.
+- Repeated GitHub Actions runs on the branch failed before runner assignment: jobs report `runner_id: 0`, empty step lists and unavailable logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
 - No local Linux build or test has been run by the founder or in this session.
 
 ## Not yet done
