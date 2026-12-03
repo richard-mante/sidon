@@ -59,8 +59,8 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - PR #1 documentation baseline: 39afd3fc471820b735acf3dbf04b020959ed72bf
 - PR #2 architecture foundation: merged as 9524295ea34df4aab91553a43f41f79184c55426
 - Implementation branch: implementation/phase-0-runtime-v1
-- PR #3: open draft; head at last check 739862a00c79d25fb6559c01effcc539c1c61d74.
-- GitHub Actions workflow run 47161020310 failed before runner assignment: both jobs completed with `runner_id: 0`, no steps and no available logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
+- PR #3: open draft; head at last check d3a330e77d335cc3d6ca5ddf2399ea7db292fcb5.
+- GitHub Actions runs 47161020310, 47163029946 and 47163045269 failed before runner assignment: jobs report `runner_id: 0`, empty step lists and unavailable logs. This is not evidence of a source-code failure, but CI remains unverified. Do not treat CI as passing.
 - No local Linux build or test has been run by the founder or in this session.
 
 ## Not yet done
