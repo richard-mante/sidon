@@ -1,5 +1,6 @@
 name: Phase 0 checks
 on:
+  workflow_dispatch:
   push:
     branches: [main, "implementation/**"]
   pull_request:
