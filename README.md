@@ -45,7 +45,7 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-The first Phase 0 implementation is in progress on branch implementation/phase-0-runtime-v1. It includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task queue, restart diagnostics and automated tests. It is an implementation spike, not a final technology-stack decision. CI and founder-machine testing are still required. Agent orchestration, model calls and production packaging are not implemented.
+The first Phase 0 implementation has been merged to `main`. It includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task queue, restart diagnostics and automated tests. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
 
 ## Documentation
 
