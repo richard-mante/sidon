@@ -45,7 +45,7 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-SIDON is in product definition and architecture planning. The first implementation target is a private, Linux-first desktop application with a supervised local runtime and a narrow, reliable agent workflow. Technology candidates remain provisional until evaluated and accepted in decision records.
+The first Phase 0 implementation is in progress on branch implementation/phase-0-runtime-v1. It includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task queue, restart diagnostics and automated tests. It is an implementation spike, not a final technology-stack decision. CI and founder-machine testing are still required. Agent orchestration, model calls and production packaging are not implemented.
 
 ## Documentation
 
@@ -56,6 +56,7 @@ SIDON is in product definition and architecture planning. The first implementati
 - Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
 - Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
 - Phase 0 desktop/runtime spike: [planning/implementation/phase-0-desktop-runtime-spike.md](planning/implementation/phase-0-desktop-runtime-spike.md)
+- Phase 0 local test guide: [docs/implementation/phase-0-test-guide.md](docs/implementation/phase-0-test-guide.md)
 - Multi-venture and organization model: [docs/architecture/multi-venture-portfolio.md](docs/architecture/multi-venture-portfolio.md)
 - Future SaaS transition: [docs/product/saas-transition.md](docs/product/saas-transition.md)
 - SaaS readiness standard: [docs/product/readiness-standard.md](docs/product/readiness-standard.md)
