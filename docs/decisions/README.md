@@ -23,3 +23,4 @@ Record significant decisions here. Use one file per decision, for example 0001-m
 | 0005 | Multi-venture isolation | Proposed |
 | 0006 | Deployment and autonomy posture | Open |
 | 0007 | Initial technology stack | Open |
+| 0008 | Independent ventures and financial intelligence | Accepted |
