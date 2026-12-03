@@ -23,6 +23,7 @@ SIDON is an AI company operating system: a coordinated environment of specialize
 - Learning is evaluated and versioned; agents do not silently rewrite organizational truth.
 - Provider- and model-agnostic architecture; local inference is a first-class capability.
 - Multiple ventures may share infrastructure while isolating data, credentials, budgets, and permissions.
+- Desktop, mobile, and voice are interfaces to one shared SIDON runtime—not separate brains.
 - Build a thin, working vertical slice before expanding the organization.
 
 ## Current status
@@ -32,6 +33,9 @@ SIDON is in discovery and architecture definition. This repository is the source
 - Vision: docs/vision/vision.md
 - Architecture: docs/architecture/overview.md
 - Desktop-first architecture: docs/architecture/desktop-first.md
+- Mobile companion: docs/architecture/mobile-companion.md
+- Voice and JARVIS experience: docs/voice/voice-experience.md
+- JARVIS-like assistant research: docs/research/jarvis-like-assistants.md
 - Multi-venture portfolio model: docs/architecture/multi-venture-portfolio.md
 - Proposed source repository structure: docs/architecture/repository-structure.md
 - Controlled autonomy policy: docs/security-and-governance/controlled-autonomy.md
