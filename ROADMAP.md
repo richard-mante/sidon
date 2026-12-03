@@ -11,7 +11,9 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 - [x] Decide deployment: hybrid local and optional remote execution.
 - [x] Decide desktop target: Linux first.
 - [x] Record accepted foundational decisions in ADR 0006.
-- [ ] Benchmark candidate desktop, runtime, workflow, storage, and model technologies.
+- [x] Define mobile companion and voice experience direction.
+- [x] Research comparable open-source voice assistants and realtime voice patterns.
+- [ ] Benchmark candidate desktop, runtime, workflow, storage, mobile, voice, and model technologies.
 
 ## Phase 1 — Desktop foundation and local runtime
 - Tauri 2 desktop-shell technical spike and architecture decision.
@@ -37,38 +39,57 @@ This roadmap is directional. Scope and sequencing will be revised as assumptions
 
 **Exit condition:** a human can create a task, assign a bounded agent, inspect evidence and outputs, approve a consequential step, and resume a durable workflow.
 
-## Phase 3 — Opportunity discovery and research
+## Phase 3 — Mobile companion and remote access
+- Shared conversation and task contracts across desktop and mobile.
+- Secure device registration, authentication, revocation, and remote access gateway.
+- Venture/task status views, push notifications, and deep links.
+- Approval inbox, workflow pause/resume/cancel, and remote delegation.
+- Offline cached history and explicit queued-command behavior.
+
+**Exit condition:** the owner can securely inspect and manage the same durable SIDON workflows from mobile without creating a second independent runtime.
+
+## Phase 4 — Voice and JARVIS experience
+- Push-to-talk voice sessions on mobile and desktop.
+- Realtime speech-to-speech benchmark against chained STT/agent/TTS and local speech pipelines.
+- Shared conversation state, natural turn-taking, interruption, transcript visibility, and voice settings.
+- Voice-to-task creation using typed commands and the shared policy-aware tool broker.
+- Spoken briefings and approval read-backs.
+- Optional wake-word and phone-call access research after the in-app experience is reliable.
+
+**Exit condition:** voice can initiate and follow a durable task, handle interruption, and cannot bypass the same permission and approval controls as text.
+
+## Phase 5 — Opportunity discovery and research
 - Research briefs; problem, customer, competitor, trend, and business-model analysis.
 - Source capture, evidence grading, uncertainty and assumption tracking.
 - Opportunity dossiers with repeatable scoring criteria.
 
 **Exit condition:** SIDON produces traceable opportunity dossiers whose material claims link to sources.
 
-## Phase 4 — AI Boardroom
+## Phase 6 — AI Boardroom
 - Independent assessments before group discussion.
 - Structured critique, rebuttal, evidence requests, and chair synthesis.
 - Proceed, revise, hold, or reject decisions with recorded rationale.
 
 **Exit condition:** decisions are reproducible from evidence, dissent, and documented reasoning.
 
-## Phase 5 — Real-world validation
+## Phase 7 — Real-world validation
 - Interview and experiment planning, consent-aware research records.
 - Landing pages, prototypes, surveys, usability tests, and behavioral evidence.
 - Validation reports distinguishing stated interest from actual behavior.
 
 **Exit condition:** an opportunity cannot be marked validated solely from agent-generated opinions or hypothetical personas.
 
-## Phase 6 — Product creation
+## Phase 8 — Product creation
 - Product strategy, PRD, journeys, UX, architecture, and delivery planning.
 - Engineering task decomposition and isolated execution.
 - Tests, reviews, security checks, preview environments, and release approvals.
 
-## Phase 7 — Venture operations and growth
+## Phase 9 — Venture operations and growth
 - Integrations, customer feedback, analytics, support, finance, and usage reporting.
 - Monitoring, incident workflows, marketing, sales, and growth experiments.
 - Venture health and portfolio-level reporting.
 
-## Phase 8 — Adaptive intelligence
+## Phase 10 — Adaptive intelligence
 - Evaluated memory and skill improvement.
 - Benchmark-driven model routing and specialized model profiles.
 - Curated fine-tuning pipelines and model registry.
