@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {randomUUID} from "node:crypto";
+import {createConnection} from "node:net";
+import {once} from "node:events";
+import {afterEach,beforeEach,test} from "node:test";
+import type {RuntimeResponse} from "@sidon/contracts";
+import {startRuntimeServer} from "./server.js";
+let dir="",socketPath="",databasePath="",capability="",server:Awaited<ReturnType<typeof startRuntimeServer>>|undefined;
+async function start(){server=await startRuntimeServer({socketPath,databasePath,capability})}
+async function request(operation:string,payload?:unknown,secret=capability):Promise<RuntimeResponse>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:1,capability:secret})+"\n");let data="";const line=async()=>{while(!data.includes("\n")){const [chunk]=await once(socket,"data") as [Buffer];data+=chunk.toString()}const i=data.indexOf("\n"),value=data.slice(0,i);data=data.slice(i+1);return value};const hello=JSON.parse(await line()) as RuntimeResponse;if(!hello.ok){socket.destroy();return hello}socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation,payload})+"\n");const response=JSON.parse(await line()) as RuntimeResponse;socket.destroy();return response}
+beforeEach(async()=>{dir=await mkdtemp(join(tmpdir(),"sidon-runtime-"));socketPath=join(dir,"runtime.sock");databasePath=join(dir,"sidon.sqlite3");capability=randomUUID()+randomUUID();await start()});
+afterEach(async()=>{if(server){await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined}await rm(dir,{recursive:true,force:true})});
+test("authenticates the native host and answers health checks",async()=>{const r=await request("health.get");assert.equal(r.ok,true);assert.equal((r.result as {status:string}).status,"ready")});
+test("rejects an incorrect launch capability",async()=>{const r=await request("health.get",{},"incorrect-secret");assert.equal(r.ok,false);assert.equal(r.error?.code,"UNAUTHENTICATED")});
+test("creates tasks and makes retries idempotent",async()=>{const payload={title:"Build the runtime",description:"Phase 0",idempotencyKey:randomUUID()};const a=await request("tasks.create",payload),b=await request("tasks.create",payload);const first=a.result as {task:{id:string};replayed:boolean},second=b.result as {task:{id:string};replayed:boolean};assert.equal(a.ok,true);assert.equal(b.ok,true);assert.equal(first.task.id,second.task.id);assert.equal(first.replayed,false);assert.equal(second.replayed,true)});
+test("rejects invalid task input",async()=>{const r=await request("tasks.create",{title:"",description:"",idempotencyKey:"invalid"});assert.equal(r.ok,false);assert.equal(r.error?.code,"VALIDATION_FAILED")});
+test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID()};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
