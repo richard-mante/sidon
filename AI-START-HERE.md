@@ -4,13 +4,13 @@
 
 ## Read in this order
 
-1. [README.md](README.md) — product identity, scope and principles.
-2. [Current project state](docs/continuity/current-state.md) — what is true now, what is in progress and the next action.
-3. [Continuity protocol](docs/continuity/README.md) — how to preserve context across sessions.
-4. [Decision register](docs/decisions/README.md) — accepted, open and superseded decisions.
-5. [Product vision](docs/vision/vision.md) and relevant product/architecture documents.
-6. [Roadmap](ROADMAP.md) and [implementation plan](planning/implementation/README.md).
-7. The latest [session log](docs/continuity/session-log/) — recent discussions and outcomes.
+1. README.md — product identity, scope and principles.
+2. docs/continuity/current-state.md — what is true now, what is in progress and the next action.
+3. docs/continuity/README.md — how to preserve context across sessions.
+4. docs/decisions/README.md — accepted, open and superseded decisions.
+5. docs/vision/vision.md and relevant product/architecture documents.
+6. ROADMAP.md and planning/implementation/README.md.
+7. The latest dated session log.
 8. Relevant pull requests, issues, commits and source files before changing anything.
 
 Do not rely on chat history, model memory or this file alone. Verify the current repository and GitHub state.
@@ -20,7 +20,7 @@ Do not rely on chat history, model memory or this file alone. Verify the current
 SIDON is a founder-first, private AI agent operations platform and technical backbone for software ventures and, eventually, technical systems of organizations across industries.
 
 - Initial scope is software-first: research, opportunity discovery, validation, product strategy, design, engineering, QA, deployment, maintenance, technical operations and controlled improvement.
-- It manages AI agents, workflows, tools and software systems. It does **not** manage people.
+- It manages AI agents, workflows, tools and software systems. It does not manage people.
 - It does not initially operate physical businesses or replace human professionals.
 - One private SIDON installation supports a portfolio of independent software ventures.
 - Each venture has its own objectives, agents, memory, credentials, budgets, finances and records. Cross-venture access is denied by default.
@@ -43,29 +43,26 @@ SIDON is a founder-first, private AI agent operations platform and technical bac
 | Organization | Agents and software systems, not people management | Accepted |
 | Initial stack | No final stack selected; evaluate candidates with evidence | Open |
 
-Check ADRs for full rationale. Do not silently promote a candidate technology to an accepted decision.
+The Phase 0 code is an implementation spike, not a final stack decision.
 
-## Current technical direction
+## Current technical state
 
-The repository is in documentation and architecture planning; it does not yet contain the Phase 0 application implementation.
+The repository now contains a first Phase 0 desktop/runtime implementation on branch implementation/phase-0-runtime-v1. It includes:
+- Tauri 2 desktop shell and React/TypeScript UI.
+- Rust native host that launches a separate Node runtime.
+- Authenticated local Unix socket with a per-launch capability sent through an inherited private channel.
+- SQLite task persistence, validation and idempotent creation.
+- Runtime restart/crash diagnostics and automated runtime tests.
 
-The first proof is a Linux desktop shell connected to an independently supervised local runtime. It should prove lifecycle management, authenticated local IPC, persistence, task state, graceful shutdown, crash recovery and reconnection before adding agent/model complexity.
+Read docs/implementation/phase-0-test-guide.md and docs/continuity/current-state.md before continuing. CI and local Zorin OS testing are not yet verified. Packaged sidecar distribution, installer packaging, agent execution and model integration remain out of scope.
 
-Current candidate spike, **not a final stack decision**:
-- Tauri 2 desktop shell
-- React + TypeScript UI
-- Rust native host
-- Independently executable TypeScript runtime (Node LTS; compare Bun only if useful)
-- SQLite persistence
-- Authenticated Unix domain socket IPC
-
-The UI is an untrusted presentation client. The native host supervises the runtime. The runtime owns durable domain state, workflows, policy and traces. Never expose arbitrary shell, unrestricted filesystem, secret retrieval or generic tool execution to the renderer.
+The renderer is an untrusted presentation client. It must not receive arbitrary shell, unrestricted filesystem, secret retrieval or generic tool execution capabilities. The native host supervises the runtime; the runtime owns durable state. The current capability/socket design is a first security layer, not a complete defense against same-user compromise.
 
 ## How to continue work
 
 Before implementation:
-1. Inspect current branch, working tree, open PRs and recent commits.
-2. Read the relevant ADRs, specs, open questions and current-state document.
+1. Inspect current branch, working tree, open PRs, CI and recent commits.
+2. Read relevant ADRs, specs, open questions and current-state document.
 3. Identify whether a request changes an accepted decision or merely explores an option.
 4. If a decision changes, update the ADR, register, affected specs and current-state document together.
 5. Implement in a focused branch/PR; do not silently push speculative changes to main.
@@ -80,7 +77,7 @@ Record important discussion outcomes, not just code commits: accepted decisions,
 
 - Never invent prior decisions, implementation, tests, approvals or repository state.
 - Treat this repository as the canonical project record; chat history is supplementary.
-- Label statements as **accepted**, **proposed**, **open**, **rejected** or **superseded** where ambiguity is possible.
+- Label statements as accepted, proposed, open, rejected or superseded where ambiguity is possible.
 - Preserve explicit user constraints, especially no people management, software-first scope, controlled autonomy and venture isolation.
 - Ask one focused question when a decision genuinely requires the founder; do not repeatedly ask for information already documented.
 - Do not claim a PR is merged unless GitHub confirms it.
@@ -89,4 +86,4 @@ Record important discussion outcomes, not just code commits: accepted decisions,
 
 ## Immediate next action
 
-After the documentation foundation PR is merged, obtain the local repository checkout path and terminal status from the founder's Linux machine. Then begin the [Phase 0 desktop/runtime spike](planning/implementation/phase-0-desktop-runtime-spike.md) on a focused implementation branch. Verify the live repository state before acting; no Phase 0 application code or Linux tests exist yet.
+Validate the Phase 0 implementation branch and its GitHub Actions checks, fix any failures, open a focused PR to main, and provide the founder with exact local test instructions only after the online work is complete.
