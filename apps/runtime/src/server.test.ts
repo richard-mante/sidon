@@ -6,7 +6,7 @@ import {randomUUID} from "node:crypto";
 import {createConnection} from "node:net";
 import {once} from "node:events";
 import {afterEach,beforeEach,test} from "node:test";
-import type {RuntimeResponse} from "@sidon/contracts";
+import {MAX_FRAME_BYTES,type RuntimeResponse} from "@sidon/contracts";
 import {startRuntimeServer} from "./server.js";
 let dir="",socketPath="",databasePath="",capability="",server:Awaited<ReturnType<typeof startRuntimeServer>>|undefined;
 async function start(){server=await startRuntimeServer({socketPath,databasePath,capability})}
@@ -25,3 +25,34 @@ test("rejects unsupported protocol versions during authentication",async()=>{con
 
 test("closes non-object handshake frames without terminating the runtime",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write("null\n");await once(socket,"close");assert.equal((await request("health.get")).ok,true)});
 test("closes non-object authenticated frames without terminating the runtime",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:1,capability})+"\n");await once(socket,"data");socket.write("null\n");await once(socket,"close");assert.equal((await request("health.get")).ok,true)});
+
+
+test("rejects a previous launch capability after runtime restart",async()=>{
+ const previousCapability=capability;
+ await new Promise<void>(resolve=>server!.close(()=>resolve()));
+ server=undefined;
+ capability=randomUUID()+randomUUID();
+ await start();
+ const stale=await request("health.get",{},previousCapability);
+ assert.equal(stale.ok,false);
+ assert.equal(stale.error?.code,"UNAUTHENTICATED");
+ assert.equal((await request("health.get")).ok,true);
+});
+
+test("closes connections that exceed the maximum protocol frame size",async()=>{
+ const socket=createConnection(socketPath);
+ await once(socket,"connect");
+ const closed=once(socket,"close");
+ socket.write("x".repeat(MAX_FRAME_BYTES+1));
+ await closed;
+ assert.equal((await request("health.get")).ok,true);
+});
+
+test("closes malformed JSON frames without terminating the runtime",async()=>{
+ const socket=createConnection(socketPath);
+ await once(socket,"connect");
+ const closed=once(socket,"close");
+ socket.write("{not-json\\n");
+ await closed;
+ assert.equal((await request("health.get")).ok,true);
+});
