@@ -41,7 +41,7 @@ Implemented:
 - Versioned newline-delimited request/response protocol.
 - SQLite task persistence, Zod validation, idempotent task creation and task listing.
 - Manual runtime restart and diagnostic crash simulation.
-- Runtime integration tests for authentication, malformed frames, validation, idempotency conflicts, task-list limits and persistence after runtime restart.
+- Runtime integration tests for authentication, malformed JSON/object frames, protocol-version rejection, frame-size limits, capability rotation, validation, idempotency conflicts, task-list limits and persistence after runtime restart.
 - GitHub Actions workflow for runtime tests/typechecking and Linux desktop build/Cargo check.
 - Local run/test guide: [Phase 0 test guide](../implementation/phase-0-test-guide.md).
 
@@ -50,10 +50,11 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 ## Verification status
 
 - PRs #3–#6 were merged at the founder's explicit request.
-- The latest observed GitHub Actions run for `main`, `47165467376`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs. The workflow is enabled; this points to runner allocation/availability, not a source-level failure.
+- The latest observed GitHub Actions run for `main`, `47446449461`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs. The workflow is enabled; this points to runner allocation/availability, not a source-level failure.
 - This does not establish that the source tests failed, but it also does not verify that they pass. CI remains **unverified**.
 - No local Linux build or test has been run in this session.
 - PR #6's process-launch cleanup fix is merged; it has not yet been compiled or exercised.
+- Follow-up runs for PRs #5 and #6 and the latest `main` commits continue to fail before runner assignment. The latest inspected main jobs still report `runner_id: 0` and empty steps.
 - The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. PR #4 corrected those test strings and was merged. The corrected tests have not been executed in a working CI runner or on the founder's machine.
 
 ## Architecture and security caveats
