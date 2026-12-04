@@ -52,7 +52,7 @@ test("closes malformed JSON frames without terminating the runtime",async()=>{
  const socket=createConnection(socketPath);
  await once(socket,"connect");
  const closed=once(socket,"close");
- socket.write("{not-json\\n");
+ socket.write("{not-json\n");
  await closed;
  assert.equal((await request("health.get")).ok,true);
 });
