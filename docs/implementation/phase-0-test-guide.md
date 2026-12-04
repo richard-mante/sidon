@@ -11,7 +11,7 @@ This is the first SIDON desktop/runtime vertical slice. It is a development buil
 - Versioned, newline-delimited request/response protocol.
 - SQLite task persistence, Zod input validation and idempotent task creation.
 - Runtime restart and a diagnostic crash simulation to test persistence after process termination.
-- Runtime integration tests and GitHub Actions checks.
+- Runtime integration tests for authentication, validation, idempotency, persistence, protocol-version rejection, malformed frames, launch-capability rotation and frame-size limits. GitHub Actions checks are configured but currently fail before runner assignment.
 - Sora font files are bundled locally; the app does not fetch its font from a third-party host.
 
 ## Requirements
