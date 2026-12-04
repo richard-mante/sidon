@@ -2,7 +2,7 @@
 
 > Live handoff snapshot. Verify GitHub state and CI before relying on repository details.
 
-**Last updated:** 2026-12-03  
+**Last updated:** 2026-12-04  
 **Project phase:** Phase 0 foundation merged; code-level follow-up corrections merged; founder-machine verification pending.
 
 ## Product direction
@@ -48,7 +48,7 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 ## Verification status
 
 - PR #3 was merged at the founder's explicit request.
-- The latest observed GitHub Actions run for its head, `47163473988`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs.
+- The latest observed GitHub Actions run for `main`, `47165467376`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs. The workflow is enabled; this points to runner allocation/availability, not a source-level failure.
 - This does not establish that the source tests failed, but it also does not verify that they pass. CI remains **unverified**.
 - No local Linux build or test has been run in this session.
 - The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. PR #4 corrected those test strings and was merged. The corrected tests have not been executed in a working CI runner or on the founder's machine.
@@ -65,8 +65,8 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Not yet done
 
-1. Verify the newline-framing test correction with a working CI runner and local test run.
-2. Diagnose why GitHub Actions jobs were not assigned runners; inspect repository Actions settings/runner availability if the failure persists.
+1. Resolve GitHub Actions runner allocation/availability and obtain a real CI execution.
+2. Execute PR #5's capability-rotation and malformed-frame regression tests.
 3. Generate and commit pnpm and Cargo lockfiles after successful dependency resolution.
 4. Run TypeScript tests/typechecks, desktop build and Rust `cargo check` on a real Linux environment.
 5. Add Rust host/runtime process integration tests and improve process supervision.
@@ -78,9 +78,9 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Immediate next actions
 
-1. Finish the focused follow-up PR for test framing and continuity corrections.
-2. Verify CI status without claiming success if runners remain unavailable.
-3. Give the founder exact local test instructions and collect actual terminal results.
+1. Resolve Actions runner allocation and run PR #5 checks.
+2. Collect actual Zorin OS test results and fix any compilation/runtime failures.
+3. Commit dependency lockfiles after successful package resolution.
 4. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
 
 ## Session handoff rule
