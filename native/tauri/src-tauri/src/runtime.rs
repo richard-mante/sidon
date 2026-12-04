@@ -23,7 +23,15 @@ impl RuntimeManager{
   command.arg("--import").arg("tsx").arg(&self.runtime_entry).arg("--socket").arg(&self.socket_path).arg("--database").arg(&self.database_path).current_dir(&self.workspace_root).env("SIDON_CAPABILITY_FD",child_fd.to_string()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::inherit());
   unsafe{command.pre_exec(move||{let flags=libc::fcntl(child_fd,libc::F_GETFD);if flags<0{return Err(std::io::Error::last_os_error())}if libc::fcntl(child_fd,libc::F_SETFD,flags&!libc::FD_CLOEXEC)<0{return Err(std::io::Error::last_os_error())}Ok(())})}
   let child=command.spawn().map_err(|e|format!("Could not start the Node.js runtime: {e}"))?;drop(child_pipe);
-  parent_pipe.write_all(self.capability.as_bytes()).map_err(|e|e.to_string())?;parent_pipe.shutdown(std::net::Shutdown::Write).map_err(|e|e.to_string())?;drop(parent_pipe);self.child=Some(child);
+  self.child=Some(child);
+  let transfer_result=parent_pipe.write_all(self.capability.as_bytes()).and_then(|_|parent_pipe.shutdown(std::net::Shutdown::Write));
+  if let Err(error)=transfer_result{
+   if let Some(child)=self.child.as_mut(){let _=child.kill();let _=child.wait();}
+   self.child=None;
+   let _=fs::remove_file(&self.socket_path);
+   return Err(format!("Could not transfer the runtime launch capability: {error}"));
+  }
+  drop(parent_pipe);
   let deadline=Instant::now()+Duration::from_secs(8);while Instant::now()<deadline{
    if let Some(status)=self.child.as_mut().expect("child was just assigned").try_wait().map_err(|e|e.to_string())?{return Err(format!("Runtime exited during startup ({status}). Check Node.js 24 and workspace dependencies."))}
    if self.socket_path.exists()&&self.request("health.get",Value::Null).is_ok(){return Ok(())}thread::sleep(Duration::from_millis(100));
