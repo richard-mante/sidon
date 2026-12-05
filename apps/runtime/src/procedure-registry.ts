@@ -424,6 +424,21 @@ type PublicationRequestRow = {
   expires_at: string;
 };
 
+function verifiedProcedureContentDigest(definition: ProcedureDefinition): string {
+  const {
+    lifecycle: _lifecycle,
+    createdBy: _createdBy,
+    createdAt: _createdAt,
+    contentDigest: storedDigest,
+    ...content
+  } = definition;
+  const computedDigest = createHash("sha256").update(JSON.stringify(content)).digest("hex");
+  if (computedDigest !== storedDigest) {
+    throw new ProcedureRegistryError("PROCEDURE_CONTENT_DIGEST_MISMATCH", "The stored procedure definition does not match its content digest.");
+  }
+  return computedDigest;
+}
+
 function publicationRequestDigest(input: {
   organizationId: string;
   ventureId: string;
@@ -469,6 +484,7 @@ export function createProcedurePublicationRequest(
       throw new ProcedureRegistryError("PUBLICATION_REQUEST_AUTHOR_ONLY", "Only the procedure author may request publication of this version.");
     }
     const definition = procedureDefinitionSchema.parse(JSON.parse(String(row.definition_json)));
+    const verifiedContentDigest = verifiedProcedureContentDigest(definition);
     const lifecycle = latestLifecycle(db, input.organizationId, input.procedureId, input.version);
     if (lifecycle !== "approved") {
       throw new ProcedureRegistryError("PROCEDURE_NOT_APPROVED", "Only an independently reviewed and approved procedure can enter publication approval.");
@@ -491,7 +507,7 @@ export function createProcedurePublicationRequest(
       ventureId: input.ventureId,
       procedureId: input.procedureId,
       version: input.version,
-      contentDigest: definition.contentDigest,
+      contentDigest: verifiedContentDigest,
       requestedBy: input.requestedBy,
       reason: input.reason,
       requestedAt: input.requestedAt,
@@ -505,7 +521,7 @@ export function createProcedurePublicationRequest(
         requested_by,reason,requested_at,expires_at
       ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
     `).run(id, input.organizationId, input.ventureId, input.procedureId, input.version,
-      definition.contentDigest, requestDigest, input.requestedBy, input.reason, input.requestedAt, expiresAt);
+      verifiedContentDigest, requestDigest, input.requestedBy, input.reason, input.requestedAt, expiresAt);
     db.prepare("INSERT INTO procedure_publication_events(id,request_id,status,actor_id,reason,payload_digest,occurred_at) VALUES(?,?,'pending',?,?,?,?)")
       .run(randomUUID(), id, input.requestedBy, input.reason, requestDigest, input.requestedAt);
     return {
@@ -514,7 +530,7 @@ export function createProcedurePublicationRequest(
       ventureId: input.ventureId,
       procedureId: input.procedureId,
       version: input.version,
-      contentDigest: definition.contentDigest,
+      contentDigest: verifiedContentDigest,
       requestDigest,
       requestedBy: input.requestedBy,
       authorId: String(row.created_by),
@@ -584,18 +600,19 @@ export function decideProcedurePublication(
     }
     const definition = procedureDefinitionSchema.parse(JSON.parse(String((db.prepare("SELECT definition_json FROM procedure_versions WHERE organization_id=? AND procedure_id=? AND version=?")
       .get(input.organizationId, row.procedure_id, row.procedure_version) as Row | undefined)?.definition_json ?? "null")));
+    const verifiedContentDigest = verifiedProcedureContentDigest(definition);
     const digest = publicationRequestDigest({
       organizationId: row.organization_id,
       ventureId: row.venture_id,
       procedureId: row.procedure_id,
       version: row.procedure_version,
-      contentDigest: definition.contentDigest,
+      contentDigest: verifiedContentDigest,
       requestedBy: row.requested_by,
       reason: row.reason,
       requestedAt: row.requested_at,
       expiresAt: row.expires_at
     });
-    if (digest !== row.request_digest || definition.contentDigest !== row.content_digest) {
+    if (digest !== row.request_digest || verifiedContentDigest !== row.content_digest) {
       throw new ProcedureRegistryError("PUBLICATION_PAYLOAD_MISMATCH", "The immutable procedure payload no longer matches the requested publication digest.");
     }
     const current = latestLifecycle(db, row.organization_id, row.procedure_id, row.procedure_version);
