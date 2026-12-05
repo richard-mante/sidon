@@ -116,3 +116,18 @@ export const procedureLifecycleCommandSchema = z.object({
   reason: z.string().trim().min(1).max(1000)
 }).strict();
 
+
+
+export const procedurePublicationRequestCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  reason: z.string().trim().min(3).max(1000)
+}).strict();
+
+export const procedurePublicationDecisionCommandSchema = z.object({
+  scope: principalScopeSchema,
+  requestId: z.string().uuid(),
+  decision: z.enum(["approved", "rejected"]),
+  reason: z.string().trim().min(3).max(1000)
+}).strict();
