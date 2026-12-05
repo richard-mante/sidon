@@ -71,7 +71,7 @@ export default function App() {
   const refreshGeneration = useRef(0);
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
-    const generation = ++refreshGeneration.current;
+    const generation = ++refreshGeneration.current;\n    setProcedureHistory(null);\n    setProcedureHistoryKey("");
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
