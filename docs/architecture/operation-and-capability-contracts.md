@@ -58,3 +58,9 @@ Agent profile lifecycle events are keyed by both agent ID and profile version. P
 The runtime now has an organization-scoped Procedure Registry. Procedure versions are immutable; review records and lifecycle events are append-only. Procedure authors cannot review or approve their own version, reviewers cannot also perform the approval transition, high/critical procedures require a passing security review, and publication requires explicit human approval. Revisions require a new version rather than editing a reviewed/approved version in place.
 
 Operation classification now verifies that its pinned procedure version belongs to the operation's organization, is published/monitored, covers the selected risk class and contributes all mandatory acceptance criteria. This connects operation records to approved SOPs rather than accepting arbitrary procedure identifiers.
+
+## Policy decision and approval persistence
+
+The runtime now initializes a deny-by-default policy evaluator and SQLite persistence for immutable permission grant versions, append-only grant revocations, immutable approval requests and append-only approval decisions/revocations. Grants are exact-scope/action/tool/environment records with risk ceilings. Explicit denies override allows. New grant versions supersede earlier active versions. Class D/E actions and grants marked approval-required need an exact operation/scope/action/policy/payload approval; requesters cannot approve their own consequential action. Founder-initiated actions can use a digest-bound direct confirmation.
+
+This is still an internal policy module, not a connected tool broker. No agent side-effect execution is enabled by this slice. Budget and emergency-stop values must come from trusted runtime services; the UI/model cannot supply them. Runtime IPC and UI are not yet exposed.
