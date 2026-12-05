@@ -240,6 +240,9 @@ export function transitionSkillLifecycle(
     const definition = JSON.parse(String(row.definition_json)) as SkillDefinition;
     const current = latestSkillLifecycle(db, input.skillId, input.version);
     if (!current) throw new RegistryError("SKILL_LIFECYCLE_MISSING", "The skill lifecycle record is missing.");
+    if (input.target === "approved" && String(row.created_by) === input.actorId) {
+      throw new RegistryError("INDEPENDENT_REVIEW_REQUIRED", "The skill author cannot approve their own skill version.");
+    }
     const guards: SkillPromotionGuards = {
       ...input.guards,
       evaluationPassed: latestSkillEvaluationPassed(db, input.skillId, input.version)
