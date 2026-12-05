@@ -5,6 +5,12 @@ import type { OperationStatus } from "@sidon/contracts";
 import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
 import {
+  initializeProcedureRegistry,
+  registerProcedureVersion,
+  recordProcedureReview,
+  transitionProcedureLifecycle
+} from "./procedure-registry.js";
+import {
   classifyOperation,
   createOperation,
   getOperation,
