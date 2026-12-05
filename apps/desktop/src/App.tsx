@@ -198,6 +198,10 @@ export default function App() {
       setSelectedScope(null);
       setIdentities([]);
       setIdentityPassword("");
+      setCredentialResetIdentityId("");
+      setCredentialResetPassword("");
+      setCredentialResetPasswordConfirm("");
+      setCredentialResetReason("");
       setAuthPassword("");
       setAuthPasswordConfirm("");
       setIdentityFormOpen(false);
@@ -880,7 +884,7 @@ export default function App() {
                 {identities.map(identity => (
                   <article className="identity-row" key={identity.id}>
                     <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
-                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <><button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => setCredentialResetIdentityId(current => current === identity.id ? "" : identity.id)}>Reset password</button></>}</div>
+                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <><button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(current => current === identity.id ? "" : identity.id); }}>Reset password</button></>}</div>
                     {credentialResetIdentityId === identity.id && (
                       <form className="identity-reset-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
                         <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
