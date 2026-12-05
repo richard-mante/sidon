@@ -245,6 +245,12 @@ export function transitionSkillLifecycle(
     if (input.target === "approved" && String(row.created_by) === input.actorId) {
       throw new RegistryError("INDEPENDENT_REVIEW_REQUIRED", "The skill author cannot approve their own skill version.");
     }
+    if (input.target === "approved") {
+      const evaluation = db.prepare("SELECT evaluator_id FROM skill_evaluations WHERE skill_id = ? AND skill_version = ? ORDER BY rowid DESC LIMIT 1").get(input.skillId, input.version) as Row | undefined;
+      if (evaluation && String(evaluation.evaluator_id) === input.actorId) {
+        throw new RegistryError("INDEPENDENT_REVIEW_REQUIRED", "The evaluator cannot approve the same skill version.");
+      }
+    }
     const guards: SkillPromotionGuards = {
       ...input.guards,
       evaluationPassed: latestSkillEvaluationPassed(db, input.skillId, input.version)
