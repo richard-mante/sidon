@@ -72,10 +72,10 @@ This control currently provides account-level suspension and revocation of persi
 
 The local founder can reset credentials for provisioned human identities. The founder credential is not reset through this administrative path.
 
-- Credential material is stored as immutable, versioned scrypt hashes with independent salts; plaintext passwords are never persisted.
+- The current credential is stored as a scrypt hash with an independent salt; plaintext passwords are never persisted. Reset replaces the current hash rather than retaining obsolete password hashes.
 - New identities receive credential version 1. Existing databases are migrated by copying the existing hash into version 1 and removing the legacy hash columns from the identity table.
-- Reset creates the next credential version and appends revocation events for every active session in the same transaction.
-- Authentication always uses the latest credential version. Previous hashes remain in the immutable credential history for audit and are not accepted for authentication.
+- Reset replaces the current credential, appends a metadata-only credential event for the next version and appends revocation events for every active session in the same transaction. Credential event history contains no password hashes or salts.
+- Authentication uses the current credential record. Previous password hashes are not retained; only non-secret version, actor, reason and timestamp metadata remains in the append-only credential event history.
 - Reactivation and credential reset are separate controls. Resetting a suspended identity does not reactivate it.
 - The founder supplies the new password out of band. SIDON does not currently provide invitation or secure password-delivery workflows.
 
