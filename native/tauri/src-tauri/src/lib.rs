@@ -71,6 +71,25 @@ fn create_task(
 }
 
 #[tauri::command]
+fn create_workspace(
+    state: State<'_, AppState>,
+    workspace_name: String,
+    workspace_slug: String,
+    venture_name: String,
+    venture_slug: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspaces.create", json!({
+        "name": workspace_name,
+        "slug": workspace_slug,
+        "initialVenture": {
+            "name": venture_name,
+            "slug": venture_slug
+        }
+    }))
+}
+
+#[tauri::command]
 fn create_organization(
     state: State<'_, AppState>,
     name: String,
@@ -145,6 +164,7 @@ pub fn run() {
             list_scopes,
             list_tasks,
             create_task,
+            create_workspace,
             create_organization,
             create_venture,
             set_scope_membership,
