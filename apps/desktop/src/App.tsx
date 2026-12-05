@@ -454,6 +454,59 @@ export default function App() {
             </div>
           </section>
 
+
+          <section className="panel procedures-panel">
+            <div className="panel-heading">
+              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
+            </div>
+            <p className="procedure-intro">Procedures are versioned and immutable. Draft authors cannot review or approve their own work; publication requires independent review, separate approval and explicit founder confirmation.</p>
+            {procedureFormOpen && (
+              <form className="procedure-form" onSubmit={createProcedure}>
+                <div className="procedure-form-grid">
+                  <label>Procedure ID<input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></label>
+                  <label>Version<input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></label>
+                  <label>Title<input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></label>
+                  <label>Domain<input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></label>
+                  <label>Owner role<input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></label>
+                  <label>Trigger<input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></label>
+                </div>
+                <label>Purpose<textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <label>Scope<textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <div className="procedure-form-grid">
+                  <label>Exclusions (one per line)<textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></label>
+                  <label>Required input contracts (one per line)<textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></label>
+                  <label>Preconditions (one per line)<textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></label>
+                  <label>Exception rules (one per line)<textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></label>
+                </div>
+                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <label key={risk}><input type="checkbox" checked={procedureRiskClasses.includes(risk)} onChange={event => setProcedureRiskClasses(current => event.target.checked ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</label>)}</div>
+                <div className="procedure-json-grid">
+                  <label>Procedure steps (JSON)<textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                  <label>Acceptance criteria (JSON)<textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                </div>
+                <div className="procedure-form-grid">
+                  <label>Recovery plan<textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></label>
+                  <label>Evaluation suite reference<input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></label>
+                </div>
+                <div className="form-footer"><span>Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
+              </form>
+            )}
+            <div className="procedure-list">
+              {procedures.length === 0 ? <div className="empty-state compact-empty"><strong>No procedures registered</strong><p>Create a draft SOP. It cannot be used by operations until independent review and publication are complete.</p></div> : procedures.map(procedure => (
+                <article className="procedure-row" key={procedure.definition.id + ":" + procedure.definition.version}>
+                  <div className="procedure-copy"><strong>{procedure.definition.title}</strong><span>{procedure.definition.id} · v{procedure.definition.version} · {procedure.definition.domain}</span><small>Author: {procedure.definition.createdBy} · SHA-256 {procedure.definition.contentDigest.slice(0, 12)}…</small></div>
+                  <div className="procedure-actions">
+                    <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
+                    {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
+                    {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
+                    {procedure.currentLifecycle === "approved" && <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>}
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
           {message && <div className="notice" role="status">{message}</div>}
           <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
         </div>
