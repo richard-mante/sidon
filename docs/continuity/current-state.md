@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned in the latest repository check.
+PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -36,7 +36,8 @@ PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because 
 | #15 | Deny-by-default policy and approval engine | `d44e3bb5bb1ab6a94a13506064ae9433f90c525f` |
 | #16 | Refresh continuity handoff after policy engine | `bcec884e22757622d0b38dc3f1a54b3f640db149` |
 | #17 | Budget/emergency controls attempt, superseded by #18 | Not merged |
-| #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |\n| #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
+| #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
+| #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
 
 PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19)
 
@@ -49,7 +50,8 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Immutable founder runtime principal and per-connection session ID derived only after native-host capability authentication; Phase 0 scope is fixed to `founder` / `sandbox`.
 - Versioned newline-delimited protocol with frame-size checks.
 - SQLite task persistence, Zod validation, idempotent task creation/listing.
-- Runtime restart and diagnostic crash simulation.\n- Host-derived immutable founder principal with a fresh session ID per authenticated socket connection; task scope is no longer accepted as an unchecked renderer claim.
+- Runtime restart and diagnostic crash simulation.
+- Host-derived immutable founder principal with a fresh session ID per authenticated socket connection; task scope is no longer accepted as an unchecked renderer claim.
 
 ### Operating Framework
 - Operation and capability Zod contracts.
@@ -73,7 +75,14 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - SQLite immutable permission grant versions, append-only revocation events, immutable approval requests and append-only approval decisions/revocations.
 - Grant issuance/revocation and approval decisions bind to actor identity; new grant versions supersede prior active versions.
 - Versioned budgets cover organization, venture, workflow, agent-run and model-call scopes; reservations are atomic across applicable limits, and settlement/release history is append-only.
-- Organization-wide and venture-specific emergency stop/resume controls are persisted as append-only events. Policy preflight reads persisted budget availability and emergency-stop state.\n\n### Organization and venture registry\n- Persistent organization and venture records are immutable after creation; each organization has unique workspace slug and each venture has a slug unique within its organization.\n- Initial local founder workspace and sandbox venture are seeded idempotently.\n- Membership grants/revocations are append-only; organization-wide grants apply to ventures unless a venture-specific revocation overrides them. A venture-specific grant can also authorize an actor without organization-wide membership.\n- Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.\n- The founder principal remains a local single-founder identity; multi-user login and OS account authentication are not implemented.
+- Organization-wide and venture-specific emergency stop/resume controls are persisted as append-only events. Policy preflight reads persisted budget availability and emergency-stop state.
+
+### Organization and venture registry
+- Persistent organization and venture records are immutable after creation; each organization has unique workspace slug and each venture has a slug unique within its organization.
+- Initial local founder workspace and sandbox venture are seeded idempotently.
+- Membership grants/revocations are append-only; organization-wide grants apply to ventures unless a venture-specific revocation overrides them. A venture-specific grant can also authorize an actor without organization-wide membership.
+- Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.
+- The founder principal remains a local single-founder identity; multi-user login and OS account authentication are not implemented.
 
 ## Important implementation boundary
 
