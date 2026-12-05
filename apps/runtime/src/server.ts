@@ -24,7 +24,7 @@ import {
   createOrganization,
   createVenture,
   initializeOrganizationStore,
-  listAccessibleScopes,
+  listAccessibleScopeDetails,
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
@@ -133,7 +133,7 @@ function handle(
         return {
           ...base,
           ok: true,
-          result: { scopes: listAccessibleScopes(db, principal.actor.id), defaultScope: principal.defaultScope }
+          result: { scopes: listAccessibleScopeDetails(db, principal.actor.id), defaultScope: principal.defaultScope }
         };
 
       case "scope.membership.set": {
