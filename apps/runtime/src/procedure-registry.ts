@@ -202,6 +202,9 @@ export function transitionProcedureLifecycle(
     if (input.target === "approved" && String(row.created_by) === input.actorId) {
       throw new ProcedureRegistryError("INDEPENDENT_REVIEW_REQUIRED", "The procedure author cannot approve their own version.");
     }
+    if (input.target === "approved" && String(review?.reviewer_id) === input.actorId) {
+      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure reviewer cannot approve the same version.");
+    }
     const requiresSecurityReview = definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     const check = evaluateProcedureTransition(current, input.target, guards, requiresSecurityReview);
     if (!check.allowed) throw new ProcedureRegistryError(check.code, check.message);
