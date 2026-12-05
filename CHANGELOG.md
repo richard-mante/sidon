@@ -68,3 +68,8 @@
 - Refreshed the AI handoff and current-state snapshot after PR #15 merged the deny-by-default policy and approval engine.
 - Recorded the verified boundary: operation, procedure, skill, agent and policy persistence are internal modules; authenticated runtime APIs, trusted budgets/emergency stop, tool broker, workflow orchestration and founder UI remain outstanding.
 - Recorded the latest inspected Actions run as unverified because both jobs failed without executed steps/logs; no local test/build pass is claimed.
+
+## 2026-12-05
+- Added versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic multi-scope reservations, settlement and release; and append-only reservation history.
+- Added founder-controlled organization/venture emergency stop and resume controls and bound policy evaluation to persisted budget availability and emergency state.
+- Budget revisions preserve scope, period and currency; new periods require new IDs. Non-zero actions without a matching budget or with currency mismatch fail closed.
