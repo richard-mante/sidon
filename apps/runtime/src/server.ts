@@ -32,6 +32,7 @@ import {
   createVenture,
   initializeOrganizationStore,
   listAccessibleScopeDetails,
+  resolveDefaultScope,
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
@@ -91,101 +92,127 @@ function handle(
     switch (request.operation) {
       case "operations.create": {
         const input = operationCreateCommandSchema.parse(request.payload);
-        assertScopeAccess(db, principal.actor.id, input.scope);
-        const created = createOperation(db, {
-          ...input,
-          source: "founder",
-          requestedBy: principal.actor.id
-        });
+        const created = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createOperation(db, {
+            ...input,
+            source: "founder",
+            requestedBy: principal.actor.id
+          });
+        })();
         return { ...base, ok: true, result: created };
       }
 
       case "operations.list": {
         const input = operationListCommandSchema.parse(request.payload ?? {});
-        const scope = input.scope ?? principal.defaultScope;
-        assertScopeAccess(db, principal.actor.id, scope);
-        return { ...base, ok: true, result: { operations: listOperations(db, scope, input.limit) } };
+        const list = db.transaction(() => {
+          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          assertScopeAccess(db, principal.actor.id, scope);
+          return listOperations(db, scope, input.limit);
+        });
+        return { ...base, ok: true, result: { operations: list.deferred()() } };
       }
 
       case "operations.get": {
         const input = operationIdCommandSchema.parse(request.payload);
-        const operation = getOperation(db, input.operationId);
+        const operation = db.transaction(() => {
+          const found = getOperation(db, input.operationId);
+          if (found) assertScopeAccess(db, principal.actor.id, found.scope);
+          return found;
+        }).deferred()();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
-        assertScopeAccess(db, principal.actor.id, operation.scope);
         return { ...base, ok: true, result: { operation } };
       }
 
       case "operations.history": {
         const input = operationIdCommandSchema.parse(request.payload);
-        const operation = getOperation(db, input.operationId);
-        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
-        assertScopeAccess(db, principal.actor.id, operation.scope);
-        return { ...base, ok: true, result: { events: listOperationEvents(db, input.operationId), transitions: listOperationTransitions(db, input.operationId) } };
+        const history = db.transaction(() => {
+          const operation = getOperation(db, input.operationId);
+          if (!operation) return null;
+          assertScopeAccess(db, principal.actor.id, operation.scope);
+          return {
+            events: listOperationEvents(db, input.operationId),
+            transitions: listOperationTransitions(db, input.operationId)
+          };
+        }).deferred()();
+        if (!history) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
+        return { ...base, ok: true, result: history };
       }
 
       case "operations.classify": {
         const input = operationClassificationCommandSchema.parse(request.payload);
-        const operation = getOperation(db, input.operationId);
-        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
-        assertScopeAccess(db, principal.actor.id, operation.scope);
-        const classified = classifyOperation(db, {
-          ...input,
-          actorId: principal.actor.id,
-          occurredAt: new Date().toISOString()
-        });
+        const classified = db.transaction(() => {
+          const operation = getOperation(db, input.operationId);
+          if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
+          assertScopeAccess(db, principal.actor.id, operation.scope);
+          return classifyOperation(db, {
+            ...input,
+            actorId: principal.actor.id,
+            occurredAt: new Date().toISOString()
+          });
+        })();
         return { ...base, ok: true, result: { operation: classified } };
       }
 
       case "operations.transition": {
         const input = operationTransitionCommandSchema.parse(request.payload);
-        const operation = getOperation(db, input.operationId);
-        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
-        assertScopeAccess(db, principal.actor.id, operation.scope);
         const manualTargets = new Set(["needs_clarification", "blocked", "rejected", "cancelled", "suspended", "escalated"]);
         if (!manualTargets.has(input.to)) {
           return { ...base, ok: false, error: { code: "GOVERNED_TRANSITION_REQUIRED", message: "This state requires a governed workflow, verified evidence, or trusted execution controls." } };
         }
-        const transitioned = transitionOperation(db, {
-          ...input,
-          actorId: principal.actor.id,
-          occurredAt: new Date().toISOString()
-        }, {});
+        const transitioned = db.transaction(() => {
+          const operation = getOperation(db, input.operationId);
+          if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
+          assertScopeAccess(db, principal.actor.id, operation.scope);
+          return transitionOperation(db, {
+            ...input,
+            actorId: principal.actor.id,
+            occurredAt: new Date().toISOString()
+          }, {});
+        })();
         return { ...base, ok: true, result: { operation: transitioned } };
       }
 
-      case "health.get":
+            case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
       case "tasks.create": {
         const input = taskCreateSchema.parse(request.payload);
-        const scope = input.scope ?? principal.defaultScope;
-        assertScopeAccess(db, principal.actor.id, scope);
-
-        const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
-          .get(input.idempotencyKey) as Record<string, unknown> | undefined;
-        if (existing) {
-          const sameScope = existing.organization_id === scope.organizationId
-            && existing.venture_id === scope.ventureId;
-          if (!sameScope || existing.title !== input.title || existing.description !== input.description) {
-            return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data or scope." } };
+        const outcome = db.transaction(() => {
+          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          assertScopeAccess(db, principal.actor.id, scope);
+          const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
+            .get(input.idempotencyKey) as Record<string, unknown> | undefined;
+          if (existing) {
+            const sameScope = existing.organization_id === scope.organizationId
+              && existing.venture_id === scope.ventureId;
+            if (!sameScope || existing.title !== input.title || existing.description !== input.description) {
+              return { kind: "conflict" as const };
+            }
+            return { kind: "success" as const, task: mapTask(existing), replayed: true };
           }
-          return { ...base, ok: true, result: { task: mapTask(existing), replayed: true } };
+          const now = new Date().toISOString();
+          const id = randomUUID();
+          db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)")
+            .run(id, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
+          const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
+          return { kind: "success" as const, task: mapTask(row), replayed: false };
+        })();
+        if (outcome.kind === "conflict") {
+          return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data or scope." } };
         }
-
-        const now = new Date().toISOString();
-        const id = randomUUID();
-        db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)")
-          .run(id, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
-        const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
-        return { ...base, ok: true, result: { task: mapTask(row), replayed: false } };
+        return { ...base, ok: true, result: { task: outcome.task, replayed: outcome.replayed } };
       }
 
       case "tasks.list": {
         const input = taskListSchema.parse(request.payload ?? {});
-        const scope = input.scope ?? principal.defaultScope;
-        assertScopeAccess(db, principal.actor.id, scope);
-        const rows = db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
-          .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
+        const list = db.transaction(() => {
+          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          assertScopeAccess(db, principal.actor.id, scope);
+          return db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
+            .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
+        });
+        const rows = list.deferred()();
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
       }
 
@@ -207,12 +234,13 @@ function handle(
         return { ...base, ok: true, result: { venture } };
       }
 
-      case "scopes.list":
-        return {
-          ...base,
-          ok: true,
-          result: { scopes: listAccessibleScopeDetails(db, principal.actor.id), defaultScope: principal.defaultScope }
-        };
+      case "scopes.list": {
+        const result = db.transaction(() => ({
+          scopes: listAccessibleScopeDetails(db, principal.actor.id),
+          defaultScope: resolveDefaultScope(db, principal.actor.id)
+        })).deferred()();
+        return { ...base, ok: true, result };
+      }
 
       case "scope.membership.set": {
         const input = scopeMembershipChangeSchema.parse(request.payload);
