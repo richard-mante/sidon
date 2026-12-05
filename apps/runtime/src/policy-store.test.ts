@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
-import { createBudgetLimit, initializeControlStore, isBudgetAvailable, reserveActionBudget, releaseBudgetReservation, setEmergencyControl, settleBudgetReservation } from "./control-store.js";
+import { ControlStoreError, createBudgetLimit, initializeControlStore, isBudgetAvailable, reserveActionBudget, releaseBudgetReservation, setEmergencyControl, settleBudgetReservation } from "./control-store.js";
 import {
   createPermissionGrant,
   decideActionApproval,
@@ -91,6 +91,30 @@ function approvalRequest() {
     expiresAt: "2026-12-05T01:00:00.000Z"
   };
 }
+
+test("budget revisions preserve scope and period; new periods use new IDs", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => createBudgetLimit(db, {
+        id: "budget:organization",
+        version: 2,
+        scope: { organizationId: "founder" },
+        scopeType: "organization",
+        scopeId: "founder",
+        amount: 150,
+        currency: "USD",
+        startsAt: "2027-01-01T00:00:00.000Z",
+        endsAt: "2027-02-01T00:00:00.000Z",
+        createdBy: "founder",
+        createdAt: "2027-01-01T00:00:00.000Z"
+      }, { type: "founder", id: "founder" }),
+      (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_PERIOD_IMMUTABLE"
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test("budget reservations prevent overspend and release restores availability", () => {
   const db = setup();
