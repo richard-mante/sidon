@@ -127,6 +127,7 @@ export default function App() {
   }, [selectedScope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -438,7 +439,7 @@ export default function App() {
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
               <span className="count-pill">{operations.length}</span>
             </div>
-            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published procedure; execution and completion remain blocked until their trusted controls exist.</p>
+            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
             <form className="operation-form" onSubmit={createOperation}>
               <label htmlFor="operation-objective">Register an operation</label>
               <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
