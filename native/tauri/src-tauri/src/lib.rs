@@ -81,6 +81,21 @@ fn list_identities(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn set_identity_status(
+    state: State<'_, AppState>,
+    identity_id: String,
+    status: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("identities.set-status", json!({
+        "identityId": identity_id,
+        "status": status,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("health.get", Value::Null)
@@ -424,6 +439,7 @@ pub fn run() {
             auth_logout,
             create_identity,
             list_identities,
+            set_identity_status,
             runtime_health,
             list_scopes,
             list_tasks,
