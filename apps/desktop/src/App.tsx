@@ -710,12 +710,29 @@ export default function App() {
                   <div className="procedure-copy"><strong>{procedure.definition.title}</strong><span>{procedure.definition.id} · v{procedure.definition.version} · {procedure.definition.domain}</span><small>Author: {procedure.definition.createdBy} · SHA-256 {procedure.definition.contentDigest.slice(0, 12)}…</small></div>
                   <div className="procedure-actions">
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
-                    {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
+                    {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
+                      ? <small>Independent reviewer required</small>
+                      : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => void approveProcedure(procedure)} disabled={busy}>Approve</button>}
                     {procedure.currentLifecycle === "approved" && <small>Trusted publication approval path is not connected yet</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
+                  {reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}` && (
+                    <form className="procedure-review-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
+                      <div className="procedure-form-grid">
+                        <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
+                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} maxLength={512} required /></label>
+                      </div>
+                      <div className="procedure-review-checks">
+                        <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
+                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed</label>
+                      </div>
+                      <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim()}>Record review</button></div></div>
+                    </form>
+                  )}
                 </article>
               ))}
             </div>
