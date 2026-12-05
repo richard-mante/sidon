@@ -9,9 +9,10 @@
 3. docs/continuity/README.md — how to preserve context across sessions.
 4. docs/decisions/README.md — accepted, open and superseded decisions.
 5. docs/vision/vision.md and relevant product/architecture documents.
-6. ROADMAP.md and planning/implementation/README.md.
-7. The latest dated session log.
-8. Relevant pull requests, issues, commits and source files before changing anything.
+6. docs/operating-framework/README.md and docs/agent-skills/README.md.
+7. ROADMAP.md and planning/implementation/README.md.
+8. The latest dated session log.
+9. Relevant pull requests, issues, commits and source files before changing anything.
 
 Do not rely on chat history, model memory or this file alone. Verify the current repository and GitHub state.
 
