@@ -162,3 +162,54 @@ test("creates a workspace and its first venture atomically and returns readable 
  assert.equal(scope.organizationName,"Portfolio Four");
  assert.equal(scope.ventureName,"Product Delta");
 });
+
+test("creates operations with host-derived actor identity and lists only the selected venture",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Review the runtime architecture",category:"engineering",priority:"high",idempotencyKey:randomUUID()});
+ assert.equal(created.ok,true);
+ const operation=(created.result as {operation:{id:string;createdBy:string;status:string}}).operation;
+ assert.equal(operation.createdBy,"founder:local");
+ assert.equal(operation.status,"received");
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:20});
+ assert.ok((listed.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
+ const denied=await request("operations.list",{scope:{organizationId:"unknown",ventureId:"unknown"},limit:20});
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"SCOPE_FORBIDDEN");
+});
+test("rejects caller-supplied operation actor and source claims",async()=>{
+ const r=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Attempt spoof",category:"engineering",requestedBy:"attacker",source:"system"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+test("allows only safe manual operation transitions and records host actor history",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Cancel me",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const cancelled=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"cancelled",reason:"Founder cancelled the request"});
+ assert.equal(cancelled.ok,true);
+ const updated=(cancelled.result as {operation:{status:string;version:number}}).operation;
+ assert.equal(updated.status,"cancelled");
+ assert.equal(updated.version,2);
+ const history=await request("operations.history",{operationId:operation.id});
+ const transition=(history.result as {transitions:Array<{actorId:string;to:string}>}).transitions[0];
+ assert.equal(transition.actorId,"founder:local");
+ assert.equal(transition.to,"cancelled");
+});
+test("prevents direct classification and execution transitions from bypassing governed workflows",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Do not bypass SOP",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const classified=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"classified",reason:"Attempt direct classification"});
+ const running=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"running",reason:"Attempt direct execution"});
+ assert.equal(classified.ok,false);
+ assert.equal(classified.error?.code,"GOVERNED_TRANSITION_REQUIRED");
+ assert.equal(running.ok,false);
+ assert.equal(running.error?.code,"GOVERNED_TRANSITION_REQUIRED");
+});
+test("operation classification requires a published procedure and rejects caller timestamps",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Classify with SOP",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const spoof=await request("operations.classify",{operationId:operation.id,expectedVersion:1,risk:"low",procedure:{procedureId:"missing",version:"1.0.0"},acceptanceCriteria:[{id:"check",description:"Check",verificationMethod:"automated",evidenceType:"test"}],actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",reason:"Classify"});
+ assert.equal(spoof.ok,false);
+ assert.equal(spoof.error?.code,"VALIDATION_FAILED");
+ const missing=await request("operations.classify",{operationId:operation.id,expectedVersion:1,risk:"low",procedure:{procedureId:"missing",version:"1.0.0"},acceptanceCriteria:[{id:"check",description:"Check",verificationMethod:"automated",evidenceType:"test"}],reason:"Classify"});
+ assert.equal(missing.ok,false);
+ assert.equal(missing.error?.code,"PROCEDURE_VERSION_NOT_FOUND");
+});
