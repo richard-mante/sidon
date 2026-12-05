@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba`  
+**Latest verified main commit:** `b67064e1a685d5886325c80d534b0a2e16634ccf`  
 **Project phase:** operation and procedure control-plane commands are exposed with founder UI for intake and SOP draft management; multi-principal governance identity, broader control-plane workflows and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -144,4 +144,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #22, GitHub Actions run `47471220504` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #22 and the subsequent main-branch lockfile sync, GitHub Actions run `47472187181` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
