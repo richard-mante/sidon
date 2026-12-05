@@ -82,7 +82,8 @@ test("provisions distinct human identities without exposing password material", 
     assert.equal(identity.status, "active");
     const listed = listHumanIdentities(db, { type: "founder", id: "founder:local" });
     assert.equal(listed.length, 2);
-    assert.equal("passwordDigest" in listed[1]!, false);
+    const listedIdentity = listed.find(item => item.id === identity.id)!;
+    assert.equal("passwordDigest" in listedIdentity, false);
     assert.throws(
       () => createHumanIdentity(db, {
         displayName: "Unauthorized",
