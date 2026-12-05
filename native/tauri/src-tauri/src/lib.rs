@@ -338,6 +338,26 @@ fn transition_procedure(
 }
 
 #[tauri::command]
+fn publish_procedure(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    procedure_id: String,
+    version: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("procedures.publish", json!({
+        "scope": scope,
+        "procedureId": procedure_id,
+        "version": version,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -381,6 +401,7 @@ pub fn run() {
             list_procedure_history,
             review_procedure,
             transition_procedure,
+            publish_procedure,
             restart_runtime,
             simulate_runtime_crash
         ])
