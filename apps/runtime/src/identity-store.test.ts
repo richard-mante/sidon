@@ -11,6 +11,7 @@ import {
   listHumanIdentities,
   resolveAuthenticatedSession,
   revokeAuthenticatedSession,
+  setHumanIdentityStatus,
   IdentityStoreError
 } from "./identity-store.js";
 
@@ -124,6 +125,83 @@ test("rate limits repeated failed sign-in attempts per email", () => {
       () => authenticateIdentity(db, { email: "unknown@sidon.local", password: "Wrong-Password-2026" }),
       (error: unknown) => error instanceof IdentityStoreError && error.code === "LOGIN_RATE_LIMITED"
     );
+  } finally {
+    db.close();
+  }
+});
+
+
+test("suspending a human identity revokes every active session and reactivation does not restore them", () => {
+  const db = setup();
+  try {
+    const founder = bootstrapFounderIdentity(db, founderInput);
+    const actor = { type: "founder" as const, id: founder.identity.id };
+    const identity = createHumanIdentity(db, {
+      displayName: "Operations Reviewer",
+      email: "ops-reviewer@sidon.local",
+      password: "Reviewer-Password-2026",
+      scope: { organizationId: "founder", ventureId: "sandbox" }
+    }, actor);
+    const first = authenticateIdentity(db, { email: identity.email, password: "Reviewer-Password-2026" });
+    const second = authenticateIdentity(db, { email: identity.email, password: "Reviewer-Password-2026" });
+    assert.ok(resolveAuthenticatedSession(db, first.sessionToken));
+    assert.ok(resolveAuthenticatedSession(db, second.sessionToken));
+
+    const suspended = setHumanIdentityStatus(db, {
+      identityId: identity.id,
+      status: "suspended",
+      reason: "Access is no longer required"
+    }, actor);
+    assert.equal(suspended.status, "suspended");
+    assert.equal(resolveAuthenticatedSession(db, first.sessionToken), null);
+    assert.equal(resolveAuthenticatedSession(db, second.sessionToken), null);
+    assert.throws(
+      () => authenticateIdentity(db, { email: identity.email, password: "Reviewer-Password-2026" }),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "INVALID_CREDENTIALS"
+    );
+
+    const reactivated = setHumanIdentityStatus(db, {
+      identityId: identity.id,
+      status: "active",
+      reason: "Access approved again"
+    }, actor);
+    assert.equal(reactivated.status, "active");
+    assert.equal(resolveAuthenticatedSession(db, first.sessionToken), null);
+    const fresh = authenticateIdentity(db, { email: identity.email, password: "Reviewer-Password-2026" });
+    assert.ok(resolveAuthenticatedSession(db, fresh.sessionToken));
+  } finally {
+    db.close();
+  }
+});
+
+test("only the founder may suspend human identities and the founder account is protected", () => {
+  const db = setup();
+  try {
+    const founder = bootstrapFounderIdentity(db, founderInput);
+    const actor = { type: "founder" as const, id: founder.identity.id };
+    const identity = createHumanIdentity(db, {
+      displayName: "Reviewer",
+      email: "reviewer2@sidon.local",
+      password: "Reviewer-Password-2026",
+      scope: { organizationId: "founder", ventureId: "sandbox" }
+    }, actor);
+    assert.throws(
+      () => setHumanIdentityStatus(db, {
+        identityId: identity.id,
+        status: "suspended",
+        reason: "Unauthorized attempt"
+      }, { type: "human", id: identity.id }),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "IDENTITY_ADMIN_UNAUTHORIZED"
+    );
+    assert.throws(
+      () => setHumanIdentityStatus(db, {
+        identityId: "founder:local",
+        status: "suspended",
+        reason: "Protect the founder account"
+      }, actor),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "FOUNDER_STATUS_PROTECTED"
+    );
+    assert.equal(resolveAuthenticatedSession(db, founder.sessionToken)?.identity.id, "founder:local");
   } finally {
     db.close();
   }
