@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import type { OperationStatus } from "@sidon/contracts";
 import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
+import { createVenture, initializeOrganizationStore } from "./organization-store.js";
 import {
   initializeProcedureRegistry,
   ProcedureRegistryError,
@@ -28,6 +29,7 @@ const scope = { organizationId: "founder", ventureId: "sandbox" };
 function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
+  initializeOrganizationStore(db);
   initializeOperationStore(db);
   initializeProcedureRegistry(db);
   registerProcedureVersion(db, {
@@ -289,12 +291,17 @@ test("isolates operation listing by organization and venture", () => {
   const db = setup();
   try {
     createOperation(db, intake(), timestamp);
+    const anotherVenture = createVenture(db, {
+      organizationId: "founder",
+      name: "Another Venture",
+      slug: "another-venture"
+    }, { type: "founder", id: "founder:local" }, timestamp);
     createOperation(db, {
       ...intake(),
-      scope: { organizationId: "founder", ventureId: "another-venture" }
+      scope: { organizationId: "founder", ventureId: anotherVenture.id }
     }, timestamp);
     assert.equal(listOperations(db, scope).length, 1);
-    assert.equal(listOperations(db, { organizationId: "founder", ventureId: "another-venture" }).length, 1);
+    assert.equal(listOperations(db, { organizationId: "founder", ventureId: anotherVenture.id }).length, 1);
   } finally {
     db.close();
   }
@@ -306,6 +313,18 @@ test("operation event history is append-only", () => {
     const created = createOperation(db, intake(), timestamp).operation;
     assert.throws(() => db.prepare("UPDATE operation_events SET event_type='rewritten' WHERE operation_id=?").run(created.id));
     assert.throws(() => db.prepare("DELETE FROM operation_events WHERE operation_id=?").run(created.id));
+  } finally {
+    db.close();
+  }
+});
+
+test("rejects operation persistence for a nonexistent organization/venture scope", () => {
+  const db = setup();
+  try {
+    assert.throws(() => createOperation(db, {
+      ...intake(),
+      scope: { organizationId: "missing-org", ventureId: "missing-venture" }
+    }, timestamp));
   } finally {
     db.close();
   }

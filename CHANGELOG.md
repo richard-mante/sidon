@@ -97,3 +97,12 @@
 - Added labels for accessible ventures and scoped the visible task queue to the currently selected venture.
 - Added stale-refresh protection so delayed responses cannot overwrite the latest selected venture's task list.
 - Updated the desktop styling for responsive scope selection and workspace creation. Desktop build and Rust checks have not been executed in this environment.
+
+
+## 2026-12-05
+- Added scoped operation intake/list/get/history commands with actor identity and timestamps derived from the authenticated runtime principal.
+- Added SOP-gated classification and restricted manual transitions; direct state changes into classified/planning/ready/running/completed are rejected unless a governed workflow supplies trusted controls.
+- Added append-only operation event history to the runtime API and project-specific operation listing.
+- Exposed operation commands through Tauri and added a founder UI for operation intake, scoped listing and cancellation of received operations.
+- Added atomic scope authorization around task and operation reads/writes, and SQLite triggers enforcing that operation scopes reference an existing venture.
+- Added tests for actor spoofing, timestamp spoofing, SOP enforcement, safe transitions, operation event history, project filtering and cross-workspace isolation. Tests have not run locally.

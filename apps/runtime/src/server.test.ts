@@ -162,3 +162,89 @@ test("creates a workspace and its first venture atomically and returns readable 
  assert.equal(scope.organizationName,"Portfolio Four");
  assert.equal(scope.ventureName,"Product Delta");
 });
+
+test("creates operations with host-derived actor identity and lists only the selected venture",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Review the runtime architecture",category:"engineering",priority:"high",idempotencyKey:randomUUID()});
+ assert.equal(created.ok,true);
+ const operation=(created.result as {operation:{id:string;createdBy:string;status:string}}).operation;
+ assert.equal(operation.createdBy,"founder:local");
+ assert.equal(operation.status,"received");
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:20});
+ assert.ok((listed.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
+ const denied=await request("operations.list",{scope:{organizationId:"unknown",ventureId:"unknown"},limit:20});
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"SCOPE_FORBIDDEN");
+});
+test("rejects caller-supplied operation actor and source claims",async()=>{
+ const r=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Attempt spoof",category:"engineering",requestedBy:"attacker",source:"system"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+test("allows only safe manual operation transitions and records host actor history",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Cancel me",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const cancelled=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"cancelled",reason:"Founder cancelled the request"});
+ assert.equal(cancelled.ok,true);
+ const updated=(cancelled.result as {operation:{status:string;version:number}}).operation;
+ assert.equal(updated.status,"cancelled");
+ assert.equal(updated.version,2);
+ const history=await request("operations.history",{operationId:operation.id});
+ const historyResult=history.result as {events:Array<{eventType:string;actorId:string}>;transitions:Array<{actorId:string;to:string}>};
+ const transition=historyResult.transitions[0];
+ assert.ok(historyResult.events.some(event=>event.eventType==="operation.received"&&event.actorId==="founder:local"));
+ assert.ok(historyResult.events.some(event=>event.eventType==="operation.transitioned"&&event.actorId==="founder:local"));
+ assert.equal(transition.actorId,"founder:local");
+ assert.equal(transition.to,"cancelled");
+});
+test("prevents direct classification and execution transitions from bypassing governed workflows",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Do not bypass SOP",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const classified=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"classified",reason:"Attempt direct classification"});
+ const running=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"running",reason:"Attempt direct execution"});
+ assert.equal(classified.ok,false);
+ assert.equal(classified.error?.code,"GOVERNED_TRANSITION_REQUIRED");
+ assert.equal(running.ok,false);
+ assert.equal(running.error?.code,"GOVERNED_TRANSITION_REQUIRED");
+});
+test("operation classification requires a published procedure and rejects caller timestamps",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Classify with SOP",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const spoof=await request("operations.classify",{operationId:operation.id,expectedVersion:1,risk:"low",procedure:{procedureId:"missing",version:"1.0.0"},acceptanceCriteria:[{id:"check",description:"Check",verificationMethod:"automated",evidenceType:"test"}],actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",reason:"Classify"});
+ assert.equal(spoof.ok,false);
+ assert.equal(spoof.error?.code,"VALIDATION_FAILED");
+ const missing=await request("operations.classify",{operationId:operation.id,expectedVersion:1,risk:"low",procedure:{procedureId:"missing",version:"1.0.0"},acceptanceCriteria:[{id:"check",description:"Check",verificationMethod:"automated",evidenceType:"test"}],reason:"Classify"});
+ assert.equal(missing.ok,false);
+ assert.equal(missing.error?.code,"PROCEDURE_VERSION_NOT_FOUND");
+});
+
+test("filters operations by project when a project scope is selected",async()=>{
+ const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},objective:"Project one work",category:"engineering"});
+ const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-two"},objective:"Project two work",category:"engineering"});
+ const firstId=(one.result as {operation:{id:string}}).operation.id;
+ const secondId=(two.result as {operation:{id:string}}).operation.id;
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},limit:20});
+ const ids=(listed.result as {operations:Array<{id:string}>}).operations.map(item=>item.id);
+ assert.ok(ids.includes(firstId));
+ assert.ok(!ids.includes(secondId));
+});
+
+test("isolates operations across independent workspaces and ventures",async()=>{
+ const workspaceResponse=await request("workspaces.create",{name:"Operations Workspace",slug:"operations-workspace",initialVenture:{name:"Operations Product",slug:"operations-product"}});
+ assert.equal(workspaceResponse.ok,true);
+ const workspace=workspaceResponse.result as {organization:{id:string};venture:{id:string}};
+ const created=await request("operations.create",{scope:{organizationId:workspace.organization.id,ventureId:workspace.venture.id},objective:"Private venture operation",category:"engineering"});
+ assert.equal(created.ok,true);
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const founderList=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:50});
+ const otherList=await request("operations.list",{scope:{organizationId:workspace.organization.id,ventureId:workspace.venture.id},limit:50});
+ assert.ok(!(founderList.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
+ assert.ok((otherList.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
+});
+
+test("rejects caller-supplied operation transition actor and timestamp",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Protect transition actor",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const r=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"cancelled",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",reason:"Spoof attempt"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});

@@ -88,9 +88,9 @@ export function createOrganization(db: Database.Database, inputValue: unknown, a
 export function createVenture(db: Database.Database, inputValue: unknown, actor: FounderActor, now = new Date().toISOString()): VentureRecord {
   requireFounder(actor);
   const input = ventureCreateSchema.parse(inputValue);
-  assertOrganizationAccess(db, actor.id, input.organizationId);
   const id = randomUUID();
   const transaction = db.transaction(() => {
+    assertOrganizationAccess(db, actor.id, input.organizationId);
     try { db.prepare("INSERT INTO ventures(id,organization_id,name,slug,status,created_by,created_at) VALUES(?,?,?,?,'active',?,?)").run(id, input.organizationId, input.name, input.slug, actor.id, now); }
     catch (error) { if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("VENTURE_SLUG_EXISTS", "A venture with this slug already exists in this organization."); throw error; }
     return { id, organizationId: input.organizationId, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now };
