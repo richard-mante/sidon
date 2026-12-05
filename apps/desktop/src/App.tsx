@@ -14,7 +14,9 @@ type Health = { status: string; protocolVersion: number; storage: string };
 type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
 type ScopeResponse = { scopes: Scope[]; defaultScope: ScopeRef };
-type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };\ntype Identity = { id: string; displayName: string; email: string; actorType: "founder" | "human"; status: "active" | "suspended"; createdAt: string };\ntype AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity?: Identity };
+type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };
+type Identity = { id: string; displayName: string; email: string; actorType: "founder" | "human"; status: "active" | "suspended"; createdAt: string };
+type AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity?: Identity };
 const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
 
 function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
@@ -31,7 +33,17 @@ function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers
 }
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);\n  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);\n  const [authDisplayName, setAuthDisplayName] = useState("");\n  const [authEmail, setAuthEmail] = useState("");\n  const [authPassword, setAuthPassword] = useState("");\n  const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");\n  const [identityFormOpen, setIdentityFormOpen] = useState(false);\n  const [identityName, setIdentityName] = useState("");\n  const [identityEmail, setIdentityEmail] = useState("");\n  const [identityPassword, setIdentityPassword] = useState("");\n  const [identities, setIdentities] = useState<Identity[]>([]);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");
+  const [identityFormOpen, setIdentityFormOpen] = useState(false);
+  const [identityName, setIdentityName] = useState("");
+  const [identityEmail, setIdentityEmail] = useState("");
+  const [identityPassword, setIdentityPassword] = useState("");
+  const [identities, setIdentities] = useState<Identity[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
