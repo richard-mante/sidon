@@ -24,6 +24,11 @@ test("procedure publication requires human approval", () => {
   assert.equal(evaluateProcedureTransition("approved", "published", { humanApproval: true }).allowed, true);
 });
 
+test("reviewed and approved procedure versions are not edited in place", () => {
+  assert.equal(evaluateProcedureTransition("reviewed", "draft").code, "TRANSITION_NOT_ALLOWED");
+  assert.equal(evaluateProcedureTransition("approved", "draft").code, "TRANSITION_NOT_ALLOWED");
+});
+
 test("retired and rejected procedures are terminal", () => {
   assert.deepEqual(allowedProcedureTargets("retired"), []);
   assert.deepEqual(allowedProcedureTargets("rejected"), []);
