@@ -114,23 +114,24 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 
 ## Verification status
 
-- PR #21 is merged as `5b62323834253c990726dd4f35002d9bbdbde788`; PR #20 is merged as `05c59c23f03738eadb85e938154b195b49703d29`; PR #19 is merged as `a07f22054cdf11adc57a2e14801c0ef4676e85b2`; PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
-- The Actions run inspected for PR #21, `47469749661`, failed for both `desktop` and `runtime` before runner assignment, including after a retry. No source steps executed. This does not prove a source failure or a passing test suite. CI remains **unverified**.
+- PR #25 is merged as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`; PR #24 as `8a5c0470088b3707b0db5e77f475ad6769fa4916`; PR #23 as `7ee771ee68fdb7ec6575834ef06c92397ad44401`.
+- Main Actions run `47475493243` failed for both `desktop` and `runtime` before any steps were reported. PR #25 run `47475447872` failed the same way, including after a retry. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
-- Tests have been added for the domain and SQLite stores, but execution on a functioning runner or the founder's Linux machine remains required.
+- Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
-- Earlier CI runs also failed before meaningful job execution. Re-check current Actions availability before attributing failures to code.
+- CI remains **unverified**. Re-check Actions availability before attributing failures to code.
 
 ## Next implementation sequence
 
 1. **Verify the baseline:** restore functioning CI or run Node 24, pnpm 10.12.1 and Rust checks on Zorin OS; fix all real failures and commit lockfiles after dependency resolution.
-2. **Establish multi-principal identity:** provision authenticated human and agent principals with revocable sessions and membership-derived scope. The runtime must derive actor identity from the authenticated session; never accept actor IDs or roles from renderer payloads. Preserve author/reviewer/approver separation.
-3. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
-4. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
-5. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
-6. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
-7. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
-8. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
+2. **Complete identity lifecycle:** add credential reset/rotation, account suspension and session revocation administration; integrate fine-grained reviewer/approver permissions and audit their changes.
+3. **Complete trusted publication approval:** bind human approval to the exact procedure payload/version and approval request; never accept renderer-supplied approval flags or actor claims.
+4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
+5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
+6. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
+7. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
+8. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
+9. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
 
 ## Identity and session implementation merged in PR #25
 
