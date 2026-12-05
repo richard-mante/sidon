@@ -75,6 +75,13 @@ function openDb(path: string): Database.Database {
 }
 
 
+function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id: string } {
+  if (principal.actor.type !== "founder" || principal.actor.id !== "founder:local") {
+    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer workspaces, ventures and memberships.");
+  }
+  return { type: "founder", id: "founder:local" };
+}
+
 function assertOperationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
   try {
     assertScopeAccess(db, actorId, scope);
@@ -356,19 +363,19 @@ function handle(
 
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
-        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
+        const workspace = createWorkspaceWithVenture(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: workspace };
       }
 
       case "organizations.create": {
         const input = organizationCreateSchema.parse(request.payload);
-        const organization = createOrganization(db, input, principal.actor);
+        const organization = createOrganization(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { organization } };
       }
 
       case "ventures.create": {
         const input = ventureCreateSchema.parse(request.payload);
-        const venture = createVenture(db, input, principal.actor);
+        const venture = createVenture(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { venture } };
       }
 
@@ -382,7 +389,7 @@ function handle(
 
       case "scope.membership.set": {
         const input = scopeMembershipChangeSchema.parse(request.payload);
-        setScopeMembership(db, input, principal.actor);
+        setScopeMembership(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { updated: true } };
       }
 
