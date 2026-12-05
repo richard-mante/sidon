@@ -135,6 +135,25 @@ export default function App() {
     }
   }
 
+  async function cancelOperation(operation: Operation) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke("transition_operation", {
+        operationId: operation.id,
+        expectedVersion: operation.version,
+        from: operation.status,
+        to: "cancelled",
+        reason: "Cancelled by the founder"
+      });
+      await refresh(selectedScope ?? undefined);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
@@ -322,7 +341,7 @@ export default function App() {
                     <strong>{operation.objective}</strong>
                     <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
                   </div>
-                  <span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>
+                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <button className="operation-cancel" onClick={() => void cancelOperation(operation)} disabled={busy}>Cancel</button>}</div>
                 </article>
               ))}
             </div>
