@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `a07f22054cdf11adc57a2e14801c0ef4676e85b2`  
+**Latest verified main commit:** `05c59c23f03738eadb85e938154b195b49703d29`  
 **Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
+PRs #1–#16 and #18–#20 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -37,9 +37,9 @@ PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because 
 | #16 | Refresh continuity handoff after policy engine | `bcec884e22757622d0b38dc3f1a54b3f640db149` |
 | #17 | Budget/emergency controls attempt, superseded by #18 | Not merged |
 | #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
-| #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
+| #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |\n| #20 | Multi-venture organization registry and scope authorization | `05c59c23f03738eadb85e938154b195b49703d29` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20)
 
 ## Implemented foundations
 
@@ -90,14 +90,14 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 The domain and persistence foundations above are **internal modules**, not yet a usable end-to-end operating application.
 
 Not yet implemented:
-- Tauri command bridge and desktop UI for organization/venture creation, accessible-scope selection and membership administration; runtime scope authorization exists but is not yet surfaced to the founder UI.
+- Desktop membership-administration screens and agent identity provisioning; workspace/venture creation and scope switching are surfaced through the founder UI, but only the local founder can authenticate.
 - Runtime IPC commands for operations, procedures, skills, agents, grants and approvals.
 - Founder-facing UI for operation intake, SOP management, agent profiles/skills, approval inbox, audit and reporting.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
 - Agent harness, model gateway, specialist execution, experience capture and learning/evaluation engine.
-- Desktop organization/venture administration and scope selector, backups/restore, packaged sidecar and installer.
+- Desktop membership administration and agent identity provisioning, backups/restore, packaged sidecar and installer.
 - Rust process integration tests, full Linux build and founder Zorin OS acceptance.
 
 No agent/model side-effect execution should be enabled until membership-backed scope resolution, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
