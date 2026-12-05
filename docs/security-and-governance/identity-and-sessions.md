@@ -66,3 +66,17 @@ The local founder may suspend or reactivate provisioned human identities. The lo
 - Every status change requires a bounded, non-empty reason and is recorded with the founder actor and runtime timestamp.
 
 This control currently provides account-level suspension and revocation of persisted sessions. MFA, password reset/rotation, OS keychain integration, simultaneous desktop sessions and fine-grained reviewer/approver grants remain separate work.
+
+
+## Versioned credential reset and rotation
+
+The local founder can reset credentials for provisioned human identities. The founder credential is not reset through this administrative path.
+
+- Credential material is stored as immutable, versioned scrypt hashes with independent salts; plaintext passwords are never persisted.
+- New identities receive credential version 1. Existing databases are migrated by copying the existing hash into version 1 and removing the legacy hash columns from the identity table.
+- Reset creates the next credential version and appends revocation events for every active session in the same transaction.
+- Authentication always uses the latest credential version. Previous hashes remain in the immutable credential history for audit and are not accepted for authentication.
+- Reactivation and credential reset are separate controls. Resetting a suspended identity does not reactivate it.
+- The founder supplies the new password out of band. SIDON does not currently provide invitation or secure password-delivery workflows.
+
+Credential reset is currently a founder-assisted recovery control, not self-service password change. MFA, founder credential recovery, OS keychain integration, device/session inventory and fine-grained reviewer/approver grants remain separate work.
