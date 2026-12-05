@@ -189,7 +189,10 @@ test("allows only safe manual operation transitions and records host actor histo
  assert.equal(updated.status,"cancelled");
  assert.equal(updated.version,2);
  const history=await request("operations.history",{operationId:operation.id});
- const transition=(history.result as {transitions:Array<{actorId:string;to:string}>}).transitions[0];
+ const historyResult=history.result as {events:Array<{eventType:string;actorId:string}>;transitions:Array<{actorId:string;to:string}>};
+ const transition=historyResult.transitions[0];
+ assert.ok(historyResult.events.some(event=>event.eventType==="operation.received"&&event.actorId==="founder:local"));
+ assert.ok(historyResult.events.some(event=>event.eventType==="operation.transitioned"&&event.actorId==="founder:local"));
  assert.equal(transition.actorId,"founder:local");
  assert.equal(transition.to,"cancelled");
 });
