@@ -264,3 +264,77 @@ export function assertProcedureApplicable(
   }
   return registered;
 }
+
+export function listProcedureVersions(db: Database.Database, organizationId: string, limit = 50): RegisteredProcedure[] {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new ProcedureRegistryError("INVALID_LIMIT", "Procedure list limit must be between 1 and 100.");
+  }
+  const rows = db.prepare(`
+    SELECT procedure_id, version FROM procedure_versions
+    WHERE organization_id = ?
+    ORDER BY created_at DESC, procedure_id, version
+    LIMIT ?
+  `).all(organizationId, limit) as Row[];
+  return rows.flatMap(row => {
+    const procedure = getProcedureVersion(db, organizationId, String(row.procedure_id), String(row.version));
+    return procedure ? [procedure] : [];
+  });
+}
+
+export function listProcedureReviews(
+  db: Database.Database,
+  organizationId: string,
+  procedureId: string,
+  version: string
+): Array<{
+  reviewerId: string;
+  decision: "approved" | "changes_requested" | "rejected";
+  checklistPassed: boolean;
+  securityReviewPassed: boolean;
+  reportRef: string;
+  findings: string[];
+  reviewedAt: string;
+}> {
+  const rows = db.prepare(`
+    SELECT * FROM procedure_reviews
+    WHERE organization_id = ? AND procedure_id = ? AND procedure_version = ?
+    ORDER BY rowid
+  `).all(organizationId, procedureId, version) as Row[];
+  return rows.map(row => ({
+    reviewerId: String(row.reviewer_id),
+    decision: String(row.decision) as "approved" | "changes_requested" | "rejected",
+    checklistPassed: Number(row.checklist_passed) === 1,
+    securityReviewPassed: Number(row.security_review_passed) === 1,
+    reportRef: String(row.report_ref),
+    findings: JSON.parse(String(row.findings_json)) as string[],
+    reviewedAt: String(row.reviewed_at)
+  }));
+}
+
+export function listProcedureLifecycleEvents(
+  db: Database.Database,
+  organizationId: string,
+  procedureId: string,
+  version: string
+): Array<{
+  fromStatus: ProcedureLifecycle | null;
+  toStatus: ProcedureLifecycle;
+  actorId: string;
+  reason: string;
+  guards: ProcedureGuards;
+  occurredAt: string;
+}> {
+  const rows = db.prepare(`
+    SELECT * FROM procedure_lifecycle_events
+    WHERE organization_id = ? AND procedure_id = ? AND procedure_version = ?
+    ORDER BY sequence
+  `).all(organizationId, procedureId, version) as Row[];
+  return rows.map(row => ({
+    fromStatus: row.from_status === null ? null : String(row.from_status) as ProcedureLifecycle,
+    toStatus: String(row.to_status) as ProcedureLifecycle,
+    actorId: String(row.actor_id),
+    reason: String(row.reason),
+    guards: JSON.parse(String(row.guards_json)) as ProcedureGuards,
+    occurredAt: String(row.occurred_at)
+  }));
+}
