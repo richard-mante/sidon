@@ -341,3 +341,81 @@ test("procedure lifecycle commands reject caller-supplied actor and timestamp cl
  assert.equal(transition.error?.code,"VALIDATION_FAILED");
 });
 
+
+test("requires an authenticated account for founder operations after native-host handshake",async()=>{
+ const status=await requestWithoutSession("auth.status");
+ assert.equal(status.ok,true);
+ assert.equal((status.result as {bootstrapRequired:boolean}).bootstrapRequired,false);
+ const denied=await requestWithoutSession("tasks.list",{limit:10});
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"AUTHENTICATION_REQUIRED");
+ const secondBootstrap=await requestWithoutSession("auth.bootstrap",{displayName:"Second Founder",email:"second@sidon.test",password:"Second-Founder-Password"});
+ assert.equal(secondBootstrap.ok,false);
+ assert.equal(secondBootstrap.error?.code,"BOOTSTRAP_ALREADY_COMPLETED");
+});
+
+test("provisions a human reviewer identity and binds subsequent requests to its session",async()=>{
+ const created=await request("identities.create",{
+  displayName:"Independent Reviewer",email:"reviewer@sidon.test",password:"Reviewer-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(created.ok,true);
+ const identity=(created.result as {identity:{id:string;actorType:string}}).identity;
+ assert.match(identity.id,/^human:/);
+ assert.equal(identity.actorType,"human");
+ await request("auth.logout");
+ sessionToken="";
+ const login=await requestWithoutSession("auth.login",{email:"REVIEWER@SIDON.TEST",password:"Reviewer-Password-2026"});
+ assert.equal(login.ok,true);
+ sessionToken=(login.result as {sessionToken:string}).sessionToken;
+ const me=await request("auth.me");
+ assert.equal((me.result as {identity:{id:string}}).identity.id,identity.id);
+ const denied=await request("identities.list");
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"IDENTITY_ADMIN_UNAUTHORIZED");
+ const adminAction=await request("workspaces.create",{name:"Not Allowed",slug:"not-allowed",initialVenture:{name:"Not Allowed Venture",slug:"not-allowed-venture"}});
+ assert.equal(adminAction.ok,false);
+ assert.equal(adminAction.error?.code,"ORGANIZATION_ADMIN_UNAUTHORIZED");
+});
+
+test("separate authenticated humans can review and approve a procedure without actor spoofing",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const draft=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.multi-principal-review"}});
+ assert.equal(draft.ok,true);
+ const reviewer=await request("identities.create",{
+  displayName:"SOP Reviewer",email:"sop-reviewer@sidon.test",password:"SOP-Reviewer-Password-2026",scope
+ });
+ const approver=await request("identities.create",{
+  displayName:"SOP Approver",email:"sop-approver@sidon.test",password:"SOP-Approver-Password-2026",scope
+ });
+ assert.equal(reviewer.ok,true);
+ assert.equal(approver.ok,true);
+
+ await request("auth.logout");
+ sessionToken="";
+ const reviewerLogin=await requestWithoutSession("auth.login",{email:"sop-reviewer@sidon.test",password:"SOP-Reviewer-Password-2026"});
+ sessionToken=(reviewerLogin.result as {sessionToken:string}).sessionToken;
+ const review=await request("procedures.review",{
+  scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",decision:"approved",
+  checklistPassed:true,securityReviewPassed:true,reportRef:"artifact://independent-review",findings:[]
+ });
+ assert.equal(review.ok,true);
+ const reviewed=await request("procedures.transition",{
+  scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"reviewed",reason:"Independent review completed"
+ });
+ assert.equal(reviewed.ok,true);
+
+ await request("auth.logout");
+ sessionToken="";
+ const approverLogin=await requestWithoutSession("auth.login",{email:"sop-approver@sidon.test",password:"SOP-Approver-Password-2026"});
+ sessionToken=(approverLogin.result as {sessionToken:string}).sessionToken;
+ const approved=await request("procedures.transition",{
+  scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"approved",reason:"Separate approver accepted review"
+ });
+ assert.equal(approved.ok,true);
+ const publication=await request("procedures.transition",{
+  scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"published",reason:"Publication without trusted approval"
+ });
+ assert.equal(publication.ok,false);
+ assert.equal(publication.error?.code,"HUMAN_APPROVAL_REQUIRED");
+});
