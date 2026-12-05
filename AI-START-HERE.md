@@ -56,8 +56,6 @@ PRs #1–#16 and #18–#25 are merged to `main`; PR #17 was closed as superseded
 
 Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP drafting, independent review and separate approval sessions. The local founder remains the only workspace/venture/identity administrator; human identities receive venture-scoped access and cannot administer the portfolio. Password reset/rotation, account suspension, MFA, OS keychain integration and fine-grained reviewer/approver grants remain outstanding. Procedure publication is blocked until trusted exact-payload human approval is integrated. Skill/agent administration, general permission/approval workflows, budgets and emergency controls are not yet fully connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
 
-Work in progress (not yet merged): `feat/multi-principal-runtime-identity` adds one-time founder bootstrap, local password authentication, revocable 12-hour sessions, provisioned human identities, venture-scoped membership and distinct reviewer/approver sessions. Treat this branch as unverified until its PR is reviewed and merged.
-
 Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before source steps execute; CI and founder-machine build/test status remain unverified.
 
 ## Trust and governance invariants
@@ -84,12 +82,13 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 ## Immediate next engineering priority
 
 Complete the authenticated control plane without weakening the governance boundaries:
-1. Design multi-principal identity/session provisioning so an SOP author, independent reviewer and approver are distinct authenticated actors; do not fake actor IDs or allow one local founder session to impersonate multiple people.
-2. Expose skill/agent registry administration and permission/approval workflows through narrow runtime/Tauri commands and founder-facing screens.
-3. Add scope-aware append-only audit/outbox integration across operations, procedures, identities, permissions and approvals.
-4. Connect policy decisions to atomic budget reservations and persistent emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
-5. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
-6. Only after these controls, add a tool broker and bounded agent execution.
+1. Complete identity lifecycle controls: credential reset/rotation, account suspension and session revocation administration; integrate fine-grained reviewer/approver permission grants.
+2. Integrate trusted exact-payload human approval for procedure publication; never accept renderer-supplied approval flags or actor claims.
+3. Expose skill/agent registry administration and general permission/approval workflows through narrow runtime/Tauri commands and founder-facing screens.
+4. Add scope-aware append-only audit/outbox integration across operations, procedures, identities, permissions and approvals.
+5. Connect policy decisions to atomic budget reservations and persistent emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
+6. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
+7. Only after these controls, add a tool broker and bounded agent execution.
 
 Do not start model calls or unrestricted tool execution ahead of these controls.
 
