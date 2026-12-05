@@ -381,6 +381,14 @@ test("publication approval is bound to an immutable exact procedure payload and 
       /immutable/
     );
     assert.throws(
+      () => db.prepare("UPDATE procedure_publication_events SET reason=? WHERE request_id=?").run("Tampered", request.id),
+      /append-only/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM procedure_publication_events WHERE request_id=?").run(request.id),
+      /append-only/
+    );
+    assert.throws(
       () => decideProcedurePublication(db, {
         organizationId: "founder", ventureId: "sandbox", requestId: request.id,
         decision: "approved", reason: "Author self-approval", actorId: "founder", actorType: "founder", occurredAt: timestamp
