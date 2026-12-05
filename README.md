@@ -74,6 +74,11 @@ The first Phase 0 implementation has been merged to `main`. It includes a Tauri 
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
 
+
+- Operating Framework: [docs/operating-framework/README.md](docs/operating-framework/README.md)
+- Agent Skills and Continuous Learning: [docs/agent-skills/README.md](docs/agent-skills/README.md)
+- Procedure library: [docs/procedures/README.md](docs/procedures/README.md)
+
 ## AI continuity
 
 Any AI assistant continuing SIDON must begin with [AI-START-HERE.md](AI-START-HERE.md). The repository's [continuity protocol](docs/continuity/README.md), [current project state](docs/continuity/current-state.md) and dated [session logs](docs/continuity/session-log/) preserve decisions and handoffs across conversations. Important project knowledge must not live only in chats.
