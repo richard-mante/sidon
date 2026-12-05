@@ -48,7 +48,13 @@ export default function App() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
-  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");\n  const [reviewFormKey, setReviewFormKey] = useState("");\n  const [reviewDecision, setReviewDecision] = useState<"approved" | "changes_requested" | "rejected">("approved");\n  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(true);\n  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(true);\n  const [reviewReportRef, setReviewReportRef] = useState("artifact://review-report");\n  const [reviewFindings, setReviewFindings] = useState("");
+  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
+  const [reviewFormKey, setReviewFormKey] = useState("");
+  const [reviewDecision, setReviewDecision] = useState<"approved" | "changes_requested" | "rejected">("approved");
+  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(true);
+  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(true);
+  const [reviewReportRef, setReviewReportRef] = useState("artifact://review-report");
+  const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
