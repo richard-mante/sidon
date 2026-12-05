@@ -32,7 +32,7 @@ See the ADR register and individual ADRs. The current code stack is a prototype 
 - Follow-up PR: [#4](https://github.com/richard-mante/sidon/pull/4) — **merged** as `87e823958f18b10bedb82c7a4ec3ad915ecf815d`; corrected malformed-frame test delimiters and synchronized continuity documents.
 - PR [#5](https://github.com/richard-mante/sidon/pull/5) — **merged** as `a01a07ca4bcfa8ab31ccb954022ffc2ac5bfa33d`; added tests for capability rotation, oversized frames and malformed JSON.
 - PR [#6](https://github.com/richard-mante/sidon/pull/6) — **merged** as `20b37e32310b2e1464adfc9caa0c20beb2e1a6d2`; ensures a spawned runtime child is reaped if launch-capability transfer fails.
-- PR [#7](https://github.com/richard-mante/sidon/pull/7) — **open**; applies the 64 KiB limit per protocol frame rather than per socket data chunk and tests coalesced valid frames.
+- PR [#7](https://github.com/richard-mante/sidon/pull/7) — **merged** as `aeb9be9dc8c3ad0b3be51d8b4fc0eadd3132b690`; applies the 64 KiB limit per protocol frame rather than per socket data chunk and tests coalesced valid frames.
 
 Implemented:
 - Tauri 2 Linux desktop shell with React/TypeScript UI.
@@ -50,7 +50,7 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Verification status
 
-- PRs #3–#6 were merged at the founder's explicit request.
+- PRs #3–#7 were merged at the founder's explicit request.
 - The latest observed GitHub Actions run for `main`, `47446449461`, completed with failure before runner assignment. Both jobs reported `runner_id: 0`, empty step lists and unavailable logs. The workflow is enabled; this points to runner allocation/availability, not a source-level failure.
 - This does not establish that the source tests failed, but it also does not verify that they pass. CI remains **unverified**.
 - No local Linux build or test has been run in this session.
@@ -74,7 +74,6 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 1. Resolve GitHub Actions runner allocation/availability and obtain a real CI execution.
 2. Execute the capability-rotation, malformed-frame, oversized-frame and coalesced-frame regression tests.
 3. Compile and test the Rust process-launch cleanup path.
-4. Review and merge PR #7 only after source review; do not represent its tests as passing until they execute.
 4. Generate and commit pnpm and Cargo lockfiles after successful dependency resolution.
 5. Run TypeScript tests/typechecks, desktop build and Rust `cargo check` on a real Linux environment.
 6. Add Rust host/runtime process integration tests and improve process supervision.
@@ -85,12 +84,11 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Immediate next actions
 
-1. Resolve Actions runner allocation and run the regression suite.
-2. Review/merge PR #7 after code review; test the per-frame byte-limit correction.
-3. Collect actual Zorin OS test results and fix compilation/runtime failures.
-4. Compile and exercise the child-process cleanup fix.
-5. Commit dependency lockfiles after successful package resolution.
-6. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
+1. Resolve Actions runner allocation and run the regression suite, including the coalesced-frame test.
+2. Collect actual Zorin OS test results and fix compilation/runtime failures.
+3. Compile and exercise the child-process cleanup fix.
+4. Commit dependency lockfiles after successful package resolution.
+5. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
 
 ## Session handoff rule
 
