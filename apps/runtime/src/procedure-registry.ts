@@ -138,23 +138,23 @@ export function recordProcedureReview(db: Database.Database, inputValue: unknown
   const transaction = db.transaction(() => {
     const row = db.prepare(`
       SELECT created_by FROM procedure_versions
-      WHERE organization_id = (SELECT organization_id FROM procedure_versions WHERE procedure_id = ? AND version = ? LIMIT 1)
-        AND procedure_id = ? AND version = ?
-    `).get(review.procedureId, review.version, review.procedureId, review.version) as Row | undefined;
-    if (!row) throw new ProcedureRegistryError("PROCEDURE_VERSION_NOT_FOUND", "The procedure version does not exist.");
+      WHERE organization_id = ? AND procedure_id = ? AND version = ?
+    `).get(review.organizationId, review.procedureId, review.version) as Row | undefined;
+    if (!row) throw new ProcedureRegistryError("PROCEDURE_VERSION_NOT_FOUND", "The procedure version does not exist in this organization.");
     if (String(row.created_by) === review.reviewerId) {
       throw new ProcedureRegistryError("INDEPENDENT_REVIEW_REQUIRED", "The procedure author cannot review their own version.");
     }
-    const orgRow = db.prepare("SELECT organization_id FROM procedure_versions WHERE procedure_id = ? AND version = ? LIMIT 1")
-      .get(review.procedureId, review.version) as Row | undefined;
-    const organizationId = String(orgRow?.organization_id);
+    const lifecycle = latestLifecycle(db, review.organizationId, review.procedureId, review.version);
+    if (lifecycle !== "draft" && lifecycle !== "reviewed") {
+      throw new ProcedureRegistryError("REVIEW_WINDOW_CLOSED", "Procedure reviews are only accepted while the version is draft or reviewed.");
+    }
     db.prepare(`
       INSERT INTO procedure_reviews(
         id, organization_id, procedure_id, procedure_version, reviewer_id, decision,
         checklist_passed, security_review_passed, report_ref, findings_json, reviewed_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      randomUUID(), organizationId, review.procedureId, review.version, review.reviewerId,
+      randomUUID(), review.organizationId, review.procedureId, review.version, review.reviewerId,
       review.decision, review.checklistPassed ? 1 : 0, review.securityReviewPassed ? 1 : 0,
       review.reportRef, JSON.stringify(review.findings), review.reviewedAt
     );
