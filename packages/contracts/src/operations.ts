@@ -83,7 +83,7 @@ export const operationApprovalSchema = z.object({
   decidedBy: z.string().trim().min(1).max(128).optional(),
   decidedAt: z.string().datetime().optional()
 }).strict().superRefine((value, ctx) => {
-  if (value.expiresAt <= value.requestedAt) {
+  if (Date.parse(value.expiresAt) <= Date.parse(value.requestedAt)) {
     ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "Approval expiry must follow its request time." });
   }
   if (value.decision === "approved" || value.decision === "denied") {
