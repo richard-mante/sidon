@@ -8,6 +8,9 @@ export const budgetLimitSchema = z.object({
   scope: operationScopeSchema,
   scopeType: budgetScopeTypeSchema,
   scopeId: z.string().trim().min(1).max(128),
+  workflowId: z.string().trim().min(1).max(128).optional(),
+  agentRunId: z.string().trim().min(1).max(128).optional(),
+  modelCallId: z.string().trim().min(1).max(128).optional(),
   amount: z.number().positive(),
   currency: z.string().trim().length(3),
   startsAt: z.string().datetime(),
@@ -20,9 +23,9 @@ export const budgetLimitSchema = z.object({
   }
   const expected = value.scopeType === "organization" ? value.scope.organizationId
     : value.scopeType === "venture" ? value.scope.ventureId
-    : value.scopeType === "workflow" ? value.scopeId
-    : value.scopeType === "agent_run" ? value.scopeId
-    : value.scopeId;
+    : value.scopeType === "workflow" ? value.workflowId
+    : value.scopeType === "agent_run" ? value.agentRunId
+    : value.modelCallId;
   if (value.scopeId !== expected) {
     ctx.addIssue({ code: "custom", path: ["scopeId"], message: "Budget scope ID must match its declared scope." });
   }
