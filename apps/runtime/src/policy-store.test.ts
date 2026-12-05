@@ -87,10 +87,9 @@ test("only founder authority can issue and revoke permission grants", () => {
     revokePermissionGrant(db, {
       grantId: "grant:release",
       version: 1,
-      actorId: "founder",
       reason: "Access review",
       occurredAt: timestamp
-    }, "founder");
+    }, { type: "founder", id: "founder" });
     const decision = evaluateStoredPolicyAction(db, action(), {
       now: timestamp,
       budgetAvailable: true,
@@ -105,7 +104,7 @@ test("only founder authority can issue and revoke permission grants", () => {
 test("approval requests are immutable and require separate founder decision", () => {
   const db = setup();
   try {
-    const request = requestActionApproval(db, approvalRequest());
+    const request = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
     assert.throws(
       () => decideActionApproval(db, {
         approvalId: request.id,
@@ -122,7 +121,7 @@ test("approval requests are immutable and require separate founder decision", ()
       decidedBy: "founder",
       decidedAt: timestamp,
       reason: "Release approved"
-    }, "founder");
+    }, { type: "founder", id: "founder" });
     assert.throws(() => db.prepare("UPDATE approval_requests SET action_type='other' WHERE id=?").run(request.id));
   } finally {
     db.close();
