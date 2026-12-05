@@ -177,6 +177,18 @@ test("high-risk procedures require security review and human publication approva
         procedureId: "engineering.release",
         version: "1.0.0",
         target: "approved",
+        actorId: "independent-reviewer",
+        reason: "Reviewer cannot approve own review",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "SEPARATION_OF_DUTIES_REQUIRED"
+    );
+    assert.throws(
+      () => transitionProcedureLifecycle(db, {
+        organizationId: "founder",
+        procedureId: "engineering.release",
+        version: "1.0.0",
+        target: "approved",
         actorId: "approver",
         reason: "Approve",
         occurredAt: timestamp
