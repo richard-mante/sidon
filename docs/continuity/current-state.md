@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
 **Latest verified main commit:** `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba`  
-**Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
+**Project phase:** operation and procedure control-plane commands are exposed with founder UI for intake and SOP draft management; multi-principal governance identity, broader control-plane workflows and founder-machine verification remain outstanding.
 
 ## Product direction
 
@@ -122,11 +122,11 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 ## Next implementation sequence
 
 1. **Verify the baseline:** restore functioning CI or run Node 24, pnpm 10.12.1 and Rust checks on Zorin OS; fix all real failures and commit lockfiles after dependency resolution.
-2. **Establish trusted runtime identity:** derive principal and organization/venture scope from the authenticated native-host session, not payload claims.
-3. **Expose narrow runtime APIs:** operation intake/classification/read/list/history/transition; procedure, skill and agent registry administration; grant and approval workflows. Validate every command and scope at the runtime boundary.
-4. **Complete control plane:** trusted budget/quota provider, persistent emergency stop, policy decision audit and transactional outbox. Fail closed when policy dependencies are unavailable.
-5. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
-6. **Founder command centre:** operation queue, SOP/skill/agent registries, approval inbox, audit trail, budgets, diagnostics and recovery.
+2. **Establish multi-principal identity:** provision authenticated human and agent principals with revocable sessions and membership-derived scope. The runtime must derive actor identity from the authenticated session; never accept actor IDs or roles from renderer payloads. Preserve author/reviewer/approver separation.
+3. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
+4. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
+5. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
+6. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
 7. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
 8. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
 
