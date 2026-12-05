@@ -334,7 +334,7 @@ test("procedure lifecycle commands reject caller-supplied actor and timestamp cl
  const scope={organizationId:"founder",ventureId:"sandbox"};
  const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.lifecycle-identity"}});
  const procedure=created.result as {definition:{id:string}};
- const transition=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"rejected",reason:"Spoof attempt",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z"});
+ const transition=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"rejected",reason:"Spoof attempt",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",guards:{humanApproval:true}});
  assert.equal(transition.ok,false);
  assert.equal(transition.error?.code,"VALIDATION_FAILED");
 });
