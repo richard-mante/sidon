@@ -313,7 +313,7 @@ export function listOperationTransitions(db: Database.Database, operationId: str
   reason: string; occurredAt: string; versionBefore: number; versionAfter: number;
 }> {
   const rows = db.prepare(`
-    SELECT * FROM operation_transitions WHERE operation_id = ? ORDER BY occurred_at, id
+    SELECT * FROM operation_transitions WHERE operation_id = ? ORDER BY version_before, id
   `).all(operationId) as Row[];
   return rows.map(row => ({
     id: String(row.id),
