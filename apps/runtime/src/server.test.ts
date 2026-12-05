@@ -84,3 +84,22 @@ test("accepts multiple individually valid frames delivered in one socket chunk",
  assert.equal(health.ok,true);
  socket.destroy();
 });
+
+test("does not accept renderer-supplied organization or venture scope",async()=>{
+ const r=await request("tasks.create",{title:"Attempted scope override",description:"",idempotencyKey:randomUUID(),organizationId:"another-org",ventureId:"another-venture"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+test("does not accept renderer-supplied scope filters for task listing",async()=>{
+ const r=await request("tasks.list",{limit:20,organizationId:"another-org",ventureId:"another-venture"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+
+test("assigns new tasks to the authenticated host principal's Phase 0 scope",async()=>{
+ const r=await request("tasks.create",{title:"Trusted scope",description:"",idempotencyKey:randomUUID()});
+ assert.equal(r.ok,true);
+ const task=(r.result as {task:{organizationId:string;ventureId:string}}).task;
+ assert.equal(task.organizationId,"founder");
+ assert.equal(task.ventureId,"sandbox");
+});

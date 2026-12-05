@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `d44e3bb5bb1ab6a94a13506064ae9433f90c525f`  
+**Latest verified main commit:** `db9c036f87dbf063d6083431bdaede1e4da1f902`  
 **Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-All PRs #1–#15 are closed and merged. No open PRs were returned in the latest repository check.
+PRs #1–#16 and #18 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned in the latest repository check.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -34,8 +34,11 @@ All PRs #1–#15 are closed and merged. No open PRs were returned in the latest 
 | #13 | Persistent agent profiles and skill registry | `d98e247a6ee8df51babc7a5a49223e86fb6626ca` |
 | #14 | Governed procedure registry and SOP enforcement | `a8a9795b547da0122dbe84bb6dcf6d34021b1a39` |
 | #15 | Deny-by-default policy and approval engine | `d44e3bb5bb1ab6a94a13506064ae9433f90c525f` |
+| #16 | Refresh continuity handoff after policy engine | `bcec884e22757622d0b38dc3f1a54b3f640db149` |
+| #17 | Budget/emergency controls attempt, superseded by #18 | Not merged |
+| #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18)
 
 ## Implemented foundations
 
@@ -43,6 +46,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Tauri 2 desktop shell, React/TypeScript UI and Rust native host.
 - Separate Node.js/TypeScript runtime launched by the native host.
 - Authenticated local Unix socket; per-launch capability delivered over an inherited private channel.
+- Immutable founder runtime principal and per-connection session ID derived only after native-host capability authentication; Phase 0 scope is fixed to `founder` / `sandbox`.
 - Versioned newline-delimited protocol with frame-size checks.
 - SQLite task persistence, Zod validation, idempotent task creation/listing.
 - Runtime restart and diagnostic crash simulation.
@@ -68,28 +72,29 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Exact-payload, operation/requester/policy-version-bound approvals and digest-bound founder confirmation.
 - SQLite immutable permission grant versions, append-only revocation events, immutable approval requests and append-only approval decisions/revocations.
 - Grant issuance/revocation and approval decisions bind to actor identity; new grant versions supersede prior active versions.
+- Versioned budgets cover organization, venture, workflow, agent-run and model-call scopes; reservations are atomic across applicable limits, and settlement/release history is append-only.
+- Organization-wide and venture-specific emergency stop/resume controls are persisted as append-only events. Policy preflight reads persisted budget availability and emergency-stop state.
 
 ## Important implementation boundary
 
 The domain and persistence foundations above are **internal modules**, not yet a usable end-to-end operating application.
 
 Not yet implemented:
-- Authenticated runtime principal/session model beyond the native-host launch capability.
+- Organization/venture registry and membership-backed selectable scopes; the current principal is a single-founder Phase 0 principal derived after native-host capability authentication and fixed to `founder` / `sandbox`. This is not OS-user authentication or multi-tenant authorization.
 - Runtime IPC commands for operations, procedures, skills, agents, grants and approvals.
 - Founder-facing UI for operation intake, SOP management, agent profiles/skills, approval inbox, audit and reporting.
-- Trusted budget/quota service and persistent emergency-stop control.
-- Tool broker integrated with policy re-evaluation immediately before side effects.
+- Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
 - Agent harness, model gateway, specialist execution, experience capture and learning/evaluation engine.
-- Organization/venture administration, backups/restore, packaged sidecar and installer.
+- Organization/venture administration, membership management, backups/restore, packaged sidecar and installer.
 - Rust process integration tests, full Linux build and founder Zorin OS acceptance.
 
-No agent/model side-effect execution should be enabled until principal identity, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
+No agent/model side-effect execution should be enabled until membership-backed scope resolution, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
 
 ## Verification status
 
-- PR #15 is merged as `d44e3bb5bb1ab6a94a13506064ae9433f90c525f`.
+- PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
 - The Actions run inspected for that merge, `47466845364`, completed with failure for both `desktop` and `runtime`; the returned jobs contained no executed steps or logs. This does not prove a source failure, and it does not prove the tests pass. CI remains **unverified**.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
 - Tests have been added for the domain and SQLite stores, but execution on a functioning runner or the founder's Linux machine remains required.
@@ -111,14 +116,14 @@ No agent/model side-effect execution should be enabled until principal identity,
 
 At the end of each session, update this file, add a dated session log, update CHANGELOG.md for meaningful repository changes, record exact branches/PRs/commits, and state only tests that actually ran.
 
-## Budget ledger and emergency controls — pending PR
+## Budget ledger and emergency controls — merged in PR #18
 
-Branch `feat/budget-emergency-controls-v2` adds versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic reservations against all applicable limits; settlement/reconciliation and release; append-only reservation history; and founder-controlled organization/venture emergency stop/resume. Policy evaluation now reads persisted budget availability and emergency-stop state. Non-zero actions without a matching budget or with an applicable currency mismatch are denied. Budget revisions preserve scope, period and currency; new periods require new IDs.
+PR #18 adds versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic reservations against all applicable limits; settlement/reconciliation and release; append-only reservation history; and founder-controlled organization/venture emergency stop/resume. Policy evaluation now reads persisted budget availability and emergency-stop state. Non-zero actions without a matching budget or with an applicable currency mismatch are denied. Budget revisions preserve scope, period and currency; new periods require new IDs.
 
-The controls are internal and not yet connected to a tool broker or UI. A future tool broker must reserve before side effects and settle/release afterward. Tests were added but not run locally.
+The controls are internal and not yet connected to a tool broker or UI. The policy check is a preflight only; a future tool broker must reserve before side effects and settle/release afterward. Tests were added but not run locally.
 
 - PR #18, budget ledger and emergency controls, was merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`. Policy evaluation now reads persisted organization/venture/workflow/agent-run/model-call budget availability and emergency-stop state. PR #17 was closed as superseded after the main branch advanced; its implementation was carried into PR #18.
 
 ## Verification update — 2026-12-05
 
-After PR #18, GitHub Actions run `47467463990` (run 133) failed immediately for both runtime and desktop jobs. The latest-attempt job summaries contained no steps, no downloadable logs and no execution evidence; a rerun failed the same way. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #18, GitHub Actions run `47467463990` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.

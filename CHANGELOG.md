@@ -73,3 +73,10 @@
 - Added versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic multi-scope reservations, settlement and release; and append-only reservation history.
 - Added founder-controlled organization/venture emergency stop and resume controls and bound policy evaluation to persisted budget availability and emergency state.
 - Budget revisions preserve scope, period and currency; new periods require new IDs. Non-zero actions without a matching budget or with currency mismatch fail closed.
+
+
+## 2026-12-05
+- Added a host-derived, immutable founder runtime principal after successful native-host capability authentication; each authenticated socket connection receives a distinct session ID.
+- Derived Phase 0 task organization/venture scope from that principal rather than hardcoded SQL values, and scoped task listing to the principal's trusted scope.
+- Made task-create and task-list schemas strict so renderer-supplied organization/venture claims are rejected instead of silently stripped.
+- Added principal immutability/session tests and IPC tests for rejected caller-controlled scope fields. Tests have not been executed in this environment.
