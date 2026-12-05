@@ -8,6 +8,7 @@ type PublicationRequest = { id: string; organizationId: string; ventureId: strin
 type ProcedureHistory = {
   reviews: Array<{ reviewerId: string; decision: string; checklistPassed: boolean; securityReviewPassed: boolean; reportRef: string; findings: string[]; reviewedAt: string }>;
   lifecycleEvents: Array<{ fromStatus: string | null; toStatus: string; actorId: string; reason: string; occurredAt: string }>;
+  publicationEvents: Array<{ requestId: string; status: string; actorId: string; reason: string; payloadDigest: string; occurredAt: string }>;
 };
 const defaultProcedureSteps = [{ id: "assess-and-execute", order: 1, title: "Assess and complete the work", instructions: "Describe the exact work, verify prerequisites, execute only authorized actions, and capture evidence.", responsibleRole: "engineering-specialist", requiredSkillRefs: [], toolRefs: [], permissionRefs: [], outputContracts: [], evidenceRequired: ["completion-evidence"] }];
 const defaultProcedureCriteria = [{ id: "outcome-verified", description: "The requested outcome meets the approved scope and is independently verified.", mandatory: true, verificationMethod: "human", evidenceType: "verification-report" }];
@@ -951,6 +952,19 @@ export default function App() {
                     </article>
                   ))}
                 </div>
+                {procedureHistory.publicationEvents.length > 0 && (
+                  <div className="procedure-review-history">
+                    <strong>Publication approval history</strong>
+                    {procedureHistory.publicationEvents.map((event, index) => (
+                      <article key={`${event.requestId}:${index}`}>
+                        <span>{event.status} · {event.actorId}</span>
+                        <small>{event.reason}</small>
+                        <small>Payload SHA-256: {event.payloadDigest}</small>
+                        <small>{new Date(event.occurredAt).toLocaleString()}</small>
+                      </article>
+                    ))}
+                  </div>
+                )}
                 {procedureHistory.reviews.length > 0 && (
                   <div className="procedure-review-history">
                     <strong>Independent reviews</strong>
