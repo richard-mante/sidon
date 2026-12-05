@@ -226,7 +226,7 @@ impl RuntimeManager {
                     self.session_token = None;
                     self.identity = None;
                 }
-                Err(error) => return Err(error)
+                Err(error) => return Err(error),
             }
         }
         let status = self.request_with_token("auth.status", Value::Null, None)?;
