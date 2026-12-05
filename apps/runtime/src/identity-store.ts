@@ -194,6 +194,7 @@ export function authenticateIdentity(db: Database.Database, inputValue: unknown)
   }
   const row = findIdentityByEmail(db, input.email);
   if (!row || latestStatus(db, String(row.id)) !== "active") {
+    passwordDigest(input.password, Buffer.alloc(16));
     recordLoginAttempt(db, input.email, "failure");
     throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
   }
