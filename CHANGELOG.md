@@ -36,3 +36,12 @@
 ## 2026-12-05
 - Added skill and agent lifecycle domain rules: skill promotion gates for evaluation, independent review, provenance, dependency compatibility and advanced-skill human approval; agent activation requires evaluation and authorization.
 - Added unit tests for prohibited lifecycle jumps, promotion gates and terminal states.
+
+## 2026-12-05
+- Added persistent skill-version, skill-evaluation, agent-profile and skill-assignment registries with append-only lifecycle histories and immutable version records.
+- Added registry validation for evaluation-suite compatibility, independent skill evaluation/review, published-skill-only agent assignments and guarded agent activation.
+- Runtime startup now initializes the agent/skill registry schema; added registry integration tests.
+
+## 2026-12-05
+- Hardened skill registry governance by recording skill authorship and rejecting self-evaluation/self-approval.
+- Scoped agent lifecycle events to immutable profile versions so a proposed profile revision cannot reset the active version's lifecycle.

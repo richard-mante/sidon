@@ -149,3 +149,11 @@ No operation IPC endpoints or desktop UI are exposed. Guard facts are internal t
 Branch `feat/skill-governance-state-machine` adds pure domain evaluators for skill lifecycle transitions and agent activation/suspension/retirement. Skill approval requires passing evaluation, independent review, verified provenance and compatible dependencies; advanced skills require human approval. Agent activation requires evaluation and explicit authorization. These functions are not persisted or wired to a registry, and their guard facts must come from trusted evaluation/review/authorization services, never agent or renderer input. Tests added; not run locally.
 
 - PR #12, skill and agent lifecycle governance, was merged as `5f4b4acb24d12237e4165bbd2ce44f386ff5e9d2`. Pure lifecycle evaluators now gate skill approval/publication and agent activation/retirement; persistence and trusted review/evaluation services remain outstanding.
+
+## Persistent agent and skill registries — pending PR
+
+Branch `feat/agent-skill-registry` adds SQLite persistence for immutable skill versions, append-only skill lifecycle events/evaluations, immutable agent profile versions, normalized skill assignments and agent lifecycle events. Registry methods validate definitions and evaluation suite compatibility, require recorded passing evaluations, prevent authors from evaluating/approving their own skill versions, require published/monitored skills for agent assignment and gate activation on evaluation/authorization. Runtime startup initializes these tables.
+
+The registry is internal only; no IPC endpoints or UI expose it. Agent activation guard facts still need to be provided by trusted evaluation and authorization services. No local tests/typecheck/build were run.
+
+The registry implementation also records skill authorship and rejects self-evaluation/self-approval. Agent lifecycle histories are scoped to individual immutable profile versions, so a new proposed profile cannot reset an existing active version.

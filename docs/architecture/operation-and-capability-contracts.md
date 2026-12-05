@@ -44,3 +44,11 @@ This remains an internal repository module: no operation IPC endpoints or deskto
 The domain package now includes pure lifecycle evaluators for skill publication and agent activation. Skill promotion checks evaluation, independent review, provenance, dependency compatibility and human approval for advanced skills. Agent activation requires both a passing evaluation and explicit authorization. Deprecated skills and retired agents are terminal states.
 
 These evaluators do not persist registry state and do not replace a trusted authorization service. The registry must call them transactionally and record the actor, evidence, version and decision. Runtime callers must not provide self-asserted evaluation or approval booleans.
+
+## Persistent skill and agent registries
+
+Runtime startup now initializes tables for immutable skill versions, append-only skill lifecycle events, evaluation records, immutable agent profile versions, normalized skill assignments and append-only agent lifecycle events. The registry validates skill definitions/evaluation results and suite compatibility, prevents skill-version overwrite, derives lifecycle from event history, requires a recorded passing evaluation before evaluation/approval, separates author from evaluator and approver, and only permits profiles to reference published/monitored skill versions.
+
+Agent activation still depends on trusted evaluation and authorization guard facts. These facts are accepted only by internal registry methods at this stage; they are not exposed over IPC. The registry has no UI, no automatic skill generation and no learning engine. Cross-venture knowledge remains governed by the profile's scoped knowledge references and future authorization checks.
+
+Agent profile lifecycle events are keyed by both agent ID and profile version. Publishing a new proposed profile version therefore does not reset or rewrite the lifecycle of an already active profile version. The profile creator is recorded, skill versions and assignments are immutable, and evaluation/review cannot be performed by the skill author.
