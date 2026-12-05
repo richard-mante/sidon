@@ -171,3 +171,9 @@ Branch `feat/procedure-registry` adds organization-scoped immutable procedure ve
 Branch `feat/policy-approval-engine` adds a deny-by-default pure policy evaluator and SQLite storage for immutable permission grant versions, append-only grant revocations, immutable approval requests and append-only decisions/revocations. It enforces exact actor/scope/action/tool/environment matching, risk ceilings, explicit deny precedence, budget/emergency-stop gates, Class D/E approval and exact-payload/policy-version binding. Authenticated actor identity is bound to grant and approval writes. Founder direct confirmation is digest-bound.
 
 This remains internal: no tool broker integration, agent side-effect execution, budget service, emergency-stop control, IPC endpoint or UI is connected. No local tests/typecheck/build were run.
+
+## Policy and approval engine — pending PR
+
+Branch `feat/policy-approval-engine` adds typed policy contracts, a deny-by-default evaluator and SQLite storage for immutable permission grant versions, append-only revocations, immutable approval requests and append-only decisions/revocations. It enforces exact actor/scope/action/tool/environment matching, risk ceilings, explicit deny precedence, budget/emergency-stop gates, Class D/E approval, exact operation/requester/payload/policy-version binding, founder identity on policy mutations and version supersession.
+
+This is still internal. No tool broker, agent side-effect execution, budget service, emergency-stop control, IPC endpoint or UI is connected. No local tests/typecheck/build were run.
