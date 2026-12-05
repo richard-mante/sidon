@@ -1,90 +1,99 @@
 # SIDON — AI Start Here
 
-> Mandatory entry point for any AI assistant, agent or contributor joining SIDON. Read this before proposing changes or continuing work.
+> Mandatory entry point for any AI assistant, agent or contributor joining SIDON.
 
 ## Read in this order
 
-1. README.md — product identity, scope and principles.
-2. docs/continuity/current-state.md — what is true now, what is in progress and the next action.
-3. docs/continuity/README.md — how to preserve context across sessions.
-4. docs/decisions/README.md — accepted, open and superseded decisions.
-5. docs/vision/vision.md and relevant product/architecture documents, including docs/architecture/operation-and-capability-contracts.md when working on domain foundations.
-6. docs/operating-framework/README.md and docs/agent-skills/README.md.
-7. ROADMAP.md and planning/implementation/README.md.
-8. The latest dated session log.
-9. Relevant pull requests, issues, commits and source files before changing anything.
+1. `README.md` — product identity and principles.
+2. `docs/continuity/current-state.md` — verified implementation state and next action.
+3. `docs/continuity/README.md` — continuity protocol.
+4. `docs/decisions/README.md` — accepted, open and superseded decisions.
+5. Relevant vision, product, architecture and security specifications.
+6. `docs/operating-framework/README.md`, `docs/agent-skills/README.md`, and `docs/procedures/README.md`.
+7. `ROADMAP.md`, `planning/implementation/README.md`, and the latest session log.
+8. Relevant source files, pull requests, commits and CI runs before changing anything.
 
-Do not rely on chat history, model memory or this file alone. Verify the current repository and GitHub state.
+The repository is the canonical project record. Verify current GitHub state; do not rely on chat history or this file alone.
 
-## Product identity — non-negotiable context
+## Product identity — non-negotiable
 
-SIDON is a founder-first, private AI agent operations platform and technical backbone for software ventures and, eventually, technical systems of organizations across industries.
+SIDON is a founder-first, private AI agent operations platform and technical backbone for software ventures and, eventually, technical systems across industries.
 
-- Initial scope is software-first: research, opportunity discovery, validation, product strategy, design, engineering, QA, deployment, maintenance, technical operations and controlled improvement.
-- It manages AI agents, workflows, tools and software systems. It does not manage people.
-- It does not initially operate physical businesses or replace human professionals.
-- One private SIDON installation supports a portfolio of independent software ventures.
-- Each venture has its own objectives, agents, memory, credentials, budgets, finances and records. Cross-venture access is denied by default.
-- SIDON is being built for its founder first. A configurable SaaS for other organizations is a possible later stage, only after real-world use and measurable readiness.
-- Human approval remains necessary for consequential actions, sensitive access, spending, legal/regulated matters and decisions outside an agent's authority.
-- Continuous learning is proactive, but self-modification is isolated, versioned, benchmarked, reviewed, reversible and never allowed to silently rewrite trusted policy.
-- Personal-assistant functionality, if ever added, must be isolated from company data and credentials.
+- Software-first: research, discovery, validation, product strategy, design, engineering, QA, deployment, maintenance and technical operations.
+- SIDON manages AI agents, workflows, tools and software systems. It does not manage people.
+- One installation supports multiple independent software ventures. Venture data, memory, credentials, budgets and records are isolated by default.
+- Founder-first private product now; SaaS is conditional on real-world proof and readiness.
+- Consequential actions, sensitive access, spending and governance changes require appropriate human authorization.
+- Learning and self-improvement are evidence-led, versioned, evaluated, reviewed, reversible and never silently allowed to rewrite trusted policy.
+- Any future personal-assistant context must remain isolated from company data and credentials.
 
-## Foundational decisions
+## Foundational direction
 
-| Area | Current direction | Status |
+| Area | Direction | Status |
 |---|---|---|
-| Scope | Portfolio of independent software ventures | Accepted |
-| Autonomy | Controlled autonomy; agents work within explicit boundaries | Accepted |
-| Deployment | Hybrid: local-first with optional cloud capabilities | Accepted |
-| Desktop | Linux first | Accepted |
-| Mobile | Android first, companion to the same runtime | Accepted direction |
-| Voice | Push-to-talk first; wake word only after privacy/reliability proof | Accepted direction |
-| Commercial model | Founder-first now; SaaS only after proof | Accepted |
-| Organization | Agents and software systems, not people management | Accepted |
-| Initial stack | No final stack selected; evaluate candidates with evidence | Open |
+| Scope | Independent software venture portfolio | Accepted |
+| Autonomy | Explicit scopes, budgets, permissions and human approvals | Accepted |
+| Deployment | Hybrid, local-first with optional cloud | Accepted |
+| Desktop | Linux first | Accepted direction |
+| Mobile | Android companion to the same runtime | Accepted direction |
+| Voice | Push-to-talk first; wake word deferred | Accepted direction |
+| Commercial model | Founder-first; SaaS after proof | Accepted |
+| Workforce | AI agents and software systems, not people | Accepted |
+| Final technology stack | Evidence-based evaluation required | Open |
 
-The Phase 0 code is an implementation spike, not a final stack decision.
+The Phase 0 stack is a technical proof, not a final architecture decision.
 
-## Current technical state
+## Current technical baseline
 
-The repository now contains the Phase 0 desktop/runtime implementation merged to the default branch `main` (PRs #3–#7). Do not refer to the old implementation branch as the current project branch. It includes:
-- Tauri 2 desktop shell and React/TypeScript UI.
-- Rust native host that launches a separate Node runtime.
-- Authenticated local Unix socket with a per-launch capability sent through an inherited private channel.
-- SQLite task persistence, validation and idempotent creation.
-- Runtime restart/crash diagnostics and automated runtime tests.
+PRs #1–#15 are merged to `main`. The repository includes:
+- Tauri 2 / React desktop shell and Rust native host.
+- Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
+- SQLite task persistence and runtime diagnostics.
+- Zod operation, agent-capability, procedure and policy contracts.
+- Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
+- SQLite operation persistence, immutable agent/skill registries, governed procedure registry, and immutable permission/approval storage with append-only histories.
 
-Read docs/implementation/phase-0-test-guide.md and docs/continuity/current-state.md before continuing. CI and local Zorin OS testing are not yet verified. Packaged sidecar distribution, installer packaging, agent execution and model integration remain out of scope.
+Important boundary: these newer registries and domain services are internal runtime modules. Operations, procedures, skills, agents and policy approvals are not yet exposed through authenticated runtime commands or desktop workflows. There is no tool broker, agent execution, model gateway, budget service, emergency-stop control, workflow orchestrator, or end-to-end operating UI yet.
 
-The renderer is an untrusted presentation client. It must not receive arbitrary shell, unrestricted filesystem, secret retrieval or generic tool execution capabilities. The native host supervises the runtime; the runtime owns durable state. The current capability/socket design is a first security layer, not a complete defense against same-user compromise.
+Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before useful job execution; CI and founder-machine build/test status remain unverified.
 
-## How to continue work
+## Trust and governance invariants
 
-Before implementation:
-1. Inspect current branch, working tree, open PRs, CI and recent commits.
-2. Read relevant ADRs, specs, open questions and current-state document.
-3. Identify whether a request changes an accepted decision or merely explores an option.
-4. If a decision changes, update the ADR, register, affected specs and current-state document together.
-5. Implement in a focused branch/PR; do not silently push speculative changes to main.
-6. Run tests and checks in the actual target environment where possible. Distinguish verified results from proposed tests or unverified assumptions.
-7. Update documentation in the same change as implementation.
+- The renderer is an untrusted presentation client; it never receives arbitrary shell, filesystem, secret or generic tool execution access.
+- Runtime authorization is authoritative; UI visibility, agent role, skill assignment and tool availability do not grant permission.
+- Skills, knowledge, procedures, tools, permissions and experience are distinct.
+- Every meaningful operation has scope, objective, risk, a pinned approved procedure, acceptance criteria and an auditable outcome.
+- Cross-venture access is denied by default.
+- Approvals bind the exact action, scope, operation, policy version and payload digest.
+- Agents cannot self-grant authority, self-approve consequential work, or publish unreviewed production skills/procedures.
+- Completion requires risk-appropriate evidence; failures and partial outcomes remain visible.
+- Never enable agent side effects until trusted identity, policy, budget, emergency-stop, tool-broker and audit paths are integrated.
 
-At the end of every work session, update the current-state document, add a dated session log, update the changelog for meaningful repository changes, and revise ADRs/specifications/roadmap when needed.
+## How to continue
 
-Record important discussion outcomes, not just code commits: accepted decisions, rejected options, rationale, unresolved questions, risks, exact branch/PR/commit, tests actually run and next concrete action.
+1. Inspect `main`, open PRs, recent commits and CI.
+2. Read the relevant ADRs/specs and source before editing.
+3. Keep work focused on a branch and PR; do not silently push speculative changes to `main`.
+4. Run checks in a real supported environment where possible. Clearly distinguish executed tests from tests merely added.
+5. Update specs, tests, changelog, current-state and session log with each meaningful change.
+6. Merge only after reviewing the actual diff and safety boundary. A green check is not implied by a merged PR.
 
-## Accuracy rules for AI contributors
+## Immediate next engineering priority
 
-- Never invent prior decisions, implementation, tests, approvals or repository state.
-- Treat this repository as the canonical project record; chat history is supplementary.
-- Label statements as accepted, proposed, open, rejected or superseded where ambiguity is possible.
-- Preserve explicit user constraints, especially no people management, software-first scope, controlled autonomy and venture isolation.
-- Ask one focused question when a decision genuinely requires the founder; do not repeatedly ask for information already documented.
-- Do not claim a PR is merged unless GitHub confirms it.
-- Do not claim local Linux tests passed unless they were actually run on a suitable machine.
-- If a conversation introduces a new requirement, record it before moving on to unrelated implementation.
+Build the authenticated runtime control plane around the foundations already merged:
+1. Define trusted runtime principals and derive actor/scope from the native-host session, never from untrusted agent/renderer payload fields.
+2. Add narrow, versioned runtime commands for operation intake, classification, retrieval, transition history, procedure/skill/agent registry administration and approval workflows.
+3. Integrate policy evaluation with trusted budget and emergency-stop providers; fail closed when any provider is unavailable.
+4. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
+5. Only then add a tool broker and bounded agent execution.
 
-## Immediate next action
+Do not start model calls or unrestricted tool execution ahead of these controls.
 
-Validate the Phase 0 implementation branch and its GitHub Actions checks, fix any failures, open a focused PR to main, and provide the founder with exact local test instructions only after the online work is complete.
+## Accuracy rules
+
+- Never invent implementation, approvals, repository state or test results.
+- Treat repository documentation and source as canonical.
+- Label accepted decisions, proposals and open questions accurately.
+- Preserve the explicit no-people-management, software-first, controlled-autonomy and venture-isolation requirements.
+- Ask only when a founder decision is genuinely required.
+- Do not claim tests/builds passed unless they actually ran successfully.
