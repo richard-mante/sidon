@@ -120,6 +120,12 @@ export function createBudgetLimit(
   const transaction = db.transaction(() => {
     const previous = db.prepare("SELECT MAX(version) AS version FROM budget_limits WHERE id = ?").get(limit.id) as Row | undefined;
     const latestVersion = Number(previous?.version ?? 0);
+    if (latestVersion > 0) {
+      const prior = db.prepare("SELECT organization_id, venture_id, scope_type, scope_id, starts_at, ends_at FROM budget_limits WHERE id = ? AND version = ?").get(limit.id, latestVersion) as Row;
+      if (String(prior.organization_id) !== limit.scope.organizationId || (prior.venture_id ?? undefined) !== limit.scope.ventureId || String(prior.scope_type) !== limit.scopeType || String(prior.scope_id) !== limit.scopeId || String(prior.starts_at) !== limit.startsAt || String(prior.ends_at) !== limit.endsAt) {
+        throw new ControlStoreError("BUDGET_PERIOD_IMMUTABLE", "A budget version may change its limit, but its scope and period are immutable; create a new budget ID for a new period.");
+      }
+    }
     if (limit.version <= latestVersion) {
       throw new ControlStoreError("BUDGET_VERSION_NOT_INCREASING", "A new budget limit version must be greater than existing versions.");
     }
@@ -218,7 +224,7 @@ export function reserveActionBudget(
     occurredAt: string;
   }
 ): string {
-  if (!Number.isFinite(input.amount) || input.amount < 0) throw new ControlStoreError("INVALID_BUDGET_AMOUNT", "Budget reservation amount must be non-negative.");
+  if (!Number.isFinite(input.amount) || input.amount < 0 || input.currency.trim().length !== 3) throw new ControlStoreError("INVALID_BUDGET_AMOUNT", "Budget reservation amount and three-letter currency must be valid.");
   const transaction = db.transaction(() => {
     const existing = db.prepare("SELECT 1 FROM budget_reservations WHERE group_id = ?").get(input.groupId);
     if (existing) throw new ControlStoreError("RESERVATION_EXISTS", "Budget reservation group IDs are idempotent and cannot be reused.");
