@@ -118,6 +118,18 @@ export function createPermissionGrant(
     const existing = db.prepare("SELECT 1 FROM permission_grants WHERE id = ? AND version = ?")
       .get(grant.id, grant.version);
     if (existing) throw new PolicyStoreError("GRANT_VERSION_EXISTS", "Permission grant versions are immutable.");
+    const previous = db.prepare("SELECT version FROM permission_grants WHERE id = ?").all(grant.id) as Row[];
+    for (const item of previous) {
+      const previousVersion = Number(item.version);
+      const latest = db.prepare("SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1")
+        .get(grant.id, previousVersion) as Row | undefined;
+      if (latest?.event_type === "issued") {
+        db.prepare(`
+          INSERT INTO permission_grant_events(id, grant_id, grant_version, event_type, actor_id, reason, occurred_at)
+          VALUES (?, ?, ?, 'revoked', ?, ?, ?)
+        `).run(randomUUID(), grant.id, previousVersion, actor.id, `Superseded by version ${grant.version}`, grant.issuedAt);
+      }
+    }
     db.prepare(`
       INSERT INTO permission_grants(id, version, grant_json, organization_id, venture_id, issued_at, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -136,10 +148,10 @@ export function createPermissionGrant(
 
 export function revokePermissionGrant(
   db: Database.Database,
-  input: { grantId: string; version: number; actorId: string; reason: string; occurredAt: string },
-  actorType: PolicyActorType
+  input: { grantId: string; version: number; reason: string; occurredAt: string },
+  actor: { type: PolicyActorType; id: string }
 ): void {
-  if (actorType !== "founder") throw new PolicyStoreError("GRANT_REVOCATION_UNAUTHORIZED", "Only an authorized founder may revoke permission grants.");
+  if (actor.type !== "founder") throw new PolicyStoreError("GRANT_REVOCATION_UNAUTHORIZED", "Only an authorized founder may revoke permission grants.");
   const transaction = db.transaction(() => {
     const row = db.prepare("SELECT 1 FROM permission_grants WHERE id = ? AND version = ?")
       .get(input.grantId, input.version);
@@ -152,7 +164,7 @@ export function revokePermissionGrant(
     db.prepare(`
       INSERT INTO permission_grant_events(id, grant_id, grant_version, event_type, actor_id, reason, occurred_at)
       VALUES (?, ?, ?, 'revoked', ?, ?, ?)
-    `).run(randomUUID(), input.grantId, input.version, input.actorId, input.reason, input.occurredAt);
+    `).run(randomUUID(), input.grantId, input.version, actor.id, input.reason, input.occurredAt);
   });
   transaction();
 }
@@ -174,8 +186,9 @@ function listActiveGrants(db: Database.Database, request: PolicyActionRequest, n
   return rows.map(row => permissionGrantSchema.parse(JSON.parse(String(row.grant_json))));
 }
 
-export function requestActionApproval(db: Database.Database, inputValue: unknown): ApprovalRequest {
+export function requestActionApproval(db: Database.Database, inputValue: unknown, requester: { type: PolicyActorType; id: string }): ApprovalRequest {
   const request = approvalRequestSchema.parse(inputValue);
+  if (request.requestedBy !== requester.id) throw new PolicyStoreError("REQUESTER_IDENTITY_MISMATCH", "Approval requester must match the authenticated actor.");
   const transaction = db.transaction(() => {
     const existing = db.prepare("SELECT 1 FROM approval_requests WHERE id = ?").get(request.id);
     if (existing) throw new PolicyStoreError("APPROVAL_EXISTS", "Approval request IDs are immutable and cannot be reused.");
@@ -200,10 +213,10 @@ export function requestActionApproval(db: Database.Database, inputValue: unknown
 export function decideActionApproval(
   db: Database.Database,
   inputValue: unknown,
-  actorType: PolicyActorType
+  actor: { type: PolicyActorType; id: string }
 ): ApprovalDecision {
   const decision = approvalDecisionSchema.parse(inputValue);
-  if (actorType !== "founder") throw new PolicyStoreError("APPROVER_UNAUTHORIZED", "Only an authorized human founder may decide consequential approvals.");
+  if (actor.type !== "founder" || decision.decidedBy !== actor.id) throw new PolicyStoreError("APPROVER_UNAUTHORIZED", "Only the authenticated authorized human founder may decide consequential approvals.");
   const transaction = db.transaction(() => {
     const requestRow = db.prepare("SELECT request_json FROM approval_requests WHERE id = ?")
       .get(decision.approvalId) as Row | undefined;
