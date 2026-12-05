@@ -187,7 +187,7 @@ impl RuntimeManager {
 
     pub fn login(&mut self, email: String, password: String) -> Result<Value, String> {
         if self.session_token.is_some() {
-            self.logout()?;
+            let _ = self.logout();
         }
         self.session_token = None;
         self.identity = None;
@@ -237,7 +237,7 @@ impl RuntimeManager {
 
     pub fn logout(&mut self) -> Result<Value, String> {
         if let Some(token) = self.session_token.clone() {
-            self.request_with_token("auth.logout", Value::Null, Some(&token))?;
+            let _ = self.request_with_token("auth.logout", Value::Null, Some(&token));
         }
         self.session_token = None;
         self.identity = None;
