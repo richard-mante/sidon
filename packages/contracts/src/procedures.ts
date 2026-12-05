@@ -131,3 +131,7 @@ export const procedurePublicationDecisionCommandSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
   reason: z.string().trim().min(3).max(1000)
 }).strict();
+
+export const procedurePublicationRequestsListCommandSchema = z.object({
+  scope: principalScopeSchema
+}).strict();
