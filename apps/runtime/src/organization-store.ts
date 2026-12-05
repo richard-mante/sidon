@@ -15,6 +15,7 @@ export function initializeOrganizationStore(db: Database.Database): void {
     "CREATE TABLE IF NOT EXISTS organizations (id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('active','suspended')), created_by TEXT NOT NULL, created_at TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS ventures (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id), name TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','archived')), created_by TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(organization_id, slug))",
     "CREATE INDEX IF NOT EXISTS ventures_org_created_idx ON ventures(organization_id, created_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ventures_org_id_unique ON ventures(organization_id, id)",
     "CREATE TABLE IF NOT EXISTS scope_membership_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, actor_id TEXT NOT NULL, organization_id TEXT NOT NULL REFERENCES organizations(id), venture_id TEXT REFERENCES ventures(id), event_type TEXT NOT NULL CHECK(event_type IN ('granted','revoked')), changed_by TEXT NOT NULL, reason TEXT NOT NULL, occurred_at TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS scope_membership_lookup_idx ON scope_membership_events(actor_id, organization_id, venture_id, sequence)",
     "CREATE TRIGGER IF NOT EXISTS organizations_no_update BEFORE UPDATE ON organizations BEGIN SELECT RAISE(ABORT, 'organization records are immutable'); END",
