@@ -99,6 +99,7 @@ export function createVenture(db: Database.Database, inputValue: unknown, actor:
 
 export function setScopeMembership(db: Database.Database, input: { actorId: string; organizationId: string; ventureId?: string; state: MembershipState; reason: string; occurredAt?: string }, actor: FounderActor): void {
   requireFounder(actor);
+  if (input.actorId === actor.id && input.state === "revoked") throw new OrganizationStoreError("FOUNDER_OWNERSHIP_REQUIRED", "The local founder ownership membership cannot be revoked through the runtime.");
   const organization = db.prepare("SELECT 1 FROM organizations WHERE id=? AND status='active'").get(input.organizationId);
   if (!organization) throw new OrganizationStoreError("ORGANIZATION_NOT_AVAILABLE", "The organization does not exist or is not active.");
   if (input.ventureId) {
