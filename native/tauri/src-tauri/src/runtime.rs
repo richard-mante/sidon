@@ -222,10 +222,11 @@ impl RuntimeManager {
                         "identity": self.identity
                     }));
                 }
-                Err(_) => {
+                Err(error) if error.contains("expired or was revoked") || error.contains("no active venture membership") => {
                     self.session_token = None;
                     self.identity = None;
                 }
+                Err(error) => return Err(error)
             }
         }
         let status = self.request_with_token("auth.status", Value::Null, None)?;
