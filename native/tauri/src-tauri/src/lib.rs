@@ -425,6 +425,58 @@ fn transition_procedure(
 }
 
 #[tauri::command]
+fn list_procedure_publication_requests(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("procedures.publication-requests", json!({ "scope": scope }))
+}
+
+#[tauri::command]
+fn request_procedure_publication(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    procedure_id: String,
+    version: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("procedures.publication-request", json!({
+        "scope": scope,
+        "procedureId": procedure_id,
+        "version": version,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn decide_procedure_publication(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    request_id: String,
+    decision: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("procedures.publication-decide", json!({
+        "scope": scope,
+        "requestId": request_id,
+        "decision": decision,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -476,6 +528,9 @@ pub fn run() {
             list_procedure_history,
             review_procedure,
             transition_procedure,
+            list_procedure_publication_requests,
+            request_procedure_publication,
+            decide_procedure_publication,
             restart_runtime,
             simulate_runtime_crash
         ])
