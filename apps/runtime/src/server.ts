@@ -14,6 +14,9 @@ import {
   procedureIdCommandSchema,
   procedureReviewCommandSchema,
   procedureLifecycleCommandSchema,
+  procedurePublicationRequestCommandSchema,
+  procedurePublicationDecisionCommandSchema,
+  procedurePublicationRequestsListCommandSchema,
   identityBootstrapSchema,
   identityLoginSchema,
   identityCreateSchema,
@@ -32,7 +35,7 @@ import {
 } from "@sidon/contracts";
 import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
-import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle } from "./procedure-registry.js";
+import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeControlStore } from "./control-store.js";
 import {
