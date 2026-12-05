@@ -259,8 +259,3 @@ export function revokeAuthenticatedSession(
   transaction();
 }
 
-export function createIdentityPrincipal(identity: IdentityRecord, sessionId: string, db: Database.Database) {
-  const actor = Object.freeze({ type: identity.actorType, id: identity.id });
-  const defaultScope = Object.freeze(resolveDefaultScope(db, identity.id));
-  return Object.freeze({ actor, defaultScope, sessionId });
-}
