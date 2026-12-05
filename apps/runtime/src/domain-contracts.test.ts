@@ -67,6 +67,7 @@ test("approval decisions require an exact digest and decision attribution", () =
   };
   assert.equal(operationApprovalSchema.safeParse(base).success, false);
   assert.equal(operationApprovalSchema.safeParse({ ...base, decidedBy: "founder", decidedAt: timestamp }).success, true);
+  assert.equal(operationApprovalSchema.safeParse({ ...base, expiresAt: "2026-12-05T02:00:00+02:00" }).success, false);
 });
 
 test("transition records optimistic version and reason", () => {
