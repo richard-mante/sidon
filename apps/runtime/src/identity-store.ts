@@ -96,6 +96,20 @@ export function initializeIdentityStore(db: Database.Database): void {
       reason TEXT NOT NULL,
       occurred_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS auth_login_events (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL,
+      outcome TEXT NOT NULL CHECK(outcome IN ('success','failure')),
+      attempted_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS auth_login_events_email_time_idx ON auth_login_events(email, attempted_at);
+    CREATE TRIGGER IF NOT EXISTS auth_login_events_no_update BEFORE UPDATE ON auth_login_events BEGIN
+      SELECT RAISE(ABORT, 'authentication attempt history is append-only');
+    END;
+    CREATE TRIGGER IF NOT EXISTS auth_login_events_no_delete BEFORE DELETE ON auth_login_events BEGIN
+      SELECT RAISE(ABORT, 'authentication attempt history is append-only');
+    END;
     CREATE TABLE IF NOT EXISTS auth_sessions (
       id TEXT PRIMARY KEY,
       identity_id TEXT NOT NULL REFERENCES human_identities(id),
@@ -166,18 +180,32 @@ export function bootstrapFounderIdentity(db: Database.Database, inputValue: unkn
   return transaction();
 }
 
+function recordLoginAttempt(db: Database.Database, email: string, outcome: "success" | "failure"): void {
+  db.prepare("INSERT INTO auth_login_events(id,email,outcome,attempted_at) VALUES(?,?,?,?)")
+    .run(randomUUID(), email, outcome, new Date().toISOString());
+}
+
 export function authenticateIdentity(db: Database.Database, inputValue: unknown): AuthenticatedSession {
   const input = identityLoginSchema.parse(inputValue);
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const failures = Number((db.prepare("SELECT COUNT(*) AS count FROM auth_login_events WHERE email=? AND outcome='failure' AND attempted_at>=?")
+    .get(input.email, cutoff) as Row).count);
+  if (failures >= 10) {
+    throw new IdentityStoreError("LOGIN_RATE_LIMITED", "Too many unsuccessful sign-in attempts. Wait 15 minutes before trying again.");
+  }
   const row = findIdentityByEmail(db, input.email);
   if (!row || latestStatus(db, String(row.id)) !== "active") {
+    recordLoginAttempt(db, input.email, "failure");
     throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
   }
   const salt = Buffer.from(String(row.password_salt), "hex");
   const expected = Buffer.from(String(row.password_digest), "hex");
   const candidate = passwordDigest(input.password, salt);
   if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
+    recordLoginAttempt(db, input.email, "failure");
     throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
   }
+  recordLoginAttempt(db, input.email, "success");
   return issueSession(db, toIdentity(row, "active"));
 }
 
