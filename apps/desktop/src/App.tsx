@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
-type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string }; currentLifecycle: string };
+type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string; trigger: string; purpose: string; scope: string; preconditions: string[]; applicableRiskClasses: string[]; steps: Array<{ id: string; title: string; instructions: string; responsibleRole: string }>; acceptanceCriteria: Array<{ id: string; description: string }>; exceptionRules: string[]; recoveryPlan: string }; currentLifecycle: string };
+type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
 type ProcedureHistory = {
   reviews: Array<{ reviewerId: string; decision: string; checklistPassed: boolean; securityReviewPassed: boolean; reportRef: string; findings: string[]; reviewedAt: string }>;
   lifecycleEvents: Array<{ fromStatus: string | null; toStatus: string; actorId: string; reason: string; occurredAt: string }>;
@@ -52,6 +53,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
   const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
   const [reviewFormKey, setReviewFormKey] = useState("");
@@ -117,7 +119,7 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const [taskResponse, operationResponse, procedureResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse, publicationResponse] = await Promise.all([
           invoke<{ tasks: Task[] }>("list_tasks", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
@@ -131,16 +133,22 @@ export default function App() {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId,
             limit: 50
+          }),
+          invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId
           })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
         setOperations(operationResponse.operations);
         setProcedures(procedureResponse.procedures);
+        setPublicationRequests(publicationResponse.requests);
       } else {
         setTasks([]);
         setOperations([]);
         setProcedures([]);
+        setPublicationRequests([]);
       }
       setMessage("");
     } catch (error) {
@@ -191,6 +199,7 @@ export default function App() {
       setTasks([]);
       setOperations([]);
       setProcedures([]);
+      setPublicationRequests([]);
       setProcedureHistory(null);
       setProcedureHistoryKey("");
       setReviewFormKey("");
@@ -526,6 +535,51 @@ export default function App() {
     }
   }
 
+  async function requestProcedurePublication(procedure: Procedure) {
+    if (busy || !selectedScope || procedure.definition.createdBy !== authStatus?.identity?.id) return;
+    const reason = window.prompt("Why is this approved procedure ready for publication?");
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await invoke("request_procedure_publication", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        reason: reason.trim()
+      });
+      await refresh(selectedScope);
+      setMessage("Publication request submitted. A different human must inspect and approve the exact procedure payload.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected") {
+    if (busy || !selectedScope) return;
+    if (decision === "approved" && !window.confirm(`Publish ${request.definition.title} v${request.version}? Verify the complete SOP and exact SHA-256 request digest first: ${request.requestDigest}`)) return;
+    const reason = window.prompt(`Reason for ${decision === "approved" ? "approving and publishing" : "rejecting"} this exact procedure payload:`);
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await invoke("decide_procedure_publication", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        requestId: request.id,
+        decision,
+        reason: reason.trim()
+      });
+      await refresh(selectedScope);
+      setMessage(decision === "approved" ? "The exact requested procedure version has been approved and published." : "Publication request rejected. The author may submit a new request after addressing the findings.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function rejectProcedure(procedure: Procedure) {
     if (busy || !selectedScope) return;
     setBusy(true);
@@ -813,7 +867,12 @@ export default function App() {
                       : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
                     {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => void approveProcedure(procedure)} disabled={busy}>Approve</button>}
-                    {procedure.currentLifecycle === "approved" && <small>Trusted publication approval path is not connected yet</small>}
+                    {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
+                      publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
+                        ? <small>Publication approval pending</small>
+                        : <button className="operation-review" onClick={() => void requestProcedurePublication(procedure)} disabled={busy}>Request publication</button>
+                    )}
+                    {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
@@ -834,6 +893,43 @@ export default function App() {
                 </article>
               ))}
             </div>
+            <section className="publication-queue">
+              <div className="procedure-history-heading"><strong>Publication approval queue</strong><span>{publicationRequests.length} pending</span></div>
+              {publicationRequests.length === 0 ? <p className="publication-empty">No pending publication requests in this venture.</p> : publicationRequests.map(request => {
+                const currentActorId = authStatus.identity?.id;
+                const canDecide = Boolean(currentActorId)
+                  && currentActorId !== request.authorId
+                  && currentActorId !== request.requestedBy
+                  && currentActorId !== request.reviewerId;
+                return (
+                  <article className="publication-request" key={request.id}>
+                    <div className="publication-request-heading">
+                      <div><strong>{request.definition.title}</strong><span>{request.procedureId} · v{request.version} · {request.definition.domain}</span></div>
+                      <span className="procedure-status procedure-approved">approved · awaiting publication</span>
+                    </div>
+                    <p>{request.reason}</p>
+                    <div className="publication-digests"><small>Content SHA-256: {request.contentDigest}</small><small>Request SHA-256: {request.requestDigest}</small></div>
+                    <small>Requested by {request.requestedBy} · Independent reviewer {request.reviewerId} · Expires {new Date(request.expiresAt).toLocaleString()}</small>
+                    <details className="publication-payload">
+                      <summary>Inspect complete SOP payload before deciding</summary>
+                      <p><strong>Trigger:</strong> {request.definition.trigger}</p>
+                      <p><strong>Purpose:</strong> {request.definition.purpose}</p>
+                      <p><strong>Scope:</strong> {request.definition.scope}</p>
+                      <p><strong>Risk classes:</strong> {request.definition.applicableRiskClasses.join(", ")}</p>
+                      <strong>Preconditions</strong><ul>{request.definition.preconditions.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                      <strong>Procedure steps</strong>
+                      {request.definition.steps.map(step => <div className="publication-step" key={step.id}><strong>{step.order}. {step.title}</strong><small>{step.responsibleRole}</small><p>{step.instructions}</p></div>)}
+                      <strong>Acceptance criteria</strong><ul>{request.definition.acceptanceCriteria.map(item => <li key={item.id}>{item.description}</li>)}</ul>
+                      <strong>Exception rules</strong><ul>{request.definition.exceptionRules.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                      <p><strong>Recovery plan:</strong> {request.definition.recoveryPlan}</p>
+                    </details>
+                    {canDecide
+                      ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => void decideProcedurePublication(request, "approved")}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => void decideProcedurePublication(request, "rejected")}>Reject request</button></div>
+                      : <small className="publication-separation-note">The author, requester and reviewer cannot approve this request. Sign in with a separate human identity.</small>}
+                  </article>
+                );
+              })}
+            </section>
             {procedureHistory && (
               <div className="procedure-history">
                 <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
