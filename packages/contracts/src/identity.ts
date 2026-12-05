@@ -22,6 +22,12 @@ export const identityCreateSchema = z.object({
   scope: principalScopeSchema
 }).strict();
 
+export const identityStatusChangeSchema = z.object({
+  identityId: z.string().trim().min(1).max(128),
+  status: z.enum(["active", "suspended"]),
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
 export const identityRecordSchema = z.object({
   id: z.string().trim().min(1).max(128),
   displayName: z.string().trim().min(2).max(120),

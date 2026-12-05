@@ -233,6 +233,28 @@ export default function App() {
     }
   }
 
+  async function changeIdentityStatus(identity: Identity) {
+    if (busy || identity.actorType !== "human") return;
+    const nextStatus = identity.status === "active" ? "suspended" : "active";
+    const reason = nextStatus === "suspended"
+      ? "Access suspended by the local founder"
+      : "Access reactivated by the local founder";
+    if (!window.confirm(`${nextStatus === "suspended" ? "Suspend" : "Reactivate"} ${identity.displayName}? ${nextStatus === "suspended" ? "All active sessions will be revoked." : "The user will need to sign in again."}`)) return;
+    setBusy(true);
+    try {
+      await invoke("set_identity_status", { identityId: identity.id, status: nextStatus, reason });
+      const result = await invoke<{ identities: Identity[] }>("list_identities");
+      setIdentities(result.identities);
+      setMessage(nextStatus === "suspended"
+        ? "Identity suspended. All active sessions have been revoked."
+        : "Identity reactivated. Previous sessions remain revoked; a fresh sign-in is required.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function retryAuthenticationStatus() {
     if (busy) return;
     setBusy(true);
@@ -822,7 +844,7 @@ export default function App() {
                 {identities.map(identity => (
                   <article className="identity-row" key={identity.id}>
                     <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
-                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span></div>
+                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>}</div>
                   </article>
                 ))}
               </div>

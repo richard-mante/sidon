@@ -4,6 +4,7 @@ import {
   identityBootstrapSchema,
   identityCreateSchema,
   identityLoginSchema,
+  identityStatusChangeSchema,
   type IdentityRecord
 } from "@sidon/contracts";
 
@@ -248,6 +249,51 @@ export function listHumanIdentities(db: Database.Database, actor: IdentityActor)
   }
   const rows = db.prepare("SELECT * FROM human_identities ORDER BY created_at,id").all() as Row[];
   return rows.map(row => toIdentity(row, latestStatus(db, String(row.id)) ?? "suspended"));
+}
+
+export function setHumanIdentityStatus(
+  db: Database.Database,
+  inputValue: unknown,
+  actor: IdentityActor
+): IdentityRecord {
+  if (actor.type !== "founder" || actor.id !== "founder:local") {
+    throw new IdentityStoreError("IDENTITY_ADMIN_UNAUTHORIZED", "Only the local founder may change identity status.");
+  }
+  const input = identityStatusChangeSchema.parse(inputValue);
+  if (!input.identityId.startsWith("human:")) {
+    throw new IdentityStoreError("FOUNDER_STATUS_PROTECTED", "The local founder identity cannot be suspended or reactivated through identity administration.");
+  }
+
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT * FROM human_identities WHERE id=?").get(input.identityId) as Row | undefined;
+    if (!row) throw new IdentityStoreError("IDENTITY_NOT_FOUND", "The requested identity does not exist.");
+    const currentStatus = latestStatus(db, input.identityId);
+    if (!currentStatus) throw new IdentityStoreError("IDENTITY_STATUS_MISSING", "The identity has no valid status history.");
+    if (currentStatus === input.status) return toIdentity(row, currentStatus);
+
+    const now = new Date().toISOString();
+    db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run(randomUUID(), input.identityId, input.status, actor.id, input.reason, now);
+
+    if (input.status === "suspended") {
+      const activeSessions = db.prepare(`
+        SELECT session.id
+        FROM auth_sessions AS session
+        WHERE session.identity_id=?
+          AND (
+            SELECT event_type FROM auth_session_events
+            WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
+          )='issued'
+      `).all(input.identityId) as Row[];
+      const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
+      for (const session of activeSessions) {
+        revoke.run(randomUUID(), String(session.id), actor.id, `Identity suspended: ${input.reason}`, now);
+      }
+    }
+
+    return toIdentity(row, input.status);
+  });
+  return transaction();
 }
 
 export function resolveAuthenticatedSession(db: Database.Database, token: string): {

@@ -17,6 +17,7 @@ import {
   identityBootstrapSchema,
   identityLoginSchema,
   identityCreateSchema,
+  identityStatusChangeSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -45,7 +46,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
-import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, initializeIdentityStore, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession } from "./identity-store.js";
+import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, initializeIdentityStore, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus } from "./identity-store.js";
 import { initializeTaskStore } from "./task-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -145,6 +146,12 @@ function handle(
       case "identities.list": {
         const identities = listHumanIdentities(db, principal.actor);
         return { ...base, ok: true, result: { identities } };
+      }
+
+      case "identities.set-status": {
+        const input = identityStatusChangeSchema.parse(request.payload);
+        const identity = setHumanIdentityStatus(db, input, principal.actor);
+        return { ...base, ok: true, result: { identity } };
       }
 
       case "operations.create": {
