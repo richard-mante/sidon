@@ -114,3 +114,5 @@ The implementation plan now places these foundations before agent/model executio
 - No open PRs were returned at that check.
 - No local application build/tests were run as part of this documentation work.
 - Existing Phase 0 CI runner allocation issue remains unresolved and CI remains unverified.
+
+- PR #8, **Operating Framework and Agent Skills Governance**, was merged into main as `80bb06e5d1e14db32acfbee736d75814dfae661c`. The new specifications are now canonical on main.
