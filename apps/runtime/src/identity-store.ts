@@ -51,7 +51,8 @@ export function initializeIdentityStore(db: Database.Database): void {
       organization_id TEXT NOT NULL REFERENCES organizations(id),
       venture_id TEXT NOT NULL REFERENCES ventures(id),
       created_by TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      last_login_at TEXT
     );
     CREATE TABLE IF NOT EXISTS principal_credentials (
       actor_id TEXT PRIMARY KEY REFERENCES trusted_principals(actor_id),
@@ -170,8 +171,7 @@ export function listTrustedIdentities(db: Database.Database, actor: { type: stri
 }> {
   requireFounder(actor);
   const rows = db.prepare(`
-    SELECT p.*,
-      (SELECT MAX(s.created_at) FROM principal_sessions s WHERE s.actor_id = p.actor_id) AS last_login_at
+    SELECT p.*
     FROM trusted_principals p
     ORDER BY p.created_at DESC, p.username
   `).all() as Row[];
@@ -184,7 +184,7 @@ export function listTrustedIdentities(db: Database.Database, actor: { type: stri
     organizationId: String(row.organization_id),
     ventureId: String(row.venture_id),
     createdAt: String(row.created_at),
-    lastLoginAt: row.last_login_at === null ? null : String(row.last_login_at)
+    lastLoginAt: row.last_login_at === null || row.last_login_at === undefined ? null : String(row.last_login_at)
   }));
 }
 
@@ -294,7 +294,7 @@ export function revokeTrustedSession(db: Database.Database, token: string, actor
   if (!/^[a-f0-9]{64}$/.test(token)) return false;
   const now = new Date().toISOString();
   const row = db.prepare("SELECT id, actor_id FROM principal_sessions WHERE token_hash=? AND revoked_at IS NULL").get(tokenDigest(token)) as Row | undefined;
-  if (!row) return false;
+  if (!row || String(row.actor_id) !== actor.id) return false;
   db.transaction(() => {
     db.prepare("UPDATE principal_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL").run(now, String(row.id));
     db.prepare("INSERT INTO principal_session_events(id,session_id,actor_id,event_type,changed_by,occurred_at) VALUES(?,?,?,'revoked',?,?)")
