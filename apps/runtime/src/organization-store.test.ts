@@ -50,3 +50,13 @@ test("membership history is append-only", () => {
   assert.throws(() => db.prepare("DELETE FROM scope_membership_events WHERE id=?").run(event.id));
   db.close();
 });
+
+test("prevents revoking the local founder ownership membership", () => {
+  const db = database();
+  assert.throws(
+    () => setScopeMembership(db, { actorId: founder.id, organizationId: "founder", state: "revoked", reason: "Attempted lockout" }, founder),
+    (error: unknown) => error instanceof OrganizationStoreError && error.code === "FOUNDER_OWNERSHIP_REQUIRED"
+  );
+  assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
+  db.close();
+});
