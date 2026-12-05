@@ -231,6 +231,20 @@ export default function App() {
     }
   }
 
+  async function retryAuthenticationStatus() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const status = await invoke<AuthStatus>("auth_status");
+      setAuthStatus(status);
+      if (status.authenticated) await refresh();
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     void invoke<AuthStatus>("auth_status").then(status => {
@@ -518,7 +532,7 @@ export default function App() {
   }
 
   if (!authStatus) {
-    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}</section></main>;
+    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<button className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</button></section></main>;
   }
 
   if (!authStatus.authenticated) {
