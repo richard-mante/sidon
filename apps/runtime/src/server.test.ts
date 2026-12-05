@@ -381,7 +381,7 @@ test("authors cannot self-review or self-approve procedure drafts, and drafts ca
  const approve=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"approved",reason:"Attempt self-approval"});
  assert.equal(approve.ok,false);
  assert.equal(approve.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
- const publish=await request("procedures.publish",{scope,procedureId:procedure.definition.id,version:"1.0.0",reason:"Attempt to publish draft"});
+ const publish=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"published",reason:"Attempt to publish draft"});
  assert.equal(publish.ok,false);
  assert.equal(publish.error?.code,"TRANSITION_NOT_ALLOWED");
 });
