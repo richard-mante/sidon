@@ -118,3 +118,7 @@ Branch `feat/budget-emergency-controls-v2` adds versioned budgets across organiz
 The controls are internal and not yet connected to a tool broker or UI. A future tool broker must reserve before side effects and settle/release afterward. Tests were added but not run locally.
 
 - PR #18, budget ledger and emergency controls, was merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`. Policy evaluation now reads persisted organization/venture/workflow/agent-run/model-call budget availability and emergency-stop state. PR #17 was closed as superseded after the main branch advanced; its implementation was carried into PR #18.
+
+## Verification update — 2026-12-05
+
+After PR #18, GitHub Actions run `47467463990` (run 133) failed immediately for both runtime and desktop jobs. The latest-attempt job summaries contained no steps, no downloadable logs and no execution evidence; a rerun failed the same way. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
