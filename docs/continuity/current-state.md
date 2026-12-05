@@ -104,7 +104,7 @@ No agent/model side-effect execution should be enabled until membership-backed s
 ## Verification status
 
 - PR #19 is merged as `a07f22054cdf11adc57a2e14801c0ef4676e85b2`; PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
-- The Actions run inspected for that merge, `47466845364`, completed with failure for both `desktop` and `runtime`; the returned jobs contained no executed steps or logs. This does not prove a source failure, and it does not prove the tests pass. CI remains **unverified**.
+- The Actions run inspected for PR #19, `47467963611`, failed for both `desktop` and `runtime` before runner assignment; the returned jobs contained no executed steps or logs, including after a retry. This does not prove a source failure, and it does not prove the tests pass. CI remains **unverified**.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
 - Tests have been added for the domain and SQLite stores, but execution on a functioning runner or the founder's Linux machine remains required.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
