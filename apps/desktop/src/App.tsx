@@ -45,6 +45,10 @@ export default function App() {
   const [identityPassword, setIdentityPassword] = useState("");
   const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
   const [identities, setIdentities] = useState<Identity[]>([]);
+  const [credentialResetIdentityId, setCredentialResetIdentityId] = useState("");
+  const [credentialResetPassword, setCredentialResetPassword] = useState("");
+  const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
+  const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -248,6 +252,38 @@ export default function App() {
       setMessage(nextStatus === "suspended"
         ? "Identity suspended. All active sessions have been revoked."
         : "Identity reactivated. Previous sessions remain revoked; a fresh sign-in is required.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetIdentityCredential(event: FormEvent<HTMLFormElement>, identity: Identity) {
+    event.preventDefault();
+    if (busy || identity.actorType !== "human" || credentialResetPassword.length < 12) return;
+    if (credentialResetPassword !== credentialResetPasswordConfirm) {
+      setMessage("The new passwords do not match.");
+      return;
+    }
+    if (credentialResetReason.trim().length < 3) {
+      setMessage("Provide a reason for this credential reset.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke("reset_identity_credential", {
+        identityId: identity.id,
+        newPassword: credentialResetPassword,
+        reason: credentialResetReason.trim()
+      });
+      const result = await invoke<{ identities: Identity[] }>("list_identities");
+      setIdentities(result.identities);
+      setCredentialResetIdentityId("");
+      setCredentialResetPassword("");
+      setCredentialResetPasswordConfirm("");
+      setCredentialResetReason("");
+      setMessage("Credential reset. All active sessions were revoked; the user must sign in with the new password.");
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -844,7 +880,15 @@ export default function App() {
                 {identities.map(identity => (
                   <article className="identity-row" key={identity.id}>
                     <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
-                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>}</div>
+                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <><button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => setCredentialResetIdentityId(current => current === identity.id ? "" : identity.id)}>Reset password</button></>}</div>
+                    {credentialResetIdentityId === identity.id && (
+                      <form className="identity-reset-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
+                        <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                        <label>Confirm new password<input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                        <label>Reason<input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></label>
+                        <div><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
+                      </form>
+                    )}
                   </article>
                 ))}
               </div>
