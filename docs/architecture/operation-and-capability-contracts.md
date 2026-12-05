@@ -70,3 +70,9 @@ This is still an internal policy module, not a connected tool broker. No agent s
 Policy contracts now define permission grants, action requests, approval requests and decisions. The pure evaluator matches exact authenticated subject, organization/venture/project, action, tool and environment; checks risk ceilings; applies explicit denies before allows; and gates consequential actions on exact-payload, operation, requester and policy-version approvals. Founder-initiated consequential actions require a digest-bound confirmation.
 
 The runtime persists immutable grant versions, append-only grant issue/revocation events, immutable approval requests and append-only approval decisions/revocations. New grant versions supersede prior active versions. Only authenticated founder actors may issue/revoke grants or decide/revoke approvals. This module is not yet connected to a tool broker, budget service, emergency stop, IPC or UI.
+
+## Budget ledger and emergency controls
+
+The runtime now stores immutable organization/venture/workflow/agent-run/model-call budget limits, immutable reservation records and append-only reservation events. A reservation checks every applicable active limit atomically; settlement commits actual spend and release frees unused reserved capacity. No default monetary limits are invented: a non-zero action with no matching configured budget is denied. Organization-wide limits can apply across all ventures.
+
+Emergency stop/resume events are append-only and may be organization-wide or venture-specific. Policy evaluation now reads the persisted budget availability and emergency-stop state rather than trusting model/renderer booleans. These controls are initialized at runtime startup. A future tool broker must reserve budget before side effects and settle/release afterward.
