@@ -115,3 +115,12 @@
 - Added procedure registry tests proving the author and reviewer cannot publish, even when a human-approval flag is supplied, while a distinct publisher can.
 - Added a desktop procedure version-history view for lifecycle events, review decisions, evidence references and findings; the UI explicitly explains that one local founder identity cannot satisfy independent review and approval.
 - Tests, desktop build and Rust checks have not been executed locally. GitHub Actions runner execution remains unverified.
+
+
+## 2026-12-05
+- Added Procedure Registry command schemas that derive organization scope, author/reviewer identity, lifecycle actor and timestamps from the authenticated runtime principal.
+- Added immutable SOP draft creation with server-generated SHA-256 content digests, organization integrity triggers, listing, retrieval, review history and lifecycle event history.
+- Added Tauri commands for procedure creation, listing, retrieval, review recording, lifecycle transitions and history.
+- Added a founder desktop SOP authoring form, lifecycle/history display and rejection controls.
+- Preserved separation of duties: authors cannot review or approve their own versions; lifecycle publication remains blocked because a trusted native approval path and independent reviewer/approver identities are not yet integrated.
+- Added tests for immutable versions, organization integrity, history, author spoofing, self-review/self-approval and publication gating. Tests have not run locally.
