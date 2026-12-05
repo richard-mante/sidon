@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNod
 import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 type Health = { status: string; protocolVersion: number; storage: string };
 type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
@@ -25,10 +26,14 @@ function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [operations, setOperations] = useState<Operation[]>([]);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [objective, setObjective] = useState("");
+  const [category, setCategory] = useState("engineering");
+  const [priority, setPriority] = useState<"low" | "normal" | "high" | "urgent">("normal");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [diagnostics, setDiagnostics] = useState(false);
@@ -58,14 +63,23 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const taskResponse = await invoke<{ tasks: Task[] }>("list_tasks", {
-          organizationId: nextScope.organizationId,
-          ventureId: nextScope.ventureId
-        });
+        const [taskResponse, operationResponse] = await Promise.all([
+          invoke<{ tasks: Task[] }>("list_tasks", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId
+          }),
+          invoke<{ operations: Operation[] }>("list_operations", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId,
+            limit: 50
+          })
+        ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
+        setOperations(operationResponse.operations);
       } else {
         setTasks([]);
+        setOperations([]);
       }
       setMessage("");
     } catch (error) {
@@ -91,6 +105,28 @@ export default function App() {
       });
       setTitle("");
       setDescription("");
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createOperation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!objective.trim() || !category.trim() || busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      await invoke("create_operation", {
+        objective: objective.trim(),
+        category: category.trim(),
+        priority,
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setObjective("");
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -261,7 +297,38 @@ export default function App() {
             </aside>
           </div>
 
-          {message && <div className="notice" role="status">{message}</div>}
+
+          <section className="panel operations-panel">
+            <div className="panel-heading">
+              <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
+              <span className="count-pill">{operations.length}</span>
+            </div>
+            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published procedure; execution and completion remain blocked until their trusted controls exist.</p>
+            <form className="operation-form" onSubmit={createOperation}>
+              <label htmlFor="operation-objective">Register an operation</label>
+              <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
+              <div className="operation-form-row">
+                <label>Category<input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></label>
+                <label>Priority<select value={priority} onChange={event => setPriority(event.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                <button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</button>
+              </div>
+            </form>
+            <div className="operation-list">
+              {operations.length === 0 ? (
+                <div className="empty-state compact-empty"><strong>No operations registered</strong><p>New requests will appear here with their lifecycle status and version history.</p></div>
+              ) : operations.map(operation => (
+                <article className="operation-row" key={operation.id}>
+                  <div className="operation-copy">
+                    <strong>{operation.objective}</strong>
+                    <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
+                  </div>
+                  <span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {message && <div className="notice" role="status">{message}</div>
           <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
         </div>
       </section>
