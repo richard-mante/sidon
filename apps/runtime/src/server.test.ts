@@ -306,3 +306,82 @@ test("procedure lifecycle commands reject caller-supplied actor and approval cla
  assert.equal(r.ok,false);
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
+
+const procedureDraftInput = {
+  id: "engineering.general-work",
+  version: "1.0.0",
+  title: "General engineering work",
+  domain: "engineering",
+  ownerRole: "operations-manager",
+  trigger: "An engineering operation has been accepted for assessment.",
+  purpose: "Provide a repeatable, auditable method for completing engineering work safely.",
+  scope: "Engineering work within the founder workspace.",
+  exclusions: [],
+  applicableRiskClasses: ["low", "moderate"],
+  requiredInputContracts: ["operation.request.v1"],
+  preconditions: ["Operation is classified and has an approved objective."],
+  steps: [{
+    id: "assess-and-execute",
+    order: 1,
+    title: "Assess and complete the work",
+    instructions: "Describe the exact work, verify prerequisites, execute only authorized actions, and capture evidence.",
+    responsibleRole: "engineering-specialist",
+    requiredSkillRefs: [],
+    toolRefs: [],
+    permissionRefs: [],
+    outputContracts: [],
+    evidenceRequired: ["completion-evidence"]
+  }],
+  acceptanceCriteria: [{
+    id: "outcome-verified",
+    description: "The requested outcome meets the approved scope and is independently verified.",
+    mandatory: true,
+    verificationMethod: "human",
+    evidenceType: "verification-report"
+  }],
+  exceptionRules: ["Stop and escalate when authorization is missing."],
+  recoveryPlan: "Stop further actions, preserve logs, record the failure, and return the operation for reassessment.",
+  evaluationSuiteRef: "evals.engineering.general-work.v1"
+};
+
+test("creates immutable procedure drafts with host-derived authorship and content digests",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const created=await request("procedures.create",{scope,definition:procedureDraftInput});
+ assert.equal(created.ok,true);
+ const procedure=created.result as {definition:{id:string;createdBy:string;contentDigest:string};currentLifecycle:string};
+ assert.equal(procedure.currentLifecycle,"draft");
+ assert.equal(procedure.definition.createdBy,"founder:local");
+ assert.match(procedure.definition.contentDigest,/^[a-f0-9]{64}$/);
+ const listed=await request("procedures.list",{scope,limit:20});
+ assert.ok((listed.result as {procedures:Array<{definition:{id:string}} >}).procedures.some(item=>item.definition.id===procedure.definition.id));
+ const history=await request("procedures.history",{scope,procedureId:procedure.definition.id,version:"1.0.0"});
+ const events=(history.result as {lifecycleEvents:Array<{toStatus:string;actorId:string}>}).lifecycleEvents;
+ assert.equal(events[0]?.toStatus,"draft");
+ assert.equal(events[0]?.actorId,"founder:local");
+});
+test("procedure commands reject caller-supplied authorship, review identity and timestamps",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const spoofedDefinition={...procedureDraftInput,createdBy:"attacker",contentDigest:"a".repeat(64)};
+ const create=await request("procedures.create",{scope,definition:spoofedDefinition});
+ assert.equal(create.ok,false);
+ assert.equal(create.error?.code,"VALIDATION_FAILED");
+ const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.review-guard"}});
+ const procedure=created.result as {definition:{id:string}};
+ const review=await request("procedures.review",{scope,procedureId:procedure.definition.id,version:"1.0.0",decision:"approved",checklistPassed:true,securityReviewPassed:true,reportRef:"artifact://self-review",findings:[],reviewerId:"attacker",reviewedAt:"2000-01-01T00:00:00.000Z"});
+ assert.equal(review.ok,false);
+ assert.equal(review.error?.code,"VALIDATION_FAILED");
+});
+test("authors cannot self-review or self-approve procedure drafts, and drafts cannot be published",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.separation-of-duties"}});
+ const procedure=created.result as {definition:{id:string}};
+ const review=await request("procedures.review",{scope,procedureId:procedure.definition.id,version:"1.0.0",decision:"approved",checklistPassed:true,securityReviewPassed:true,reportRef:"artifact://review",findings:[]});
+ assert.equal(review.ok,false);
+ assert.equal(review.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
+ const approve=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"approved",reason:"Attempt self-approval"});
+ assert.equal(approve.ok,false);
+ assert.equal(approve.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
+ const publish=await request("procedures.publish",{scope,procedureId:procedure.definition.id,version:"1.0.0",reason:"Attempt to publish draft"});
+ assert.equal(publish.ok,false);
+ assert.equal(publish.error?.code,"TRANSITION_NOT_ALLOWED");
+});
