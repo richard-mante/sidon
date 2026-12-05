@@ -22,6 +22,87 @@ function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOperationStore(db);
+  initializeProcedureRegistry(db);
+  registerProcedureVersion(db, {
+    organizationId: "founder",
+    id: "engineering.code-review",
+    version: "1.0.0",
+    title: "Engineering code review",
+    domain: "engineering",
+    ownerRole: "operations-manager",
+    lifecycle: "draft",
+    trigger: "A code change is ready for review",
+    purpose: "Verify a proposed engineering change",
+    scope: "Founder organization software repositories",
+    exclusions: [],
+    applicableRiskClasses: ["low", "moderate", "high"],
+    requiredInputContracts: ["engineering.change.v1"],
+    preconditions: ["The change is linked to an operation"],
+    steps: [{
+      id: "inspect-change",
+      order: 1,
+      title: "Inspect the change",
+      instructions: "Review the diff and relevant tests",
+      responsibleRole: "engineering-reviewer",
+      requiredSkillRefs: [],
+      toolRefs: ["repository.read"],
+      permissionRefs: ["repository.read"],
+      outputContracts: ["engineering.review.v1"],
+      evidenceRequired: ["review-report"]
+    }],
+    acceptanceCriteria: [{
+      id: "review-recorded",
+      description: "Review findings are recorded",
+      verificationMethod: "independent_agent",
+      evidenceType: "review"
+    }],
+    exceptionRules: ["Escalate missing context or security concerns"],
+    recoveryPlan: "Return the operation to planning with review findings",
+    evaluationSuiteRef: "evals.code-review.v1",
+    createdBy: "founder",
+    createdAt: timestamp,
+    contentDigest: "c".repeat(64)
+  });
+  recordProcedureReview(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    reviewerId: "procedure-reviewer",
+    decision: "approved",
+    checklistPassed: true,
+    securityReviewPassed: true,
+    reportRef: "artifact://procedure-review/1",
+    findings: [],
+    reviewedAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "reviewed",
+    actorId: "procedure-reviewer",
+    reason: "Checklist passed",
+    occurredAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "approved",
+    actorId: "procedure-approver",
+    reason: "Independent review approved",
+    occurredAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "published",
+    actorId: "founder",
+    reason: "Founder authorized publication",
+    occurredAt: timestamp,
+    guards: { humanApproval: true }
+  });
   return db;
 }
 
