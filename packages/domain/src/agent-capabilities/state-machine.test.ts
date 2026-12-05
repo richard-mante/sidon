@@ -64,7 +64,7 @@ test("agents cannot activate without evaluation and authorization", () => {
   }).allowed, true);
 });
 
-test("retired agents and deprecated skills are terminal", () => {
+test("agent retirement requires an authorized decision", () => {\n  assert.equal(evaluateAgentLifecycleTransition("active", "retired").code, "ACTIVATION_AUTHORIZATION_REQUIRED");\n  assert.equal(evaluateAgentLifecycleTransition("active", "retired", { authorized: true }).allowed, true);\n});\n\ntest("retired agents and deprecated skills are terminal", () => {
   assert.deepEqual(allowedAgentTargets("retired"), []);
   assert.deepEqual(allowedSkillTargets("deprecated"), []);
 });
