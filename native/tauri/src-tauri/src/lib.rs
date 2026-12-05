@@ -137,6 +137,103 @@ fn set_scope_membership(
 }
 
 #[tauri::command]
+fn list_operations(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut payload = json!({ "limit": limit.unwrap_or(50) });
+    if let Some(scope) = selected_scope(organization_id, venture_id)? {
+        payload["scope"] = scope;
+    }
+    runtime.request("operations.list", payload)
+}
+
+#[tauri::command]
+fn create_operation(
+    state: State<'_, AppState>,
+    objective: String,
+    category: String,
+    priority: String,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    input_refs: Option<Vec<String>>,
+    idempotency_key: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required to create an operation.".to_string())?;
+    let mut payload = json!({
+        "scope": scope,
+        "objective": objective,
+        "category": category,
+        "priority": priority
+    });
+    if let Some(input_refs) = input_refs {
+        payload["inputRefs"] = json!(input_refs);
+    }
+    if let Some(idempotency_key) = idempotency_key {
+        payload["idempotencyKey"] = json!(idempotency_key);
+    }
+    runtime.request("operations.create", payload)
+}
+
+#[tauri::command]
+fn get_operation(state: State<'_, AppState>, operation_id: String) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("operations.get", json!({ "operationId": operation_id }))
+}
+
+#[tauri::command]
+fn list_operation_history(state: State<'_, AppState>, operation_id: String) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("operations.history", json!({ "operationId": operation_id }))
+}
+
+#[tauri::command]
+fn classify_operation(
+    state: State<'_, AppState>,
+    operation_id: String,
+    expected_version: u32,
+    risk: String,
+    procedure_id: String,
+    procedure_version: String,
+    acceptance_criteria: Value,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("operations.classify", json!({
+        "operationId": operation_id,
+        "expectedVersion": expected_version,
+        "risk": risk,
+        "procedure": { "procedureId": procedure_id, "version": procedure_version },
+        "acceptanceCriteria": acceptance_criteria,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn transition_operation(
+    state: State<'_, AppState>,
+    operation_id: String,
+    expected_version: u32,
+    from: String,
+    to: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("operations.transition", json!({
+        "operationId": operation_id,
+        "expectedVersion": expected_version,
+        "from": from,
+        "to": to,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -168,6 +265,12 @@ pub fn run() {
             create_organization,
             create_venture,
             set_scope_membership,
+            list_operations,
+            create_operation,
+            get_operation,
+            list_operation_history,
+            classify_operation,
+            transition_operation,
             restart_runtime,
             simulate_runtime_crash
         ])
