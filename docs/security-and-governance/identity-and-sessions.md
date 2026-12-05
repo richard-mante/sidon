@@ -22,7 +22,7 @@ A local founder identity provisions additional human identities. Each new identi
 - Only the SHA-256 digest of a session token is stored in SQLite. The raw token stays in the native host's memory and is not returned to the renderer or persisted to disk.
 - Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity before accepting privileged commands.
 - Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at the handshake.
-- Identity credentials, identity-status history, session records, session events and login-attempt history are append-only. Password rotation and identity suspension are not yet implemented.
+- Identity-status history, session records/events, login-attempt history and credential event metadata are append-only. The current password hash is replaceable; old hashes are not retained. Founder-controlled human credential reset and account suspension are implemented.
 
 ## Runtime authorization
 
@@ -39,7 +39,7 @@ For a procedure version:
 1. The author cannot review or approve their own version.
 2. The reviewer cannot approve the same version.
 3. A separate authenticated identity may approve a reviewed version.
-4. Publication remains blocked at the runtime boundary until SIDON has a trusted exact-payload approval workflow. The renderer cannot supply a `humanApproval` flag or actor claim.
+4. Publication requires an author-created, expiring request bound to the immutable procedure content digest and a separate authenticated human decision. The author, requester and reviewer cannot approve. The runtime records the approval against the exact request digest and publishes atomically; the renderer cannot supply a `humanApproval` flag or actor claim.
 
 The desktop supports signing out and signing in as another identity to perform independent review and approval. The runtime is the authority; UI checks are only affordances.
 
@@ -47,7 +47,7 @@ The desktop supports signing out and signing in as another identity to perform i
 
 - Only one account is active in a desktop runtime at a time. Switching accounts requires sign-out and sign-in.
 - Initial credentials are provisioned by the founder and shared out of band; SIDON does not send invitations or email.
-- Password reset/rotation, identity suspension, multi-factor authentication, OS keychain integration and device/session administration are not yet implemented.
+- Multi-factor authentication, founder credential recovery, OS keychain integration and device/session administration are not yet implemented. Human credential reset, account suspension and active-session revocation are implemented.
 - Venture membership currently controls access to the operation and procedure surfaces. Fine-grained reviewer/approver permission grants must be integrated with the policy engine before external side effects or autonomous execution are enabled.
 - A compromise of the same operating-system user remains outside the current isolation boundary. The session token is protected from the renderer, but not from a fully compromised local account or native host.
 
@@ -65,7 +65,7 @@ The local founder may suspend or reactivate provisioned human identities. The lo
 - The runtime derives the actor from the authenticated native-host session. Renderer-supplied actor IDs are not accepted.
 - Every status change requires a bounded, non-empty reason and is recorded with the founder actor and runtime timestamp.
 
-This control currently provides account-level suspension and revocation of persisted sessions. MFA, password reset/rotation, OS keychain integration, simultaneous desktop sessions and fine-grained reviewer/approver grants remain separate work.
+This control currently provides account-level suspension and revocation of persisted sessions. MFA, founder credential recovery, OS keychain integration, simultaneous desktop sessions and fine-grained reviewer/approver grants remain separate work.
 
 
 ## Versioned credential reset and rotation
@@ -80,3 +80,15 @@ The local founder can reset credentials for provisioned human identities. The fo
 - The founder supplies the new password out of band. SIDON does not currently provide invitation or secure password-delivery workflows.
 
 Credential reset is currently a founder-assisted recovery control, not self-service password change. MFA, founder credential recovery, OS keychain integration, device/session inventory and fine-grained reviewer/approver grants remain separate work.
+
+
+## Trusted exact-payload procedure publication
+
+- Only the authenticated procedure author may submit a publication request, and only after the procedure reaches the independently reviewed `approved` lifecycle state.
+- The runtime computes the content digest from the immutable stored procedure definition and creates a request digest bound to organization, venture, procedure/version, content digest, requester, reason and timestamps.
+- Requests expire after 24 hours. An expired or rejected request cannot be approved; the author must submit a new request.
+- The approval queue exposes the complete SOP definition and both SHA-256 digests before the human decision.
+- The author/requester and independent reviewer cannot approve. A different authenticated human or founder must decide.
+- Approval, the lifecycle transition to `published`, and the append-only publication events are committed atomically. The decision event binds the exact request digest and approver identity.
+- The ordinary lifecycle command rejects direct publication. A renderer-supplied boolean or actor claim cannot satisfy the runtime guard.
+- Current authorization is venture-membership scoped. Fine-grained reviewer/approver grants remain future work and must be integrated before external side effects or autonomous execution.
