@@ -34,6 +34,20 @@ export function initializeProcedureRegistry(db: Database.Database): void {
       created_at TEXT NOT NULL,
       PRIMARY KEY(organization_id, procedure_id, version)
     );
+    CREATE TRIGGER IF NOT EXISTS procedure_versions_scope_insert
+      BEFORE INSERT ON procedure_versions
+      WHEN NOT EXISTS (
+        SELECT 1 FROM organizations WHERE id = NEW.organization_id AND status = 'active'
+      ) BEGIN
+        SELECT RAISE(ABORT, 'procedure organization must exist and be active');
+      END;
+    CREATE TRIGGER IF NOT EXISTS procedure_versions_scope_update
+      BEFORE UPDATE OF organization_id ON procedure_versions
+      WHEN NOT EXISTS (
+        SELECT 1 FROM organizations WHERE id = NEW.organization_id AND status = 'active'
+      ) BEGIN
+        SELECT RAISE(ABORT, 'procedure organization must exist and be active');
+      END;
     CREATE TABLE IF NOT EXISTS procedure_reviews (
       id TEXT PRIMARY KEY,
       organization_id TEXT NOT NULL,
@@ -199,11 +213,11 @@ export function transitionProcedureLifecycle(
       independentReviewApproved: review?.decision === "approved" && String(review?.reviewer_id) !== String(row.created_by),
       securityReviewPassed: review?.security_review_passed === 1
     };
-    if (input.target === "approved" && String(row.created_by) === input.actorId) {
-      throw new ProcedureRegistryError("INDEPENDENT_REVIEW_REQUIRED", "The procedure author cannot approve their own version.");
+    if ((input.target === "approved" || input.target === "published") && String(row.created_by) === input.actorId) {
+      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure author cannot approve or publish their own version.");
     }
-    if (input.target === "approved" && String(review?.reviewer_id) === input.actorId) {
-      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure reviewer cannot approve the same version.");
+    if ((input.target === "approved" || input.target === "published") && String(review?.reviewer_id) === input.actorId) {
+      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure reviewer cannot approve or publish the same version.");
     }
     const requiresSecurityReview = definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     const check = evaluateProcedureTransition(current, input.target, guards, requiresSecurityReview);
@@ -263,4 +277,78 @@ export function assertProcedureApplicable(
     throw new ProcedureRegistryError("PROCEDURE_CRITERIA_MISSING", "The operation is missing mandatory acceptance criteria required by its procedure.");
   }
   return registered;
+}
+
+export function listProcedureVersions(db: Database.Database, organizationId: string, limit = 50): RegisteredProcedure[] {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new ProcedureRegistryError("INVALID_LIMIT", "Procedure list limit must be between 1 and 100.");
+  }
+  const rows = db.prepare(`
+    SELECT procedure_id, version FROM procedure_versions
+    WHERE organization_id = ?
+    ORDER BY created_at DESC, procedure_id, version
+    LIMIT ?
+  `).all(organizationId, limit) as Row[];
+  return rows.flatMap(row => {
+    const procedure = getProcedureVersion(db, organizationId, String(row.procedure_id), String(row.version));
+    return procedure ? [procedure] : [];
+  });
+}
+
+export function listProcedureReviews(
+  db: Database.Database,
+  organizationId: string,
+  procedureId: string,
+  version: string
+): Array<{
+  reviewerId: string;
+  decision: "approved" | "changes_requested" | "rejected";
+  checklistPassed: boolean;
+  securityReviewPassed: boolean;
+  reportRef: string;
+  findings: string[];
+  reviewedAt: string;
+}> {
+  const rows = db.prepare(`
+    SELECT * FROM procedure_reviews
+    WHERE organization_id = ? AND procedure_id = ? AND procedure_version = ?
+    ORDER BY rowid
+  `).all(organizationId, procedureId, version) as Row[];
+  return rows.map(row => ({
+    reviewerId: String(row.reviewer_id),
+    decision: String(row.decision) as "approved" | "changes_requested" | "rejected",
+    checklistPassed: Number(row.checklist_passed) === 1,
+    securityReviewPassed: Number(row.security_review_passed) === 1,
+    reportRef: String(row.report_ref),
+    findings: JSON.parse(String(row.findings_json)) as string[],
+    reviewedAt: String(row.reviewed_at)
+  }));
+}
+
+export function listProcedureLifecycleEvents(
+  db: Database.Database,
+  organizationId: string,
+  procedureId: string,
+  version: string
+): Array<{
+  fromStatus: ProcedureLifecycle | null;
+  toStatus: ProcedureLifecycle;
+  actorId: string;
+  reason: string;
+  guards: ProcedureGuards;
+  occurredAt: string;
+}> {
+  const rows = db.prepare(`
+    SELECT * FROM procedure_lifecycle_events
+    WHERE organization_id = ? AND procedure_id = ? AND procedure_version = ?
+    ORDER BY sequence
+  `).all(organizationId, procedureId, version) as Row[];
+  return rows.map(row => ({
+    fromStatus: row.from_status === null ? null : String(row.from_status) as ProcedureLifecycle,
+    toStatus: String(row.to_status) as ProcedureLifecycle,
+    actorId: String(row.actor_id),
+    reason: String(row.reason),
+    guards: JSON.parse(String(row.guards_json)) as ProcedureGuards,
+    occurredAt: String(row.occurred_at)
+  }));
 }

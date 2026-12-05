@@ -3,6 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
+type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string }; currentLifecycle: string };
+type ProcedureHistory = {
+  reviews: Array<{ reviewerId: string; decision: string; checklistPassed: boolean; securityReviewPassed: boolean; reportRef: string; findings: string[]; reviewedAt: string }>;
+  lifecycleEvents: Array<{ fromStatus: string | null; toStatus: string; actorId: string; reason: string; occurredAt: string }>;
+};
+const defaultProcedureSteps = [{ id: "assess-and-execute", order: 1, title: "Assess and complete the work", instructions: "Describe the exact work, verify prerequisites, execute only authorized actions, and capture evidence.", responsibleRole: "engineering-specialist", requiredSkillRefs: [], toolRefs: [], permissionRefs: [], outputContracts: [], evidenceRequired: ["completion-evidence"] }];
+const defaultProcedureCriteria = [{ id: "outcome-verified", description: "The requested outcome meets the approved scope and is independently verified.", mandatory: true, verificationMethod: "human", evidenceType: "verification-report" }];
 type Health = { status: string; protocolVersion: number; storage: string };
 type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
@@ -27,6 +34,9 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
+  const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
+  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -34,6 +44,24 @@ export default function App() {
   const [objective, setObjective] = useState("");
   const [category, setCategory] = useState("engineering");
   const [priority, setPriority] = useState<"low" | "normal" | "high" | "urgent">("normal");
+  const [procedureFormOpen, setProcedureFormOpen] = useState(false);
+  const [procedureId, setProcedureId] = useState("engineering.general-work");
+  const [procedureVersion, setProcedureVersion] = useState("1.0.0");
+  const [procedureTitle, setProcedureTitle] = useState("General engineering work");
+  const [procedureDomain, setProcedureDomain] = useState("engineering");
+  const [procedureOwnerRole, setProcedureOwnerRole] = useState("operations-manager");
+  const [procedureTrigger, setProcedureTrigger] = useState("An engineering operation has been accepted for assessment.");
+  const [procedurePurpose, setProcedurePurpose] = useState("Provide a repeatable, auditable method for completing engineering work safely.");
+  const [procedureScope, setProcedureScope] = useState("Engineering work within this workspace's ventures.");
+  const [procedureExclusions, setProcedureExclusions] = useState("");
+  const [procedureRiskClasses, setProcedureRiskClasses] = useState<string[]>(["low", "moderate"]);
+  const [procedureInputs, setProcedureInputs] = useState("operation.request.v1");
+  const [procedurePreconditions, setProcedurePreconditions] = useState("Operation is classified and has an approved objective.");
+  const [procedureStepsJson, setProcedureStepsJson] = useState(JSON.stringify(defaultProcedureSteps, null, 2));
+  const [procedureCriteriaJson, setProcedureCriteriaJson] = useState(JSON.stringify(defaultProcedureCriteria, null, 2));
+  const [procedureExceptions, setProcedureExceptions] = useState("Stop and escalate when scope, authorization, or acceptance criteria cannot be met.");
+  const [procedureRecoveryPlan, setProcedureRecoveryPlan] = useState("Stop further actions, preserve logs and artifacts, record the failure, and return the operation for reassessment.");
+  const [procedureEvaluationSuite, setProcedureEvaluationSuite] = useState("evals.engineering.general-work.v1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [diagnostics, setDiagnostics] = useState(false);
@@ -46,6 +74,8 @@ export default function App() {
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
     const generation = ++refreshGeneration.current;
+    setProcedureHistory(null);
+    setProcedureHistoryKey("");
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
@@ -63,7 +93,7 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const [taskResponse, operationResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse] = await Promise.all([
           invoke<{ tasks: Task[] }>("list_tasks", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
@@ -72,14 +102,21 @@ export default function App() {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId,
             limit: 50
+          }),
+          invoke<{ procedures: Procedure[] }>("list_procedures", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId,
+            limit: 50
           })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
         setOperations(operationResponse.operations);
+        setProcedures(procedureResponse.procedures);
       } else {
         setTasks([]);
         setOperations([]);
+        setProcedures([]);
       }
       setMessage("");
     } catch (error) {
@@ -90,6 +127,7 @@ export default function App() {
   }, [selectedScope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -147,6 +185,85 @@ export default function App() {
         reason: "Cancelled by the founder"
       });
       await refresh(selectedScope ?? undefined);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createProcedure(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope || !procedureId.trim() || !procedureVersion.trim() || procedureRiskClasses.length === 0) return;
+    setBusy(true);
+    try {
+      const splitLines = (value: string) => value.split("\n").map(line => line.trim()).filter(Boolean);
+      const definition = {
+        id: procedureId.trim(),
+        version: procedureVersion.trim(),
+        title: procedureTitle.trim(),
+        domain: procedureDomain.trim(),
+        ownerRole: procedureOwnerRole.trim(),
+        trigger: procedureTrigger.trim(),
+        purpose: procedurePurpose.trim(),
+        scope: procedureScope.trim(),
+        exclusions: splitLines(procedureExclusions),
+        applicableRiskClasses: procedureRiskClasses,
+        requiredInputContracts: splitLines(procedureInputs),
+        preconditions: splitLines(procedurePreconditions),
+        steps: JSON.parse(procedureStepsJson),
+        acceptanceCriteria: JSON.parse(procedureCriteriaJson),
+        exceptionRules: splitLines(procedureExceptions),
+        recoveryPlan: procedureRecoveryPlan.trim(),
+        evaluationSuiteRef: procedureEvaluationSuite.trim()
+      };
+      await invoke("create_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        definition
+      });
+      setProcedureFormOpen(false);
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function viewProcedureHistory(procedure: Procedure) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      const history = await invoke<ProcedureHistory>("list_procedure_history", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version
+      });
+      setProcedureHistory(history);
+      setProcedureHistoryKey(`${procedure.definition.id}:${procedure.definition.version}`);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rejectProcedure(procedure: Procedure) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      await invoke("transition_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        target: "rejected",
+        reason: "Rejected by the founder"
+      });
+      await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -322,7 +439,7 @@ export default function App() {
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
               <span className="count-pill">{operations.length}</span>
             </div>
-            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published procedure; execution and completion remain blocked until their trusted controls exist.</p>
+            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
             <form className="operation-form" onSubmit={createOperation}>
               <label htmlFor="operation-objective">Register an operation</label>
               <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
@@ -345,6 +462,86 @@ export default function App() {
                 </article>
               ))}
             </div>
+          </section>
+
+
+          <section className="panel procedures-panel">
+            <div className="panel-heading">
+              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
+            </div>
+            <p className="procedure-intro">Procedures are versioned and immutable. The current runtime has one local founder identity, so it can author drafts but cannot impersonate an independent reviewer or approver. Separate authenticated identities are required before review, approval and publication can proceed; the runtime enforces that separation.</p>
+            {procedureFormOpen && (
+              <form className="procedure-form" onSubmit={createProcedure}>
+                <div className="procedure-form-grid">
+                  <label>Procedure ID<input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></label>
+                  <label>Version<input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></label>
+                  <label>Title<input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></label>
+                  <label>Domain<input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></label>
+                  <label>Owner role<input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></label>
+                  <label>Trigger<input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></label>
+                </div>
+                <label>Purpose<textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <label>Scope<textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <div className="procedure-form-grid">
+                  <label>Exclusions (one per line)<textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></label>
+                  <label>Required input contracts (one per line)<textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></label>
+                  <label>Preconditions (one per line)<textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></label>
+                  <label>Exception rules (one per line)<textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></label>
+                </div>
+                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <label key={risk}><input type="checkbox" checked={procedureRiskClasses.includes(risk)} onChange={event => setProcedureRiskClasses(current => event.target.checked ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</label>)}</div>
+                <div className="procedure-json-grid">
+                  <label>Procedure steps (JSON)<textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                  <label>Acceptance criteria (JSON)<textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                </div>
+                <div className="procedure-form-grid">
+                  <label>Recovery plan<textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></label>
+                  <label>Evaluation suite reference<input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></label>
+                </div>
+                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
+              </form>
+            )}
+            <div className="procedure-list">
+              {procedures.length === 0 ? <div className="empty-state compact-empty"><strong>No procedures registered</strong><p>Create a draft SOP. It cannot be used by operations until independent review and publication are complete.</p></div> : procedures.map(procedure => (
+                <article className="procedure-row" key={procedure.definition.id + ":" + procedure.definition.version}>
+                  <div className="procedure-copy"><strong>{procedure.definition.title}</strong><span>{procedure.definition.id} · v{procedure.definition.version} · {procedure.definition.domain}</span><small>Author: {procedure.definition.createdBy} · SHA-256 {procedure.definition.contentDigest.slice(0, 12)}…</small></div>
+                  <div className="procedure-actions">
+                    <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
+                    {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
+                    {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
+                    {procedure.currentLifecycle === "approved" && <small>Trusted publication approval path is not connected yet</small>}
+                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
+                  </div>
+                </article>
+              ))}
+            </div>
+            {procedureHistory && (
+              <div className="procedure-history">
+                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
+                <div className="procedure-history-events">
+                  {procedureHistory.lifecycleEvents.map((event, index) => (
+                    <article className="procedure-history-event" key={`${event.occurredAt}:${index}`}>
+                      <span className={`procedure-status procedure-${event.toStatus}`}>{event.toStatus}</span>
+                      <div><strong>{event.fromStatus ? `${event.fromStatus} → ${event.toStatus}` : `Registered as ${event.toStatus}`}</strong><p>{event.reason}</p><small>{event.actorId} · {new Date(event.occurredAt).toLocaleString()}</small></div>
+                    </article>
+                  ))}
+                </div>
+                {procedureHistory.reviews.length > 0 && (
+                  <div className="procedure-review-history">
+                    <strong>Independent reviews</strong>
+                    {procedureHistory.reviews.map((review, index) => (
+                      <article key={`${review.reviewedAt}:${index}`}>
+                        <span>{review.decision} · {review.reviewerId}</span>
+                        <small>Checklist {review.checklistPassed ? "passed" : "not passed"} · Security {review.securityReviewPassed ? "passed" : "not passed"}</small>
+                        <small>Evidence: {review.reportRef}</small>
+                        {review.findings.length > 0 && <ul>{review.findings.map((finding, findingIndex) => <li key={findingIndex}>{finding}</li>)}</ul>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {message && <div className="notice" role="status">{message}</div>}

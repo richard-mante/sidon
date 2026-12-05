@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import Database from "better-sqlite3";
@@ -9,6 +9,11 @@ import {
   operationIdCommandSchema,
   operationClassificationCommandSchema,
   operationTransitionCommandSchema,
+  procedureCreateCommandSchema,
+  procedureListCommandSchema,
+  procedureIdCommandSchema,
+  procedureReviewCommandSchema,
+  procedureLifecycleCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -22,7 +27,7 @@ import {
 } from "@sidon/contracts";
 import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
-import { initializeProcedureRegistry, ProcedureRegistryError } from "./procedure-registry.js";
+import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeControlStore } from "./control-store.js";
 import {
@@ -184,7 +189,95 @@ function handle(
         return { ...base, ok: true, result: { operation: transitioned } };
       }
 
-            case "health.get":
+      case "procedures.create": {
+        const input = procedureCreateCommandSchema.parse(request.payload);
+        const created = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const content = { organizationId: input.scope.organizationId, ...input.definition };
+          const contentDigest = createHash("sha256").update(JSON.stringify(content)).digest("hex");
+          return registerProcedureVersion(db, {
+            ...content,
+            lifecycle: "draft",
+            createdBy: principal.actor.id,
+            createdAt: new Date().toISOString(),
+            contentDigest
+          });
+        })();
+        return { ...base, ok: true, result: created };
+      }
+
+      case "procedures.list": {
+        const input = procedureListCommandSchema.parse(request.payload);
+        const procedures = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listProcedureVersions(db, input.scope.organizationId, input.limit);
+        }).deferred()();
+        return { ...base, ok: true, result: { procedures } };
+      }
+
+      case "procedures.get": {
+        const input = procedureIdCommandSchema.parse(request.payload);
+        const procedure = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return getProcedureVersion(db, input.scope.organizationId, input.procedureId, input.version);
+        }).deferred()();
+        if (!procedure) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
+        return { ...base, ok: true, result: { procedure } };
+      }
+
+      case "procedures.history": {
+        const input = procedureIdCommandSchema.parse(request.payload);
+        const history = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const procedure = getProcedureVersion(db, input.scope.organizationId, input.procedureId, input.version);
+          if (!procedure) return null;
+          return {
+            reviews: listProcedureReviews(db, input.scope.organizationId, input.procedureId, input.version),
+            lifecycleEvents: listProcedureLifecycleEvents(db, input.scope.organizationId, input.procedureId, input.version)
+          };
+        }).deferred()();
+        if (!history) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
+        return { ...base, ok: true, result: history };
+      }
+
+      case "procedures.review": {
+        const input = procedureReviewCommandSchema.parse(request.payload);
+        db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          recordProcedureReview(db, {
+            organizationId: input.scope.organizationId,
+            procedureId: input.procedureId,
+            version: input.version,
+            reviewerId: principal.actor.id,
+            decision: input.decision,
+            checklistPassed: input.checklistPassed,
+            securityReviewPassed: input.securityReviewPassed,
+            reportRef: input.reportRef,
+            findings: input.findings,
+            reviewedAt: new Date().toISOString()
+          });
+        })();
+        return { ...base, ok: true, result: { recorded: true } };
+      }
+
+      case "procedures.transition": {
+        const input = procedureLifecycleCommandSchema.parse(request.payload);
+        const procedure = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return transitionProcedureLifecycle(db, {
+            organizationId: input.scope.organizationId,
+            procedureId: input.procedureId,
+            version: input.version,
+            target: input.target,
+            actorId: principal.actor.id,
+            reason: input.reason,
+            occurredAt: new Date().toISOString()
+          });
+        })();
+        return { ...base, ok: true, result: { procedure } };
+      }
+
+      case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
       case "tasks.create": {

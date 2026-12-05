@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { operationAcceptanceCriterionSchema, operationRiskSchema } from "./operations.js";
+import { principalScopeSchema } from "./organization.js";
 
 export const procedureLifecycleSchema = z.enum([
   "proposed", "draft", "reviewed", "approved", "published", "monitored", "deprecated", "retired", "rejected"
@@ -21,7 +22,7 @@ export const procedureStepSchema = z.object({
   evidenceRequired: z.array(z.string().trim().min(1).max(128)).max(50).default([])
 }).strict();
 
-export const procedureDefinitionSchema = z.object({
+const procedureDefinitionBaseSchema = z.object({
   organizationId: z.string().trim().min(1).max(128),
   id: z.string().trim().min(1).max(128),
   version: z.string().trim().min(1).max(64),
@@ -44,7 +45,9 @@ export const procedureDefinitionSchema = z.object({
   createdBy: z.string().trim().min(1).max(128),
   createdAt: z.string().datetime(),
   contentDigest: z.string().regex(/^[a-f0-9]{64}$/i)
-}).strict().superRefine((value, ctx) => {
+}).strict();
+
+export const procedureDefinitionSchema = procedureDefinitionBaseSchema.superRefine((value, ctx) => {
   const ids = new Set<string>();
   const orders = new Set<number>();
   for (const step of value.steps) {
@@ -71,3 +74,45 @@ export const procedureReviewSchema = z.object({
 export type ProcedureLifecycle = z.infer<typeof procedureLifecycleSchema>;
 export type ProcedureDefinition = z.infer<typeof procedureDefinitionSchema>;
 export type ProcedureReview = z.infer<typeof procedureReviewSchema>;
+
+export const procedureCreateCommandSchema = z.object({
+  scope: principalScopeSchema,
+  definition: procedureDefinitionBaseSchema.omit({
+    organizationId: true,
+    lifecycle: true,
+    createdBy: true,
+    createdAt: true,
+    contentDigest: true
+  }).strict()
+}).strict();
+
+export const procedureListCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const procedureIdCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64)
+}).strict();
+
+export const procedureReviewCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  decision: z.enum(["approved", "changes_requested", "rejected"]),
+  checklistPassed: z.boolean(),
+  securityReviewPassed: z.boolean(),
+  reportRef: z.string().trim().min(1).max(512),
+  findings: z.array(z.string().trim().min(1).max(1000)).max(100)
+}).strict();
+
+export const procedureLifecycleCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  target: procedureLifecycleSchema,
+  reason: z.string().trim().min(1).max(1000)
+}).strict();
+

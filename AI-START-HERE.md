@@ -45,17 +45,18 @@ The Phase 0 stack is a technical proof, not a final architecture decision.
 
 ## Current technical baseline
 
-PRs #1–#16 and #18–#21 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
+PRs #1–#16 and #18–#22 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
-- SQLite task persistence and runtime diagnostics.
-- Zod operation, agent-capability, procedure and policy contracts.
+- SQLite task and operation persistence, scoped workspace/venture registry, and runtime diagnostics.
+- Zod operation, agent-capability, procedure, policy, budget and organization contracts.
 - Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
-- SQLite operation persistence, immutable agent/skill registries, governed procedure registry, immutable permission/approval storage, versioned budget/emergency-control ledgers, and an organization/venture registry with append-only membership history.
+- Immutable agent/skill registries, governed procedure registry, permission/approval storage, versioned budget/emergency-control ledgers, and append-only membership and operation history.
+- Authenticated runtime/Tauri commands for operations and procedure creation, retrieval, history, review and lifecycle transition. Publication remains unavailable until a trusted native approval path is integrated.
 
-Important boundary: operation intake, scoped listing, retrieval, event history, SOP-gated classification and restricted manual transitions are exposed through authenticated runtime commands and Tauri. The desktop UI supports operation intake, listing and cancellation. Procedure authoring/review, skills, agents, permissions and approvals are not yet exposed through founder workflows. A host-derived founder principal is created after native-host capability authentication. The organization/venture registry supports multiple workspaces, ventures, and membership-checked scopes; the initial founder membership is local and founder-owned. The registry and scope commands are now exposed through the Tauri bridge and desktop workspace/venture selector, including atomic workspace-plus-first-venture creation. This is not OS-user authentication or a multi-user account system. There is no tool broker, agent execution, model gateway, workflow orchestrator, or end-to-end operating UI yet. Budget and emergency-stop persistence are implemented but are not yet connected to a tool broker or UI.
+Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP draft authoring/listing/rejection and procedure lifecycle/review history. Operation classification requires a published compatible SOP. The current runtime has only one local founder principal: it cannot independently review, approve or publish a procedure authored by that same principal. The registry enforces author/reviewer/approver separation; multi-principal authentication and account provisioning are not implemented. Skill/agent administration, permission/approval workflows, budgets and emergency controls are not yet connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
 
-Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before useful job execution; CI and founder-machine build/test status remain unverified.
+Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before source steps execute; CI and founder-machine build/test status remain unverified.
 
 ## Trust and governance invariants
 
@@ -80,12 +81,13 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 
 ## Immediate next engineering priority
 
-Build the authenticated runtime control plane around the foundations already merged:
-1. Add full operation, procedure, skill, agent and approval command bridges to the native host, with founder-facing screens and scope-aware audit views.
-2. Connect policy decisions to atomic budget reservations and emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
-3. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
-4. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
-5. Only then add a tool broker and bounded agent execution.
+Complete the authenticated control plane without weakening the governance boundaries:
+1. Design multi-principal identity/session provisioning so an SOP author, independent reviewer and approver are distinct authenticated actors; do not fake actor IDs or allow one local founder session to impersonate multiple people.
+2. Expose skill/agent registry administration and permission/approval workflows through narrow runtime/Tauri commands and founder-facing screens.
+3. Add scope-aware append-only audit/outbox integration across operations, procedures, identities, permissions and approvals.
+4. Connect policy decisions to atomic budget reservations and persistent emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
+5. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
+6. Only after these controls, add a tool broker and bounded agent execution.
 
 Do not start model calls or unrestricted tool execution ahead of these controls.
 

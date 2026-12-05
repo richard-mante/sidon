@@ -106,3 +106,18 @@
 - Exposed operation commands through Tauri and added a founder UI for operation intake, scoped listing and cancellation of received operations.
 - Added atomic scope authorization around task and operation reads/writes, and SQLite triggers enforcing that operation scopes reference an existing venture.
 - Added tests for actor spoofing, timestamp spoofing, SOP enforcement, safe transitions, operation event history, project filtering and cross-workspace isolation. Tests have not run locally.
+
+
+## 2026-12-05 — Procedure governance hardening
+- Enforced separation of duties at publication in the procedure lifecycle store: neither the original procedure author nor its independent reviewer may publish that version, even when a trusted human-approval guard is supplied.
+- Added registry tests proving author/reviewer publication denial and successful publication only by a distinct publisher when the trusted approval guard is present.
+- Added desktop procedure lifecycle and review history with evidence references and findings. The current single-founder installation cannot complete independent review/approval, and no renderer-callable publication shortcut is exposed.
+- Tests, desktop build and Rust checks have not been executed locally. GitHub Actions runner execution remains unverified.
+
+## 2026-12-05
+- Added Procedure Registry command schemas that derive organization scope, author/reviewer identity, lifecycle actor and timestamps from the authenticated runtime principal.
+- Added immutable SOP draft creation with server-generated SHA-256 content digests, organization integrity triggers, listing, retrieval, review history and lifecycle event history.
+- Added Tauri commands for procedure creation, listing, retrieval, review recording, lifecycle transitions and history.
+- Added a founder desktop SOP authoring form, lifecycle/history display and rejection controls.
+- Preserved separation of duties: authors cannot review or approve their own versions; lifecycle publication remains blocked because a trusted native approval path and independent reviewer/approver identities are not yet integrated.
+- Added tests for immutable versions, organization integrity, history, author spoofing, self-review/self-approval and publication gating. Tests have not run locally.
