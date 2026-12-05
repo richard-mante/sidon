@@ -292,12 +292,19 @@ export function listOperations(
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new OperationTransitionError("INVALID_LIMIT", "Operation list limit must be between 1 and 100.");
   }
-  const rows = db.prepare(`
-    SELECT * FROM operations
-    WHERE organization_id = ? AND venture_id = ?
-    ORDER BY created_at DESC
-    LIMIT ?
-  `).all(scope.organizationId, scope.ventureId, limit) as Row[];
+  const rows = scope.projectId
+    ? db.prepare(`
+        SELECT * FROM operations
+        WHERE organization_id = ? AND venture_id = ? AND project_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      `).all(scope.organizationId, scope.ventureId, scope.projectId, limit) as Row[]
+    : db.prepare(`
+        SELECT * FROM operations
+        WHERE organization_id = ? AND venture_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      `).all(scope.organizationId, scope.ventureId, limit) as Row[];
   return rows.map(mapOperation);
 }
 
