@@ -83,6 +83,30 @@ export const operationTransitionSchema = z.object({
   occurredAt: z.string().datetime()
 }).strict();
 
+export const operationCreateCommandSchema = operationIntakeSchema.omit({
+  source: true,
+  requestedBy: true
+}).strict();
+
+export const operationListCommandSchema = z.object({
+  scope: operationScopeSchema.optional(),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const operationIdCommandSchema = z.object({
+  operationId: z.string().uuid()
+}).strict();
+
+export const operationClassificationCommandSchema = operationClassificationSchema.omit({
+  actorId: true,
+  occurredAt: true
+}).strict();
+
+export const operationTransitionCommandSchema = operationTransitionSchema.omit({
+  actorId: true,
+  occurredAt: true
+}).strict();
+
 export const operationApprovalSchema = z.object({
   id: z.string().uuid(),
   operationId: z.string().uuid(),
@@ -118,6 +142,7 @@ export type OperationRisk = z.infer<typeof operationRiskSchema>;
 export type OperationStatus = z.infer<typeof operationStatusSchema>;
 export type OperationIntake = z.infer<typeof operationIntakeSchema>;
 export type OperationRecord = z.infer<typeof operationRecordSchema>;
-export type OperationTransition = z.infer<typeof operationTransitionSchema>;\nexport type OperationClassification = z.infer<typeof operationClassificationSchema>;
+export type OperationTransition = z.infer<typeof operationTransitionSchema>;
+export type OperationClassification = z.infer<typeof operationClassificationSchema>;
 export type OperationApproval = z.infer<typeof operationApprovalSchema>;
 export type OperationEvidenceRef = z.infer<typeof operationEvidenceRefSchema>;

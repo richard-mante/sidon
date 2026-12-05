@@ -70,6 +70,22 @@ export function initializeOperationStore(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS operations_scope_created_idx
       ON operations(organization_id, venture_id, created_at DESC);
+    CREATE TRIGGER IF NOT EXISTS operations_scope_insert
+      BEFORE INSERT ON operations
+      WHEN NOT EXISTS (
+        SELECT 1 FROM ventures
+        WHERE organization_id = NEW.organization_id AND id = NEW.venture_id
+      ) BEGIN
+        SELECT RAISE(ABORT, 'operation scope must reference an existing venture');
+      END;
+    CREATE TRIGGER IF NOT EXISTS operations_scope_update
+      BEFORE UPDATE OF organization_id, venture_id ON operations
+      WHEN NOT EXISTS (
+        SELECT 1 FROM ventures
+        WHERE organization_id = NEW.organization_id AND id = NEW.venture_id
+      ) BEGIN
+        SELECT RAISE(ABORT, 'operation scope must reference an existing venture');
+      END;
     CREATE TABLE IF NOT EXISTS operation_transitions (
       id TEXT PRIMARY KEY,
       operation_id TEXT NOT NULL REFERENCES operations(id),
@@ -292,12 +308,19 @@ export function listOperations(
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new OperationTransitionError("INVALID_LIMIT", "Operation list limit must be between 1 and 100.");
   }
-  const rows = db.prepare(`
-    SELECT * FROM operations
-    WHERE organization_id = ? AND venture_id = ?
-    ORDER BY created_at DESC
-    LIMIT ?
-  `).all(scope.organizationId, scope.ventureId, limit) as Row[];
+  const rows = scope.projectId
+    ? db.prepare(`
+        SELECT * FROM operations
+        WHERE organization_id = ? AND venture_id = ? AND project_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      `).all(scope.organizationId, scope.ventureId, scope.projectId, limit) as Row[]
+    : db.prepare(`
+        SELECT * FROM operations
+        WHERE organization_id = ? AND venture_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      `).all(scope.organizationId, scope.ventureId, limit) as Row[];
   return rows.map(mapOperation);
 }
 
@@ -306,7 +329,7 @@ export function listOperationTransitions(db: Database.Database, operationId: str
   reason: string; occurredAt: string; versionBefore: number; versionAfter: number;
 }> {
   const rows = db.prepare(`
-    SELECT * FROM operation_transitions WHERE operation_id = ? ORDER BY occurred_at, id
+    SELECT * FROM operation_transitions WHERE operation_id = ? ORDER BY version_before, id
   `).all(operationId) as Row[];
   return rows.map(row => ({
     id: String(row.id),
@@ -317,5 +340,18 @@ export function listOperationTransitions(db: Database.Database, operationId: str
     occurredAt: String(row.occurred_at),
     versionBefore: Number(row.version_before),
     versionAfter: Number(row.version_after)
+  }));
+}
+
+export function listOperationEvents(db: Database.Database, operationId: string): Array<{
+  id: string; eventType: string; actorId: string; payload: unknown; occurredAt: string;
+}> {
+  const rows = db.prepare("SELECT * FROM operation_events WHERE operation_id = ? ORDER BY rowid").all(operationId) as Row[];
+  return rows.map(row => ({
+    id: String(row.id),
+    eventType: String(row.event_type),
+    actorId: String(row.actor_id),
+    payload: JSON.parse(String(row.payload_json)) as unknown,
+    occurredAt: String(row.occurred_at)
   }));
 }
