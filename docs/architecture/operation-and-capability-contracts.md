@@ -64,3 +64,9 @@ Operation classification now verifies that its pinned procedure version belongs 
 The runtime now initializes a deny-by-default policy evaluator and SQLite persistence for immutable permission grant versions, append-only grant revocations, immutable approval requests and append-only approval decisions/revocations. Grants are exact-scope/action/tool/environment records with risk ceilings. Explicit denies override allows. New grant versions supersede earlier active versions. Class D/E actions and grants marked approval-required need an exact operation/scope/action/policy/payload approval; requesters cannot approve their own consequential action. Founder-initiated actions can use a digest-bound direct confirmation.
 
 This is still an internal policy module, not a connected tool broker. No agent side-effect execution is enabled by this slice. Budget and emergency-stop values must come from trusted runtime services; the UI/model cannot supply them. Runtime IPC and UI are not yet exposed.
+
+## Deny-by-default policy and approval services
+
+Policy contracts now define permission grants, action requests, approval requests and decisions. The pure evaluator matches exact authenticated subject, organization/venture/project, action, tool and environment; checks risk ceilings; applies explicit denies before allows; and gates consequential actions on exact-payload, operation, requester and policy-version approvals. Founder-initiated consequential actions require a digest-bound confirmation.
+
+The runtime persists immutable grant versions, append-only grant issue/revocation events, immutable approval requests and append-only approval decisions/revocations. New grant versions supersede prior active versions. Only authenticated founder actors may issue/revoke grants or decide/revoke approvals. This module is not yet connected to a tool broker, budget service, emergency stop, IPC or UI.
