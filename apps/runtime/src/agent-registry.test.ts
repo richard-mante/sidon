@@ -167,6 +167,18 @@ test("skill authors cannot evaluate or approve their own version", () => {
         skillId: skill.definition.id,
         version: skill.definition.version,
         target: "approved",
+        actorId: "evaluation-service",
+        reason: "Evaluator self-review",
+        occurredAt: timestamp,
+        guards: { reviewerApproved: true, provenanceVerified: true, dependenciesCompatible: true }
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "INDEPENDENT_REVIEW_REQUIRED"
+    );
+    assert.throws(
+      () => transitionSkillLifecycle(db, {
+        skillId: skill.definition.id,
+        version: skill.definition.version,
+        target: "approved",
         actorId: "founder",
         reason: "Self approval",
         occurredAt: timestamp,
