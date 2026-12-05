@@ -112,24 +112,29 @@ export function initializeIdentityStore(db: Database.Database): void {
       occurred_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS identity_status_events_latest_idx ON identity_status_events(identity_id, sequence DESC);
-    CREATE TABLE IF NOT EXISTS identity_credential_versions (
+    CREATE TABLE IF NOT EXISTS identity_credentials (
+      identity_id TEXT PRIMARY KEY REFERENCES human_identities(id),
+      version INTEGER NOT NULL CHECK(version > 0),
+      password_salt TEXT NOT NULL,
+      password_digest TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS identity_credential_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       id TEXT NOT NULL UNIQUE,
       identity_id TEXT NOT NULL REFERENCES human_identities(id),
       version INTEGER NOT NULL CHECK(version > 0),
-      password_salt TEXT NOT NULL,
-      password_digest TEXT NOT NULL,
       actor_id TEXT NOT NULL,
       reason TEXT NOT NULL,
-      created_at TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
       UNIQUE(identity_id, version)
     );
-    CREATE INDEX IF NOT EXISTS identity_credential_versions_latest_idx ON identity_credential_versions(identity_id, version DESC);
-    CREATE TRIGGER IF NOT EXISTS identity_credential_versions_no_update BEFORE UPDATE ON identity_credential_versions BEGIN
-      SELECT RAISE(ABORT, 'identity credential versions are immutable');
+    CREATE INDEX IF NOT EXISTS identity_credential_events_latest_idx ON identity_credential_events(identity_id, version DESC);
+    CREATE TRIGGER IF NOT EXISTS identity_credential_events_no_update BEFORE UPDATE ON identity_credential_events BEGIN
+      SELECT RAISE(ABORT, 'identity credential event history is append-only');
     END;
-    CREATE TRIGGER IF NOT EXISTS identity_credential_versions_no_delete BEFORE DELETE ON identity_credential_versions BEGIN
-      SELECT RAISE(ABORT, 'identity credential versions are immutable');
+    CREATE TRIGGER IF NOT EXISTS identity_credential_events_no_delete BEFORE DELETE ON identity_credential_events BEGIN
+      SELECT RAISE(ABORT, 'identity credential event history is append-only');
     END;
     CREATE TABLE IF NOT EXISTS auth_login_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -197,11 +202,17 @@ export function initializeIdentityStore(db: Database.Database): void {
   }
   if (hasLegacySalt && hasLegacyDigest) {
     db.exec(`
-      INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at)
-      SELECT lower(hex(randomblob(16))), id, 1, password_salt, password_digest, created_by, 'Initial credential migrated to versioned history', created_at
+      INSERT INTO identity_credentials(identity_id,version,password_salt,password_digest,updated_at)
+      SELECT id, 1, password_salt, password_digest, created_at
       FROM human_identities
       WHERE NOT EXISTS (
-        SELECT 1 FROM identity_credential_versions WHERE identity_id=human_identities.id
+        SELECT 1 FROM identity_credentials WHERE identity_id=human_identities.id
+      );
+      INSERT INTO identity_credential_events(id,identity_id,version,actor_id,reason,occurred_at)
+      SELECT lower(hex(randomblob(16))), id, 1, created_by, 'Initial credential migrated to version 1', created_at
+      FROM human_identities
+      WHERE NOT EXISTS (
+        SELECT 1 FROM identity_credential_events WHERE identity_id=human_identities.id
       );
       DROP TRIGGER IF EXISTS human_identities_no_update;
       ALTER TABLE human_identities DROP COLUMN password_salt;
@@ -230,8 +241,10 @@ export function bootstrapFounderIdentity(db: Database.Database, inputValue: unkn
       .run(input.displayName, input.email, now);
     db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,'founder:local','active','founder:local','Initial founder account bootstrap',?)")
       .run(randomUUID(), now);
-    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,'founder:local',1,?,?,'founder:local','Initial founder credential',?)")
-      .run(randomUUID(), salt.toString("hex"), digest.toString("hex"), now);
+    db.prepare("INSERT INTO identity_credentials(identity_id,version,password_salt,password_digest,updated_at) VALUES('founder:local',1,?,?,?)")
+      .run(salt.toString("hex"), digest.toString("hex"), now);
+    db.prepare("INSERT INTO identity_credential_events(id,identity_id,version,actor_id,reason,occurred_at) VALUES(?,'founder:local',1,'founder:local','Initial founder credential',?)")
+      .run(randomUUID(), now);
     const identity = toIdentity(
       db.prepare("SELECT * FROM human_identities WHERE id='founder:local'").get() as Row,
       "active"
@@ -260,7 +273,7 @@ export function authenticateIdentity(db: Database.Database, inputValue: unknown)
     recordLoginAttempt(db, input.email, "failure");
     throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
   }
-  const credential = db.prepare("SELECT password_salt,password_digest FROM identity_credential_versions WHERE identity_id=? ORDER BY version DESC LIMIT 1")
+  const credential = db.prepare("SELECT password_salt,password_digest FROM identity_credentials WHERE identity_id=?")
     .get(String(row.id)) as Row | undefined;
   if (!credential) {
     passwordDigest(input.password, Buffer.alloc(16));
@@ -303,8 +316,10 @@ export function createHumanIdentity(
     }
     db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?, 'active',?,'Identity provisioned by founder',?)")
       .run(randomUUID(), id, actor.id, now);
-    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,?,1,?,?,?,'Initial credential',?)")
-      .run(randomUUID(), id, salt.toString("hex"), digest.toString("hex"), actor.id, now);
+    db.prepare("INSERT INTO identity_credentials(identity_id,version,password_salt,password_digest,updated_at) VALUES(?,1,?,?,?)")
+      .run(id, salt.toString("hex"), digest.toString("hex"), now);
+    db.prepare("INSERT INTO identity_credential_events(id,identity_id,version,actor_id,reason,occurred_at) VALUES(?,?,1,?,'Initial credential',?)")
+      .run(randomUUID(), id, actor.id, now);
     const row = db.prepare("SELECT * FROM human_identities WHERE id=?").get(id) as Row;
     return toIdentity(row, "active");
   });
@@ -372,11 +387,15 @@ export function resetHumanIdentityCredential(
     const salt = randomBytes(16);
     const digest = passwordDigest(input.newPassword, salt);
     const now = new Date().toISOString();
-    const version = Number((db.prepare("SELECT COALESCE(MAX(version),0) AS version FROM identity_credential_versions WHERE identity_id=?")
-      .get(input.identityId) as Row).version) + 1;
+    const currentCredential = db.prepare("SELECT version FROM identity_credentials WHERE identity_id=?")
+      .get(input.identityId) as Row | undefined;
+    if (!currentCredential) throw new IdentityStoreError("IDENTITY_CREDENTIAL_MISSING", "The identity has no active credential record.");
+    const version = Number(currentCredential.version) + 1;
 
-    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,?,?,?,?,?,?,?)")
-      .run(randomUUID(), input.identityId, version, salt.toString("hex"), digest.toString("hex"), actor.id, input.reason, now);
+    db.prepare("UPDATE identity_credentials SET version=?,password_salt=?,password_digest=?,updated_at=? WHERE identity_id=?")
+      .run(version, salt.toString("hex"), digest.toString("hex"), now, input.identityId);
+    db.prepare("INSERT INTO identity_credential_events(id,identity_id,version,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run(randomUUID(), input.identityId, version, actor.id, input.reason, now);
 
     revokeActiveSessions(db, input.identityId, actor.id, `Credential reset: ${input.reason}`, now);
     return toIdentity(row, latestStatus(db, input.identityId) ?? "suspended");
