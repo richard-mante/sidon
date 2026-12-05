@@ -431,15 +431,28 @@ type PublicationRequestRow = {
 };
 
 function verifiedProcedureContentDigest(definition: ProcedureDefinition): string {
-  const {
-    lifecycle: _lifecycle,
-    createdBy: _createdBy,
-    createdAt: _createdAt,
-    contentDigest: storedDigest,
-    ...content
-  } = definition;
+  const content = {
+    organizationId: definition.organizationId,
+    id: definition.id,
+    version: definition.version,
+    title: definition.title,
+    domain: definition.domain,
+    ownerRole: definition.ownerRole,
+    trigger: definition.trigger,
+    purpose: definition.purpose,
+    scope: definition.scope,
+    exclusions: definition.exclusions,
+    applicableRiskClasses: definition.applicableRiskClasses,
+    requiredInputContracts: definition.requiredInputContracts,
+    preconditions: definition.preconditions,
+    steps: definition.steps,
+    acceptanceCriteria: definition.acceptanceCriteria,
+    exceptionRules: definition.exceptionRules,
+    recoveryPlan: definition.recoveryPlan,
+    evaluationSuiteRef: definition.evaluationSuiteRef
+  };
   const computedDigest = createHash("sha256").update(JSON.stringify(content)).digest("hex");
-  if (computedDigest !== storedDigest) {
+  if (computedDigest !== definition.contentDigest) {
     throw new ProcedureRegistryError("PROCEDURE_CONTENT_DIGEST_MISMATCH", "The stored procedure definition does not match its content digest.");
   }
   return computedDigest;
