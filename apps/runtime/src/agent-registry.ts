@@ -38,6 +38,7 @@ export function initializeAgentRegistry(db: Database.Database): void {
       version TEXT NOT NULL,
       definition_json TEXT NOT NULL,
       content_digest TEXT NOT NULL,
+      created_by TEXT NOT NULL,
       created_at TEXT NOT NULL,
       PRIMARY KEY(skill_id, version)
     );
@@ -178,9 +179,9 @@ export function registerSkillVersion(
       .get(definition.id, definition.version);
     if (existing) throw new RegistryError("SKILL_VERSION_EXISTS", "Skill versions are immutable and cannot be overwritten.");
     db.prepare(`
-      INSERT INTO skill_versions(skill_id, version, definition_json, content_digest, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(definition.id, definition.version, JSON.stringify(definition), definition.contentDigest, definition.createdAt);
+      INSERT INTO skill_versions(skill_id, version, definition_json, content_digest, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(definition.id, definition.version, JSON.stringify(definition), definition.contentDigest, actorId, definition.createdAt);
     db.prepare(`
       INSERT INTO skill_lifecycle_events(id, skill_id, skill_version, from_status, to_status, actor_id, reason, guards_json, occurred_at)
       VALUES (?, ?, ?, NULL, ?, ?, ?, '{}', ?)
@@ -233,7 +234,7 @@ export function transitionSkillLifecycle(
   }
 ): RegisteredSkill {
   const transaction = db.transaction(() => {
-    const row = db.prepare("SELECT definition_json FROM skill_versions WHERE skill_id = ? AND version = ?")
+    const row = db.prepare("SELECT definition_json, created_by FROM skill_versions WHERE skill_id = ? AND version = ?")
       .get(input.skillId, input.version) as Row | undefined;
     if (!row) throw new RegistryError("SKILL_VERSION_NOT_FOUND", "The skill version does not exist.");
     const definition = JSON.parse(String(row.definition_json)) as SkillDefinition;
