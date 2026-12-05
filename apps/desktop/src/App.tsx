@@ -135,6 +135,12 @@ export default function App() {
       if (generation !== refreshGeneration.current) return;
       setHealth(null);
       setMessage(String(error));
+      try {
+        const status = await invoke<AuthStatus>("auth_status");
+        if (!status.authenticated) setAuthStatus(status);
+      } catch {
+        // Keep the original runtime error visible; the next explicit refresh can retry.
+      }
     }
   }, [selectedScope]);
 
