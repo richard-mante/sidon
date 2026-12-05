@@ -28,6 +28,7 @@ const scope = { organizationId: "founder", ventureId: "sandbox" };
 function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
+  initializeOrganizationStore(db);
   initializeOperationStore(db);
   initializeProcedureRegistry(db);
   registerProcedureVersion(db, {
@@ -306,6 +307,18 @@ test("operation event history is append-only", () => {
     const created = createOperation(db, intake(), timestamp).operation;
     assert.throws(() => db.prepare("UPDATE operation_events SET event_type='rewritten' WHERE operation_id=?").run(created.id));
     assert.throws(() => db.prepare("DELETE FROM operation_events WHERE operation_id=?").run(created.id));
+  } finally {
+    db.close();
+  }
+});
+
+test("rejects operation persistence for a nonexistent organization/venture scope", () => {
+  const db = setup();
+  try {
+    assert.throws(() => createOperation(db, {
+      ...intake(),
+      scope: { organizationId: "missing-org", ventureId: "missing-venture" }
+    }, timestamp));
   } finally {
     db.close();
   }
