@@ -8,6 +8,10 @@ function database() { const db = new Database(":memory:"); db.pragma("foreign_ke
 
 test("bootstraps one founder organization, sandbox venture and owner scope", () => {
   const db = database();
+  initializeOrganizationStore(db);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM organizations").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM ventures").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM scope_membership_events").get() as { count: number }).count, 1);
   assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
   assert.deepEqual(listAccessibleScopes(db, founder.id), [{ organizationId: "founder", ventureId: "sandbox" }]);
   db.close();
@@ -58,5 +62,12 @@ test("prevents revoking the local founder ownership membership", () => {
     (error: unknown) => error instanceof OrganizationStoreError && error.code === "FOUNDER_OWNERSHIP_REQUIRED"
   );
   assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
+  db.close();
+});
+
+test("organization and venture records cannot be updated or deleted", () => {
+  const db = database();
+  assert.throws(() => db.prepare("UPDATE organizations SET name='Changed' WHERE id='founder'").run());
+  assert.throws(() => db.prepare("DELETE FROM ventures WHERE id='sandbox'").run());
   db.close();
 });
