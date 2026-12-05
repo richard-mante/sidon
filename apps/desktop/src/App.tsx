@@ -498,7 +498,7 @@ export default function App() {
                   <label>Recovery plan<textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></label>
                   <label>Evaluation suite reference<input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></label>
                 </div>
-                <div className="form-footer"><span>Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
+                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
               </form>
             )}
             <div className="procedure-list">
