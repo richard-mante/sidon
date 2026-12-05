@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createOrganization, createVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
 
 const founder = { type: "founder" as const, id: "founder:local" };
-function database() { const db = new Database(":memory:"); initializeOrganizationStore(db); return db; }
+function database() { const db = new Database(":memory:"); db.pragma("foreign_keys = ON"); initializeOrganizationStore(db); return db; }
 
 test("bootstraps one founder organization, sandbox venture and owner scope", () => {
   const db = database();
