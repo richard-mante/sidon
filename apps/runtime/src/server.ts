@@ -278,24 +278,6 @@ function handle(
         return { ...base, ok: true, result: { procedure } };
       }
 
-      case "procedures.publish": {
-        const input = procedurePublishCommandSchema.parse(request.payload);
-        const procedure = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
-          return transitionProcedureLifecycle(db, {
-            organizationId: input.scope.organizationId,
-            procedureId: input.procedureId,
-            version: input.version,
-            target: "published",
-            actorId: principal.actor.id,
-            reason: input.reason,
-            occurredAt: new Date().toISOString(),
-            guards: { humanApproval: true }
-          });
-        })();
-        return { ...base, ok: true, result: { procedure } };
-      }
-
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
