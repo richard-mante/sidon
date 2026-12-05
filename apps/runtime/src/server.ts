@@ -41,7 +41,8 @@ import { initializeTaskStore } from "./task-store.js";
 type Options = { socketPath: string; databasePath: string; capability: string };
 
 const send = (socket: Socket, response: RuntimeResponse) =>
-  socket.write(JSON.stringify(response) + "\n");
+  socket.write(JSON.stringify(response) + "
+");
 
 function equalSecret(candidate: string, expected: Buffer): boolean {
   const value = Buffer.from(candidate);
@@ -226,7 +227,10 @@ function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
-    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError) {\n      return { ...base, ok: false, error: { code: error.code, message: error.message } };\n    }\n    if (error instanceof OrganizationStoreError) {
+    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof OrganizationStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
@@ -245,7 +249,8 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
   socket.on("data", (chunk: string) => {
     buffer += chunk;
     while (true) {
-      const at = buffer.indexOf("\n");
+      const at = buffer.indexOf("
+");
       if (at < 0) {
         if (Buffer.byteLength(buffer, "utf8") > MAX_FRAME_BYTES) socket.destroy();
         return;
