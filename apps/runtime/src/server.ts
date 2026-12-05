@@ -14,7 +14,6 @@ import {
   procedureIdCommandSchema,
   procedureReviewCommandSchema,
   procedureLifecycleCommandSchema,
-  procedurePublishCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
