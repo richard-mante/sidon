@@ -157,3 +157,5 @@ Branch `feat/agent-skill-registry` adds SQLite persistence for immutable skill v
 The registry is internal only; no IPC endpoints or UI expose it. Agent activation guard facts still need to be provided by trusted evaluation and authorization services. No local tests/typecheck/build were run.
 
 The registry implementation also records skill authorship and rejects self-evaluation/self-approval. Agent lifecycle histories are scoped to individual immutable profile versions, so a new proposed profile cannot reset an existing active version.
+
+- PR #13, persistent agent and skill registries, was merged as `d98e247a6ee8df51babc7a5a49223e86fb6626ca`. Skill versions, evaluation records and agent profiles now persist with immutable versions and append-only lifecycle histories; registry methods enforce independent author/evaluator/reviewer separation and published-skill-only assignment.
