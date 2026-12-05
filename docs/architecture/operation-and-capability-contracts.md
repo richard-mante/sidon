@@ -24,3 +24,11 @@ No SQLite tables/migrations, operation repository, transition command handler, p
 
 ## Verification
 Runtime tests include schema-level positive and negative cases. Run the repository's standard Node 24/pnpm test and typecheck commands on a functioning CI runner or the founder's Linux machine. No successful execution is claimed by this change.
+
+## Operation transition domain service
+
+The new `@sidon/domain` package contains a pure operation state-transition evaluator. It checks optimistic record version, source-state consistency, legal transition edges and mandatory guards before ready/running/completed/partially-completed states. The evaluator has no database, IPC, model or UI dependency.
+
+This function is a domain rule, not the full authorization service. Callers must obtain guard facts from trusted policy, budget, execution-lease and verification services; never accept these booleans directly from an agent or renderer. Persistence must apply the check and record the transition atomically using the expected version.
+
+The root test command now includes the domain test suite before runtime integration tests. Actual execution remains pending a functioning CI runner or founder-machine test.
