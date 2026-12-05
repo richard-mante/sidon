@@ -9,3 +9,4 @@ export type RuntimeResponse<T=unknown>={version:number;requestId:string;ok:boole
 export * from "./operations.js";
 export * from "./agent-capabilities.js";
 export * from "./procedures.js";
+export * from "./policy.js";

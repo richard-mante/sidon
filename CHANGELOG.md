@@ -51,3 +51,15 @@
 - Added independent author/reviewer/approver separation, mandatory security review for high/critical SOPs and human approval before publication.
 - Connected operation classification to the Procedure Registry; operations must pin a published/monitored SOP valid for their risk class and include its mandatory acceptance criteria.
 - Added procedure registry and operation/SOP integration tests.
+
+## 2026-12-05
+- Added deny-by-default policy evaluation for exact subject/scope/action/tool/environment grants, risk ceilings, explicit deny precedence, emergency-stop and budget gates, and exact-payload approval.
+- Added immutable permission grant versions, grant revocation history, immutable approval requests and append-only approval decisions/revocations.
+- Added authenticated actor binding for grant issuance, revocation, approval requests and founder decisions; new grant versions supersede previous active versions.
+- Added pure policy and SQLite policy-store regression tests plus policy-engine documentation.
+
+## 2026-12-05
+- Added policy contracts and deny-by-default evaluation for scoped grants, risk ceilings, explicit deny precedence, consequential approvals and exact-payload founder confirmation.
+- Added SQLite grant and approval persistence with immutable versions/requests and append-only lifecycle events.
+- Bound policy mutations to authenticated actor identities, added grant version supersession, requester-bound approvals and revocation of pending/approved actions.
+- Added policy engine and persistence regression tests.
