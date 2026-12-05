@@ -17,8 +17,8 @@ export type ProcedureTransitionCheck = {
 const transitions: Readonly<Record<ProcedureLifecycle, readonly ProcedureLifecycle[]>> = {
   proposed: ["draft", "rejected"],
   draft: ["reviewed", "rejected"],
-  reviewed: ["draft", "approved", "rejected"],
-  approved: ["draft", "published"],
+  reviewed: ["approved", "rejected"],
+  approved: ["published"],
   published: ["monitored", "deprecated"],
   monitored: ["deprecated"],
   deprecated: ["retired"],
