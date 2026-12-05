@@ -403,6 +403,55 @@ test("publication approval is bound to an immutable exact procedure payload and 
   }
 });
 
+test("rejected publication requests remain audited and require a new author request", () => {
+  const db = setup();
+  try {
+    const created = registerProcedureVersion(db, definition());
+    recordProcedureReview(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      reviewerId: "independent-reviewer", decision: "approved", checklistPassed: true,
+      securityReviewPassed: true, reportRef: "artifact://review", findings: [], reviewedAt: timestamp
+    });
+    transitionProcedureLifecycle(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      target: "reviewed", actorId: "independent-reviewer", reason: "Reviewed", occurredAt: timestamp
+    });
+    transitionProcedureLifecycle(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      target: "approved", actorId: "independent-approver", reason: "Approved", occurredAt: timestamp
+    });
+    assert.throws(
+      () => createProcedurePublicationRequest(db, {
+        organizationId: "founder", ventureId: "sandbox", procedureId: created.definition.id,
+        version: created.definition.version, reason: "Not the author", requestedBy: "another-human", requestedAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PUBLICATION_REQUEST_AUTHOR_ONLY"
+    );
+    const first = createProcedurePublicationRequest(db, {
+      organizationId: "founder", ventureId: "sandbox", procedureId: created.definition.id,
+      version: created.definition.version, reason: "Initial publication request", requestedBy: "founder", requestedAt: timestamp
+    });
+    const rejected = decideProcedurePublication(db, {
+      organizationId: "founder", ventureId: "sandbox", requestId: first.id,
+      decision: "rejected", reason: "Clarify the recovery steps before publication",
+      actorId: "publication-approver", actorType: "human", occurredAt: timestamp
+    });
+    assert.equal(rejected.decision, "rejected");
+    assert.equal(rejected.procedure.currentLifecycle, "approved");
+    assert.equal(listPendingProcedurePublicationRequests(db, "founder", "sandbox", timestamp).length, 0);
+    const second = createProcedurePublicationRequest(db, {
+      organizationId: "founder", ventureId: "sandbox", procedureId: created.definition.id,
+      version: created.definition.version, reason: "Updated and ready for publication", requestedBy: "founder",
+      requestedAt: "2026-12-05T01:00:00.000Z"
+    });
+    assert.notEqual(second.id, first.id);
+    const history = listProcedurePublicationEvents(db, "founder", "sandbox", created.definition.id, created.definition.version);
+    assert.deepEqual(history.map(event => event.status), ["pending", "rejected", "pending"]);
+  } finally {
+    db.close();
+  }
+});
+
 test("publication requests expire and can be replaced after expiry", () => {
   const db = setup();
   try {
