@@ -237,8 +237,13 @@ test("founder credential reset versions the password and revokes every active se
     );
     const fresh = authenticateIdentity(db, { email: identity.email, password: "Rotated-Password-2026" });
     assert.ok(resolveAuthenticatedSession(db, fresh.sessionToken));
-    const versions = db.prepare("SELECT version FROM identity_credential_versions WHERE identity_id=? ORDER BY version").all(identity.id) as Array<{ version: number }>;
+    const versions = db.prepare("SELECT version FROM identity_credential_events WHERE identity_id=? ORDER BY version").all(identity.id) as Array<{ version: number }>;
     assert.deepEqual(versions.map(item => item.version), [1, 2]);
+    const currentCredential = db.prepare("SELECT version FROM identity_credentials WHERE identity_id=?").get(identity.id) as { version: number };
+    assert.equal(currentCredential.version, 2);
+    const eventColumns = (db.pragma("table_info(identity_credential_events)") as Array<{ name: string }>).map(column => column.name);
+    assert.equal(eventColumns.includes("password_salt"), false);
+    assert.equal(eventColumns.includes("password_digest"), false);
   } finally {
     db.close();
   }
@@ -302,11 +307,14 @@ test("legacy identity password hashes migrate into immutable credential history 
     const columns = (db.pragma("table_info(human_identities)") as Array<{ name: string }>).map(column => column.name);
     assert.equal(columns.includes("password_salt"), false);
     assert.equal(columns.includes("password_digest"), false);
-    const versions = db.prepare("SELECT version,password_salt,password_digest FROM identity_credential_versions WHERE identity_id='human:legacy'").all() as Array<{ version: number; password_salt: string; password_digest: string }>;
-    assert.equal(versions.length, 1);
-    assert.equal(versions[0].version, 1);
-    assert.equal(versions[0].password_salt, "legacy-salt");
-    assert.equal(versions[0].password_digest, "legacy-digest");
+    const credential = db.prepare("SELECT version,password_salt,password_digest FROM identity_credentials WHERE identity_id='human:legacy'").get() as { version: number; password_salt: string; password_digest: string };
+    assert.equal(credential.version, 1);
+    assert.equal(credential.password_salt, "legacy-salt");
+    assert.equal(credential.password_digest, "legacy-digest");
+    const events = db.prepare("SELECT version,reason FROM identity_credential_events WHERE identity_id='human:legacy'").all() as Array<{ version: number; reason: string }>;
+    assert.equal(events.length, 1);
+    assert.equal(events[0].version, 1);
+    assert.match(events[0].reason, /migrated/);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
   } finally {
     db.close();
