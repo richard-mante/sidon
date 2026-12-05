@@ -45,7 +45,7 @@ The Phase 0 stack is a technical proof, not a final architecture decision.
 
 ## Current technical baseline
 
-PRs #1–#16, #18 and #19 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
+PRs #1–#16 and #18–#20 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
 - SQLite task persistence and runtime diagnostics.
@@ -53,7 +53,7 @@ PRs #1–#16, #18 and #19 are merged to `main`; PR #17 was closed as superseded 
 - Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
 - SQLite operation persistence, immutable agent/skill registries, governed procedure registry, immutable permission/approval storage, versioned budget/emergency-control ledgers, and an organization/venture registry with append-only membership history.
 
-Important boundary: these newer registries and domain services are internal runtime modules. Operations, procedures, skills, agents and policy approvals are not yet exposed through authenticated runtime commands or desktop workflows. A host-derived founder principal is created after native-host capability authentication. The organization/venture registry supports multiple workspaces, ventures, and membership-checked scopes; the initial founder membership is local and founder-owned. The registry and scope commands are not yet exposed through the Tauri command bridge or desktop UI. This is not OS-user authentication or a multi-user account system. There is no tool broker, agent execution, model gateway, workflow orchestrator, or end-to-end operating UI yet. Budget and emergency-stop persistence are implemented but are not yet connected to a tool broker or UI.
+Important boundary: these newer registries and domain services are internal runtime modules. Operations, procedures, skills, agents and policy approvals are not yet exposed through authenticated runtime commands or desktop workflows. A host-derived founder principal is created after native-host capability authentication. The organization/venture registry supports multiple workspaces, ventures, and membership-checked scopes; the initial founder membership is local and founder-owned. The registry and scope commands are now exposed through the Tauri bridge and desktop workspace/venture selector, including atomic workspace-plus-first-venture creation. This is not OS-user authentication or a multi-user account system. There is no tool broker, agent execution, model gateway, workflow orchestrator, or end-to-end operating UI yet. Budget and emergency-stop persistence are implemented but are not yet connected to a tool broker or UI.
 
 Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before useful job execution; CI and founder-machine build/test status remain unverified.
 
@@ -81,10 +81,10 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 ## Immediate next engineering priority
 
 Build the authenticated runtime control plane around the foundations already merged:
-1. Expose the organization/venture registry through narrow Tauri commands and the founder desktop UI: workspace/venture creation, accessible-scope listing, venture switching and membership administration.
-2. Add authenticated runtime commands for operation intake, classification, retrieval, transition history, procedure/skill/agent registry administration and approval workflows.
-3. Connect policy decisions to atomic budget reservations and emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
-4. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
+1. Add full operation, procedure, skill, agent and approval command bridges to the native host, with founder-facing screens and scope-aware audit views.
+2. Connect policy decisions to atomic budget reservations and emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
+3. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
+4. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
 5. Only then add a tool broker and bounded agent execution.
 
 Do not start model calls or unrestricted tool execution ahead of these controls.
