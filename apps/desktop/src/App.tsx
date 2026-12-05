@@ -3,6 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
+type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string }; currentLifecycle: string };
+const defaultProcedureSteps = [{ id: "assess-and-execute", order: 1, title: "Assess and complete the work", instructions: "Describe the exact work, verify prerequisites, execute only authorized actions, and capture evidence.", responsibleRole: "engineering-specialist", requiredSkillRefs: [], toolRefs: [], permissionRefs: [], outputContracts: [], evidenceRequired: ["completion-evidence"] }];
+const defaultProcedureCriteria = [{ id: "outcome-verified", description: "The requested outcome meets the approved scope and is independently verified.", mandatory: true, verificationMethod: "human", evidenceType: "verification-report" }];
 type Health = { status: string; protocolVersion: number; storage: string };
 type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
@@ -27,6 +30,7 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
+  const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -34,6 +38,24 @@ export default function App() {
   const [objective, setObjective] = useState("");
   const [category, setCategory] = useState("engineering");
   const [priority, setPriority] = useState<"low" | "normal" | "high" | "urgent">("normal");
+  const [procedureFormOpen, setProcedureFormOpen] = useState(false);
+  const [procedureId, setProcedureId] = useState("engineering.general-work");
+  const [procedureVersion, setProcedureVersion] = useState("1.0.0");
+  const [procedureTitle, setProcedureTitle] = useState("General engineering work");
+  const [procedureDomain, setProcedureDomain] = useState("engineering");
+  const [procedureOwnerRole, setProcedureOwnerRole] = useState("operations-manager");
+  const [procedureTrigger, setProcedureTrigger] = useState("An engineering operation has been accepted for assessment.");
+  const [procedurePurpose, setProcedurePurpose] = useState("Provide a repeatable, auditable method for completing engineering work safely.");
+  const [procedureScope, setProcedureScope] = useState("Engineering work within this workspace's ventures.");
+  const [procedureExclusions, setProcedureExclusions] = useState("");
+  const [procedureRiskClasses, setProcedureRiskClasses] = useState<string[]>(["low", "moderate"]);
+  const [procedureInputs, setProcedureInputs] = useState("operation.request.v1");
+  const [procedurePreconditions, setProcedurePreconditions] = useState("Operation is classified and has an approved objective.");
+  const [procedureStepsJson, setProcedureStepsJson] = useState(JSON.stringify(defaultProcedureSteps, null, 2));
+  const [procedureCriteriaJson, setProcedureCriteriaJson] = useState(JSON.stringify(defaultProcedureCriteria, null, 2));
+  const [procedureExceptions, setProcedureExceptions] = useState("Stop and escalate when scope, authorization, or acceptance criteria cannot be met.");
+  const [procedureRecoveryPlan, setProcedureRecoveryPlan] = useState("Stop further actions, preserve logs and artifacts, record the failure, and return the operation for reassessment.");
+  const [procedureEvaluationSuite, setProcedureEvaluationSuite] = useState("evals.engineering.general-work.v1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [diagnostics, setDiagnostics] = useState(false);
@@ -63,7 +85,7 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const [taskResponse, operationResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse] = await Promise.all([
           invoke<{ tasks: Task[] }>("list_tasks", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
@@ -72,14 +94,21 @@ export default function App() {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId,
             limit: 50
+          }),
+          invoke<{ procedures: Procedure[] }>("list_procedures", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId,
+            limit: 50
           })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
         setOperations(operationResponse.operations);
+        setProcedures(procedureResponse.procedures);
       } else {
         setTasks([]);
         setOperations([]);
+        setProcedures([]);
       }
       setMessage("");
     } catch (error) {
