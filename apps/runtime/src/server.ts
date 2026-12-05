@@ -20,7 +20,7 @@ import {
   type RuntimeResponse,
   type Task
 } from "@sidon/contracts";
-import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
+import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
 import { initializeProcedureRegistry, ProcedureRegistryError } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
@@ -120,7 +120,7 @@ function handle(
         const operation = getOperation(db, input.operationId);
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
         assertScopeAccess(db, principal.actor.id, operation.scope);
-        return { ...base, ok: true, result: { transitions: listOperationTransitions(db, input.operationId) } };
+        return { ...base, ok: true, result: { events: listOperationEvents(db, input.operationId), transitions: listOperationTransitions(db, input.operationId) } };
       }
 
       case "operations.classify": {
