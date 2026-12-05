@@ -101,6 +101,23 @@ test("only founder authority can issue and revoke permission grants", () => {
   }
 });
 
+test("new permission grant versions supersede prior active versions", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Initial grant");
+    createPermissionGrant(db, { ...permission(), version: 2, riskCeiling: "critical" }, { type: "founder", id: "founder" }, "Broaden approved scope");
+    const decision = evaluateStoredPolicyAction(db, action(), {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false
+    });
+    assert.equal(decision.outcome, "approval_required");
+    assert.equal(decision.matchedGrantId, "grant:release");
+  } finally {
+    db.close();
+  }
+});
+
 test("approval requests are immutable and require separate founder decision", () => {
   const db = setup();
   try {
