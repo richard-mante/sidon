@@ -65,6 +65,18 @@ function openDb(path: string): Database.Database {
   return db;
 }
 
+
+function assertOperationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
+  try {
+    assertScopeAccess(db, actorId, scope);
+  } catch (error) {
+    if (error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN") {
+      throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
+    }
+    throw error;
+  }
+}
+
 function mapTask(row: Record<string, unknown>): Task {
   return {
     id: String(row.id),
@@ -117,7 +129,7 @@ function handle(
         const input = operationIdCommandSchema.parse(request.payload);
         const operation = db.transaction(() => {
           const found = getOperation(db, input.operationId);
-          if (found) assertScopeAccess(db, principal.actor.id, found.scope);
+          if (found) assertOperationVisible(db, principal.actor.id, found.scope);
           return found;
         }).deferred()();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
@@ -129,7 +141,7 @@ function handle(
         const history = db.transaction(() => {
           const operation = getOperation(db, input.operationId);
           if (!operation) return null;
-          assertScopeAccess(db, principal.actor.id, operation.scope);
+          assertOperationVisible(db, principal.actor.id, operation.scope);
           return {
             events: listOperationEvents(db, input.operationId),
             transitions: listOperationTransitions(db, input.operationId)
@@ -144,7 +156,7 @@ function handle(
         const classified = db.transaction(() => {
           const operation = getOperation(db, input.operationId);
           if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
-          assertScopeAccess(db, principal.actor.id, operation.scope);
+          assertOperationVisible(db, principal.actor.id, operation.scope);
           return classifyOperation(db, {
             ...input,
             actorId: principal.actor.id,
@@ -163,7 +175,7 @@ function handle(
         const transitioned = db.transaction(() => {
           const operation = getOperation(db, input.operationId);
           if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
-          assertScopeAccess(db, principal.actor.id, operation.scope);
+          assertOperationVisible(db, principal.actor.id, operation.scope);
           return transitionOperation(db, {
             ...input,
             actorId: principal.actor.id,
