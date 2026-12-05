@@ -20,6 +20,7 @@ import {
   taskCreateSchema,
   taskListSchema,
   ventureCreateSchema,
+  trustedIdentitySuspendSchema,
   workspaceCreateSchema,
   type RuntimeRequest,
   type RuntimeResponse,
@@ -41,7 +42,8 @@ import {
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
-import { createFounderPrincipal, type RuntimePrincipal } from "./principal.js";
+import { createFounderPrincipal, type RuntimeActorType, type RuntimePrincipal } from "./principal.js";
+import { authenticateTrustedIdentity, createTrustedIdentity, initializeIdentityStore, IdentityStoreError, listTrustedIdentities, resolveTrustedSessionPrincipal, revokeTrustedSession, suspendTrustedIdentity } from "./identity-store.js";
 import { initializeTaskStore } from "./task-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -60,6 +62,7 @@ function openDb(path: string): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
+  initializeIdentityStore(db);
   initializeTaskStore(db);
   initializeOperationStore(db);
   initializeAgentRegistry(db);
@@ -69,6 +72,16 @@ function openDb(path: string): Database.Database {
   return db;
 }
 
+
+
+function requireRole<R extends RuntimeActorType>(
+  principal: RuntimePrincipal,
+  role: R
+): asserts principal is RuntimePrincipal & { actor: Readonly<{ type: R; id: string }> } {
+  if (principal.actor.type !== role) {
+    throw new IdentityStoreError("ROLE_FORBIDDEN", "This action requires the " + role + " role.");
+  }
+}
 
 function assertOperationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
   try {
@@ -97,7 +110,8 @@ function mapTask(row: Record<string, unknown>): Task {
 function handle(
   db: Database.Database,
   request: RuntimeRequest,
-  principal: RuntimePrincipal
+  principal: RuntimePrincipal,
+  sessionToken?: string
 ): RuntimeResponse {
   const base = { version: PROTOCOL_VERSION, requestId: request.requestId };
   try {
