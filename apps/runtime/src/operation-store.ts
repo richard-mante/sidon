@@ -326,3 +326,16 @@ export function listOperationTransitions(db: Database.Database, operationId: str
     versionAfter: Number(row.version_after)
   }));
 }
+
+export function listOperationEvents(db: Database.Database, operationId: string): Array<{
+  id: string; eventType: string; actorId: string; payload: unknown; occurredAt: string;
+}> {
+  const rows = db.prepare("SELECT * FROM operation_events WHERE operation_id = ? ORDER BY rowid").all(operationId) as Row[];
+  return rows.map(row => ({
+    id: String(row.id),
+    eventType: String(row.event_type),
+    actorId: String(row.actor_id),
+    payload: JSON.parse(String(row.payload_json)) as unknown,
+    occurredAt: String(row.occurred_at)
+  }));
+}
