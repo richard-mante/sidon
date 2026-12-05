@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import Database from "better-sqlite3";
-import { resolveDefaultScope } from "./organization-store.js";
 import {
   identityBootstrapSchema,
   identityCreateSchema,
