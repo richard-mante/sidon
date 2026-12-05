@@ -149,7 +149,6 @@ function applicableBudgetLimits(
   db: Database.Database,
   scope: PolicyActionRequest["scope"],
   dimensions: Pick<PolicyActionRequest, "workflowId" | "agentRunId" | "modelCallId">,
-  currency: string,
   now: string
 ): Array<{ id: string; version: number; amount: number; currency: string }> {
   const rows = db.prepare(`
@@ -158,8 +157,7 @@ function applicableBudgetLimits(
     WHERE b.organization_id = ? AND (b.venture_id IS NULL OR b.venture_id = ?)
       AND b.version = (SELECT MAX(latest.version) FROM budget_limits latest WHERE latest.id = b.id)
       AND b.starts_at <= ? AND b.ends_at > ?
-      AND b.currency = ?
-  `).all(scope.organizationId, scope.ventureId, now, now, currency.toUpperCase()) as Row[];
+  `).all(scope.organizationId, scope.ventureId, now, now) as Row[];
   return rows.filter(row => {
     const type = String(row.scope_type) as BudgetScopeType;
     const id = String(row.scope_id);
@@ -203,8 +201,9 @@ export function isBudgetAvailable(
 ): boolean {
   const { amount, currency } = request.estimatedCost;
   if (amount === 0) return true;
-  const limits = applicableBudgetLimits(db, request.scope, request, currency, now);
+  const limits = applicableBudgetLimits(db, request.scope, request, now);
   if (limits.length === 0) return false;
+  if (limits.some(limit => limit.currency.toUpperCase() !== currency.toUpperCase())) return false;
   return limits.every(limit => limit.amount - usedBudget(db, limit.id) >= amount);
 }
 
@@ -229,8 +228,9 @@ export function reserveActionBudget(
     const existing = db.prepare("SELECT 1 FROM budget_reservations WHERE group_id = ?").get(input.groupId);
     if (existing) throw new ControlStoreError("RESERVATION_EXISTS", "Budget reservation group IDs are idempotent and cannot be reused.");
     if (input.amount === 0) return input.groupId;
-    const limits = applicableBudgetLimits(db, input.scope, input, input.currency, input.occurredAt);
-    if (limits.length === 0) throw new ControlStoreError("BUDGET_NOT_CONFIGURED", "No active budget covers this scope and currency.");
+    const limits = applicableBudgetLimits(db, input.scope, input, input.occurredAt);
+    if (limits.length === 0) throw new ControlStoreError("BUDGET_NOT_CONFIGURED", "No active budget covers this scope.");
+    if (limits.some(limit => limit.currency.toUpperCase() !== input.currency.toUpperCase())) throw new ControlStoreError("BUDGET_CURRENCY_MISMATCH", "All applicable budgets must use the action currency; currency conversion is not enabled.");
     for (const limit of limits) {
       if (limit.amount - usedBudget(db, limit.id) < input.amount) {
         throw new ControlStoreError("BUDGET_EXCEEDED", "The requested reservation exceeds an applicable budget limit.");
