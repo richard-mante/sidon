@@ -622,8 +622,10 @@ export function decideProcedurePublication(
     if (Date.parse(input.occurredAt) >= Date.parse(row.expires_at)) {
       throw new ProcedureRegistryError("PUBLICATION_REQUEST_EXPIRED", "The publication request expired before this decision.");
     }
-    const definition = procedureDefinitionSchema.parse(JSON.parse(String((db.prepare("SELECT definition_json FROM procedure_versions WHERE organization_id=? AND procedure_id=? AND version=?")
-      .get(input.organizationId, row.procedure_id, row.procedure_version) as Row | undefined)?.definition_json ?? "null")));
+    const procedureRow = db.prepare("SELECT definition_json FROM procedure_versions WHERE organization_id=? AND procedure_id=? AND version=?")
+      .get(input.organizationId, row.procedure_id, row.procedure_version) as Row | undefined;
+    if (!procedureRow) throw new ProcedureRegistryError("PROCEDURE_VERSION_NOT_FOUND", "The publication request references a missing procedure version.");
+    const definition = procedureDefinitionSchema.parse(JSON.parse(String(procedureRow.definition_json)));
     const verifiedContentDigest = verifiedProcedureContentDigest(definition);
     const digest = publicationRequestDigest({
       organizationId: row.organization_id,
