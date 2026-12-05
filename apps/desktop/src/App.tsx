@@ -51,9 +51,9 @@ export default function App() {
   const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
   const [reviewFormKey, setReviewFormKey] = useState("");
   const [reviewDecision, setReviewDecision] = useState<"approved" | "changes_requested" | "rejected">("approved");
-  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(true);
-  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(true);
-  const [reviewReportRef, setReviewReportRef] = useState("artifact://review-report");
+  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(false);
+  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(false);
+  const [reviewReportRef, setReviewReportRef] = useState("");
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
@@ -410,6 +410,10 @@ export default function App() {
         });
       }
       setReviewFormKey("");
+      setReviewReportRef("");
+      setReviewFindings("");
+      setReviewChecklistPassed(false);
+      setReviewSecurityReviewPassed(false);
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -733,14 +737,14 @@ export default function App() {
                     <form className="procedure-review-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
                       <div className="procedure-form-grid">
                         <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
-                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} maxLength={512} required /></label>
+                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></label>
                       </div>
                       <div className="procedure-review-checks">
                         <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
                         <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed</label>
                       </div>
                       <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
-                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim()}>Record review</button></div></div>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || !reviewSecurityReviewPassed))}>Record review</button></div></div>
                     </form>
                   )}
                 </article>
