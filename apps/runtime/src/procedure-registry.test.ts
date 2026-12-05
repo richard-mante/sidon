@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import Database from "better-sqlite3";
+import test from "node:test";
+import {
+  assertProcedureApplicable,
+  getProcedureVersion,
+  initializeProcedureRegistry,
+  ProcedureRegistryError,
+  recordProcedureReview,
+  registerProcedureVersion,
+  transitionProcedureLifecycle
+} from "./procedure-registry.js";
+
+const timestamp = "2026-12-05T00:00:00.000Z";
+
+function setup() {
+  const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
+  initializeProcedureRegistry(db);
+  return db;
+}
+
+function definition(organizationId = "founder") {
+  return {
+    organizationId,
+    id: "engineering.release",
+    version: "1.0.0",
+    title: "Engineering release",
+    domain: "engineering",
+    ownerRole: "operations-manager",
+    lifecycle: "draft",
+    trigger: "A release candidate is ready",
+    purpose: "Safely validate and release a software change",
+    scope: "Founder organization software projects",
+    exclusions: [],
+    applicableRiskClasses: ["moderate", "high"],
+    requiredInputContracts: ["release.candidate.v1"],
+    preconditions: ["All required tests have results"],
+    steps: [{
+      id: "verify-release",
+      order: 1,
+      title: "Verify release",
+      instructions: "Review tests and release evidence",
+      responsibleRole: "release-reviewer",
+      requiredSkillRefs: [],
+      toolRefs: ["repository.read"],
+      permissionRefs: ["repository.read"],
+      outputContracts: ["release.verification.v1"],
+      evidenceRequired: ["test-report"]
+    }],
+    acceptanceCriteria: [{
+      id: "tests-passed",
+      description: "Mandatory tests passed",
+      verificationMethod: "automated",
+      evidenceType: "test_result"
+    }],
+    exceptionRules: ["Stop on failed mandatory tests"],
+    recoveryPlan: "Return to planning and preserve the failed release candidate",
+    evaluationSuiteRef: "evals.release-procedure.v1",
+    createdBy: "founder",
+    createdAt: timestamp,
+    contentDigest: "d".repeat(64)
+  };
+}
+
+function publish(db: Database.Database, organizationId = "founder") {
+  const created = registerProcedureVersion(db, definition(organizationId));
+  recordProcedureReview(db, {
+    organizationId,
+    procedureId: created.definition.id,
+    version: created.definition.version,
+    reviewerId: "independent-reviewer",
+    decision: "approved",
+    checklistPassed: true,
+    securityReviewPassed: true,
+    reportRef: "artifact://procedure-review/release",
+    findings: [],
+    reviewedAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId,
+    procedureId: created.definition.id,
+    version: created.definition.version,
+    target: "reviewed",
+    actorId: "independent-reviewer",
+    reason: "Checklist passed",
+    occurredAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId,
+    procedureId: created.definition.id,
+    version: created.definition.version,
+    target: "approved",
+    actorId: "procedure-approver",
+    reason: "Review and security checks passed",
+    occurredAt: timestamp
+  });
+  return transitionProcedureLifecycle(db, {
+    organizationId,
+    procedureId: created.definition.id,
+    version: created.definition.version,
+    target: "published",
+    actorId: "founder",
+    reason: "Founder approved publication",
+    occurredAt: timestamp,
+    guards: { humanApproval: true }
+  });
+}
+
+test("procedure versions are immutable and organization-scoped", () => {
+  const db = setup();
+  try {
+    const created = registerProcedureVersion(db, definition());
+    assert.equal(created.currentLifecycle, "draft");
+    assert.equal(getProcedureVersion(db, "other-org", created.definition.id, created.definition.version), null);
+    assert.throws(
+      () => registerProcedureVersion(db, definition()),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_VERSION_EXISTS"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("procedure authors cannot review their own versions", () => {
+  const db = setup();
+  try {
+    registerProcedureVersion(db, definition());
+    assert.throws(
+      () => recordProcedureReview(db, {
+        organizationId: "founder",
+        procedureId: "engineering.release",
+        version: "1.0.0",
+        reviewerId: "founder",
+        decision: "approved",
+        checklistPassed: true,
+        securityReviewPassed: true,
+        reportRef: "artifact://self-review",
+        findings: [],
+        reviewedAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "INDEPENDENT_REVIEW_REQUIRED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("high-risk procedures require security review and human publication approval", () => {
+  const db = setup();
+  try {
+    registerProcedureVersion(db, definition());
+    recordProcedureReview(db, {
+      organizationId: "founder",
+      procedureId: "engineering.release",
+      version: "1.0.0",
+      reviewerId: "independent-reviewer",
+      decision: "approved",
+      checklistPassed: true,
+      securityReviewPassed: false,
+      reportRef: "artifact://review",
+      findings: [],
+      reviewedAt: timestamp
+    });
+    transitionProcedureLifecycle(db, {
+      organizationId: "founder",
+      procedureId: "engineering.release",
+      version: "1.0.0",
+      target: "reviewed",
+      actorId: "independent-reviewer",
+      reason: "Checklist passed",
+      occurredAt: timestamp
+    });
+    assert.throws(
+      () => transitionProcedureLifecycle(db, {
+        organizationId: "founder",
+        procedureId: "engineering.release",
+        version: "1.0.0",
+        target: "approved",
+        actorId: "approver",
+        reason: "Approve",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "SECURITY_REVIEW_REQUIRED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("only published procedures with matching risk and required criteria can classify operations", () => {
+  const db = setup();
+  try {
+    const procedure = publish(db);
+    assert.equal(procedure.currentLifecycle, "published");
+    assertProcedureApplicable(db, "founder", "engineering.release", "1.0.0", "moderate", ["tests-passed"]);
+    assert.throws(
+      () => assertProcedureApplicable(db, "other-org", "engineering.release", "1.0.0", "moderate", ["tests-passed"]),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_VERSION_NOT_FOUND"
+    );
+    assert.throws(
+      () => assertProcedureApplicable(db, "founder", "engineering.release", "1.0.0", "critical", ["tests-passed"]),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_RISK_MISMATCH"
+    );
+    assert.throws(
+      () => assertProcedureApplicable(db, "founder", "engineering.release", "1.0.0", "moderate", []),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_CRITERIA_MISSING"
+    );
+  } finally {
+    db.close();
+  }
+});
