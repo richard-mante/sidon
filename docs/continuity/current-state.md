@@ -133,3 +133,5 @@ This is a contract layer only. No database persistence, transition state machine
 Branch `feat/operation-state-machine` adds the first domain service package, `@sidon/domain`, with a pure operation transition evaluator. It checks record version, source-state consistency, legal state edges and trusted guard conditions before readiness, execution, completion and partial completion. Unit tests cover stale versions, illegal jumps, authorization/budget/lease gates, QA gates and terminal states.
 
 This is not yet connected to SQLite, runtime IPC, a policy service or approval UI. The guard values must come from trusted services; callers must not accept them directly from an agent or renderer. Persistence must validate and append transitions atomically. No local test/typecheck was run.
+
+- PR #10, the first operation lifecycle domain service, was merged as `c433518d64db2d1bf16cfb917afef221d229f1db`. The pure evaluator is not yet connected to persistence or runtime IPC.
