@@ -23,7 +23,7 @@ export const operationIntakeSchema = z.object({
   objective: z.string().trim().min(1).max(4000),
   category: z.string().trim().min(1).max(120),
   priority: operationPrioritySchema.default("normal"),
-  source: z.enum(["founder", "agent", "schedule", "integration", "system"]).default("founder"),
+  source: z.enum(["founder", "human", "agent", "schedule", "integration", "system"]).default("founder"),
   inputRefs: z.array(z.string().min(1).max(512)).max(100).default([]),
   requestedBy: z.string().trim().min(1).max(128),
   idempotencyKey: z.string().uuid().optional()
