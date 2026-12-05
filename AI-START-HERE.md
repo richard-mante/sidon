@@ -52,7 +52,7 @@ PRs #1–#16 and #18–#22 are merged to `main`; PR #17 was closed as superseded
 - Zod operation, agent-capability, procedure, policy, budget and organization contracts.
 - Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
 - Immutable agent/skill registries, governed procedure registry, permission/approval storage, versioned budget/emergency-control ledgers, and append-only membership and operation history.
-- Authenticated runtime/Tauri commands for operations and procedure creation, retrieval, history, review, lifecycle transition and publication.
+- Authenticated runtime/Tauri commands for operations and procedure creation, retrieval, history, review and lifecycle transition. Publication remains unavailable until a trusted native approval path is integrated.
 
 Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP draft authoring/listing/rejection and procedure lifecycle/review history. Operation classification requires a published compatible SOP. The current runtime has only one local founder principal: it cannot independently review, approve or publish a procedure authored by that same principal. The registry enforces author/reviewer/approver separation; multi-principal authentication and account provisioning are not implemented. Skill/agent administration, permission/approval workflows, budgets and emergency controls are not yet connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
 
