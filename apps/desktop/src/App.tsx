@@ -185,6 +185,9 @@ export default function App() {
       setTasks([]);
       setOperations([]);
       setProcedures([]);
+      setProcedureHistory(null);
+      setProcedureHistoryKey("");
+      setReviewFormKey("");
       setScopes([]);
       setSelectedScope(null);
       setIdentities([]);
