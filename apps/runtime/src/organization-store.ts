@@ -97,7 +97,7 @@ export function createVenture(db: Database.Database, inputValue: unknown, actor:
   return transaction();
 }
 
-export function setScopeMembership(db: Database.Database, input: { actorId: string; organizationId: string; ventureId?: string; state: MembershipState; reason: string; occurredAt?: string }, actor: FounderActor): void {
+export function setScopeMembership(db: Database.Database, input: { actorId: string; organizationId: string; ventureId?: string; state: MembershipState; reason: string }, actor: FounderActor): void {
   requireFounder(actor);
   if (input.actorId === actor.id && input.state === "revoked") throw new OrganizationStoreError("FOUNDER_OWNERSHIP_REQUIRED", "The local founder ownership membership cannot be revoked through the runtime.");
   const organization = db.prepare("SELECT 1 FROM organizations WHERE id=? AND status='active'").get(input.organizationId);
@@ -106,7 +106,7 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     const venture = db.prepare("SELECT 1 FROM ventures WHERE id=? AND organization_id=? AND status='active'").get(input.ventureId, input.organizationId);
     if (!venture) throw new OrganizationStoreError("VENTURE_NOT_AVAILABLE", "The venture does not exist in this organization or is not active.");
   }
-  db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, input.occurredAt ?? new Date().toISOString());
+  db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, new Date().toISOString());
 }
 
 export function listAccessibleScopes(db: Database.Database, actorId: string): PrincipalScope[] {
