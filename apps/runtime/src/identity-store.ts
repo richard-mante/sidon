@@ -58,6 +58,22 @@ function toIdentity(row: Row, status: "active" | "suspended"): IdentityRecord {
   };
 }
 
+function revokeActiveSessions(db: Database.Database, identityId: string, actorId: string, reason: string, occurredAt: string): void {
+  const activeSessions = db.prepare(`
+    SELECT session.id
+    FROM auth_sessions AS session
+    WHERE session.identity_id=?
+      AND (
+        SELECT event_type FROM auth_session_events
+        WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
+      )='issued'
+  `).all(identityId) as Row[];
+  const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
+  for (const session of activeSessions) {
+    revoke.run(randomUUID(), String(session.id), actorId, reason, occurredAt);
+  }
+}
+
 function findIdentityByEmail(db: Database.Database, email: string): Row | undefined {
   return db.prepare("SELECT * FROM human_identities WHERE email=?").get(email.toLowerCase()) as Row | undefined;
 }
@@ -325,19 +341,7 @@ export function setHumanIdentityStatus(
       .run(randomUUID(), input.identityId, input.status, actor.id, input.reason, now);
 
     if (input.status === "suspended") {
-      const activeSessions = db.prepare(`
-        SELECT session.id
-        FROM auth_sessions AS session
-        WHERE session.identity_id=?
-          AND (
-            SELECT event_type FROM auth_session_events
-            WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
-          )='issued'
-      `).all(input.identityId) as Row[];
-      const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
-      for (const session of activeSessions) {
-        revoke.run(randomUUID(), String(session.id), actor.id, `Identity suspended: ${input.reason}`, now);
-      }
+      revokeActiveSessions(db, input.identityId, actor.id, `Identity suspended: ${input.reason}`, now);
     }
 
     return toIdentity(row, input.status);
@@ -371,19 +375,7 @@ export function resetHumanIdentityCredential(
     db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(randomUUID(), input.identityId, version, salt.toString("hex"), digest.toString("hex"), actor.id, input.reason, now);
 
-    const activeSessions = db.prepare(`
-      SELECT session.id
-      FROM auth_sessions AS session
-      WHERE session.identity_id=?
-        AND (
-          SELECT event_type FROM auth_session_events
-          WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
-        )='issued'
-    `).all(input.identityId) as Row[];
-    const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
-    for (const session of activeSessions) {
-      revoke.run(randomUUID(), String(session.id), actor.id, `Credential reset: ${input.reason}`, now);
-    }
+    revokeActiveSessions(db, input.identityId, actor.id, `Credential reset: ${input.reason}`, now);
     return toIdentity(row, latestStatus(db, input.identityId) ?? "suspended");
   });
   return transaction();
