@@ -240,3 +240,11 @@ test("isolates operations across independent workspaces and ventures",async()=>{
  assert.ok(!(founderList.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
  assert.ok((otherList.result as {operations:Array<{id:string}>}).operations.some(item=>item.id===operation.id));
 });
+
+test("rejects caller-supplied operation transition actor and timestamp",async()=>{
+ const created=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Protect transition actor",category:"engineering"});
+ const operation=(created.result as {operation:{id:string}}).operation;
+ const r=await request("operations.transition",{operationId:operation.id,expectedVersion:1,from:"received",to:"cancelled",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",reason:"Spoof attempt"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
