@@ -63,3 +63,9 @@
 - Added SQLite grant and approval persistence with immutable versions/requests and append-only lifecycle events.
 - Bound policy mutations to authenticated actor identities, added grant version supersession, requester-bound approvals and revocation of pending/approved actions.
 - Added policy engine and persistence regression tests.
+
+## 2026-12-05
+- Added versioned budget limits for organization, venture, workflow, agent-run and model-call scopes.
+- Added atomic multi-scope budget reservations, settlement/reconciliation and release with append-only event history; non-zero spending is denied when no matching budget is configured.
+- Added founder-controlled organization/venture emergency stop and resume history.
+- Bound persisted policy evaluation to budget availability and emergency-stop state; added budget and emergency-control tests.
