@@ -4,8 +4,8 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `8a5c0470088b3707b0db5e77f475ad6769fa4916`  
-**Project phase:** operation and procedure control-plane commands are exposed with founder UI for intake and SOP draft management; multi-principal governance identity, broader control-plane workflows and founder-machine verification remain outstanding.
+**Latest verified main commit:** `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`  
+**Project phase:** authenticated multi-principal identity and independent SOP review/approval sessions are now implemented; broader control-plane workflows, identity lifecycle hardening and founder-machine verification remain outstanding.
 
 ## Product direction
 
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#24 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
+PRs #1–#16 and #18–#25 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned after PR #25 merged.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -43,8 +43,9 @@ PRs #1–#16 and #18–#24 are merged. PR #17 was closed without merging because
 | #22 | Scoped operation commands and desktop intake | `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba` |
 | #23 | Procedure Registry runtime/Tauri commands, desktop SOP authoring and governance history | `7ee771ee68fdb7ec6575834ef06c92397ad44401` |
 | #24 | Procedure control-plane continuity handoff refresh | `8a5c0470088b3707b0db5e77f475ad6769fa4916` |
+| #25 | Authenticated human identities, session-bound IPC and independent governance sessions | `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25)
 
 ## Implemented foundations
 
@@ -99,9 +100,9 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 Most domain and persistence foundations remain internal modules; the desktop is not yet a complete end-to-end operating application.
 
 Not yet implemented:
-- Multi-principal identity/session provisioning, membership-administration screens and reviewer/approver account workflows; workspace/venture creation and scope switching exist, but only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.
+- Password reset/rotation, identity suspension, MFA, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver permission grants. Human identity provisioning and session authentication are implemented, but identity lifecycle administration remains incomplete.
 - Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
-- Founder-facing UI for full operation lifecycle and approvals, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics; SOP draft authoring, listing and history are available, but independent review/approval remains blocked.
+- Founder-facing UI for full operation lifecycle, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics. SOP drafting, independent review and separate approval are available; publication remains blocked pending trusted exact-payload approval.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
@@ -113,31 +114,31 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 
 ## Verification status
 
-- PR #21 is merged as `5b62323834253c990726dd4f35002d9bbdbde788`; PR #20 is merged as `05c59c23f03738eadb85e938154b195b49703d29`; PR #19 is merged as `a07f22054cdf11adc57a2e14801c0ef4676e85b2`; PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
-- The Actions run inspected for PR #21, `47469749661`, failed for both `desktop` and `runtime` before runner assignment, including after a retry. No source steps executed. This does not prove a source failure or a passing test suite. CI remains **unverified**.
+- PR #25 is merged as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`; PR #24 as `8a5c0470088b3707b0db5e77f475ad6769fa4916`; PR #23 as `7ee771ee68fdb7ec6575834ef06c92397ad44401`.
+- Main Actions run `47475493243` failed for both `desktop` and `runtime` before any steps were reported. PR #25 run `47475447872` failed the same way, including after a retry. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
-- Tests have been added for the domain and SQLite stores, but execution on a functioning runner or the founder's Linux machine remains required.
+- Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
-- Earlier CI runs also failed before meaningful job execution. Re-check current Actions availability before attributing failures to code.
+- CI remains **unverified**. Re-check Actions availability before attributing failures to code.
 
 ## Next implementation sequence
 
 1. **Verify the baseline:** restore functioning CI or run Node 24, pnpm 10.12.1 and Rust checks on Zorin OS; fix all real failures and commit lockfiles after dependency resolution.
-2. **Establish multi-principal identity:** provision authenticated human and agent principals with revocable sessions and membership-derived scope. The runtime must derive actor identity from the authenticated session; never accept actor IDs or roles from renderer payloads. Preserve author/reviewer/approver separation.
-3. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
-4. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
-5. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
-6. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
-7. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
-8. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
+2. **Complete identity lifecycle:** add credential reset/rotation, account suspension and session revocation administration; integrate fine-grained reviewer/approver permissions and audit their changes.
+3. **Complete trusted publication approval:** bind human approval to the exact procedure payload/version and approval request; never accept renderer-supplied approval flags or actor claims.
+4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
+5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
+6. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
+7. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
+8. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
+9. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
 
-## Active implementation branch — not merged
+## Identity and session implementation merged in PR #25
 
-- Branch: `feat/multi-principal-runtime-identity`.
-- Adds one-time founder bootstrap, scrypt password verification, login throttling, 12-hour revocable sessions, session-bound native IPC handshakes and server-derived human principals.
-- Adds founder-only human identity provisioning with initial venture membership, sign-in/sign-out UI, identity list and independent SOP review/approval actions.
-- The branch tests bootstrap, password verification, session digest storage/revocation, rate limiting, scope-limited identities and a separate author/reviewer/approver sequence. Tests have not run. PR #25 Actions run `47475183930` failed for both jobs before any steps executed, including after retry.
-- Publication remains blocked pending trusted exact-payload human approval. Password reset/rotation, account suspension, MFA, fine-grained reviewer/approver permission grants and OS keychain integration remain out of scope for this branch.
+- One-time founder bootstrap, scrypt password authentication, 12-hour revocable sessions and session-bound native IPC are active on main.
+- The founder can provision human identities with initial access to the selected venture. Actor identity and scope are derived and enforced by the runtime.
+- The desktop supports sign-in/sign-out, account provisioning/listing, independent SOP review and separate approval.
+- Publication remains blocked until trusted exact-payload human approval exists. Password reset/rotation, account suspension, MFA, OS keychain integration and fine-grained reviewer/approver permission grants remain follow-up work.
 
 ## Session handoff rule
 
@@ -153,4 +154,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #24, GitHub Actions run `47472991792` failed for both runtime and desktop jobs before any steps were reported. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #25, GitHub Actions run `47475493243` failed for both runtime and desktop jobs before any steps were reported. PR #25's own run `47475447872` also failed without executing steps, including after retry. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
