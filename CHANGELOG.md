@@ -32,3 +32,7 @@
 - Added SQLite-backed operation intake, classification, retrieval, scoped listing and state-transition persistence.
 - Added append-only operation transition/event history, optimistic concurrency and idempotent operation intake.
 - Added runtime repository tests for replay/conflict behavior, classification, legal transitions, guards, venture scoping and append-only audit history.
+
+## 2026-12-05
+- Added skill and agent lifecycle domain rules: skill promotion gates for evaluation, independent review, provenance, dependency compatibility and advanced-skill human approval; agent activation requires evaluation and authorization.
+- Added unit tests for prohibited lifecycle jumps, promotion gates and terminal states.
