@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { operationScopeSchema } from "./operations.js";
-
 export const budgetScopeTypeSchema = z.enum(["organization", "venture", "workflow", "agent_run", "model_call"]);
 export const budgetLimitSchema = z.object({
   id: z.string().trim().min(1).max(128),
   version: z.number().int().min(1),
-  scope: operationScopeSchema,
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureId: z.string().trim().min(1).max(128).optional()
+  }).strict(),
   scopeType: budgetScopeTypeSchema,
   scopeId: z.string().trim().min(1).max(128),
   workflowId: z.string().trim().min(1).max(128).optional(),
@@ -26,6 +27,9 @@ export const budgetLimitSchema = z.object({
     : value.scopeType === "workflow" ? value.workflowId
     : value.scopeType === "agent_run" ? value.agentRunId
     : value.modelCallId;
+  if (value.scopeType !== "organization" && !value.scope.ventureId) {
+    ctx.addIssue({ code: "custom", path: ["scope", "ventureId"], message: "This budget scope requires a venture ID." });
+  }
   if (value.scopeId !== expected) {
     ctx.addIssue({ code: "custom", path: ["scopeId"], message: "Budget scope ID must match its declared scope." });
   }
