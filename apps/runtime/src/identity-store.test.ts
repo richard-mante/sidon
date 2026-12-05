@@ -276,3 +276,39 @@ test("credential reset is founder-only and cannot alter the founder credential",
     db.close();
   }
 });
+
+
+test("legacy identity password hashes migrate into immutable credential history and are removed from identity rows", () => {
+  const db = new Database(":memory:");
+  try {
+    db.pragma("foreign_keys = ON");
+    initializeOrganizationStore(db);
+    db.exec(`
+      CREATE TABLE human_identities (
+        id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_salt TEXT NOT NULL,
+        password_digest TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO human_identities(id,display_name,email,password_salt,password_digest,created_by,created_at)
+      VALUES('human:legacy','Legacy Reviewer','legacy-reviewer@sidon.local','legacy-salt','legacy-digest','founder:local','2026-12-01T00:00:00.000Z');
+    `);
+    initializeIdentityStore(db);
+    initializeIdentityStore(db);
+
+    const columns = (db.pragma("table_info(human_identities)") as Array<{ name: string }>).map(column => column.name);
+    assert.equal(columns.includes("password_salt"), false);
+    assert.equal(columns.includes("password_digest"), false);
+    const versions = db.prepare("SELECT version,password_salt,password_digest FROM identity_credential_versions WHERE identity_id='human:legacy'").all() as Array<{ version: number; password_salt: string; password_digest: string }>;
+    assert.equal(versions.length, 1);
+    assert.equal(versions[0].version, 1);
+    assert.equal(versions[0].password_salt, "legacy-salt");
+    assert.equal(versions[0].password_digest, "legacy-digest");
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+  } finally {
+    db.close();
+  }
+});
