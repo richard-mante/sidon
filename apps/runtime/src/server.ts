@@ -29,6 +29,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createFounderPrincipal, type RuntimePrincipal } from "./principal.js";
+import { initializeTaskStore } from "./task-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
 
@@ -45,21 +46,8 @@ function openDb(path: string): Database.Database {
   chmodSync(path, 0o600);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS tasks (
-      id TEXT PRIMARY KEY,
-      organization_id TEXT NOT NULL,
-      venture_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL CHECK(status='queued'),
-      idempotency_key TEXT NOT NULL UNIQUE,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS tasks_created_at_idx ON tasks(created_at DESC);
-  `);
   initializeOrganizationStore(db);
+  initializeTaskStore(db);
   initializeOperationStore(db);
   initializeAgentRegistry(db);
   initializeProcedureRegistry(db);
