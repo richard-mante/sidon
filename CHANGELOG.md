@@ -95,4 +95,5 @@
 - Exposed accessible venture scopes, scope-aware task listing/creation, and atomic workspace-plus-first-venture creation through the Tauri command bridge.
 - Added a founder desktop workspace/venture selector and a creation form for a new workspace with its first venture.
 - Added labels for accessible ventures and scoped the visible task queue to the currently selected venture.
+- Added stale-refresh protection so delayed responses cannot overwrite the latest selected venture's task list.
 - Updated the desktop styling for responsive scope selection and workspace creation. Desktop build and Rust checks have not been executed in this environment.
