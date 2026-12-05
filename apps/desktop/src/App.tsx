@@ -508,7 +508,7 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "approved" && (procedure.definition.createdBy === "founder:local" ? <small>Independent publisher account required</small> : <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>)}
+                    {procedure.currentLifecycle === "approved" && <small>Trusted publication approval path is not connected yet</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
