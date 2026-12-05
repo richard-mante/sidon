@@ -39,7 +39,8 @@ PRs #1–#16 and #18–#22 are merged. PR #17 was closed without merging because
 | #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
 | #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
 | #20 | Multi-venture organization registry and scope authorization | `05c59c23f03738eadb85e938154b195b49703d29` |
-| #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |\n| #22 | Scoped operation commands and desktop intake | `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba` |
+| #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |
+| #22 | Scoped operation commands and desktop intake | `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba` |
 
 PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22)
 
@@ -97,7 +98,8 @@ The domain and persistence foundations above are **internal modules**, not yet a
 
 Not yet implemented:
 - Desktop membership-administration screens and agent identity provisioning; workspace/venture creation and scope switching are surfaced through the founder UI, but only the local founder can authenticate.
-- Multi-principal identity/session provisioning and reviewer/approver account workflows; only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.\n- Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
+- Multi-principal identity/session provisioning and reviewer/approver account workflows; only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.
+- Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
 - Founder-facing UI for SOP management, agent profiles/skills, approval inbox, audit, reporting, budgets and diagnostics.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
