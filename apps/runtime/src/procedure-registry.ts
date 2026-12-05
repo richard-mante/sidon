@@ -480,8 +480,9 @@ export function createProcedurePublicationRequest(
     const pending = db.prepare(`
       SELECT request.id FROM procedure_publication_requests AS request
       WHERE request.organization_id=? AND request.venture_id=? AND request.procedure_id=? AND request.procedure_version=?
+        AND request.expires_at>?
         AND (SELECT status FROM procedure_publication_events WHERE request_id=request.id ORDER BY sequence DESC LIMIT 1)='pending'
-    `).get(input.organizationId, input.ventureId, input.procedureId, input.version);
+    `).get(input.organizationId, input.ventureId, input.procedureId, input.version, input.requestedAt);
     if (pending) throw new ProcedureRegistryError("PUBLICATION_REQUEST_PENDING", "A publication approval request is already pending for this procedure version and venture.");
 
     const expiresAt = new Date(Date.parse(input.requestedAt) + 24 * 60 * 60 * 1000).toISOString();
