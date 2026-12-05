@@ -6,6 +6,7 @@ import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
 import {
   initializeProcedureRegistry,
+  ProcedureRegistryError,
   registerProcedureVersion,
   recordProcedureReview,
   transitionProcedureLifecycle
@@ -176,6 +177,33 @@ test("rejects reuse of an operation idempotency key with changed input", () => {
     assert.throws(
       () => createOperation(db, { ...request, objective: "A different objective" }, timestamp),
       (error: unknown) => error instanceof OperationTransitionError && error.code === "IDEMPOTENCY_CONFLICT"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("operation classification requires a published organization-owned procedure", () => {
+  const db = setup();
+  try {
+    const created = createOperation(db, intake(), timestamp).operation;
+    assert.throws(
+      () => classifyOperation(db, {
+        operationId: created.id,
+        expectedVersion: 1,
+        risk: "moderate",
+        procedure: { procedureId: "missing.procedure", version: "1.0.0" },
+        acceptanceCriteria: [{
+          id: "review-recorded",
+          description: "Review findings are recorded",
+          verificationMethod: "independent_agent",
+          evidenceType: "review"
+        }],
+        actorId: "founder",
+        reason: "Attempt classification without SOP",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_VERSION_NOT_FOUND"
     );
   } finally {
     db.close();
