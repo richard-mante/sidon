@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `05c59c23f03738eadb85e938154b195b49703d29`  
+**Latest verified main commit:** `5b62323834253c990726dd4f35002d9bbdbde788`  
 **Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#20 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
+PRs #1–#16 and #18–#21 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -38,9 +38,9 @@ PRs #1–#16 and #18–#20 are merged. PR #17 was closed without merging because
 | #17 | Budget/emergency controls attempt, superseded by #18 | Not merged |
 | #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
 | #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
-| #20 | Multi-venture organization registry and scope authorization | `05c59c23f03738eadb85e938154b195b49703d29` |
+| #20 | Multi-venture organization registry and scope authorization | `05c59c23f03738eadb85e938154b195b49703d29` |\n| #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21)
 
 ## Implemented foundations
 
@@ -51,7 +51,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Immutable founder runtime principal and per-connection session ID derived only after native-host capability authentication; Phase 0 scope is fixed to `founder` / `sandbox`.
 - Versioned newline-delimited protocol with frame-size checks.
 - SQLite task persistence, Zod validation, idempotent task creation/listing.
-- Runtime restart and diagnostic crash simulation.
+- Runtime restart and diagnostic crash simulation.\n- Tauri command bridge exposes accessible scopes, workspace creation, venture creation, membership changes and scope-aware task operations.\n- Founder desktop workspace/venture selector and atomic workspace-plus-first-venture creation form; task reads and writes follow the selected scope.
 - Host-derived immutable founder principal with a fresh session ID per authenticated socket connection; task scope is no longer accepted as an unchecked renderer claim.
 
 ### Operating Framework
@@ -60,7 +60,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - SQLite operation intake, classification, retrieval, scoped listing and transitions.
 - Append-only operation transition/event history, idempotent intake and optimistic concurrency.
 - Versioned, organization-scoped Procedure Registry with immutable versions, append-only reviews/lifecycle events, author/reviewer/approver separation, high/critical security review and human approval before publication.
-- Operation classification requires a published/monitored SOP in the same organization, compatible with risk and mandatory acceptance criteria.
+- Operation classification requires a published/monitored SOP in the same organization, compatible with risk and mandatory acceptance criteria.\n- Runtime operation commands now support scoped intake/list/get/history, SOP-gated classification and a restricted set of safe manual transitions. Actor identity and event timestamps are host-derived; direct transitions into classified, planning, ready, running or completed states are rejected.\n- The desktop supports operation intake/listing and cancellation of received operations; procedure authoring/review and detailed operation history screens are not yet built.
 
 ### Agent skills and capability
 - Skill and agent lifecycle domain evaluators.
@@ -137,4 +137,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #19, GitHub Actions run `47467963611` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence, including after a retry. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #21, GitHub Actions run `47469749661` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence, including after a retry. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
