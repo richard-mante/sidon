@@ -177,3 +177,5 @@ This remains internal: no tool broker integration, agent side-effect execution, 
 Branch `feat/policy-approval-engine` adds typed policy contracts, a deny-by-default evaluator and SQLite storage for immutable permission grant versions, append-only revocations, immutable approval requests and append-only decisions/revocations. It enforces exact actor/scope/action/tool/environment matching, risk ceilings, explicit deny precedence, budget/emergency-stop gates, Class D/E approval, exact operation/requester/payload/policy-version binding, founder identity on policy mutations and version supersession.
 
 This is still internal. No tool broker, agent side-effect execution, budget service, emergency-stop control, IPC endpoint or UI is connected. No local tests/typecheck/build were run.
+
+- PR #15, deny-by-default policy and approval engine, was merged as `d44e3bb5bb1ab6a94a13506064ae9433f90c525f`. The policy evaluator and grant/approval persistence are now on main; the tool broker, budgets and emergency-stop controls are still not connected.
