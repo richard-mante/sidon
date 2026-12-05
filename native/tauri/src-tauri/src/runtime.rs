@@ -264,6 +264,9 @@ impl RuntimeManager {
 
 impl Drop for RuntimeManager {
     fn drop(&mut self) {
+        if let Some(token) = self.session_token.clone() {
+            let _ = self.request_with_token("auth.logout", Value::Null, Some(&token));
+        }
         if let Some(child) = self.child.as_mut() {
             let _ = child.kill();
             let _ = child.wait();
