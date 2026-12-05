@@ -96,6 +96,22 @@ export function initializeAgentRegistry(db: Database.Database): void {
       guards_json TEXT NOT NULL,
       occurred_at TEXT NOT NULL
     );
+    CREATE TRIGGER IF NOT EXISTS skill_versions_no_update
+      BEFORE UPDATE ON skill_versions BEGIN
+        SELECT RAISE(ABORT, 'skill versions are immutable');
+      END;
+    CREATE TRIGGER IF NOT EXISTS skill_versions_no_delete
+      BEFORE DELETE ON skill_versions BEGIN
+        SELECT RAISE(ABORT, 'skill versions are immutable');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_skill_assignments_no_update
+      BEFORE UPDATE ON agent_skill_assignments BEGIN
+        SELECT RAISE(ABORT, 'agent skill assignments are immutable');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_skill_assignments_no_delete
+      BEFORE DELETE ON agent_skill_assignments BEGIN
+        SELECT RAISE(ABORT, 'agent skill assignments are immutable');
+      END;
     CREATE TRIGGER IF NOT EXISTS skill_lifecycle_no_update
       BEFORE UPDATE ON skill_lifecycle_events BEGIN
         SELECT RAISE(ABORT, 'skill lifecycle history is append-only');
@@ -199,7 +215,7 @@ export function recordSkillEvaluation(db: Database.Database, inputValue: unknown
 function latestSkillEvaluationPassed(db: Database.Database, skillId: string, version: string): boolean {
   const row = db.prepare(`
     SELECT passed FROM skill_evaluations
-    WHERE skill_id = ? AND skill_version = ? ORDER BY evaluated_at DESC, id DESC LIMIT 1
+    WHERE skill_id = ? AND skill_version = ? ORDER BY rowid DESC LIMIT 1
   `).get(skillId, version) as Row | undefined;
   return row?.passed === 1;
 }
@@ -276,7 +292,7 @@ export function registerAgentProfile(
     db.prepare(`
       INSERT INTO agent_lifecycle_events(id, agent_id, from_status, to_status, actor_id, reason, guards_json, occurred_at)
       VALUES (?, ?, NULL, 'proposed', ?, 'Profile registered', '{}', ?)
-    `).run(randomUUID(), profile.agentId, profile.agentId, profile.createdAt);
+    `).run(randomUUID(), profile.agentId, profile.createdBy, profile.createdAt);
     return profile;
   });
   return transaction();
