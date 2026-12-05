@@ -83,6 +83,7 @@ function approvalMatches(approval: ApprovalSnapshot, request: PolicyActionReques
     && approval.scope.organizationId === request.scope.organizationId
     && approval.scope.ventureId === request.scope.ventureId
     && approval.scope.projectId === request.scope.projectId
+    && approval.requestedBy === request.actorId
     && approval.actionType === request.actionType
     && approval.payloadDigest === request.payloadDigest
     && approval.policyVersion === request.policyVersion;
