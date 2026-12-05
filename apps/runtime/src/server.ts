@@ -111,6 +111,35 @@ function handle(
     }
 
     switch (request.operation) {
+      case "auth.me":
+        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: principal.defaultScope, sessionId: principal.sessionId } };
+
+      case "auth.logout":
+        revokeAuthenticatedSession(db, principal.sessionId, principal.actor.id);
+        return { ...base, ok: true, result: { loggedOut: true } };
+
+      case "identities.create": {
+        const input = identityCreateSchema.parse(request.payload);
+        const created = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const identity = createHumanIdentity(db, input, principal.actor);
+          setScopeMembership(db, {
+            actorId: identity.id,
+            organizationId: input.scope.organizationId,
+            ventureId: input.scope.ventureId,
+            state: "granted",
+            reason: "Initial scope access provisioned with the identity"
+          }, { type: "founder", id: "founder:local" });
+          return identity;
+        })();
+        return { ...base, ok: true, result: { identity: created } };
+      }
+
+      case "identities.list": {
+        const identities = listHumanIdentities(db, principal.actor);
+        return { ...base, ok: true, result: { identities } };
+      }
+
       case "operations.create": {
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
