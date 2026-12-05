@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import Database from "better-sqlite3";
+import test from "node:test";
+import {
+  getAgentProfile,
+  getSkillVersion,
+  initializeAgentRegistry,
+  recordSkillEvaluation,
+  registerAgentProfile,
+  registerSkillVersion,
+  RegistryError,
+  transitionAgentLifecycle,
+  transitionSkillLifecycle
+} from "./agent-registry.js";
+
+const timestamp = "2026-12-05T00:00:00.000Z";
+const digest = "b".repeat(64);
+
+function setup() {
+  const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
+  initializeAgentRegistry(db);
+  return db;
+}
+
+function skillInput() {
+  return {
+    id: "engineering.react-debugging",
+    version: "1.0.0",
+    name: "React debugging",
+    description: "Diagnose and resolve React application defects",
+    domain: "engineering",
+    category: "specialist",
+    lifecycle: "draft",
+    competencies: ["component diagnosis", "state debugging"],
+    inputContract: "engineering.issue.v1",
+    outputContract: "engineering.patch-report.v1",
+    procedureRefs: [],
+    toolRefs: ["repository.read"],
+    dependencyRefs: [],
+    restrictions: ["No production deployment authority is implied"],
+    evaluationSuiteRef: "evals.react-debugging.v1",
+    provenance: [{ source: "SIDON-authored", license: "original", retrievedAt: timestamp }],
+    contentDigest: digest,
+    createdAt: timestamp
+  };
+}
+
+function publishSkill(db: Database.Database) {
+  const skill = registerSkillVersion(db, skillInput(), "founder", "Create first draft");
+  recordSkillEvaluation(db, {
+    skillId: skill.definition.id,
+    skillVersion: skill.definition.version,
+    suiteRef: skill.definition.evaluationSuiteRef,
+    sampleSize: 12,
+    passed: true,
+    evaluatedAt: timestamp,
+    evaluatorId: "evaluation-service",
+    reportRef: "artifact://evaluation/react-debugging/1",
+    limitations: []
+  });
+  transitionSkillLifecycle(db, {
+    skillId: skill.definition.id,
+    version: skill.definition.version,
+    target: "evaluated",
+    actorId: "evaluation-service",
+    reason: "Evaluation passed",
+    occurredAt: timestamp
+  });
+  transitionSkillLifecycle(db, {
+    skillId: skill.definition.id,
+    version: skill.definition.version,
+    target: "approved",
+    actorId: "reviewer",
+    reason: "Independent review approved",
+    occurredAt: timestamp,
+    guards: {
+      reviewerApproved: true,
+      provenanceVerified: true,
+      dependenciesCompatible: true
+    }
+  });
+  return transitionSkillLifecycle(db, {
+    skillId: skill.definition.id,
+    version: skill.definition.version,
+    target: "published",
+    actorId: "registry",
+    reason: "Publish approved skill",
+    occurredAt: timestamp
+  });
+}
+
+test("skill versions are immutable and cannot be overwritten", () => {
+  const db = setup();
+  try {
+    const created = registerSkillVersion(db, skillInput(), "founder", "Create draft");
+    assert.equal(created.currentLifecycle, "draft");
+    assert.throws(
+      () => registerSkillVersion(db, skillInput(), "founder", "Overwrite"),
+      (error: unknown) => error instanceof RegistryError && error.code === "SKILL_VERSION_EXISTS"
+    );
+    assert.throws(() => db.prepare("UPDATE skill_versions SET content_digest=? WHERE skill_id=?").run("c".repeat(64), created.definition.id));
+  } finally {
+    db.close();
+  }
+});
+
+test("a skill cannot be approved without a passing recorded evaluation", () => {
+  const db = setup();
+  try {
+    const skill = registerSkillVersion(db, skillInput(), "founder", "Create draft");
+    assert.throws(
+      () => transitionSkillLifecycle(db, {
+        skillId: skill.definition.id,
+        version: skill.definition.version,
+        target: "evaluated",
+        actorId: "reviewer",
+        reason: "Attempt without evaluation",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "EVALUATION_REQUIRED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("skill promotion uses recorded evaluation and review gates", () => {
+  const db = setup();
+  try {
+    const published = publishSkill(db);
+    assert.equal(published.currentLifecycle, "published");
+    assert.equal(getSkillVersion(db, published.definition.id, published.definition.version)?.currentLifecycle, "published");
+  } finally {
+    db.close();
+  }
+});
+
+test("agent profiles can only reference published skill versions", () => {
+  const db = setup();
+  try {
+    const draft = registerSkillVersion(db, skillInput(), "founder", "Create draft");
+    assert.throws(
+      () => registerAgentProfile(db, {
+        agentId: "agent:engineering",
+        profileVersion: 1,
+        name: "Engineering specialist",
+        role: "software-engineering",
+        lifecycle: "proposed",
+        scope: { organizationId: "founder", ventureIds: ["sandbox"], projectIds: [] },
+        skills: [{
+          skillId: draft.definition.id,
+          skillVersion: draft.definition.version,
+          assignedAt: timestamp,
+          assignedBy: "founder"
+        }],
+        knowledgeCollectionRefs: [],
+        procedureRefs: [],
+        toolRefs: ["repository.read"],
+        permissionGrantRefs: [],
+        learningObjectives: ["Improve debugging quality"],
+        budgetPolicyRef: "budget:default",
+        createdBy: "founder",
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "SKILL_NOT_PUBLISHED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("agent activation requires evaluation and explicit authorization", () => {
+  const db = setup();
+  try {
+    const published = publishSkill(db);
+    registerAgentProfile(db, {
+      agentId: "agent:engineering",
+      profileVersion: 1,
+      name: "Engineering specialist",
+      role: "software-engineering",
+      lifecycle: "proposed",
+      scope: { organizationId: "founder", ventureIds: ["sandbox"], projectIds: [] },
+      skills: [{
+        skillId: published.definition.id,
+        skillVersion: published.definition.version,
+        assignedAt: timestamp,
+        assignedBy: "founder"
+      }],
+      knowledgeCollectionRefs: [],
+      procedureRefs: [],
+      toolRefs: ["repository.read"],
+      permissionGrantRefs: [],
+      learningObjectives: ["Improve debugging quality"],
+      budgetPolicyRef: "budget:default",
+      createdBy: "founder",
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+    transitionAgentLifecycle(db, {
+      agentId: "agent:engineering",
+      target: "evaluating",
+      actorId: "founder",
+      reason: "Begin qualification",
+      occurredAt: timestamp
+    });
+    assert.throws(
+      () => transitionAgentLifecycle(db, {
+        agentId: "agent:engineering",
+        target: "active",
+        actorId: "founder",
+        reason: "Activate",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "EVALUATION_REQUIRED"
+    );
+    transitionAgentLifecycle(db, {
+      agentId: "agent:engineering",
+      target: "active",
+      actorId: "founder",
+      reason: "Evaluation passed and activation authorized",
+      occurredAt: timestamp,
+      guards: { evaluationPassed: true, authorized: true }
+    });
+    assert.equal(getAgentProfile(db, "agent:engineering")?.currentLifecycle, "active");
+  } finally {
+    db.close();
+  }
+});
