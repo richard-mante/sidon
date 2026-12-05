@@ -4,6 +4,9 @@ import test from "node:test";
 import { initializeOrganizationStore } from "./organization-store.js";
 import {
   assertProcedureApplicable,
+  createProcedurePublicationRequest,
+  decideProcedurePublication,
+  listPendingProcedurePublicationRequests,
   getProcedureVersion,
   listProcedureLifecycleEvents,
   listProcedureReviews,
@@ -100,16 +103,25 @@ function publish(db: Database.Database, organizationId = "founder") {
     reason: "Review and security checks passed",
     occurredAt: timestamp
   });
-  return transitionProcedureLifecycle(db, {
+  const request = createProcedurePublicationRequest(db, {
     organizationId,
+    ventureId: "sandbox",
     procedureId: created.definition.id,
     version: created.definition.version,
-    target: "published",
-    actorId: "publication-approver",
-    reason: "Independent human approved publication",
-    occurredAt: timestamp,
-    guards: { humanApproval: true }
+    reason: "Author requests publication after independent review",
+    requestedBy: "founder",
+    requestedAt: timestamp
   });
+  return decideProcedurePublication(db, {
+    organizationId,
+    ventureId: "sandbox",
+    requestId: request.id,
+    decision: "approved",
+    reason: "Independent human approved the exact procedure payload",
+    actorId: "publication-approver",
+    actorType: "human",
+    occurredAt: timestamp
+  }).procedure;
 }
 
 test("procedure versions are immutable and organization-scoped", () => {
@@ -228,7 +240,7 @@ test("only published procedures with matching risk and required criteria can cla
   }
 });
 
-test("procedure author and reviewer cannot publish even with a human-approval flag", () => {
+test("procedure author and reviewer cannot publish, and publication requires a recorded exact-payload approval", () => {
   const db = setup();
   try {
     const created = registerProcedureVersion(db, definition());
@@ -245,21 +257,33 @@ test("procedure author and reviewer cannot publish even with a human-approval fl
       organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
       target: "approved", actorId: "independent-approver", reason: "Approval complete", occurredAt: timestamp
     });
+    const request = createProcedurePublicationRequest(db, {
+      organizationId: "founder", ventureId: "sandbox", procedureId: created.definition.id,
+      version: created.definition.version, reason: "Author requests publication", requestedBy: "founder", requestedAt: timestamp
+    });
     for (const actorId of ["founder", "independent-reviewer"]) {
       assert.throws(
         () => transitionProcedureLifecycle(db, {
           organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
           target: "published", actorId, reason: "Attempt to publish", occurredAt: timestamp,
-          guards: { humanApproval: true }
+          guards: { humanApproval: true, publicationRequestId: request.id, publicationPayloadDigest: request.requestDigest }
         }),
         (error: unknown) => error instanceof ProcedureRegistryError && error.code === "SEPARATION_OF_DUTIES_REQUIRED"
       );
     }
-    const published = transitionProcedureLifecycle(db, {
-      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
-      target: "published", actorId: "publication-approver", reason: "Independent publication", occurredAt: timestamp,
-      guards: { humanApproval: true }
-    });
+    assert.throws(
+      () => transitionProcedureLifecycle(db, {
+        organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+        target: "published", actorId: "publication-approver", reason: "Direct publish", occurredAt: timestamp,
+        guards: { humanApproval: true, publicationRequestId: request.id, publicationPayloadDigest: request.requestDigest }
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "HUMAN_APPROVAL_REQUIRED"
+    );
+    const published = decideProcedurePublication(db, {
+      organizationId: "founder", ventureId: "sandbox", requestId: request.id,
+      decision: "approved", reason: "Approved after reviewing the exact procedure payload",
+      actorId: "publication-approver", actorType: "human", occurredAt: timestamp
+    }).procedure;
     assert.equal(published.currentLifecycle, "published");
   } finally {
     db.close();
