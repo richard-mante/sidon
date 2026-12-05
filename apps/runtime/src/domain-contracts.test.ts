@@ -122,6 +122,7 @@ test("agent profile keeps permission grants separate from skills", () => {
     permissionGrantRefs: [],
     learningObjectives: ["Improve regression detection"],
     budgetPolicyRef: "budget:default",
+    createdBy: "founder",
     createdAt: timestamp,
     updatedAt: timestamp
   });
