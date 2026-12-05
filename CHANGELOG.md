@@ -27,3 +27,8 @@
 ## 2026-12-05
 - Added the first pure operation transition evaluator in the new @sidon/domain package, including legal state edges, optimistic version/source-state checks and required guards for ready, running, completed and partial-completion transitions.
 - Added transition unit tests and updated the root test command to run domain tests before runtime tests.
+
+## 2026-12-05
+- Added SQLite-backed operation intake, classification, retrieval, scoped listing and state-transition persistence.
+- Added append-only operation transition/event history, optimistic concurrency and idempotent operation intake.
+- Added runtime repository tests for replay/conflict behavior, classification, legal transitions, guards, venture scoping and append-only audit history.
