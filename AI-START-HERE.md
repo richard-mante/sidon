@@ -45,15 +45,15 @@ The Phase 0 stack is a technical proof, not a final architecture decision.
 
 ## Current technical baseline
 
-PRs #1–#15 are merged to `main`. The repository includes:
+PRs #1–#16 and #18 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
 - SQLite task persistence and runtime diagnostics.
 - Zod operation, agent-capability, procedure and policy contracts.
 - Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
-- SQLite operation persistence, immutable agent/skill registries, governed procedure registry, and immutable permission/approval storage with append-only histories.
+- SQLite operation persistence, immutable agent/skill registries, governed procedure registry, immutable permission/approval storage, and versioned budget/emergency-control ledgers with append-only histories.
 
-Important boundary: these newer registries and domain services are internal runtime modules. Operations, procedures, skills, agents and policy approvals are not yet exposed through authenticated runtime commands or desktop workflows. There is no tool broker, agent execution, model gateway, budget service, emergency-stop control, workflow orchestrator, or end-to-end operating UI yet.
+Important boundary: these newer registries and domain services are internal runtime modules. Operations, procedures, skills, agents and policy approvals are not yet exposed through authenticated runtime commands or desktop workflows. A host-derived founder principal now exists after native-host capability authentication, but it is deliberately limited to the Phase 0 `founder` organization / `sandbox` venture. There is no organization/venture membership registry, selectable multi-venture session scope, tool broker, agent execution, model gateway, workflow orchestrator, or end-to-end operating UI yet. Budget and emergency-stop persistence are implemented but are not yet connected to a tool broker or UI.
 
 Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before useful job execution; CI and founder-machine build/test status remain unverified.
 
@@ -81,9 +81,9 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 ## Immediate next engineering priority
 
 Build the authenticated runtime control plane around the foundations already merged:
-1. Define trusted runtime principals and derive actor/scope from the native-host session, never from untrusted agent/renderer payload fields.
+1. Add the organization/venture registry and authenticated membership model; evolve the Phase 0 founder principal into selectable, membership-checked venture scopes without trusting renderer claims.
 2. Add narrow, versioned runtime commands for operation intake, classification, retrieval, transition history, procedure/skill/agent registry administration and approval workflows.
-3. Integrate policy evaluation with trusted budget and emergency-stop providers; fail closed when any provider is unavailable.
+3. Connect policy decisions to budget reservations and emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
 4. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
 5. Only then add a tool broker and bounded agent execution.
 
