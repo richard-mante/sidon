@@ -80,10 +80,10 @@ test("only founder authority can issue and revoke permission grants", () => {
   const db = setup();
   try {
     assert.throws(
-      () => createPermissionGrant(db, permission(), "agent", "Attempted self-grant"),
+      () => createPermissionGrant(db, permission(), { type: "agent", id: "agent:release" }, "Attempted self-grant"),
       (error: unknown) => error instanceof PolicyStoreError && error.code === "GRANT_ISSUER_UNAUTHORIZED"
     );
-    createPermissionGrant(db, permission(), "founder", "Grant release scope");
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release scope");
     revokePermissionGrant(db, {
       grantId: "grant:release",
       version: 1,
@@ -132,7 +132,7 @@ test("approval requests are immutable and require separate founder decision", ()
 test("stored policy evaluation allows a consequential action only with matching approval", () => {
   const db = setup();
   try {
-    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
     const approval = requestActionApproval(db, approvalRequest());
     const waiting = evaluateStoredPolicyAction(db, action(), {
       now: timestamp,
@@ -163,7 +163,7 @@ test("stored policy evaluation allows a consequential action only with matching 
 test("approval cannot be reused for a different payload or operation", () => {
   const db = setup();
   try {
-    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
     const approval = requestActionApproval(db, approvalRequest());
     decideActionApproval(db, {
       approvalId: approval.id,
@@ -188,7 +188,7 @@ test("approval cannot be reused for a different payload or operation", () => {
 test("expired approvals cannot authorize an action", () => {
   const db = setup();
   try {
-    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
     const approval = requestActionApproval(db, approvalRequest());
     decideActionApproval(db, {
       approvalId: approval.id,
