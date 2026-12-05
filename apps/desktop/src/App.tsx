@@ -483,7 +483,7 @@ export default function App() {
                 {scopes.map(scope => <option key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</option>)}
               </select>
             </label>
-            <div className="owner-chip"><span className="owner-dot" /> Founder / local</div>
+            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</button>
           </div>
         </header>
 
@@ -603,7 +603,7 @@ export default function App() {
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
             </div>
-            <p className="procedure-intro">Procedures are versioned and immutable. The current runtime has one local founder identity, so it can author drafts but cannot impersonate an independent reviewer or approver. Separate authenticated identities are required before review, approval and publication can proceed; the runtime enforces that separation.</p>
+            <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
             {procedureFormOpen && (
               <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
@@ -676,6 +676,35 @@ export default function App() {
               </div>
             )}
           </section>
+
+          {authStatus.identity?.id === "founder:local" && (
+            <section className="panel identities-panel">
+              <div className="panel-heading">
+                <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
+                <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
+              </div>
+              <p className="procedure-intro">These are secure audit identities, not personnel records. Each identity receives access only to the currently selected venture. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
+              {identityFormOpen && (
+                <form className="identity-form" onSubmit={createIdentity}>
+                  <div className="procedure-form-grid">
+                    <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
+                    <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
+                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                  </div>
+                  <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
+                </form>
+              )}
+              <div className="identity-list">
+                {identities.map(identity => (
+                  <article className="identity-row" key={identity.id}>
+                    <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
+                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span></div>
+                  </article>
+                ))}
+              </div>
+              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Memberships and operation permissions remain separate controls.</p>
+            </section>
+          )}
 
           {message && <div className="notice" role="status">{message}</div>}
           <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
