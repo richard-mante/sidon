@@ -281,6 +281,11 @@ test("agent activation requires evaluation and explicit authorization", () => {
       guards: { evaluationPassed: true, authorized: true }
     });
     assert.equal(getAgentProfile(db, "agent:engineering")?.currentLifecycle, "active");
+    const firstProfile = getAgentProfile(db, "agent:engineering", 1)?.profile;
+    assert.ok(firstProfile);
+    registerAgentProfile(db, { ...firstProfile, profileVersion: 2, lifecycle: "proposed" });
+    assert.equal(getAgentProfile(db, "agent:engineering", 1)?.currentLifecycle, "active");
+    assert.equal(getAgentProfile(db, "agent:engineering", 2)?.currentLifecycle, "proposed");
   } finally {
     db.close();
   }
