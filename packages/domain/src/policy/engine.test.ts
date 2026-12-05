@@ -76,7 +76,7 @@ test("allows a matching scoped grant within its risk and environment bounds", ()
 });
 
 test("explicit deny grants override matching allow grants", () => {
-  const deny = grant({ id: "grant:deny", effect: "deny" });
+  const deny = grant({ id: "grant:deny", effect: "deny", riskCeiling: "low" });
   assert.equal(evaluatePolicyAction(request(), [grant(), deny], context).code, "PERMISSION_DENIED");
 });
 
