@@ -197,7 +197,7 @@ impl RuntimeManager {
 
     pub fn bootstrap(&mut self, display_name: String, email: String, password: String) -> Result<Value, String> {
         if self.session_token.is_some() {
-            let _ = self.logout();
+            return Err("Founder bootstrap is only available before an account is authenticated.".to_string());
         }
         self.session_token = None;
         self.identity = None;
