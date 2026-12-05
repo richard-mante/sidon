@@ -22,6 +22,7 @@ export const procedureStepSchema = z.object({
 }).strict();
 
 export const procedureDefinitionSchema = z.object({
+  organizationId: z.string().trim().min(1).max(128),
   id: z.string().trim().min(1).max(128),
   version: z.string().trim().min(1).max(64),
   title: z.string().trim().min(1).max(200),
