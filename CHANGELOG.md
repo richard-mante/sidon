@@ -131,3 +131,8 @@
 - Added authenticated desktop bootstrap/sign-in/sign-out, identity provisioning and account listing. Added independent procedure review and approval actions; publication remains blocked pending trusted exact-payload approval.
 - Added tests for bootstrap, login, session revocation, rate limiting, actor/scope isolation and independent author/reviewer/approver sessions. Tests and builds have not run locally.
 - PR #25 was squash-merged as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`. GitHub Actions still failed before source steps; tests and builds remain unverified.
+
+
+## 2026-12-05 — Post-identity continuity refresh
+- Recorded PR #26 as merged and refreshed the main commit, PR ledger, implementation boundary and verification evidence.
+- Reordered next steps around identity lifecycle, fine-grained permissions and trusted exact-payload procedure publication approval.
