@@ -396,6 +396,7 @@ test("separate authenticated humans can review and approve a procedure without a
  await request("auth.logout");
  sessionToken="";
  const reviewerLogin=await requestWithoutSession("auth.login",{email:"sop-reviewer@sidon.test",password:"SOP-Reviewer-Password-2026"});
+ assert.equal(reviewerLogin.ok,true);
  sessionToken=(reviewerLogin.result as {sessionToken:string}).sessionToken;
  const review=await request("procedures.review",{
   scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",decision:"approved",
@@ -415,6 +416,7 @@ test("separate authenticated humans can review and approve a procedure without a
  await request("auth.logout");
  sessionToken="";
  const approverLogin=await requestWithoutSession("auth.login",{email:"sop-approver@sidon.test",password:"SOP-Approver-Password-2026"});
+ assert.equal(approverLogin.ok,true);
  sessionToken=(approverLogin.result as {sessionToken:string}).sessionToken;
  const approved=await request("procedures.transition",{
   scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"approved",reason:"Separate approver accepted review"
