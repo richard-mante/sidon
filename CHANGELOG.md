@@ -63,3 +63,8 @@
 - Added SQLite grant and approval persistence with immutable versions/requests and append-only lifecycle events.
 - Bound policy mutations to authenticated actor identities, added grant version supersession, requester-bound approvals and revocation of pending/approved actions.
 - Added policy engine and persistence regression tests.
+
+## 2026-12-05
+- Refreshed the AI handoff and current-state snapshot after PR #15 merged the deny-by-default policy and approval engine.
+- Recorded the verified boundary: operation, procedure, skill, agent and policy persistence are internal modules; authenticated runtime APIs, trusted budgets/emergency stop, tool broker, workflow orchestration and founder UI remain outstanding.
+- Recorded the latest inspected Actions run as unverified because both jobs failed without executed steps/logs; no local test/build pass is claimed.
