@@ -165,3 +165,9 @@
 - Founder-initiated human credential reset creates a new version and revokes every active session atomically. Reactivation remains separate, and the founder credential is protected.
 - Added runtime, Tauri and desktop reset controls plus tests for rotation, session revocation, authorization and legacy schema migration.
 - Tests and builds remain unexecuted in this environment; Actions jobs have failed before executable steps were created.
+
+
+## 2026-12-05 — Post-credential-reset continuity refresh
+
+- Recorded PRs #30 and #31, updated the main commit and refreshed the implementation boundary and verification status.
+- Remaining identity priorities are MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver grants. Trusted exact-payload procedure publication approval remains a separate gate.
