@@ -32,3 +32,9 @@ The new `@sidon/domain` package contains a pure operation state-transition evalu
 This function is a domain rule, not the full authorization service. Callers must obtain guard facts from trusted policy, budget, execution-lease and verification services; never accept these booleans directly from an agent or renderer. Persistence must apply the check and record the transition atomically using the expected version.
 
 The root test command now includes the domain test suite before runtime integration tests. Actual execution remains pending a functioning CI runner or founder-machine test.
+
+## Durable operation repository
+
+The runtime now initializes SQLite tables for operations, transitions and operation events. The repository supports idempotent intake, classification with a pinned procedure and acceptance criteria, scoped listing, retrieval and validated state transitions. Transition and event history is append-only at the SQLite layer. Operation updates use optimistic version checks and run with transition/event insertion inside one database transaction.
+
+This remains an internal repository module: no operation IPC endpoints or desktop UI are exposed yet. Transition guard facts are trusted inputs to the internal service and must be supplied only by policy, budget, lease and verification components. The initial scope query filters by organization and venture; authorization enforcement at every call boundary is still required before broader exposure.

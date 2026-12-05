@@ -25,7 +25,8 @@ export const operationIntakeSchema = z.object({
   priority: operationPrioritySchema.default("normal"),
   source: z.enum(["founder", "agent", "schedule", "integration", "system"]).default("founder"),
   inputRefs: z.array(z.string().min(1).max(512)).max(100).default([]),
-  requestedBy: z.string().trim().min(1).max(128)
+  requestedBy: z.string().trim().min(1).max(128),
+  idempotencyKey: z.string().uuid().optional()
 }).strict();
 
 export const operationAcceptanceCriterionSchema = z.object({
@@ -59,6 +60,17 @@ export const operationRecordSchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   version: z.number().int().min(1)
+}).strict();
+
+export const operationClassificationSchema = z.object({
+  operationId: z.string().uuid(),
+  expectedVersion: z.number().int().min(1),
+  risk: operationRiskSchema,
+  procedure: operationProcedureRefSchema,
+  acceptanceCriteria: z.array(operationAcceptanceCriterionSchema).min(1).max(100),
+  actorId: z.string().trim().min(1).max(128),
+  reason: z.string().trim().min(1).max(2000),
+  occurredAt: z.string().datetime()
 }).strict();
 
 export const operationTransitionSchema = z.object({
@@ -106,6 +118,6 @@ export type OperationRisk = z.infer<typeof operationRiskSchema>;
 export type OperationStatus = z.infer<typeof operationStatusSchema>;
 export type OperationIntake = z.infer<typeof operationIntakeSchema>;
 export type OperationRecord = z.infer<typeof operationRecordSchema>;
-export type OperationTransition = z.infer<typeof operationTransitionSchema>;
+export type OperationTransition = z.infer<typeof operationTransitionSchema>;\nexport type OperationClassification = z.infer<typeof operationClassificationSchema>;
 export type OperationApproval = z.infer<typeof operationApprovalSchema>;
 export type OperationEvidenceRef = z.infer<typeof operationEvidenceRefSchema>;

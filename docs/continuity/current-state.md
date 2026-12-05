@@ -135,3 +135,9 @@ Branch `feat/operation-state-machine` adds the first domain service package, `@s
 This is not yet connected to SQLite, runtime IPC, a policy service or approval UI. The guard values must come from trusted services; callers must not accept them directly from an agent or renderer. Persistence must validate and append transitions atomically. No local test/typecheck was run.
 
 - PR #10, the first operation lifecycle domain service, was merged as `c433518d64db2d1bf16cfb917afef221d229f1db`. The pure evaluator is not yet connected to persistence or runtime IPC.
+
+## Durable operation persistence — pending PR
+
+Branch `feat/operation-persistence` adds SQLite tables and an internal runtime repository for operations, state transitions and operation events. It supports idempotent intake, classification with a pinned procedure and acceptance criteria, scoped listing/retrieval, validated transitions, optimistic concurrency and append-only history enforced by SQLite triggers. Runtime startup initializes the schema.
+
+No operation IPC endpoints or desktop UI are exposed. Guard facts are internal trusted inputs and must come from policy/budget/lease/verification services. Authorization at every future call boundary remains mandatory. Tests were added but not run; no local build/typecheck is claimed.
