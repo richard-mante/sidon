@@ -144,4 +144,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #22 and the subsequent main-branch lockfile sync, GitHub Actions run `47472187181` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #22 and the subsequent main-branch lockfile sync, GitHub Actions run `47472187181` failed for both runtime and desktop jobs. PR #23 run `47472560445` also failed for both jobs, including after a retry. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
