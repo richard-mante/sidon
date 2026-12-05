@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./operations": "./src/operations/index.ts",
+    "./agent-capabilities": "./src/agent-capabilities/index.ts",
+    "./procedures": "./src/procedures/index.ts",
     "./policy": "./src/policy/index.ts"
   },
   "scripts": {
