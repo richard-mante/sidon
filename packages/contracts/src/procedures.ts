@@ -22,7 +22,7 @@ export const procedureStepSchema = z.object({
   evidenceRequired: z.array(z.string().trim().min(1).max(128)).max(50).default([])
 }).strict();
 
-export const procedureDefinitionSchema = z.object({
+const procedureDefinitionBaseSchema = z.object({
   organizationId: z.string().trim().min(1).max(128),
   id: z.string().trim().min(1).max(128),
   version: z.string().trim().min(1).max(64),
@@ -45,7 +45,9 @@ export const procedureDefinitionSchema = z.object({
   createdBy: z.string().trim().min(1).max(128),
   createdAt: z.string().datetime(),
   contentDigest: z.string().regex(/^[a-f0-9]{64}$/i)
-}).strict().superRefine((value, ctx) => {
+}).strict();
+
+export const procedureDefinitionSchema = procedureDefinitionBaseSchema.superRefine((value, ctx) => {
   const ids = new Set<string>();
   const orders = new Set<number>();
   for (const step of value.steps) {
@@ -75,7 +77,7 @@ export type ProcedureReview = z.infer<typeof procedureReviewSchema>;
 
 export const procedureCreateCommandSchema = z.object({
   scope: principalScopeSchema,
-  definition: procedureDefinitionSchema.omit({
+  definition: procedureDefinitionBaseSchema.omit({
     organizationId: true,
     lifecycle: true,
     createdBy: true,
