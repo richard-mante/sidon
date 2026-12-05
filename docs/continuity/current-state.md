@@ -81,7 +81,8 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Persistent organization and venture records are immutable after creation; each organization has unique workspace slug and each venture has a slug unique within its organization.
 - Initial local founder workspace and sandbox venture are seeded idempotently.
 - Membership grants/revocations are append-only; organization-wide grants apply to ventures unless a venture-specific revocation overrides them. A venture-specific grant can also authorize an actor without organization-wide membership.
-- Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.\n- Task storage enforces a composite organization/venture foreign key and migrates the legacy task table transactionally while preserving existing rows.
+- Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.
+- Task storage enforces a composite organization/venture foreign key and migrates the legacy task table transactionally while preserving existing rows.
 - The founder principal remains a local single-founder identity; multi-user login and OS account authentication are not implemented.
 
 ## Important implementation boundary
