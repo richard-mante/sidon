@@ -94,6 +94,7 @@ export default function App() {
     const generation = ++refreshGeneration.current;
     setProcedureHistory(null);
     setProcedureHistoryKey("");
+    setReviewFormKey("");
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
