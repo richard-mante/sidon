@@ -95,6 +95,7 @@ export function initializeIdentityStore(db: Database.Database): void {
       reason TEXT NOT NULL,
       occurred_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS identity_status_events_latest_idx ON identity_status_events(identity_id, sequence DESC);
     CREATE TABLE IF NOT EXISTS auth_login_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       id TEXT NOT NULL UNIQUE,
@@ -144,6 +145,7 @@ export function initializeIdentityStore(db: Database.Database): void {
     CREATE TRIGGER IF NOT EXISTS auth_sessions_no_delete BEFORE DELETE ON auth_sessions BEGIN
       SELECT RAISE(ABORT, 'authentication sessions are immutable');
     END;
+    CREATE INDEX IF NOT EXISTS auth_session_events_latest_idx ON auth_session_events(session_id, sequence DESC);
     CREATE TRIGGER IF NOT EXISTS auth_session_events_no_update BEFORE UPDATE ON auth_session_events BEGIN
       SELECT RAISE(ABORT, 'authentication session history is append-only');
     END;
