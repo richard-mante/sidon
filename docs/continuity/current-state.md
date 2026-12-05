@@ -143,3 +143,7 @@ Branch `feat/operation-persistence` adds SQLite tables and an internal runtime r
 No operation IPC endpoints or desktop UI are exposed. Guard facts are internal trusted inputs and must come from policy/budget/lease/verification services. Authorization at every future call boundary remains mandatory. Tests were added but not run; no local build/typecheck is claimed.
 
 - PR #11, durable operation persistence, was merged as `9560fe461b64be7c4752e8749db2beab7284a9ea`. Runtime startup now initializes SQLite operation, transition and append-only event tables; repository functions cover intake, classification, scoped listing, retrieval and guarded transitions. This is internal only; no IPC/UI exposure yet.
+
+## Agent and skill lifecycle governance — pending PR
+
+Branch `feat/skill-governance-state-machine` adds pure domain evaluators for skill lifecycle transitions and agent activation/suspension/retirement. Skill approval requires passing evaluation, independent review, verified provenance and compatible dependencies; advanced skills require human approval. Agent activation requires evaluation and explicit authorization. These functions are not persisted or wired to a registry, and their guard facts must come from trusted evaluation/review/authorization services, never agent or renderer input. Tests added; not run locally.
