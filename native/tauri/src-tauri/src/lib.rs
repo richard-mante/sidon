@@ -179,3 +179,24 @@ pub fn run() {
             }
         });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::selected_scope;
+
+    #[test]
+    fn selected_scope_accepts_default_or_complete_scope() {
+        assert!(selected_scope(None, None).unwrap().is_none());
+        let scope = selected_scope(Some("org-1".to_string()), Some("venture-1".to_string()))
+            .unwrap()
+            .unwrap();
+        assert_eq!(scope["organizationId"], "org-1");
+        assert_eq!(scope["ventureId"], "venture-1");
+    }
+
+    #[test]
+    fn selected_scope_rejects_partial_scope() {
+        assert!(selected_scope(Some("org-1".to_string()), None).is_err());
+        assert!(selected_scope(None, Some("venture-1".to_string())).is_err());
+    }
+}
