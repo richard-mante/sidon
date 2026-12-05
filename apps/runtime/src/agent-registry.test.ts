@@ -125,6 +125,60 @@ test("a skill cannot be approved without a passing recorded evaluation", () => {
   }
 });
 
+test("skill authors cannot evaluate or approve their own version", () => {
+  const db = setup();
+  try {
+    const skill = registerSkillVersion(db, skillInput(), "founder", "Create draft");
+    assert.throws(
+      () => recordSkillEvaluation(db, {
+        skillId: skill.definition.id,
+        skillVersion: skill.definition.version,
+        suiteRef: skill.definition.evaluationSuiteRef,
+        sampleSize: 5,
+        passed: true,
+        evaluatedAt: timestamp,
+        evaluatorId: "founder",
+        reportRef: "artifact://evaluation/self",
+        limitations: []
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "INDEPENDENT_EVALUATION_REQUIRED"
+    );
+    recordSkillEvaluation(db, {
+      skillId: skill.definition.id,
+      skillVersion: skill.definition.version,
+      suiteRef: skill.definition.evaluationSuiteRef,
+      sampleSize: 5,
+      passed: true,
+      evaluatedAt: timestamp,
+      evaluatorId: "evaluation-service",
+      reportRef: "artifact://evaluation/independent",
+      limitations: []
+    });
+    transitionSkillLifecycle(db, {
+      skillId: skill.definition.id,
+      version: skill.definition.version,
+      target: "evaluated",
+      actorId: "evaluation-service",
+      reason: "Evaluation passed",
+      occurredAt: timestamp
+    });
+    assert.throws(
+      () => transitionSkillLifecycle(db, {
+        skillId: skill.definition.id,
+        version: skill.definition.version,
+        target: "approved",
+        actorId: "founder",
+        reason: "Self approval",
+        occurredAt: timestamp,
+        guards: { reviewerApproved: true, provenanceVerified: true, dependenciesCompatible: true }
+      }),
+      (error: unknown) => error instanceof RegistryError && error.code === "INDEPENDENT_REVIEW_REQUIRED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("skill promotion uses recorded evaluation and review gates", () => {
   const db = setup();
   try {
