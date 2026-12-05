@@ -103,7 +103,7 @@ Not yet implemented:
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
 - Agent harness, model gateway, specialist execution, experience capture and learning/evaluation engine.
-- Agent identity provisioning, backups/restore, packaged sidecar and installer.
+- Backups/restore, packaged sidecar and installer.
 - Rust process integration tests, full Linux build and founder Zorin OS acceptance.
 
 No agent/model side-effect execution should be enabled until trusted agent identity and scope resolution, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
