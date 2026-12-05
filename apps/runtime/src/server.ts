@@ -35,7 +35,7 @@ import {
 } from "@sidon/contracts";
 import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
-import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication } from "./procedure-registry.js";
+import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication, listProcedurePublicationEvents } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeControlStore } from "./control-store.js";
 import {
@@ -291,7 +291,8 @@ function handle(
           if (!procedure) return null;
           return {
             reviews: listProcedureReviews(db, input.scope.organizationId, input.procedureId, input.version),
-            lifecycleEvents: listProcedureLifecycleEvents(db, input.scope.organizationId, input.procedureId, input.version)
+            lifecycleEvents: listProcedureLifecycleEvents(db, input.scope.organizationId, input.procedureId, input.version),
+            publicationEvents: listProcedurePublicationEvents(db, input.scope.organizationId, input.scope.ventureId, input.procedureId, input.version)
           };
         }).deferred()();
         if (!history) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
@@ -368,7 +369,7 @@ function handle(
       case "procedures.transition": {
         const input = procedureLifecycleCommandSchema.parse(request.payload);
         if (input.target === "published") {
-          throw new Error("Procedure publication must use the trusted exact-payload approval workflow.");
+          throw new ProcedureRegistryError("PUBLICATION_APPROVAL_REQUIRED", "Procedure publication must use the trusted exact-payload approval workflow.");
         }
         const procedure = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
