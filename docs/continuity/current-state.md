@@ -127,3 +127,9 @@ A focused implementation branch `feat/operation-domain-contracts` adds the first
 This is a contract layer only. No database persistence, transition state machine enforcement, policy decision service, procedure/skill registry, learning engine or agent execution has been added. No local build/tests were run; validation is pending a working CI runner or founder-machine execution.
 
 - PR #9, the first operation and agent-capability Zod contract slice, was merged as `a66607a487519f9df0c7429e12b446ec00ff4075`. It adds typed contracts and schema tests; no persistence or state-transition enforcement is included yet.
+
+## Operation state machine implementation — pending PR
+
+Branch `feat/operation-state-machine` adds the first domain service package, `@sidon/domain`, with a pure operation transition evaluator. It checks record version, source-state consistency, legal state edges and trusted guard conditions before readiness, execution, completion and partial completion. Unit tests cover stale versions, illegal jumps, authorization/budget/lease gates, QA gates and terminal states.
+
+This is not yet connected to SQLite, runtime IPC, a policy service or approval UI. The guard values must come from trusted services; callers must not accept them directly from an agent or renderer. Persistence must validate and append transitions atomically. No local test/typecheck was run.
