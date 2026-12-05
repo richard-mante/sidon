@@ -78,6 +78,9 @@ export const skillEvaluationResultSchema = z.object({
   limitations: z.array(z.string().trim().min(1).max(1000)).max(100)
 }).strict();
 
+export type SkillLifecycle = z.infer<typeof skillLifecycleSchema>;
+export type SkillCategory = z.infer<typeof skillCategorySchema>;
+export type AgentLifecycle = z.infer<typeof agentLifecycleSchema>;
 export type SkillDefinition = z.infer<typeof skillDefinitionSchema>;
 export type AgentCapabilityProfile = z.infer<typeof agentCapabilityProfileSchema>;
 export type SkillEvaluationResult = z.infer<typeof skillEvaluationResultSchema>;
