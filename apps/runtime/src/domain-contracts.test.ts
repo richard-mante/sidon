@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  agentCapabilityProfileSchema,
+  operationApprovalSchema,
+  operationIntakeSchema,
+  operationRecordSchema,
+  operationTransitionSchema,
+  skillDefinitionSchema
+} from "@sidon/contracts";
+
+const timestamp = "2026-12-05T00:00:00.000Z";
+const digest = "a".repeat(64);
+
+test("operation intake requires explicit organization and venture scope", () => {
+  const valid = operationIntakeSchema.parse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    objective: "Prepare a technical research brief",
+    category: "research",
+    requestedBy: "founder"
+  });
+  assert.equal(valid.priority, "normal");
+  assert.throws(() => operationIntakeSchema.parse({
+    scope: { organizationId: "founder" },
+    objective: "Missing venture scope",
+    category: "research",
+    requestedBy: "founder"
+  }));
+});
+
+test("operation record pins a procedure and acceptance criteria", () => {
+  const parsed = operationRecordSchema.parse({
+    id: "00000000-0000-4000-8000-000000000001",
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    correlationId: "00000000-0000-4000-8000-000000000002",
+    objective: "Review a proposed code change",
+    category: "engineering",
+    priority: "normal",
+    risk: "moderate",
+    status: "received",
+    procedure: { procedureId: "engineering.code-review", version: "1.0.0" },
+    acceptanceCriteria: [{
+      id: "review-complete",
+      description: "Review findings are recorded",
+      verificationMethod: "independent_agent",
+      evidenceType: "review"
+    }],
+    inputRefs: [],
+    createdBy: "founder",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    version: 1
+  });
+  assert.equal(parsed.acceptanceCriteria[0]?.mandatory, true);
+});
+
+test("approval decisions require an exact digest and decision attribution", () => {
+  const base = {
+    id: "00000000-0000-4000-8000-000000000001",
+    operationId: "00000000-0000-4000-8000-000000000002",
+    actionType: "production.deploy",
+    payloadDigest: digest,
+    requestedBy: "agent:release",
+    requestedAt: timestamp,
+    expiresAt: "2026-12-05T01:00:00.000Z",
+    decision: "approved" as const
+  };
+  assert.equal(operationApprovalSchema.safeParse(base).success, false);
+  assert.equal(operationApprovalSchema.safeParse({ ...base, decidedBy: "founder", decidedAt: timestamp }).success, true);
+});
+
+test("transition records optimistic version and reason", () => {
+  const result = operationTransitionSchema.safeParse({
+    operationId: "00000000-0000-4000-8000-000000000001",
+    expectedVersion: 2,
+    from: "planning",
+    to: "awaiting_approval",
+    actorId: "operations-manager",
+    reason: "External deployment requires founder approval",
+    occurredAt: timestamp
+  });
+  assert.equal(result.success, true);
+});
+
+test("skill definition requires provenance and an evaluation suite", () => {
+  const result = skillDefinitionSchema.safeParse({
+    id: "engineering.react-debugging",
+    version: "1.0.0",
+    name: "React debugging",
+    description: "Diagnose and resolve React application defects",
+    domain: "engineering",
+    category: "specialist",
+    lifecycle: "draft",
+    competencies: ["component diagnosis", "state debugging"],
+    inputContract: "engineering.issue.v1",
+    outputContract: "engineering.patch-report.v1",
+    procedureRefs: [],
+    toolRefs: ["repository.read"],
+    dependencyRefs: [],
+    restrictions: ["No production deployment permission is implied"],
+    evaluationSuiteRef: "evals/react-debugging.v1",
+    provenance: [{ source: "SIDON-authored", license: "original", retrievedAt: timestamp }],
+    contentDigest: digest,
+    createdAt: timestamp
+  });
+  assert.equal(result.success, true);
+});
+
+test("agent profile keeps permission grants separate from skills", () => {
+  const result = agentCapabilityProfileSchema.safeParse({
+    agentId: "agent:engineering",
+    profileVersion: 1,
+    name: "Engineering specialist",
+    role: "software-engineering",
+    lifecycle: "proposed",
+    scope: { organizationId: "founder", ventureIds: ["sandbox"], projectIds: [] },
+    skills: [{ skillId: "engineering.react-debugging", skillVersion: "1.0.0", assignedAt: timestamp, assignedBy: "founder" }],
+    knowledgeCollectionRefs: [],
+    procedureRefs: [],
+    toolRefs: ["repository.read"],
+    permissionGrantRefs: [],
+    learningObjectives: ["Improve regression detection"],
+    budgetPolicyRef: "budget:default",
+    createdAt: timestamp,
+    updatedAt: timestamp
+  });
+  assert.equal(result.success, true);
+});
