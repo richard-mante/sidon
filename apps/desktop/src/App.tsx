@@ -14,7 +14,7 @@ type Health = { status: string; protocolVersion: number; storage: string };
 type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
 type ScopeResponse = { scopes: Scope[]; defaultScope: ScopeRef };
-type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };
+type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };\ntype Identity = { id: string; displayName: string; email: string; actorType: "founder" | "human"; status: "active" | "suspended"; createdAt: string };\ntype AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity?: Identity };
 const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
 
 function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
@@ -31,7 +31,7 @@ function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers
 }
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);\n  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);\n  const [authDisplayName, setAuthDisplayName] = useState("");\n  const [authEmail, setAuthEmail] = useState("");\n  const [authPassword, setAuthPassword] = useState("");\n  const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");\n  const [identityFormOpen, setIdentityFormOpen] = useState(false);\n  const [identityName, setIdentityName] = useState("");\n  const [identityEmail, setIdentityEmail] = useState("");\n  const [identityPassword, setIdentityPassword] = useState("");\n  const [identities, setIdentities] = useState<Identity[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -126,7 +126,102 @@ export default function App() {
     }
   }, [selectedScope]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !authStatus) return;
+    if (authStatus.bootstrapRequired && authPassword !== authPasswordConfirm) {
+      setMessage("The passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const identity = authStatus.bootstrapRequired
+        ? await invoke<Identity>("auth_bootstrap", { displayName: authDisplayName.trim(), email: authEmail.trim(), password: authPassword })
+        : await invoke<Identity>("auth_login", { email: authEmail.trim(), password: authPassword });
+      setAuthStatus({ authenticated: true, bootstrapRequired: false, identity });
+      setAuthDisplayName("");
+      setAuthEmail("");
+      setAuthPassword("");
+      setAuthPasswordConfirm("");
+      setMessage("");
+      await refresh();
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke("auth_logout");
+      setAuthStatus({ authenticated: false, bootstrapRequired: false });
+      setTasks([]);
+      setOperations([]);
+      setProcedures([]);
+      setScopes([]);
+      setSelectedScope(null);
+      setIdentities([]);
+      setHealth(null);
+      setMessage("");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createIdentity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;
+    setBusy(true);
+    try {
+      await invoke("create_identity", {
+        displayName: identityName.trim(),
+        email: identityEmail.trim(),
+        password: identityPassword,
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId
+      });
+      setIdentityName("");
+      setIdentityEmail("");
+      setIdentityPassword("");
+      setIdentityFormOpen(false);
+      const result = await invoke<{ identities: Identity[] }>("list_identities");
+      setIdentities(result.identities);
+      setMessage("Identity created and granted access to the selected venture. Share the initial credentials securely.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    void invoke<AuthStatus>("auth_status").then(status => {
+      if (!active) return;
+      setAuthStatus(status);
+      if (status.authenticated) void refresh();
+    }).catch(error => {
+      if (active) setMessage(String(error));
+    });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!authStatus?.authenticated || authStatus.identity?.id !== "founder:local") {
+      setIdentities([]);
+      return;
+    }
+    let active = true;
+    void invoke<{ identities: Identity[] }>("list_identities")
+      .then(result => { if (active) setIdentities(result.identities); })
+      .catch(error => { if (active) setMessage(String(error)); });
+    return () => { active = false; };
+  }, [authStatus]);
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
