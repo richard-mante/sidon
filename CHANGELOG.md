@@ -171,3 +171,12 @@
 
 - Recorded PRs #30 and #31, updated the main commit and refreshed the implementation boundary and verification status.
 - Remaining identity priorities are MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver grants. Trusted exact-payload procedure publication approval remains a separate gate.
+
+
+## 2026-12-05 — Trusted exact-payload procedure publication
+
+- Added immutable, expiring publication requests bound to the exact stored procedure content digest, scope, requester and reason.
+- Added a separate human publication decision path. The author/requester and reviewer cannot approve; a different authenticated human or founder must decide.
+- Approval, publication lifecycle transition and append-only decision events are atomic. Direct lifecycle publication is blocked at the runtime boundary.
+- Added full-SOP review details, request/decision UI, Tauri/runtime commands and tests for digest binding, separation of duties, expiry and audit history.
+- Runtime tests and desktop/Rust builds remain unexecuted in this environment; CI runner execution remains unavailable.
