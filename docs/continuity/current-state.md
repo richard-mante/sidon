@@ -4,8 +4,8 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest implementation commit on main:** `b26868c591db2c1dc3305697da251f0bdc4c9749`  
-**Project phase:** authenticated multi-principal identity and independent SOP review/approval sessions are now implemented; broader control-plane workflows, identity lifecycle hardening and founder-machine verification remain outstanding.
+**Latest implementation commit on main:** `5af49d20169a0ef690245d2960e72d0b54433e59`  
+**Project phase:** authenticated multi-principal identity, founder-controlled account suspension/reactivation and independent SOP review/approval sessions are implemented; credential lifecycle, fine-grained authority and broader control-plane workflows remain outstanding.
 
 ## Product direction
 
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#26 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned after PR #26 merged.
+PRs #1–#16 and #18–#29 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned after PR #29 merged.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -45,8 +45,11 @@ PRs #1–#16 and #18–#26 are merged. PR #17 was closed without merging because
 | #24 | Procedure control-plane continuity handoff refresh | `8a5c0470088b3707b0db5e77f475ad6769fa4916` |
 | #25 | Authenticated human identities, session-bound IPC and independent governance sessions | `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65` |
 | #26 | Identity/session continuity handoff refresh | `b26868c591db2c1dc3305697da251f0bdc4c9749` |
+| #27 | Post-identity continuity handoff refresh | `900b483d7254a35839ea5e1a11d31df57d0f1332` |
+| #28 | Correct domain barrel and expose all domain package subpaths | `4730ae8c0cbf90452d8a2e78914a7b19cfae871f` |
+| #29 | Founder-controlled human identity suspension and session revocation | `5af49d20169a0ef690245d2960e72d0b54433e59` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29)
 
 ## Implemented foundations
 
@@ -101,7 +104,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 Most domain and persistence foundations remain internal modules; the desktop is not yet a complete end-to-end operating application.
 
 Not yet implemented:
-- Password reset/rotation, identity suspension, MFA, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver permission grants. Human identity provisioning and session authentication are implemented, but identity lifecycle administration remains incomplete.
+- Password reset/rotation, MFA, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver permission grants. Founder-controlled suspension/reactivation and revocation of all active sessions on suspension are implemented.
 - Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
 - Founder-facing UI for full operation lifecycle, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics. SOP drafting, independent review and separate approval are available; publication remains blocked pending trusted exact-payload approval.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
@@ -115,7 +118,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 
 ## Verification status
 
-- PR #26 is merged as `b26868c591db2c1dc3305697da251f0bdc4c9749`; PR #25 as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`; PR #24 as `8a5c0470088b3707b0db5e77f475ad6769fa4916`; PR #23 as `7ee771ee68fdb7ec6575834ef06c92397ad44401`.
+- PR #29 is merged as `5af49d20169a0ef690245d2960e72d0b54433e59`; PR #28 as `4730ae8c0cbf90452d8a2e78914a7b19cfae871f`; PR #27 as `900b483d7254a35839ea5e1a11d31df57d0f1332`; PR #26 as `b26868c591db2c1dc3305697da251f0bdc4c9749`; PR #25 as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`.
 - Main Actions run `47475693412` failed for both `desktop` and `runtime` before any steps were reported, including after a retry. PR #26 run `47475671040` failed the same way without executing steps. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
 - Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
@@ -155,4 +158,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #26, GitHub Actions run `47475693412` failed for both runtime and desktop jobs before any steps were reported, including after retry. PR #26's own run `47475671040` also failed without executing steps. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #29, GitHub Actions run `47530816960` failed for both runtime and desktop jobs before any steps were reported. PR #29's pull-request run `47530816118` and push run `47530813016` also failed without creating executable steps. These results do not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Tests added for identity suspension remain authored but unexecuted; CI remains unverified.
