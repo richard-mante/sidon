@@ -156,3 +156,12 @@
 
 - Recorded PRs #28 and #29 and updated the main commit, PR ledger, implementation boundary and verification status.
 - The next identity priorities are credential reset/rotation, MFA/device-session controls and fine-grained reviewer/approver grants; trusted exact-payload procedure publication approval remains a separate gate.
+
+
+## 2026-12-05 — Versioned human credential reset
+
+- Added a current credential record plus append-only, metadata-only credential event history; reset replaces the old hash instead of retaining it.
+- Migrated legacy credential hashes into the current credential record and removed legacy hash columns from the identity table.
+- Founder-initiated human credential reset creates a new version and revokes every active session atomically. Reactivation remains separate, and the founder credential is protected.
+- Added runtime, Tauri and desktop reset controls plus tests for rotation, session revocation, authorization and legacy schema migration.
+- Tests and builds remain unexecuted in this environment; Actions jobs have failed before executable steps were created.

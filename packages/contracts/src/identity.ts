@@ -28,6 +28,12 @@ export const identityStatusChangeSchema = z.object({
   reason: z.string().trim().min(3).max(500)
 }).strict();
 
+export const identityCredentialResetSchema = z.object({
+  identityId: z.string().trim().min(1).max(128),
+  newPassword: passwordSchema,
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
 export const identityRecordSchema = z.object({
   id: z.string().trim().min(1).max(128),
   displayName: z.string().trim().min(2).max(120),

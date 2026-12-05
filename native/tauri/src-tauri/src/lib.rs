@@ -96,6 +96,21 @@ fn set_identity_status(
 }
 
 #[tauri::command]
+fn reset_identity_credential(
+    state: State<'_, AppState>,
+    identity_id: String,
+    new_password: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("identities.reset-credential", json!({
+        "identityId": identity_id,
+        "newPassword": new_password,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("health.get", Value::Null)
@@ -440,6 +455,7 @@ pub fn run() {
             create_identity,
             list_identities,
             set_identity_status,
+            reset_identity_credential,
             runtime_health,
             list_scopes,
             list_tasks,
