@@ -10,3 +10,4 @@ export * from "./operations.js";
 export * from "./agent-capabilities.js";
 export * from "./procedures.js";
 export * from "./policy.js";
+export * from "./budgets.js";
