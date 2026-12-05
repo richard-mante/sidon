@@ -910,10 +910,10 @@ export default function App() {
                     </div>
                     <p>{request.reason}</p>
                     <div className="publication-digests"><small>Content SHA-256: {request.contentDigest}</small><small>Request SHA-256: {request.requestDigest}</small></div>
-                    <small>Requested by {request.requestedBy} · Independent reviewer {request.reviewerId} · Requested {new Date(request.requestedAt).toLocaleString()} · Expires {new Date(request.expiresAt).toLocaleString()}</small>
+                    <small>Organization {request.organizationId} · Venture {request.ventureId} · Requested by {request.requestedBy} · Independent reviewer {request.reviewerId} · Requested {new Date(request.requestedAt).toLocaleString()} · Expires {new Date(request.expiresAt).toLocaleString()}</small>
                     <details className="publication-payload">
                       <summary>Inspect complete SOP payload before deciding</summary>
-                      <p><strong>Author:</strong> {request.definition.createdBy} · Created {new Date(request.definition.createdAt).toLocaleString()}</p>
+                      <p><strong>Author:</strong> {request.definition.createdBy} · Owner role: {request.definition.ownerRole} · Created {new Date(request.definition.createdAt).toLocaleString()}</p>
                       <p><strong>Trigger:</strong> {request.definition.trigger}</p>
                       <p><strong>Purpose:</strong> {request.definition.purpose}</p>
                       <p><strong>Scope:</strong> {request.definition.scope}</p>
