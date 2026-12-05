@@ -142,6 +142,7 @@ export type OperationRisk = z.infer<typeof operationRiskSchema>;
 export type OperationStatus = z.infer<typeof operationStatusSchema>;
 export type OperationIntake = z.infer<typeof operationIntakeSchema>;
 export type OperationRecord = z.infer<typeof operationRecordSchema>;
-export type OperationTransition = z.infer<typeof operationTransitionSchema>;\nexport type OperationClassification = z.infer<typeof operationClassificationSchema>;
+export type OperationTransition = z.infer<typeof operationTransitionSchema>;
+export type OperationClassification = z.infer<typeof operationClassificationSchema>;
 export type OperationApproval = z.infer<typeof operationApprovalSchema>;
 export type OperationEvidenceRef = z.infer<typeof operationEvidenceRefSchema>;
