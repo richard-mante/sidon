@@ -40,5 +40,14 @@ export const ventureRecordSchema = z.object({
 export type PrincipalScope = z.infer<typeof principalScopeSchema>;
 export type OrganizationCreate = z.infer<typeof organizationCreateSchema>;
 export type VentureCreate = z.infer<typeof ventureCreateSchema>;
+export const scopeMembershipChangeSchema = z.object({
+  actorId: z.string().trim().min(1).max(128),
+  organizationId: z.string().trim().min(1).max(128),
+  ventureId: z.string().trim().min(1).max(128).optional(),
+  state: z.enum(["granted", "revoked"]),
+  reason: z.string().trim().min(1).max(2000),
+  occurredAt: z.string().datetime().optional()
+}).strict();
+
 export type OrganizationRecord = z.infer<typeof organizationRecordSchema>;
 export type VentureRecord = z.infer<typeof ventureRecordSchema>;
