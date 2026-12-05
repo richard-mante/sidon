@@ -406,6 +406,11 @@ test("separate authenticated humans can review and approve a procedure without a
   scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"reviewed",reason:"Independent review completed"
  });
  assert.equal(reviewed.ok,true);
+ const selfApproval=await request("procedures.transition",{
+  scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"approved",reason:"Reviewer cannot approve own review"
+ });
+ assert.equal(selfApproval.ok,false);
+ assert.equal(selfApproval.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
 
  await request("auth.logout");
  sessionToken="";
