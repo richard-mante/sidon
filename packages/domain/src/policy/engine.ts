@@ -62,16 +62,20 @@ function scopeMatches(grant: PermissionGrant, request: PolicyActionRequest): boo
     && (grant.scope.projectId === undefined || grant.scope.projectId === request.scope.projectId);
 }
 
-function grantMatches(grant: PermissionGrant, request: PolicyActionRequest, now: string): boolean {
+function grantMatchesBase(grant: PermissionGrant, request: PolicyActionRequest, now: string): boolean {
   return grant.subjectType === request.actorType
     && grant.subjectId === request.actorId
     && scopeMatches(grant, request)
     && grant.actionTypes.includes(request.actionType)
     && grant.toolRefs.includes(request.toolRef)
     && grant.environments.includes(request.environment as PolicyEnvironment)
-    && riskRank[request.risk] <= riskRank[grant.riskCeiling]
     && Date.parse(grant.issuedAt) <= Date.parse(now)
     && Date.parse(grant.expiresAt) > Date.parse(now);
+}
+
+function grantMatches(grant: PermissionGrant, request: PolicyActionRequest, now: string): boolean {
+  return grantMatchesBase(grant, request, now)
+    && riskRank[request.risk] <= riskRank[grant.riskCeiling];
 }
 
 function approvalMatches(approval: ApprovalSnapshot, request: PolicyActionRequest): boolean {
@@ -120,11 +124,11 @@ export function evaluatePolicyAction(
     return result("deny", "CLASS_E_HUMAN_ONLY", "Security and governance actions are restricted to authorized human administrators.");
   }
 
-  const matching = grants.filter(grant => grantMatches(grant, request, context.now));
+  const matching = grants.filter(grant => grantMatchesBase(grant, request, context.now));
   const explicitDeny = matching.find(grant => grant.effect === "deny");
   if (explicitDeny) return result("deny", "PERMISSION_DENIED", "An explicit deny grant overrides allow grants.", explicitDeny.id);
 
-  const grant = matching.find(item => item.effect === "allow");
+  const grant = matching.find(item => item.effect === "allow" && grantMatches(item, request, context.now));
   if (!grant) return result("deny", "NO_PERMISSION_GRANT", "No active permission grant matches this actor, scope, action, tool, environment and risk.");
 
   const approvalRequired = grant.requiresApproval || request.actionClass === "D" || request.actionClass === "E";
