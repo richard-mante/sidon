@@ -290,12 +290,17 @@ test("isolates operation listing by organization and venture", () => {
   const db = setup();
   try {
     createOperation(db, intake(), timestamp);
+    const anotherVenture = createVenture(db, {
+      organizationId: "founder",
+      name: "Another Venture",
+      slug: "another-venture"
+    }, { type: "founder", id: "founder:local" }, timestamp);
     createOperation(db, {
       ...intake(),
-      scope: { organizationId: "founder", ventureId: "another-venture" }
+      scope: { organizationId: "founder", ventureId: anotherVenture.id }
     }, timestamp);
     assert.equal(listOperations(db, scope).length, 1);
-    assert.equal(listOperations(db, { organizationId: "founder", ventureId: "another-venture" }).length, 1);
+    assert.equal(listOperations(db, { organizationId: "founder", ventureId: anotherVenture.id }).length, 1);
   } finally {
     db.close();
   }
