@@ -56,3 +56,31 @@ test("closes malformed JSON frames without terminating the runtime",async()=>{
  await closed;
  assert.equal((await request("health.get")).ok,true);
 });
+
+
+test("accepts multiple individually valid frames delivered in one socket chunk",async()=>{
+ const socket=createConnection(socketPath);
+ await once(socket,"connect");
+ let buffer="";
+ const readLine=async()=>{
+  while(!buffer.includes("\n")){
+   const [chunk]=await once(socket,"data") as [Buffer];
+   buffer+=chunk.toString();
+  }
+  const index=buffer.indexOf("\n");
+  const line=buffer.slice(0,index);
+  buffer=buffer.slice(index+1);
+  return line;
+ };
+ const helloFrame=JSON.stringify({type:"hello",version:1,capability});
+ const requestFrame=JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{padding:"x".repeat(MAX_FRAME_BYTES-128)}});
+ assert.ok(Buffer.byteLength(helloFrame,"utf8")<=MAX_FRAME_BYTES);
+ assert.ok(Buffer.byteLength(requestFrame,"utf8")<=MAX_FRAME_BYTES);
+ assert.ok(Buffer.byteLength(helloFrame,"utf8")+1+Buffer.byteLength(requestFrame,"utf8")>MAX_FRAME_BYTES);
+ socket.write(helloFrame+"\n"+requestFrame+"\n");
+ const handshake=JSON.parse(await readLine()) as RuntimeResponse;
+ const health=JSON.parse(await readLine()) as RuntimeResponse;
+ assert.equal(handshake.ok,true);
+ assert.equal(health.ok,true);
+ socket.destroy();
+});
