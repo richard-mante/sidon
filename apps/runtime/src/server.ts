@@ -4,6 +4,11 @@ import { createServer, type Server, type Socket } from "node:net";
 import Database from "better-sqlite3";
 import {
   MAX_FRAME_BYTES,
+  operationCreateCommandSchema,
+  operationListCommandSchema,
+  operationIdCommandSchema,
+  operationClassificationCommandSchema,
+  operationTransitionCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -15,9 +20,9 @@ import {
   type RuntimeResponse,
   type Task
 } from "@sidon/contracts";
-import { initializeOperationStore } from "./operation-store.js";
+import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
-import { initializeProcedureRegistry } from "./procedure-registry.js";
+import { initializeProcedureRegistry, ProcedureRegistryError } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeControlStore } from "./control-store.js";
 import {
@@ -83,6 +88,70 @@ function handle(
     }
 
     switch (request.operation) {
+      case "operations.create": {
+        const input = operationCreateCommandSchema.parse(request.payload);
+        assertScopeAccess(db, principal.actor.id, input.scope);
+        const created = createOperation(db, {
+          ...input,
+          source: "founder",
+          requestedBy: principal.actor.id
+        });
+        return { ...base, ok: true, result: created };
+      }
+
+      case "operations.list": {
+        const input = operationListCommandSchema.parse(request.payload ?? {});
+        const scope = input.scope ?? principal.defaultScope;
+        assertScopeAccess(db, principal.actor.id, scope);
+        return { ...base, ok: true, result: { operations: listOperations(db, scope, input.limit) } };
+      }
+
+      case "operations.get": {
+        const input = operationIdCommandSchema.parse(request.payload);
+        const operation = getOperation(db, input.operationId);
+        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
+        assertScopeAccess(db, principal.actor.id, operation.scope);
+        return { ...base, ok: true, result: { operation } };
+      }
+
+      case "operations.history": {
+        const input = operationIdCommandSchema.parse(request.payload);
+        const operation = getOperation(db, input.operationId);
+        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
+        assertScopeAccess(db, principal.actor.id, operation.scope);
+        return { ...base, ok: true, result: { transitions: listOperationTransitions(db, input.operationId) } };
+      }
+
+      case "operations.classify": {
+        const input = operationClassificationCommandSchema.parse(request.payload);
+        const operation = getOperation(db, input.operationId);
+        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
+        assertScopeAccess(db, principal.actor.id, operation.scope);
+        const classified = classifyOperation(db, {
+          ...input,
+          actorId: principal.actor.id,
+          occurredAt: new Date().toISOString()
+        });
+        return { ...base, ok: true, result: { operation: classified } };
+      }
+
+      case "operations.transition": {
+        const input = operationTransitionCommandSchema.parse(request.payload);
+        const operation = getOperation(db, input.operationId);
+        if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
+        assertScopeAccess(db, principal.actor.id, operation.scope);
+        const manualTargets = new Set(["needs_clarification", "blocked", "rejected", "cancelled", "suspended", "escalated"]);
+        if (!manualTargets.has(input.to)) {
+          return { ...base, ok: false, error: { code: "GOVERNED_TRANSITION_REQUIRED", message: "This state requires a governed workflow, verified evidence, or trusted execution controls." } };
+        }
+        const transitioned = transitionOperation(db, {
+          ...input,
+          actorId: principal.actor.id,
+          occurredAt: new Date().toISOString()
+        }, {});
+        return { ...base, ok: true, result: { operation: transitioned } };
+      }
+
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
@@ -157,7 +226,7 @@ function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
-    if (error instanceof OrganizationStoreError) {
+    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError) {\n      return { ...base, ok: false, error: { code: error.code, message: error.message } };\n    }\n    if (error instanceof OrganizationStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
