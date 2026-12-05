@@ -136,7 +136,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 - Branch: `feat/multi-principal-runtime-identity`.
 - Adds one-time founder bootstrap, scrypt password verification, login throttling, 12-hour revocable sessions, session-bound native IPC handshakes and server-derived human principals.
 - Adds founder-only human identity provisioning with initial venture membership, sign-in/sign-out UI, identity list and independent SOP review/approval actions.
-- The branch tests bootstrap, password verification, session digest storage/revocation, rate limiting, scope-limited identities and a separate author/reviewer/approver sequence. Tests have not run.
+- The branch tests bootstrap, password verification, session digest storage/revocation, rate limiting, scope-limited identities and a separate author/reviewer/approver sequence. Tests have not run. PR #25 Actions run `47475183930` failed for both jobs before any steps executed, including after retry.
 - Publication remains blocked pending trusted exact-payload human approval. Password reset/rotation, account suspension, MFA, fine-grained reviewer/approver permission grants and OS keychain integration remain out of scope for this branch.
 
 ## Session handoff rule
