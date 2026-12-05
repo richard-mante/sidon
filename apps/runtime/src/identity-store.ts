@@ -83,8 +83,6 @@ export function initializeIdentityStore(db: Database.Database): void {
       id TEXT PRIMARY KEY,
       display_name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
-      password_salt TEXT NOT NULL,
-      password_digest TEXT NOT NULL,
       created_by TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
@@ -117,12 +115,6 @@ export function initializeIdentityStore(db: Database.Database): void {
     CREATE TRIGGER IF NOT EXISTS identity_credential_versions_no_delete BEFORE DELETE ON identity_credential_versions BEGIN
       SELECT RAISE(ABORT, 'identity credential versions are immutable');
     END;
-    INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at)
-    SELECT lower(hex(randomblob(16))), id, 1, password_salt, password_digest, created_by, 'Initial credential migrated to versioned history', created_at
-    FROM human_identities
-    WHERE NOT EXISTS (
-      SELECT 1 FROM identity_credential_versions WHERE identity_id=human_identities.id
-    );
     CREATE TABLE IF NOT EXISTS auth_login_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       id TEXT NOT NULL UNIQUE,
@@ -180,6 +172,26 @@ export function initializeIdentityStore(db: Database.Database): void {
       SELECT RAISE(ABORT, 'authentication session history is append-only');
     END;
   `);
+
+  const identityColumns = db.pragma("table_info(human_identities)") as Array<{ name: string }>;
+  const hasLegacySalt = identityColumns.some(column => column.name === "password_salt");
+  const hasLegacyDigest = identityColumns.some(column => column.name === "password_digest");
+  if (hasLegacySalt && hasLegacyDigest) {
+    db.exec(`
+      INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at)
+      SELECT lower(hex(randomblob(16))), id, 1, password_salt, password_digest, created_by, 'Initial credential migrated to versioned history', created_at
+      FROM human_identities
+      WHERE NOT EXISTS (
+        SELECT 1 FROM identity_credential_versions WHERE identity_id=human_identities.id
+      );
+      DROP TRIGGER IF EXISTS human_identities_no_update;
+      ALTER TABLE human_identities DROP COLUMN password_salt;
+      ALTER TABLE human_identities DROP COLUMN password_digest;
+      CREATE TRIGGER human_identities_no_update BEFORE UPDATE ON human_identities BEGIN
+        SELECT RAISE(ABORT, 'identity records are immutable');
+      END;
+    `);
+  }
 }
 
 export function identityBootstrapRequired(db: Database.Database): boolean {
@@ -195,8 +207,8 @@ export function bootstrapFounderIdentity(db: Database.Database, inputValue: unkn
     const salt = randomBytes(16);
     const digest = passwordDigest(input.password, salt);
     const now = new Date().toISOString();
-    db.prepare("INSERT INTO human_identities(id,display_name,email,password_salt,password_digest,created_by,created_at) VALUES('founder:local',?,?,?,?, 'founder:local',?)")
-      .run(input.displayName, input.email, salt.toString("hex"), digest.toString("hex"), now);
+    db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES('founder:local',?,?, 'founder:local',?)")
+      .run(input.displayName, input.email, now);
     db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,'founder:local','active','founder:local','Initial founder account bootstrap',?)")
       .run(randomUUID(), now);
     db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,'founder:local',1,?,?,'founder:local','Initial founder credential',?)")
@@ -231,8 +243,13 @@ export function authenticateIdentity(db: Database.Database, inputValue: unknown)
   }
   const credential = db.prepare("SELECT password_salt,password_digest FROM identity_credential_versions WHERE identity_id=? ORDER BY version DESC LIMIT 1")
     .get(String(row.id)) as Row | undefined;
-  const salt = Buffer.from(String(credential?.password_salt ?? row.password_salt), "hex");
-  const expected = Buffer.from(String(credential?.password_digest ?? row.password_digest), "hex");
+  if (!credential) {
+    passwordDigest(input.password, Buffer.alloc(16));
+    recordLoginAttempt(db, input.email, "failure");
+    throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
+  }
+  const salt = Buffer.from(String(credential.password_salt), "hex");
+  const expected = Buffer.from(String(credential.password_digest), "hex");
   const candidate = passwordDigest(input.password, salt);
   if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
     recordLoginAttempt(db, input.email, "failure");
@@ -257,8 +274,8 @@ export function createHumanIdentity(
   const now = new Date().toISOString();
   const transaction = db.transaction(() => {
     try {
-      db.prepare("INSERT INTO human_identities(id,display_name,email,password_salt,password_digest,created_by,created_at) VALUES(?,?,?,?,?,?,?)")
-        .run(id, input.displayName, input.email, salt.toString("hex"), digest.toString("hex"), actor.id, now);
+      db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
+        .run(id, input.displayName, input.email, actor.id, now);
     } catch (error) {
       if (error instanceof Error && error.message.includes("UNIQUE")) {
         throw new IdentityStoreError("IDENTITY_EMAIL_EXISTS", "An identity with this email address already exists.");
