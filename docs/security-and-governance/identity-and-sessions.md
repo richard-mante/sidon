@@ -52,3 +52,17 @@ The desktop supports signing out and signing in as another identity to perform i
 - A compromise of the same operating-system user remains outside the current isolation boundary. The session token is protected from the renderer, but not from a fully compromised local account or native host.
 
 These limitations do not authorize bypassing approval or permission controls. Agent execution, tool side effects and model calls remain disabled until the broader control plane is integrated and tested.
+
+
+## Founder-controlled identity suspension
+
+The local founder may suspend or reactivate provisioned human identities. The local founder identity itself is protected from this operation.
+
+- Status changes are appended to the identity status event ledger; identity records are never updated or deleted.
+- Suspending an identity atomically appends revocation events for every session whose latest event is still `issued`.
+- Authentication rejects suspended identities, and session resolution rejects revoked sessions.
+- Reactivation changes only the identity status. It never restores revoked sessions; the user must sign in again to receive a new session.
+- The runtime derives the actor from the authenticated native-host session. Renderer-supplied actor IDs are not accepted.
+- Every status change requires a bounded, non-empty reason and is recorded with the founder actor and runtime timestamp.
+
+This control currently provides account-level suspension and revocation of persisted sessions. MFA, password reset/rotation, OS keychain integration, simultaneous desktop sessions and fine-grained reviewer/approver grants remain separate work.
