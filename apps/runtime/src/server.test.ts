@@ -63,18 +63,18 @@ test("accepts multiple individually valid frames delivered in one socket chunk",
  await once(socket,"connect");
  let buffer="";
  const readLine=async()=>{
-  while(!buffer.includes("\\n")){
+  while(!buffer.includes("\n")){
    const [chunk]=await once(socket,"data") as [Buffer];
    buffer+=chunk.toString();
   }
-  const index=buffer.indexOf("\\n");
+  const index=buffer.indexOf("\n");
   const line=buffer.slice(0,index);
   buffer=buffer.slice(index+1);
   return line;
  };
  socket.write(
-  JSON.stringify({type:"hello",version:1,capability})+"\\n"+
-  JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:null})+"\\n"
+  JSON.stringify({type:"hello",version:1,capability})+"\n"+
+  JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:null})+"\n"
  );
  const handshake=JSON.parse(await readLine()) as RuntimeResponse;
  const health=JSON.parse(await readLine()) as RuntimeResponse;
