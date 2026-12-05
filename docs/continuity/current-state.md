@@ -125,3 +125,5 @@ A focused implementation branch `feat/operation-domain-contracts` adds the first
 - Runtime schema tests and architecture documentation.
 
 This is a contract layer only. No database persistence, transition state machine enforcement, policy decision service, procedure/skill registry, learning engine or agent execution has been added. No local build/tests were run; validation is pending a working CI runner or founder-machine execution.
+
+- PR #9, the first operation and agent-capability Zod contract slice, was merged as `a66607a487519f9df0c7429e12b446ec00ff4075`. It adds typed contracts and schema tests; no persistence or state-transition enforcement is included yet.
