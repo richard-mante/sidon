@@ -198,6 +198,7 @@ export function recordSkillEvaluation(db: Database.Database, inputValue: unknown
       .get(result.skillId, result.skillVersion) as Row | undefined;
     if (!row) throw new RegistryError("SKILL_VERSION_NOT_FOUND", "The evaluated skill version does not exist.");
     const definition = JSON.parse(String(row.definition_json)) as SkillDefinition;
+    if (String(row.created_by) === result.evaluatorId) throw new RegistryError("INDEPENDENT_EVALUATION_REQUIRED", "The skill author cannot evaluate their own skill version.");
     if (definition.evaluationSuiteRef !== result.suiteRef) {
       throw new RegistryError("EVALUATION_SUITE_MISMATCH", "The evaluation suite does not match the skill's declared suite.");
     }
