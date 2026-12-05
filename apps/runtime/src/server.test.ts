@@ -315,7 +315,7 @@ test("procedure commands reject caller-supplied authorship, review identity and 
  assert.equal(review.ok,false);
  assert.equal(review.error?.code,"VALIDATION_FAILED");
 });
-test("authors cannot self-review or self-approve procedure drafts, and drafts cannot be published",async()=>{
+test("authors cannot self-review or skip review before approval and publication",async()=>{
  const scope={organizationId:"founder",ventureId:"sandbox"};
  const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.separation-of-duties"}});
  const procedure=created.result as {definition:{id:string}};
@@ -324,7 +324,7 @@ test("authors cannot self-review or self-approve procedure drafts, and drafts ca
  assert.equal(review.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
  const approve=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"approved",reason:"Attempt self-approval"});
  assert.equal(approve.ok,false);
- assert.equal(approve.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
+ assert.equal(approve.error?.code,"TRANSITION_NOT_ALLOWED");
  const publish=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"published",reason:"Attempt to publish draft"});
  assert.equal(publish.ok,false);
  assert.equal(publish.error?.code,"TRANSITION_NOT_ALLOWED");
