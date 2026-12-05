@@ -249,64 +249,6 @@ test("rejects caller-supplied operation transition actor and timestamp",async()=
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
 
-function procedurePayload(id = "engineering.release") {
- return {
-  id, version:"1.0.0", title:"Engineering release", domain:"engineering", ownerRole:"operations-manager",
-  trigger:"A release candidate is ready", purpose:"Safely validate and release a software change",
-  scope:"Founder organization software projects", exclusions:[], applicableRiskClasses:["moderate","high"],
-  requiredInputContracts:["release.candidate.v1"], preconditions:["All required tests have results"],
-  steps:[{id:"verify-release",order:1,title:"Verify release",instructions:"Review tests and release evidence",
-   responsibleRole:"release-reviewer",requiredSkillRefs:[],toolRefs:["repository.read"],permissionRefs:["repository.read"],
-   outputContracts:["release.verification.v1"],evidenceRequired:["test-report"]}],
-  acceptanceCriteria:[{id:"tests-passed",description:"Mandatory tests passed",verificationMethod:"automated",evidenceType:"test_result"}],
-  exceptionRules:["Stop on failed mandatory tests"],recoveryPlan:"Return to planning and preserve the failed release candidate",
-  evaluationSuiteRef:"evals.release-procedure.v1"
- };
-}
-
-test("creates and retrieves immutable procedure versions through authenticated commands",async()=>{
- const created=await request("procedures.create",{scope:{organizationId:"founder",ventureId:"sandbox"},definition:procedurePayload()});
- assert.equal(created.ok,true);
- const procedure=(created.result as {definition:{createdBy:string;contentDigest:string};currentLifecycle:string});
- assert.equal(procedure.currentLifecycle,"draft");
- assert.equal(procedure.definition.createdBy,"founder:local");
- assert.match(procedure.definition.contentDigest,/^[a-f0-9]{64}$/);
- const listed=await request("procedures.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:20});
- assert.equal(listed.ok,true);
- assert.ok((listed.result as {procedures:Array<{definition:{id:string}}>}).procedures.some(item=>item.definition.id==="engineering.release"));
- const fetched=await request("procedures.get",{scope:{organizationId:"founder",ventureId:"sandbox"},procedureId:"engineering.release",version:"1.0.0"});
- assert.equal(fetched.ok,true);
- const history=await request("procedures.history",{scope:{organizationId:"founder",ventureId:"sandbox"},procedureId:"engineering.release",version:"1.0.0"});
- assert.equal(history.ok,true);
- assert.equal((history.result as {lifecycleEvents:Array<unknown>}).lifecycleEvents.length,1);
-});
-
-test("procedure creation rejects caller-supplied lifecycle authorship and digest",async()=>{
- const r=await request("procedures.create",{scope:{organizationId:"founder",ventureId:"sandbox"},definition:{
-  ...procedurePayload(),lifecycle:"published",createdBy:"attacker",createdAt:"2000-01-01T00:00:00.000Z",contentDigest:"a".repeat(64)
- }});
- assert.equal(r.ok,false);
- assert.equal(r.error?.code,"VALIDATION_FAILED");
-});
-
-test("procedure review identity is host-derived and authors cannot review their own SOP",async()=>{
- const created=await request("procedures.create",{scope:{organizationId:"founder",ventureId:"sandbox"},definition:procedurePayload()});
- assert.equal(created.ok,true);
- const spoof=await request("procedures.review",{scope:{organizationId:"founder",ventureId:"sandbox"},procedureId:"engineering.release",version:"1.0.0",decision:"approved",checklistPassed:true,securityReviewPassed:true,reportRef:"artifact://review",findings:[],reviewerId:"independent-reviewer",reviewedAt:"2000-01-01T00:00:00.000Z"});
- assert.equal(spoof.ok,false);
- assert.equal(spoof.error?.code,"VALIDATION_FAILED");
- const selfReview=await request("procedures.review",{scope:{organizationId:"founder",ventureId:"sandbox"},procedureId:"engineering.release",version:"1.0.0",decision:"approved",checklistPassed:true,securityReviewPassed:true,reportRef:"artifact://review",findings:[]});
- assert.equal(selfReview.ok,false);
- assert.equal(selfReview.error?.code,"INDEPENDENT_REVIEW_REQUIRED");
-});
-
-test("procedure lifecycle commands reject caller-supplied actor and approval claims",async()=>{
- await request("procedures.create",{scope:{organizationId:"founder",ventureId:"sandbox"},definition:procedurePayload()});
- const r=await request("procedures.transition",{scope:{organizationId:"founder",ventureId:"sandbox"},procedureId:"engineering.release",version:"1.0.0",target:"reviewed",reason:"Review",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z",guards:{checklistPassed:true}});
- assert.equal(r.ok,false);
- assert.equal(r.error?.code,"VALIDATION_FAILED");
-});
-
 const procedureDraftInput = {
   id: "engineering.general-work",
   version: "1.0.0",
@@ -354,6 +296,8 @@ test("creates immutable procedure drafts with host-derived authorship and conten
  assert.match(procedure.definition.contentDigest,/^[a-f0-9]{64}$/);
  const listed=await request("procedures.list",{scope,limit:20});
  assert.ok((listed.result as {procedures:Array<{definition:{id:string}} >}).procedures.some(item=>item.definition.id===procedure.definition.id));
+ const fetched=await request("procedures.get",{scope,procedureId:procedure.definition.id,version:"1.0.0"});
+ assert.equal(fetched.ok,true);
  const history=await request("procedures.history",{scope,procedureId:procedure.definition.id,version:"1.0.0"});
  const events=(history.result as {lifecycleEvents:Array<{toStatus:string;actorId:string}>}).lifecycleEvents;
  assert.equal(events[0]?.toStatus,"draft");
@@ -361,7 +305,7 @@ test("creates immutable procedure drafts with host-derived authorship and conten
 });
 test("procedure commands reject caller-supplied authorship, review identity and timestamps",async()=>{
  const scope={organizationId:"founder",ventureId:"sandbox"};
- const spoofedDefinition={...procedureDraftInput,createdBy:"attacker",contentDigest:"a".repeat(64)};
+ const spoofedDefinition={...procedureDraftInput,lifecycle:"published",createdBy:"attacker",createdAt:"2000-01-01T00:00:00.000Z",contentDigest:"a".repeat(64)};
  const create=await request("procedures.create",{scope,definition:spoofedDefinition});
  assert.equal(create.ok,false);
  assert.equal(create.error?.code,"VALIDATION_FAILED");
