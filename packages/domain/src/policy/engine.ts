@@ -16,6 +16,7 @@ export type PolicyContext = {
   now: string;
   budgetAvailable: boolean;
   emergencyStop: boolean;
+  humanConfirmationDigest?: string;
   approval?: ApprovalSnapshot;
 };
 
@@ -127,6 +128,9 @@ export function evaluatePolicyAction(
   if (!grant) return result("deny", "NO_PERMISSION_GRANT", "No active permission grant matches this actor, scope, action, tool, environment and risk.");
 
   const approvalRequired = grant.requiresApproval || request.actionClass === "D" || request.actionClass === "E";
+  if (approvalRequired && request.actorType === "founder" && context.humanConfirmationDigest === request.payloadDigest) {
+    return result("allow", "ALLOWED", "The founder explicitly confirmed this exact consequential action payload.", grant.id);
+  }
   if (approvalRequired) return approvalDecision(request, context, grant.id);
   return result("allow", "ALLOWED", "A matching active permission grant authorizes this bounded action.", grant.id);
 }
