@@ -183,6 +183,7 @@ export function createOperation(
         && operation.objective === input.objective
         && operation.category === input.category
         && operation.priority === input.priority
+        && operation.createdBy === input.requestedBy
         && JSON.stringify(operation.inputRefs) === JSON.stringify(input.inputRefs);
       if (!same) throw new OperationTransitionError("IDEMPOTENCY_CONFLICT", "The operation idempotency key was reused with different input.");
       return { operation, replayed: true };
