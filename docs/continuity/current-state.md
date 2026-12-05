@@ -163,3 +163,5 @@ The registry implementation also records skill authorship and rejects self-evalu
 ## Procedure registry and operation/SOP integration — pending PR
 
 Branch `feat/procedure-registry` adds organization-scoped immutable procedure versions, append-only reviews and lifecycle events, independent author/reviewer/approver separation, security review for high/critical procedures and human publication approval. Operation classification now rejects missing, cross-organization, unpublished, risk-incompatible or criteria-incomplete SOP references. Runtime startup initializes the Procedure Registry. No IPC/UI endpoints expose procedure authoring or operation workflows yet. Tests were added but not run locally.
+
+- PR #14, governed procedure registry and SOP enforcement, was merged as `a8a9795b547da0122dbe84bb6dcf6d34021b1a39`. Operations can now only be classified against a published/monitored organization-owned SOP valid for the risk class and including mandatory acceptance criteria.
