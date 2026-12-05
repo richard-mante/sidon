@@ -56,7 +56,7 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - No local Linux build or test has been run in this session.
 - PR #6's process-launch cleanup fix is merged; it has not yet been compiled or exercised.
 - Follow-up runs for PRs #5 and #6 and the latest `main` commits continue to fail before runner assignment. The latest inspected main jobs still report `runner_id: 0` and empty steps.
-- The latest run inspected was `47446510349` (main, 2026-12-04 23:24 UTC); its `desktop` and `runtime` jobs both completed in about one second with `runner_id: 0` and no steps. This is a GitHub Actions runner allocation/availability problem; the workflow never reached checkout or compilation.
+- The latest run inspected was `47463015208` (main, 2026-12-05 01:41 UTC); both `desktop` and `runtime` jobs failed with no execution steps or downloadable logs. Earlier detailed job responses explicitly reported `runner_id: 0`. The workflow has not reached checkout or compilation; CI remains unverified.
 - The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. PR #4 corrected those test strings and was merged. The corrected tests have not been executed in a working CI runner or on the founder's machine.
 
 ## Architecture and security caveats
