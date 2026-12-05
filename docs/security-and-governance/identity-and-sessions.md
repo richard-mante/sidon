@@ -21,7 +21,7 @@ A local founder identity provisions additional human identities. Each new identi
 - A successful login issues a 256-bit random session token with a 12-hour lifetime.
 - Only the SHA-256 digest of a session token is stored in SQLite. The raw token stays in the native host's memory and is not returned to the renderer or persisted to disk.
 - Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity before accepting privileged commands.
-- Logout appends a revocation event. Expired or revoked sessions are rejected at the handshake.
+- Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at the handshake.
 - Identity credentials, identity-status history, session records, session events and login-attempt history are append-only. Password rotation and identity suspension are not yet implemented.
 
 ## Runtime authorization
