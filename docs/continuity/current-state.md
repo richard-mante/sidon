@@ -141,3 +141,5 @@ This is not yet connected to SQLite, runtime IPC, a policy service or approval U
 Branch `feat/operation-persistence` adds SQLite tables and an internal runtime repository for operations, state transitions and operation events. It supports idempotent intake, classification with a pinned procedure and acceptance criteria, scoped listing/retrieval, validated transitions, optimistic concurrency and append-only history enforced by SQLite triggers. Runtime startup initializes the schema.
 
 No operation IPC endpoints or desktop UI are exposed. Guard facts are internal trusted inputs and must come from policy/budget/lease/verification services. Authorization at every future call boundary remains mandatory. Tests were added but not run; no local build/typecheck is claimed.
+
+- PR #11, durable operation persistence, was merged as `9560fe461b64be7c4752e8749db2beab7284a9ea`. Runtime startup now initializes SQLite operation, transition and append-only event tables; repository functions cover intake, classification, scoped listing, retrieval and guarded transitions. This is internal only; no IPC/UI exposure yet.
