@@ -27,9 +27,15 @@ export const budgetLimitSchema = z.object({
     : value.scopeType === "workflow" ? value.workflowId
     : value.scopeType === "agent_run" ? value.agentRunId
     : value.modelCallId;
+  if (value.scopeType === "organization" && value.scope.ventureId) {
+    ctx.addIssue({ code: "custom", path: ["scope", "ventureId"], message: "Organization budgets must not be tied to one venture." });
+  }
   if (value.scopeType !== "organization" && !value.scope.ventureId) {
     ctx.addIssue({ code: "custom", path: ["scope", "ventureId"], message: "This budget scope requires a venture ID." });
   }
+  if (value.scopeType !== "workflow" && value.workflowId) ctx.addIssue({ code: "custom", path: ["workflowId"], message: "Workflow ID is only valid for workflow budgets." });
+  if (value.scopeType !== "agent_run" && value.agentRunId) ctx.addIssue({ code: "custom", path: ["agentRunId"], message: "Agent run ID is only valid for agent-run budgets." });
+  if (value.scopeType !== "model_call" && value.modelCallId) ctx.addIssue({ code: "custom", path: ["modelCallId"], message: "Model call ID is only valid for model-call budgets." });
   if (value.scopeId !== expected) {
     ctx.addIssue({ code: "custom", path: ["scopeId"], message: "Budget scope ID must match its declared scope." });
   }
