@@ -216,3 +216,14 @@ test("operation classification requires a published procedure and rejects caller
  assert.equal(missing.ok,false);
  assert.equal(missing.error?.code,"PROCEDURE_VERSION_NOT_FOUND");
 });
+
+test("filters operations by project when a project scope is selected",async()=>{
+ const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},objective:"Project one work",category:"engineering"});
+ const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-two"},objective:"Project two work",category:"engineering"});
+ const firstId=(one.result as {operation:{id:string}}).operation.id;
+ const secondId=(two.result as {operation:{id:string}}).operation.id;
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},limit:20});
+ const ids=(listed.result as {operations:Array<{id:string}>}).operations.map(item=>item.id);
+ assert.ok(ids.includes(firstId));
+ assert.ok(!ids.includes(secondId));
+});
