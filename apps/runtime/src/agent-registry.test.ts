@@ -254,6 +254,7 @@ test("agent activation requires evaluation and explicit authorization", () => {
     });
     transitionAgentLifecycle(db, {
       agentId: "agent:engineering",
+      profileVersion: 1,
       target: "evaluating",
       actorId: "founder",
       reason: "Begin qualification",
@@ -262,6 +263,7 @@ test("agent activation requires evaluation and explicit authorization", () => {
     assert.throws(
       () => transitionAgentLifecycle(db, {
         agentId: "agent:engineering",
+        profileVersion: 1,
         target: "active",
         actorId: "founder",
         reason: "Activate",
@@ -271,6 +273,7 @@ test("agent activation requires evaluation and explicit authorization", () => {
     );
     transitionAgentLifecycle(db, {
       agentId: "agent:engineering",
+      profileVersion: 1,
       target: "active",
       actorId: "founder",
       reason: "Evaluation passed and activation authorized",
