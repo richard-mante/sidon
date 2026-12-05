@@ -1,0 +1,71 @@
+import { z } from "zod";
+import { operationAcceptanceCriterionSchema, operationRiskSchema } from "./operations.js";
+
+export const procedureLifecycleSchema = z.enum([
+  "proposed", "draft", "reviewed", "approved", "published", "monitored", "deprecated", "retired", "rejected"
+]);
+
+export const procedureStepSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  order: z.number().int().min(1),
+  title: z.string().trim().min(1).max(200),
+  instructions: z.string().trim().min(1).max(4000),
+  responsibleRole: z.string().trim().min(1).max(128),
+  requiredSkillRefs: z.array(z.object({
+    id: z.string().trim().min(1).max(128),
+    version: z.string().trim().min(1).max(64)
+  }).strict()).max(50).default([]),
+  toolRefs: z.array(z.string().trim().min(1).max(128)).max(50).default([]),
+  permissionRefs: z.array(z.string().trim().min(1).max(128)).max(50),
+  outputContracts: z.array(z.string().trim().min(1).max(128)).max(50).default([]),
+  evidenceRequired: z.array(z.string().trim().min(1).max(128)).max(50).default([])
+}).strict();
+
+export const procedureDefinitionSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  title: z.string().trim().min(1).max(200),
+  domain: z.string().trim().min(1).max(120),
+  ownerRole: z.string().trim().min(1).max(128),
+  lifecycle: procedureLifecycleSchema,
+  trigger: z.string().trim().min(1).max(1000),
+  purpose: z.string().trim().min(1).max(2000),
+  scope: z.string().trim().min(1).max(2000),
+  exclusions: z.array(z.string().trim().min(1).max(1000)).max(100),
+  applicableRiskClasses: z.array(operationRiskSchema).min(1).max(4),
+  requiredInputContracts: z.array(z.string().trim().min(1).max(128)).max(100),
+  preconditions: z.array(z.string().trim().min(1).max(1000)).max(100),
+  steps: z.array(procedureStepSchema).min(1).max(200),
+  acceptanceCriteria: z.array(operationAcceptanceCriterionSchema).min(1).max(100),
+  exceptionRules: z.array(z.string().trim().min(1).max(1000)).max(100),
+  recoveryPlan: z.string().trim().min(1).max(4000),
+  evaluationSuiteRef: z.string().trim().min(1).max(256),
+  createdBy: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime(),
+  contentDigest: z.string().regex(/^[a-f0-9]{64}$/i)
+}).strict().superRefine((value, ctx) => {
+  const ids = new Set<string>();
+  const orders = new Set<number>();
+  for (const step of value.steps) {
+    if (ids.has(step.id)) ctx.addIssue({ code: "custom", path: ["steps"], message: "Procedure step IDs must be unique." });
+    if (orders.has(step.order)) ctx.addIssue({ code: "custom", path: ["steps"], message: "Procedure step order values must be unique." });
+    ids.add(step.id);
+    orders.add(step.order);
+  }
+});
+
+export const procedureReviewSchema = z.object({
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  reviewerId: z.string().trim().min(1).max(128),
+  decision: z.enum(["approved", "changes_requested", "rejected"]),
+  checklistPassed: z.boolean(),
+  securityReviewPassed: z.boolean(),
+  reportRef: z.string().trim().min(1).max(512),
+  findings: z.array(z.string().trim().min(1).max(1000)).max(100),
+  reviewedAt: z.string().datetime()
+}).strict();
+
+export type ProcedureLifecycle = z.infer<typeof procedureLifecycleSchema>;
+export type ProcedureDefinition = z.infer<typeof procedureDefinitionSchema>;
+export type ProcedureReview = z.infer<typeof procedureReviewSchema>;
