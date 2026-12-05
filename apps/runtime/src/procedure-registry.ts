@@ -199,11 +199,11 @@ export function transitionProcedureLifecycle(
       independentReviewApproved: review?.decision === "approved" && String(review?.reviewer_id) !== String(row.created_by),
       securityReviewPassed: review?.security_review_passed === 1
     };
-    if (input.target === "approved" && String(row.created_by) === input.actorId) {
-      throw new ProcedureRegistryError("INDEPENDENT_REVIEW_REQUIRED", "The procedure author cannot approve their own version.");
+    if ((input.target === "approved" || input.target === "published") && String(row.created_by) === input.actorId) {
+      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure author cannot approve or publish their own version.");
     }
-    if (input.target === "approved" && String(review?.reviewer_id) === input.actorId) {
-      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure reviewer cannot approve the same version.");
+    if ((input.target === "approved" || input.target === "published") && String(review?.reviewer_id) === input.actorId) {
+      throw new ProcedureRegistryError("SEPARATION_OF_DUTIES_REQUIRED", "The procedure reviewer cannot approve or publish the same version.");
     }
     const requiresSecurityReview = definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     const check = evaluateProcedureTransition(current, input.target, guards, requiresSecurityReview);
