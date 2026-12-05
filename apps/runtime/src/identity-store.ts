@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import Database from "better-sqlite3";
+import { resolveDefaultScope } from "./organization-store.js";
 import {
   identityBootstrapSchema,
   identityCreateSchema,
@@ -260,7 +261,6 @@ export function revokeAuthenticatedSession(
 
 export function createIdentityPrincipal(identity: IdentityRecord, sessionId: string, db: Database.Database) {
   const actor = Object.freeze({ type: identity.actorType, id: identity.id });
-  const { resolveDefaultScope } = require("./organization-store.js") as typeof import("./organization-store.js");
   const defaultScope = Object.freeze(resolveDefaultScope(db, identity.id));
   return Object.freeze({ actor, defaultScope, sessionId });
 }
