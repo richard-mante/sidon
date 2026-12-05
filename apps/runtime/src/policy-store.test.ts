@@ -146,6 +146,22 @@ test("budget revisions preserve scope and period; new periods use new IDs", () =
       }, { type: "founder", id: "founder" }),
       (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_PERIOD_IMMUTABLE"
     );
+    assert.throws(
+      () => createBudgetLimit(db, {
+        id: "budget:organization",
+        version: 2,
+        scope: { organizationId: "founder" },
+        scopeType: "organization",
+        scopeId: "founder",
+        amount: 150,
+        currency: "EUR",
+        startsAt: timestamp,
+        endsAt: "2027-01-01T00:00:00.000Z",
+        createdBy: "founder",
+        createdAt: timestamp
+      }, { type: "founder", id: "founder" }),
+      (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_PERIOD_IMMUTABLE"
+    );
   } finally {
     db.close();
   }
