@@ -240,6 +240,28 @@ export function decideActionApproval(
   return transaction();
 }
 
+export function revokeActionApproval(
+  db: Database.Database,
+  input: { approvalId: string; reason: string; occurredAt: string },
+  actor: { type: PolicyActorType; id: string }
+): void {
+  if (actor.type !== "founder") throw new PolicyStoreError("APPROVER_UNAUTHORIZED", "Only an authorized human founder may revoke consequential approvals.");
+  const transaction = db.transaction(() => {
+    const request = db.prepare("SELECT 1 FROM approval_requests WHERE id = ?").get(input.approvalId);
+    if (!request) throw new PolicyStoreError("APPROVAL_NOT_FOUND", "The approval request does not exist.");
+    const latest = db.prepare("SELECT status FROM approval_events WHERE approval_id = ? ORDER BY sequence DESC LIMIT 1")
+      .get(input.approvalId) as Row | undefined;
+    if (latest?.status !== "pending" && latest?.status !== "approved") {
+      throw new PolicyStoreError("APPROVAL_NOT_REVOCABLE", "Only pending or approved requests can be revoked.");
+    }
+    db.prepare(`
+      INSERT INTO approval_events(id, approval_id, status, actor_id, reason, occurred_at)
+      VALUES (?, ?, 'revoked', ?, ?, ?)
+    `).run(randomUUID(), input.approvalId, actor.id, input.reason, input.occurredAt);
+  });
+  transaction();
+}
+
 export function getApprovalSnapshot(db: Database.Database, approvalId: string, now: string): ApprovalSnapshot | null {
   const row = db.prepare("SELECT request_json FROM approval_requests WHERE id = ?").get(approvalId) as Row | undefined;
   if (!row) return null;
