@@ -8,7 +8,7 @@
 2. docs/continuity/current-state.md — what is true now, what is in progress and the next action.
 3. docs/continuity/README.md — how to preserve context across sessions.
 4. docs/decisions/README.md — accepted, open and superseded decisions.
-5. docs/vision/vision.md and relevant product/architecture documents.
+5. docs/vision/vision.md and relevant product/architecture documents, including docs/architecture/operation-and-capability-contracts.md when working on domain foundations.
 6. docs/operating-framework/README.md and docs/agent-skills/README.md.
 7. ROADMAP.md and planning/implementation/README.md.
 8. The latest dated session log.

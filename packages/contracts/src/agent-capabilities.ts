@@ -1,0 +1,83 @@
+import { z } from "zod";
+
+export const skillLifecycleSchema = z.enum([
+  "discovered", "draft", "evaluated", "approved", "published", "monitored", "deprecated", "rejected"
+]);
+export const skillCategorySchema = z.enum(["core", "shared", "specialist", "advanced"]);
+export const agentLifecycleSchema = z.enum(["proposed", "evaluating", "active", "suspended", "retired"]);
+
+export const versionRefSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64)
+}).strict();
+
+export const skillDefinitionSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(160),
+  description: z.string().trim().min(1).max(2000),
+  domain: z.string().trim().min(1).max(120),
+  category: skillCategorySchema,
+  lifecycle: skillLifecycleSchema,
+  competencies: z.array(z.string().trim().min(1).max(160)).min(1).max(100),
+  inputContract: z.string().trim().min(1).max(128),
+  outputContract: z.string().trim().min(1).max(128),
+  procedureRefs: z.array(versionRefSchema).max(100).default([]),
+  toolRefs: z.array(z.string().trim().min(1).max(128)).max(100).default([]),
+  dependencyRefs: z.array(versionRefSchema).max(100).default([]),
+  restrictions: z.array(z.string().trim().min(1).max(1000)).max(100).default([]),
+  evaluationSuiteRef: z.string().trim().min(1).max(256),
+  provenance: z.array(z.object({
+    source: z.string().trim().min(1).max(2048),
+    license: z.string().trim().min(1).max(256),
+    retrievedAt: z.string().datetime()
+  }).strict()).min(1).max(100),
+  contentDigest: z.string().regex(/^[a-f0-9]{64}$/i),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const agentSkillAssignmentSchema = z.object({
+  skillId: z.string().trim().min(1).max(128),
+  skillVersion: z.string().trim().min(1).max(64),
+  assignedAt: z.string().datetime(),
+  assignedBy: z.string().trim().min(1).max(128)
+}).strict();
+
+export const agentCapabilityProfileSchema = z.object({
+  agentId: z.string().trim().min(1).max(128),
+  profileVersion: z.number().int().min(1),
+  name: z.string().trim().min(1).max(160),
+  role: z.string().trim().min(1).max(120),
+  lifecycle: agentLifecycleSchema,
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+    projectIds: z.array(z.string().trim().min(1).max(128)).max(500).default([])
+  }).strict(),
+  skills: z.array(agentSkillAssignmentSchema).max(200),
+  knowledgeCollectionRefs: z.array(z.string().trim().min(1).max(256)).max(200),
+  procedureRefs: z.array(versionRefSchema).max(200),
+  toolRefs: z.array(z.string().trim().min(1).max(128)).max(200),
+  permissionGrantRefs: z.array(z.string().trim().min(1).max(128)).max(200),
+  learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100),
+  budgetPolicyRef: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime()
+}).strict();
+
+export const skillEvaluationResultSchema = z.object({
+  skillId: z.string().trim().min(1).max(128),
+  skillVersion: z.string().trim().min(1).max(64),
+  suiteRef: z.string().trim().min(1).max(256),
+  baselineVersion: z.string().trim().min(1).max(64).optional(),
+  sampleSize: z.number().int().min(1),
+  passed: z.boolean(),
+  evaluatedAt: z.string().datetime(),
+  evaluatorId: z.string().trim().min(1).max(128),
+  reportRef: z.string().trim().min(1).max(512),
+  limitations: z.array(z.string().trim().min(1).max(1000)).max(100)
+}).strict();
+
+export type SkillDefinition = z.infer<typeof skillDefinitionSchema>;
+export type AgentCapabilityProfile = z.infer<typeof agentCapabilityProfileSchema>;
+export type SkillEvaluationResult = z.infer<typeof skillEvaluationResultSchema>;

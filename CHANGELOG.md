@@ -18,3 +18,8 @@
 - Documented the Agent Skills and Continuous Learning system: capability profiles, versioned skill assets, evaluation, experience capture, controlled promotion/rollback and scoped shared learning.
 - Updated roadmap and implementation sequencing to make these enforcement foundations prerequisites to broad agent/model execution.
 - Corrected the AI handoff's stale reference to the old Phase 0 implementation branch.
+
+## 2026-12-05
+- Added the first typed operation and agent-capability contract slice using Zod: operation intake/records/transitions, risk/state enums, exact-payload approval references, evidence references, agent profiles, versioned skills and skill evaluation results.
+- Added runtime test coverage for scope validation, required procedure/acceptance criteria, approval attribution/digest, transition metadata, skill provenance and permission/skill separation.
+- Added an architecture note clarifying that these schemas are contracts only; persistence, transition enforcement, policy and registries remain future implementation work.

@@ -6,3 +6,5 @@ export const taskListSchema=z.object({limit:z.number().int().min(1).max(100).def
 export type Task={id:string;organizationId:string;ventureId:string;title:string;description:string;status:"queued";createdAt:string;updatedAt:string};
 export type RuntimeRequest={version:number;requestId:string;operation:string;payload?:unknown};
 export type RuntimeResponse<T=unknown>={version:number;requestId:string;ok:boolean;result?:T;error?:{code:string;message:string}};
+export * from "./operations.js";
+export * from "./agent-capabilities.js";
