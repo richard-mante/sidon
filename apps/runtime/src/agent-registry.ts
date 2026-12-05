@@ -331,11 +331,15 @@ export function getAgentProfile(
   db: Database.Database,
   agentId: string,
   profileVersion?: number
-): AgentCapabilityProfile | null {
+): { profile: AgentCapabilityProfile; currentLifecycle: AgentLifecycle } | null {
   const row = profileVersion === undefined
     ? db.prepare("SELECT profile_json FROM agent_profiles WHERE agent_id = ? ORDER BY profile_version DESC LIMIT 1").get(agentId) as Row | undefined
     : db.prepare("SELECT profile_json FROM agent_profiles WHERE agent_id = ? AND profile_version = ?").get(agentId, profileVersion) as Row | undefined;
-  if (!row) return null;\n  const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(row.profile_json)));\n  const currentLifecycle = latestAgentLifecycle(db, agentId);\n  if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");\n  return { profile, currentLifecycle };
+  if (!row) return null;
+  const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(row.profile_json)));
+  const currentLifecycle = latestAgentLifecycle(db, agentId);
+  if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
+  return { profile, currentLifecycle };
 }
 
 export function getSkillVersion(
