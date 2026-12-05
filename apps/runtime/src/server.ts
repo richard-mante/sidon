@@ -121,6 +121,7 @@ function handle(
 
     switch (request.operation) {
       case "operations.create": {
+        requireRole(principal, "founder");
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
@@ -170,6 +171,7 @@ function handle(
       }
 
       case "operations.classify": {
+        requireRole(principal, "founder");
         const input = operationClassificationCommandSchema.parse(request.payload);
         const classified = db.transaction(() => {
           const operation = getOperation(db, input.operationId);
@@ -185,6 +187,7 @@ function handle(
       }
 
       case "operations.transition": {
+        requireRole(principal, "founder");
         const input = operationTransitionCommandSchema.parse(request.payload);
         const manualTargets = new Set(["needs_clarification", "blocked", "rejected", "cancelled", "suspended", "escalated"]);
         if (!manualTargets.has(input.to)) {
@@ -204,6 +207,7 @@ function handle(
       }
 
       case "procedures.create": {
+        requireRole(principal, "founder");
         const input = procedureCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
@@ -255,6 +259,7 @@ function handle(
       }
 
       case "procedures.review": {
+        requireRole(principal, "reviewer");
         const input = procedureReviewCommandSchema.parse(request.payload);
         db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
@@ -295,6 +300,7 @@ function handle(
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
       case "tasks.create": {
+        requireRole(principal, "founder");
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
           const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
@@ -335,18 +341,21 @@ function handle(
       }
 
       case "workspaces.create": {
+        requireRole(principal, "founder");
         const input = workspaceCreateSchema.parse(request.payload);
         const workspace = createWorkspaceWithVenture(db, input, principal.actor);
         return { ...base, ok: true, result: workspace };
       }
 
       case "organizations.create": {
+        requireRole(principal, "founder");
         const input = organizationCreateSchema.parse(request.payload);
         const organization = createOrganization(db, input, principal.actor);
         return { ...base, ok: true, result: { organization } };
       }
 
       case "ventures.create": {
+        requireRole(principal, "founder");
         const input = ventureCreateSchema.parse(request.payload);
         const venture = createVenture(db, input, principal.actor);
         return { ...base, ok: true, result: { venture } };
@@ -361,6 +370,7 @@ function handle(
       }
 
       case "scope.membership.set": {
+        requireRole(principal, "founder");
         const input = scopeMembershipChangeSchema.parse(request.payload);
         setScopeMembership(db, input, principal.actor);
         return { ...base, ok: true, result: { updated: true } };
