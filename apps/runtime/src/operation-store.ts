@@ -70,6 +70,22 @@ export function initializeOperationStore(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS operations_scope_created_idx
       ON operations(organization_id, venture_id, created_at DESC);
+    CREATE TRIGGER IF NOT EXISTS operations_scope_insert
+      BEFORE INSERT ON operations
+      WHEN NOT EXISTS (
+        SELECT 1 FROM ventures
+        WHERE organization_id = NEW.organization_id AND id = NEW.venture_id
+      ) BEGIN
+        SELECT RAISE(ABORT, 'operation scope must reference an existing venture');
+      END;
+    CREATE TRIGGER IF NOT EXISTS operations_scope_update
+      BEFORE UPDATE OF organization_id, venture_id ON operations
+      WHEN NOT EXISTS (
+        SELECT 1 FROM ventures
+        WHERE organization_id = NEW.organization_id AND id = NEW.venture_id
+      ) BEGIN
+        SELECT RAISE(ABORT, 'operation scope must reference an existing venture');
+      END;
     CREATE TABLE IF NOT EXISTS operation_transitions (
       id TEXT PRIMARY KEY,
       operation_id TEXT NOT NULL REFERENCES operations(id),
