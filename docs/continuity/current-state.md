@@ -116,3 +116,12 @@ The implementation plan now places these foundations before agent/model executio
 - Existing Phase 0 CI runner allocation issue remains unresolved and CI remains unverified.
 
 - PR #8, **Operating Framework and Agent Skills Governance**, was merged into main as `80bb06e5d1e14db32acfbee736d75814dfae661c`. The new specifications are now canonical on main.
+
+## Operation and capability contract implementation — pending PR
+
+A focused implementation branch `feat/operation-domain-contracts` adds the first TypeScript/Zod schemas:
+- Operation scope/intake/record, risk and lifecycle status enums, acceptance criteria, pinned procedure reference, transition command contract, exact-payload approval reference and evidence reference.
+- Agent capability profile, skill definition/lifecycle, skill assignments and evaluation-result contracts.
+- Runtime schema tests and architecture documentation.
+
+This is a contract layer only. No database persistence, transition state machine enforcement, policy decision service, procedure/skill registry, learning engine or agent execution has been added. No local build/tests were run; validation is pending a working CI runner or founder-machine execution.
