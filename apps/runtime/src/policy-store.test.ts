@@ -109,7 +109,7 @@ test("approval requests are immutable and require separate founder decision", ()
       () => decideActionApproval(db, {
         approvalId: request.id,
         decision: "approved",
-        decidedBy: "agent:release",
+        decidedBy: "founder",
         decidedAt: timestamp,
         reason: "Self approval"
       }, { type: "founder", id: "founder" }),
@@ -146,7 +146,7 @@ test("stored policy evaluation allows a consequential action only with matching 
       decidedBy: "founder",
       decidedAt: timestamp,
       reason: "Approved exact release payload"
-    }, "founder");
+    }, { type: "founder", id: "founder" });
     const allowed = evaluateStoredPolicyAction(db, action(), {
       now: timestamp,
       budgetAvailable: true,
@@ -170,7 +170,7 @@ test("approval cannot be reused for a different payload or operation", () => {
       decidedBy: "founder",
       decidedAt: timestamp,
       reason: "Approved"
-    }, "founder");
+    }, { type: "founder", id: "founder" });
     const changed = { ...action(), payloadDigest: "f".repeat(64) };
     const decision = evaluateStoredPolicyAction(db, changed, {
       now: timestamp,
@@ -195,7 +195,7 @@ test("expired approvals cannot authorize an action", () => {
       decidedBy: "founder",
       decidedAt: timestamp,
       reason: "Approved"
-    }, "founder");
+    }, { type: "founder", id: "founder" });
     const decision = evaluateStoredPolicyAction(db, action(), {
       now: "2026-12-05T02:00:00.000Z",
       budgetAvailable: true,
