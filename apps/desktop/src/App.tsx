@@ -427,6 +427,32 @@ export default function App() {
     }
   }
 
+  if (!authStatus) {
+    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}</section></main>;
+  }
+
+  if (!authStatus.authenticated) {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card">
+          <div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div>
+          <span className="section-kicker">{authStatus.bootstrapRequired ? "FIRST-RUN SETUP" : "SECURE LOCAL SIGN-IN"}</span>
+          <h1>{authStatus.bootstrapRequired ? "Create your founder account" : "Welcome back"}</h1>
+          <p>{authStatus.bootstrapRequired ? "Set up the owner identity for this private SIDON installation. This account controls workspaces and provisions additional governance identities." : "Sign in with an authenticated SIDON identity to access its assigned ventures and operating records."}</p>
+          <form className="auth-form" onSubmit={submitAuthentication}>
+            {authStatus.bootstrapRequired && <label>Display name<input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></label>}
+            <label>Email<input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></label>
+            <label>Password<input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></label>
+            {authStatus.bootstrapRequired && <label>Confirm password<input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>}
+            <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
+          </form>
+          <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
+          {message && <div className="notice" role="status">{message}</div>}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="shell">
       <aside className="rail">
