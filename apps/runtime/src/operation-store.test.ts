@@ -20,6 +20,7 @@ const scope = { organizationId: "founder", ventureId: "sandbox" };
 
 function setup() {
   const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
   initializeOperationStore(db);
   return db;
 }
