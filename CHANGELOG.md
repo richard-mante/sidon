@@ -136,3 +136,11 @@
 ## 2026-12-05 — Post-identity continuity refresh
 - Recorded PR #26 as merged and refreshed the main commit, PR ledger, implementation boundary and verification evidence.
 - Reordered next steps around identity lifecycle, fine-grained permissions and trusted exact-payload procedure publication approval.
+
+
+## 2026-12-05 — Founder-controlled identity suspension
+
+- Added founder-only suspension/reactivation for provisioned human identities with append-only status events.
+- Suspending an identity atomically revokes all active sessions; reactivation requires a fresh sign-in and never restores old sessions.
+- Protected the local founder identity from this account-status operation and added runtime, Tauri, desktop and persistence test coverage.
+- Tests and builds remain unexecuted in this environment; CI runner allocation has not yet produced job steps.
