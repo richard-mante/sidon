@@ -100,8 +100,8 @@ function publish(db: Database.Database, organizationId = "founder") {
     procedureId: created.definition.id,
     version: created.definition.version,
     target: "published",
-    actorId: "founder",
-    reason: "Founder approved publication",
+    actorId: "publication-approver",
+    reason: "Independent human approved publication",
     occurredAt: timestamp,
     guards: { humanApproval: true }
   });
@@ -218,6 +218,44 @@ test("only published procedures with matching risk and required criteria can cla
       () => assertProcedureApplicable(db, "founder", "engineering.release", "1.0.0", "moderate", []),
       (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_CRITERIA_MISSING"
     );
+  } finally {
+    db.close();
+  }
+});
+
+test("procedure author and reviewer cannot publish even with a human-approval flag", () => {
+  const db = setup();
+  try {
+    const created = registerProcedureVersion(db, definition());
+    recordProcedureReview(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      reviewerId: "independent-reviewer", decision: "approved", checklistPassed: true,
+      securityReviewPassed: true, reportRef: "artifact://independent-review", findings: [], reviewedAt: timestamp
+    });
+    transitionProcedureLifecycle(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      target: "reviewed", actorId: "independent-reviewer", reason: "Review complete", occurredAt: timestamp
+    });
+    transitionProcedureLifecycle(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      target: "approved", actorId: "independent-approver", reason: "Approval complete", occurredAt: timestamp
+    });
+    for (const actorId of ["founder", "independent-reviewer"]) {
+      assert.throws(
+        () => transitionProcedureLifecycle(db, {
+          organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+          target: "published", actorId, reason: "Attempt to publish", occurredAt: timestamp,
+          guards: { humanApproval: true }
+        }),
+        (error: unknown) => error instanceof ProcedureRegistryError && error.code === "SEPARATION_OF_DUTIES_REQUIRED"
+      );
+    }
+    const published = transitionProcedureLifecycle(db, {
+      organizationId: "founder", procedureId: created.definition.id, version: created.definition.version,
+      target: "published", actorId: "publication-approver", reason: "Independent publication", occurredAt: timestamp,
+      guards: { humanApproval: true }
+    });
+    assert.equal(published.currentLifecycle, "published");
   } finally {
     db.close();
   }
