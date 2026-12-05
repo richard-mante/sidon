@@ -82,8 +82,8 @@ export function evaluateAgentLifecycleTransition(
   if (target === "active" && !guards.evaluationPassed) {
     return deny("EVALUATION_REQUIRED", "A passing agent evaluation is required before activation.");
   }
-  if (target === "active" && !guards.authorized) {
-    return deny("ACTIVATION_AUTHORIZATION_REQUIRED", "An authorized activation decision is required.");
+  if ((target === "active" || target === "retired") && !guards.authorized) {
+    return deny("ACTIVATION_AUTHORIZATION_REQUIRED", "An authorized lifecycle decision is required.");
   }
   return { allowed: true, code: "ALLOWED", message: "The agent lifecycle transition is valid." };
 }
