@@ -104,7 +104,7 @@ test("only founder authority can issue and revoke permission grants", () => {
 test("approval requests are immutable and require separate founder decision", () => {
   const db = setup();
   try {
-    const request = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
+    const request = requestActionApproval(db, { ...approvalRequest(), requestedBy: "founder" }, { type: "founder", id: "founder" });
     assert.throws(
       () => decideActionApproval(db, {
         approvalId: request.id,
@@ -112,7 +112,7 @@ test("approval requests are immutable and require separate founder decision", ()
         decidedBy: "agent:release",
         decidedAt: timestamp,
         reason: "Self approval"
-      }, "founder"),
+      }, { type: "founder", id: "founder" }),
       (error: unknown) => error instanceof PolicyStoreError && error.code === "SELF_APPROVAL_DENIED"
     );
     decideActionApproval(db, {
@@ -132,7 +132,7 @@ test("stored policy evaluation allows a consequential action only with matching 
   const db = setup();
   try {
     createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
-    const approval = requestActionApproval(db, approvalRequest());
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
     const waiting = evaluateStoredPolicyAction(db, action(), {
       now: timestamp,
       budgetAvailable: true,
@@ -163,7 +163,7 @@ test("approval cannot be reused for a different payload or operation", () => {
   const db = setup();
   try {
     createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
-    const approval = requestActionApproval(db, approvalRequest());
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
     decideActionApproval(db, {
       approvalId: approval.id,
       decision: "approved",
@@ -188,7 +188,7 @@ test("expired approvals cannot authorize an action", () => {
   const db = setup();
   try {
     createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
-    const approval = requestActionApproval(db, approvalRequest());
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
     decideActionApproval(db, {
       approvalId: approval.id,
       decision: "approved",
