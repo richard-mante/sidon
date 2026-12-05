@@ -92,6 +92,41 @@ function approvalRequest() {
   };
 }
 
+test("currency mismatch across applicable budget scopes fails closed", () => {
+  const db = setup();
+  try {
+    createBudgetLimit(db, {
+      id: "budget:venture",
+      version: 1,
+      scope: { organizationId: "founder", ventureId: "sandbox" },
+      scopeType: "venture",
+      scopeId: "sandbox",
+      amount: 100,
+      currency: "EUR",
+      startsAt: timestamp,
+      endsAt: "2027-01-01T00:00:00.000Z",
+      createdBy: "founder",
+      createdAt: timestamp
+    }, { type: "founder", id: "founder" });
+    assert.equal(isBudgetAvailable(db, action(), timestamp), false);
+    assert.throws(
+      () => reserveActionBudget(db, {
+        groupId: randomUUID(),
+        operationId: action().operationId,
+        scope: action().scope,
+        amount: 2,
+        currency: "USD",
+        actorId: "agent:release",
+        reason: "Attempt currency mismatch",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_CURRENCY_MISMATCH"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("budget revisions preserve scope and period; new periods use new IDs", () => {
   const db = setup();
   try {
