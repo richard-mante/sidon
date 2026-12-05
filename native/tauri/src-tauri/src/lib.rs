@@ -24,6 +24,63 @@ fn selected_scope(
 }
 
 #[tauri::command]
+fn auth_status(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.auth_status()
+}
+
+#[tauri::command]
+fn auth_bootstrap(
+    state: State<'_, AppState>,
+    display_name: String,
+    email: String,
+    password: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.bootstrap(display_name, email, password)
+}
+
+#[tauri::command]
+fn auth_login(
+    state: State<'_, AppState>,
+    email: String,
+    password: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.login(email, password)
+}
+
+#[tauri::command]
+fn auth_logout(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.logout()
+}
+
+#[tauri::command]
+fn create_identity(
+    state: State<'_, AppState>,
+    display_name: String,
+    email: String,
+    password: String,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("identities.create", json!({
+        "displayName": display_name,
+        "email": email,
+        "password": password,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn list_identities(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("identities.list", Value::Null)
+}
+
+#[tauri::command]
 fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("health.get", Value::Null)
@@ -361,6 +418,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            auth_status,
+            auth_bootstrap,
+            auth_login,
+            auth_logout,
+            create_identity,
+            list_identities,
             runtime_health,
             list_scopes,
             list_tasks,
