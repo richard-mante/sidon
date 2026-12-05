@@ -69,3 +69,5 @@
 - Added atomic multi-scope budget reservations, settlement/reconciliation and release with append-only event history; non-zero spending is denied when no matching budget is configured.
 - Added founder-controlled organization/venture emergency stop and resume history.
 - Bound persisted policy evaluation to budget availability and emergency-stop state; added budget and emergency-control tests.
+
+- Hardened budget controls: revisions cannot silently change scope/period, and new budget periods require new IDs; existing reservations continue to count against revised limits.
