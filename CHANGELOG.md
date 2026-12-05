@@ -109,13 +109,10 @@
 
 
 ## 2026-12-05 — Procedure governance hardening
-- Fixed the runtime procedure-registration path to import and use SHA-256 hashing correctly.
-- Added the explicit `procedures.publish` runtime endpoint and enforced separation of duties at publication: neither the original procedure author nor its independent reviewer may publish that version, even when a caller requests the human-approval path.
-- Added runtime command tests for procedure creation, list/get/history, host-derived author identity, rejected caller-supplied authorship/lifecycle/digest fields, self-review rejection, and caller-supplied reviewer/actor/timestamp/approval-guard rejection.
-- Added procedure registry tests proving the author and reviewer cannot publish, even when a human-approval flag is supplied, while a distinct publisher can.
-- Added a desktop procedure version-history view for lifecycle events, review decisions, evidence references and findings; wired the publish action only for a distinct author/publisher identity, and made the single-founder limitation explicit in the UI.
+- Enforced separation of duties at publication in the procedure lifecycle store: neither the original procedure author nor its independent reviewer may publish that version, even when a trusted human-approval guard is supplied.
+- Added registry tests proving author/reviewer publication denial and successful publication only by a distinct publisher when the trusted approval guard is present.
+- Added desktop procedure lifecycle and review history with evidence references and findings. The current single-founder installation cannot complete independent review/approval, and no renderer-callable publication shortcut is exposed.
 - Tests, desktop build and Rust checks have not been executed locally. GitHub Actions runner execution remains unverified.
-
 
 ## 2026-12-05
 - Added Procedure Registry command schemas that derive organization scope, author/reviewer identity, lifecycle actor and timestamps from the authenticated runtime principal.
