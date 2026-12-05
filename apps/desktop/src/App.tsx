@@ -414,6 +414,7 @@ export default function App() {
         });
       }
       setReviewFormKey("");
+      setReviewDecision("approved");
       setReviewReportRef("");
       setReviewFindings("");
       setReviewChecklistPassed(false);
@@ -807,7 +808,7 @@ export default function App() {
                   </article>
                 ))}
               </div>
-              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Memberships and operation permissions remain separate controls.</p>
+              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
             </section>
           )}
 
