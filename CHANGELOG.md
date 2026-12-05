@@ -12,3 +12,9 @@
 - Established SIDON as the working project identity.
 - Created the initial documentation baseline covering vision, lifecycle, architecture, agent harness, integrations, governance, adaptive intelligence, roadmap, and open questions.
 - Kept technology and deployment choices provisional pending research and explicit decisions.
+
+## 2026-12-05
+- Documented the SIDON Operating Framework: operation lifecycle/state machine, universal operation contract, procedure governance, role separation, QA/evidence, exception/recovery and audit/performance.
+- Documented the Agent Skills and Continuous Learning system: capability profiles, versioned skill assets, evaluation, experience capture, controlled promotion/rollback and scoped shared learning.
+- Updated roadmap and implementation sequencing to make these enforcement foundations prerequisites to broad agent/model execution.
+- Corrected the AI handoff's stale reference to the old Phase 0 implementation branch.
