@@ -7,6 +7,7 @@ import {
   createProcedurePublicationRequest,
   decideProcedurePublication,
   listPendingProcedurePublicationRequests,
+  listProcedurePublicationEvents,
   getProcedureVersion,
   listProcedureLifecycleEvents,
   listProcedureReviews,
@@ -387,6 +388,9 @@ test("publication approval is bound to an immutable exact procedure payload and 
     assert.equal(outcome.decision, "approved");
     assert.equal(outcome.procedure.currentLifecycle, "published");
     assert.equal(listPendingProcedurePublicationRequests(db, "founder", "sandbox", timestamp).length, 0);
+    const publicationEvents = listProcedurePublicationEvents(db, "founder", "sandbox", created.definition.id, created.definition.version);
+    assert.deepEqual(publicationEvents.map(event => event.status), ["pending", "approved", "published"]);
+    assert.equal(publicationEvents[1]?.payloadDigest, request.requestDigest);
     assert.throws(
       () => decideProcedurePublication(db, {
         organizationId: "founder", ventureId: "sandbox", requestId: request.id,
