@@ -51,3 +51,5 @@ Permission grant versions and approval requests are immutable. Grant and approva
 
 ## Current implementation boundary
 The pure evaluator, SQLite grant/approval persistence, budget ledger and emergency controls are implemented as internal runtime modules. There is still no public IPC route, tool broker integration or UI. Until the tool broker enforces policy and reserves budgets immediately before side effects, no agent tool execution is enabled by this policy slice.
+
+Budget limit revisions keep the same scope and time window. Create a new budget ID for a new period; create a higher version of the same ID only to revise the amount/metadata for that same period. Existing reservations continue to count against revised limits. Before any paid side effect, the tool broker must reserve against all applicable budgets atomically, then commit actual spend or release the unused reservation.
