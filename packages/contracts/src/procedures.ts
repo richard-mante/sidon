@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { operationAcceptanceCriterionSchema, operationRiskSchema } from "./operations.js";
+import { principalScopeSchema } from "./organization.js";
 
 export const procedureLifecycleSchema = z.enum([
   "proposed", "draft", "reviewed", "approved", "published", "monitored", "deprecated", "retired", "rejected"
@@ -71,3 +72,51 @@ export const procedureReviewSchema = z.object({
 export type ProcedureLifecycle = z.infer<typeof procedureLifecycleSchema>;
 export type ProcedureDefinition = z.infer<typeof procedureDefinitionSchema>;
 export type ProcedureReview = z.infer<typeof procedureReviewSchema>;
+
+export const procedureCreateCommandSchema = z.object({
+  scope: principalScopeSchema,
+  definition: procedureDefinitionSchema.omit({
+    organizationId: true,
+    lifecycle: true,
+    createdBy: true,
+    createdAt: true,
+    contentDigest: true
+  }).strict()
+}).strict();
+
+export const procedureListCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const procedureIdCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64)
+}).strict();
+
+export const procedureReviewCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  decision: z.enum(["approved", "changes_requested", "rejected"]),
+  checklistPassed: z.boolean(),
+  securityReviewPassed: z.boolean(),
+  reportRef: z.string().trim().min(1).max(512),
+  findings: z.array(z.string().trim().min(1).max(1000)).max(100)
+}).strict();
+
+export const procedureLifecycleCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  target: procedureLifecycleSchema,
+  reason: z.string().trim().min(1).max(1000)
+}).strict();
+
+export const procedurePublishCommandSchema = z.object({
+  scope: principalScopeSchema,
+  procedureId: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  reason: z.string().trim().min(1).max(1000)
+}).strict();
