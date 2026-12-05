@@ -93,3 +93,24 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 ## Session handoff rule
 
 At the end of each session, update this snapshot with verified repository/PR/commit facts, completed work and actual test results, add a dated session log, and state one exact next action.
+
+
+## Newly documented foundational systems — 2026-12-05
+
+The founder confirmed that SIDON must have a formal, structured operating procedure for meaningful work and that each agent should have its own capability/skill profile with controlled learning over time.
+
+Added specifications on branch `docs/operating-framework-skills-learning` (pending PR/merge at the time of this snapshot):
+- `docs/operating-framework/`: universal operation lifecycle/state machine, role separation, operation contract, procedure governance, QA/evidence, exception/recovery, audit and performance.
+- `docs/procedures/README.md`: SOP authoring and governance template.
+- `docs/agent-skills/`: agent capability profiles, skill package/lifecycle/evaluation, experience capture and controlled learning.
+
+These are accepted product requirements and architecture direction. They are documentation/specifications only; no corresponding runtime registry, workflow engine, approval service, learning engine or UI has been implemented yet.
+
+The implementation plan now places these foundations before agent/model execution. Build them as logical modules in a modular monolith; keep skills, knowledge, procedures, tools, permissions and experience distinct. Skills never confer permissions. Cross-venture sharing requires explicit curation and authorization.
+
+## Current repository verification note
+
+- Main was freshly checked at `c5ce56e1ba8e82ee4b8b84db5578af6794b3bd34` before this documentation branch was created.
+- No open PRs were returned at that check.
+- No local application build/tests were run as part of this documentation work.
+- Existing Phase 0 CI runner allocation issue remains unresolved and CI remains unverified.
