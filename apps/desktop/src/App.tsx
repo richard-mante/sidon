@@ -784,7 +784,7 @@ export default function App() {
                 <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
                 <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
               </div>
-              <p className="procedure-intro">These are secure audit identities, not personnel records. Each identity receives access only to the currently selected venture. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
+              <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
               {identityFormOpen && (
                 <form className="identity-form" onSubmit={createIdentity}>
                   <div className="procedure-form-grid">
