@@ -143,3 +143,9 @@ test("does not replay an idempotency key across different venture scopes",async(
  assert.equal(second.ok,false);
  assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT");
 });
+
+test("rejects caller-supplied membership event timestamps",async()=>{
+ const r=await request("scope.membership.set",{actorId:"agent:test",organizationId:"founder",state:"granted",reason:"Test",occurredAt:"2000-01-01T00:00:00.000Z"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
