@@ -109,3 +109,21 @@ test("revoked sessions cannot be resolved again", () => {
     db.close();
   }
 });
+
+test("rate limits repeated failed sign-in attempts per email", () => {
+  const db = setup();
+  try {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      assert.throws(
+        () => authenticateIdentity(db, { email: "unknown@sidon.local", password: "Wrong-Password-2026" }),
+        (error: unknown) => error instanceof IdentityStoreError && error.code === "INVALID_CREDENTIALS"
+      );
+    }
+    assert.throws(
+      () => authenticateIdentity(db, { email: "unknown@sidon.local", password: "Wrong-Password-2026" }),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "LOGIN_RATE_LIMITED"
+    );
+  } finally {
+    db.close();
+  }
+});
