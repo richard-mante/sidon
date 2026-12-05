@@ -119,6 +119,8 @@ export function createPermissionGrant(
       .get(grant.id, grant.version);
     if (existing) throw new PolicyStoreError("GRANT_VERSION_EXISTS", "Permission grant versions are immutable.");
     const previous = db.prepare("SELECT version FROM permission_grants WHERE id = ?").all(grant.id) as Row[];
+    const highestVersion = previous.reduce((highest, item) => Math.max(highest, Number(item.version)), 0);
+    if (grant.version <= highestVersion) throw new PolicyStoreError("GRANT_VERSION_NOT_INCREASING", "A new permission grant version must be greater than every existing version.");
     for (const item of previous) {
       const previousVersion = Number(item.version);
       const latest = db.prepare("SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1")
