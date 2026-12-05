@@ -47,7 +47,7 @@ The Phase 0 code is an implementation spike, not a final stack decision.
 
 ## Current technical state
 
-The repository now contains a first Phase 0 desktop/runtime implementation on branch implementation/phase-0-runtime-v1. It includes:
+The repository now contains the Phase 0 desktop/runtime implementation merged to the default branch `main` (PRs #3–#7). Do not refer to the old implementation branch as the current project branch. It includes:
 - Tauri 2 desktop shell and React/TypeScript UI.
 - Rust native host that launches a separate Node runtime.
 - Authenticated local Unix socket with a per-launch capability sent through an inherited private channel.
