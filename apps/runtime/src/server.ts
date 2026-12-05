@@ -189,7 +189,7 @@ function handle(
         return { ...base, ok: true, result: { operation: transitioned } };
       }
 
-            case "procedures.create": {
+      case "procedures.create": {
         const input = procedureCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
