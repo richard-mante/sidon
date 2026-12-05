@@ -327,5 +327,5 @@ test("authors cannot self-review or skip review before approval and publication"
  assert.equal(approve.error?.code,"TRANSITION_NOT_ALLOWED");
  const publish=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"published",reason:"Attempt to publish draft"});
  assert.equal(publish.ok,false);
- assert.equal(publish.error?.code,"TRANSITION_NOT_ALLOWED");
+ assert.equal(publish.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
 });
