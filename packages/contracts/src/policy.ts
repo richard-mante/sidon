@@ -30,6 +30,9 @@ export const permissionGrantSchema = z.object({
 export const policyActionRequestSchema = z.object({
   operationId: z.string().uuid(),
   scope: operationScopeSchema,
+  workflowId: z.string().trim().min(1).max(128).optional(),
+  agentRunId: z.string().trim().min(1).max(128).optional(),
+  modelCallId: z.string().trim().min(1).max(128).optional(),
   actorType: permissionSubjectTypeSchema,
   actorId: z.string().trim().min(1).max(128),
   actionClass: actionClassSchema,
