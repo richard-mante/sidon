@@ -8,3 +8,4 @@ export type RuntimeRequest={version:number;requestId:string;operation:string;pay
 export type RuntimeResponse<T=unknown>={version:number;requestId:string;ok:boolean;result?:T;error?:{code:string;message:string}};
 export * from "./operations.js";
 export * from "./agent-capabilities.js";
+export * from "./procedures.js";
