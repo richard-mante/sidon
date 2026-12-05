@@ -25,7 +25,8 @@ export const operationIntakeSchema = z.object({
   priority: operationPrioritySchema.default("normal"),
   source: z.enum(["founder", "agent", "schedule", "integration", "system"]).default("founder"),
   inputRefs: z.array(z.string().min(1).max(512)).max(100).default([]),
-  requestedBy: z.string().trim().min(1).max(128)
+  requestedBy: z.string().trim().min(1).max(128),
+  idempotencyKey: z.string().uuid().optional()
 }).strict();
 
 export const operationAcceptanceCriterionSchema = z.object({
