@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `7ee771ee68fdb7ec6575834ef06c92397ad44401`  
+**Latest verified main commit:** `8a5c0470088b3707b0db5e77f475ad6769fa4916`  
 **Project phase:** operation and procedure control-plane commands are exposed with founder UI for intake and SOP draft management; multi-principal governance identity, broader control-plane workflows and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#23 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
+PRs #1–#16 and #18–#24 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -42,8 +42,9 @@ PRs #1–#16 and #18–#23 are merged. PR #17 was closed without merging because
 | #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |
 | #22 | Scoped operation commands and desktop intake | `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba` |
 | #23 | Procedure Registry runtime/Tauri commands, desktop SOP authoring and governance history | `7ee771ee68fdb7ec6575834ef06c92397ad44401` |
+| #24 | Procedure control-plane continuity handoff refresh | `8a5c0470088b3707b0db5e77f475ad6769fa4916` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24)
 
 ## Implemented foundations
 
@@ -130,6 +131,14 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 7. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
 8. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
 
+## Active implementation branch — not merged
+
+- Branch: `feat/multi-principal-runtime-identity`.
+- Adds one-time founder bootstrap, scrypt password verification, login throttling, 12-hour revocable sessions, session-bound native IPC handshakes and server-derived human principals.
+- Adds founder-only human identity provisioning with initial venture membership, sign-in/sign-out UI, identity list and independent SOP review/approval actions.
+- The branch tests bootstrap, password verification, session digest storage/revocation, rate limiting, scope-limited identities and a separate author/reviewer/approver sequence. Tests have not run.
+- Publication remains blocked pending trusted exact-payload human approval. Password reset/rotation, account suspension, MFA, fine-grained reviewer/approver permission grants and OS keychain integration remain out of scope for this branch.
+
 ## Session handoff rule
 
 At the end of each session, update this file, add a dated session log, update CHANGELOG.md for meaningful repository changes, record exact branches/PRs/commits, and state only tests that actually ran.
@@ -144,4 +153,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #23, GitHub Actions run `47472804436` failed for both runtime and desktop jobs before any steps were reported. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #24, GitHub Actions run `47472991792` failed for both runtime and desktop jobs before any steps were reported. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
