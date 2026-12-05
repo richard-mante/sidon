@@ -1,4 +1,270 @@
-import {useCallback,useEffect,useState,type FormEvent,type ReactNode} from "react";import {invoke} from "@tauri-apps/api/core";
-type Task={id:string;title:string;description:string;status:"queued";createdAt:string};type Health={status:string;protocolVersion:number;storage:string};
-function Icon({name}:{name:"spark"|"plus"|"refresh"|"arrow"|"layers"|"activity"|"shield"}){const paths:Record<string,ReactNode>={spark:<><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z"/></>,plus:<><path d="M12 5v14M5 12h14"/></>,refresh:<><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></>,arrow:<><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></>,layers:<><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,activity:<><path d="M3 12h4l3-8 4 16 3-8h4"/></>,shield:<><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>};return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>}
-export default function App(){const[health,setHealth]=useState<Health|null>(null),[tasks,setTasks]=useState<Task[]>([]),[title,setTitle]=useState(""),[description,setDescription]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[diagnostics,setDiagnostics]=useState(false);const refresh=useCallback(async()=>{try{const[h,t]=await Promise.all([invoke<Health>("runtime_health"),invoke<{tasks:Task[]}>("list_tasks")]);setHealth(h);setTasks(t.tasks);setMessage("")}catch(error){setHealth(null);setMessage(String(error))}},[]);useEffect(()=>{void refresh()},[refresh]);async function createTask(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!title.trim()||busy)return;setBusy(true);try{await invoke("create_task",{title:title.trim(),description:description.trim(),idempotencyKey:crypto.randomUUID()});setTitle("");setDescription("");await refresh()}catch(error){setMessage(String(error))}finally{setBusy(false)}}async function restart(){setBusy(true);try{await invoke("restart_runtime");await refresh()}catch(error){setMessage(String(error))}finally{setBusy(false)}}async function crash(){setBusy(true);try{await invoke("simulate_runtime_crash");setHealth(null);setMessage("Runtime process stopped intentionally. Restart it to verify recovery.")}catch(error){setMessage(String(error))}finally{setBusy(false)}}return <main className="shell"><aside className="rail"><div className="brand-mark"><Icon name="spark"/></div><div className="rail-divider"/><button className="rail-button active" aria-label="Workspace"><Icon name="layers"/></button><button className="rail-button" aria-label="Diagnostics" onClick={()=>setDiagnostics(v=>!v)}><Icon name="activity"/></button><div className="rail-spacer"/><div className="rail-avatar">S</div></aside><section className="workspace"><header className="topbar"><div className="wordmark">SIDON <span>PRIVATE INSTANCE</span></div><div className="topbar-right"><div className="connection"><i className={health?"online":"offline"}/>{health?"Runtime connected":"Runtime unavailable"}</div><div className="owner-chip"><span className="owner-dot"/> Founder workspace</div></div></header><div className="content"><div className="eyebrow"><span className="eyebrow-line"/> YOUR OPERATING SYSTEM</div><section className="hero"><div><h1>Good to have<br/><em>you back.</em></h1><p>One workspace for building, operating and improving your software ventures.</p></div><div className="hero-orbit" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core"><Icon name="spark"/></div><span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span></div></section><div className="section-heading"><div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div><button className="quiet-button" onClick={()=>void refresh()} disabled={busy}><Icon name="refresh"/> Refresh</button></div><div className="stat-grid"><article className="stat-card"><div className="stat-icon violet"><Icon name="layers"/></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2,"0")}</strong><span>Stored locally in SQLite</span></article><article className="stat-card"><div className="stat-icon blue"><Icon name="activity"/></div><div className="stat-label">Runtime</div><strong className="stat-word">{health?"Ready":"Offline"}</strong><span>{health?"Protocol v"+health.protocolVersion:"Waiting for connection"}</span></article><article className="stat-card"><div className="stat-icon amber"><Icon name="shield"/></div><div className="stat-label">Execution policy</div><strong className="stat-word">Controlled</strong><span>Human approval for consequential actions</span></article></div><div className="main-grid"><section className="panel task-panel"><div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><span className="count-pill">{tasks.length}</span></div><form className="task-form" onSubmit={createTask}><label htmlFor="task-title">Create a foundation task</label><input id="task-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What should SIDON work on?" maxLength={120}/><textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context (optional)" rows={2} maxLength={2000}/><div className="form-footer"><span>Saved to your local workspace</span><button className="primary-button" type="submit" disabled={!title.trim()||busy||!health}><Icon name="plus"/> Add task</button></div></form><div className="task-list">{tasks.length===0?<div className="empty-state"><div className="empty-icon"><Icon name="spark"/></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>:tasks.map(task=><article className="task-row" key={task.id}><div className="task-status"/><div className="task-copy"><strong>{task.title}</strong>{task.description&&<p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span></article>)}</div></section><aside className="side-column"><section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule"/><div className="principle-foot"><Icon name="shield"/> Human authority remains central.</div></section><section className="panel runtime-panel"><div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health?"status-dot good":"status-dot bad"}/></div><p>Restart the isolated runtime to confirm your tasks survive a process restart.</p><button className="secondary-button" onClick={()=>void restart()} disabled={busy}><Icon name="refresh"/> Restart runtime <Icon name="arrow"/></button><button className="text-button" onClick={()=>setDiagnostics(v=>!v)}>{diagnostics?"Hide":"Show"} diagnostics</button>{diagnostics&&<button className="danger-button" onClick={()=>void crash()} disabled={busy}>Simulate runtime crash</button>}</section></aside></div>{message&&<div className="notice" role="status">{message}</div>}<footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer></div></section></main>}
+import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+type Health = { status: string; protocolVersion: number; storage: string };
+type ScopeRef = { organizationId: string; ventureId: string };
+type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
+type ScopeResponse = { scopes: Scope[]; defaultScope: ScopeRef };
+type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };
+const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
+
+function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
+  const paths: Record<string, ReactNode> = {
+    spark: <><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    refresh: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
+    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
+    layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
+    activity: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
+    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>
+  };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
+
+export default function App() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [scopes, setScopes] = useState<Scope[]>([]);
+  const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [diagnostics, setDiagnostics] = useState(false);
+  const [workspaceFormOpen, setWorkspaceFormOpen] = useState(false);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [workspaceSlug, setWorkspaceSlug] = useState("");
+  const [ventureName, setVentureName] = useState("");
+  const [ventureSlug, setVentureSlug] = useState("");
+  const refreshGeneration = useRef(0);
+
+  const refresh = useCallback(async (preferredScope?: ScopeRef) => {
+    const generation = ++refreshGeneration.current;
+    try {
+      const [runtimeHealth, scopeResponse] = await Promise.all([
+        invoke<Health>("runtime_health"),
+        invoke<ScopeResponse>("list_scopes")
+      ]);
+      if (generation !== refreshGeneration.current) return;
+      const requestedKey = scopeKey(preferredScope ?? selectedScope ?? scopeResponse.defaultScope);
+      const nextScope = scopeResponse.scopes.find(scope => scopeKey(scope) === requestedKey)
+        ?? scopeResponse.scopes.find(scope => scopeKey(scope) === scopeKey(scopeResponse.defaultScope))
+        ?? scopeResponse.scopes[0]
+        ?? null;
+
+      setHealth(runtimeHealth);
+      setScopes(scopeResponse.scopes);
+      setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
+
+      if (nextScope) {
+        const taskResponse = await invoke<{ tasks: Task[] }>("list_tasks", {
+          organizationId: nextScope.organizationId,
+          ventureId: nextScope.ventureId
+        });
+        if (generation !== refreshGeneration.current) return;
+        setTasks(taskResponse.tasks);
+      } else {
+        setTasks([]);
+      }
+      setMessage("");
+    } catch (error) {
+      if (generation !== refreshGeneration.current) return;
+      setHealth(null);
+      setMessage(String(error));
+    }
+  }, [selectedScope]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function createTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      await invoke("create_task", {
+        title: title.trim(),
+        description: description.trim(),
+        idempotencyKey: crypto.randomUUID(),
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId
+      });
+      setTitle("");
+      setDescription("");
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
+    setBusy(true);
+    try {
+      const result = await invoke<WorkspaceResponse>("create_workspace", {
+        workspaceName: workspaceName.trim(),
+        workspaceSlug: workspaceSlug.trim(),
+        ventureName: ventureName.trim(),
+        ventureSlug: ventureSlug.trim()
+      });
+      setWorkspaceName("");
+      setWorkspaceSlug("");
+      setVentureName("");
+      setVentureSlug("");
+      setWorkspaceFormOpen(false);
+      await refresh({ organizationId: result.organization.id, ventureId: result.venture.id });
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restart() {
+    setBusy(true);
+    try {
+      await invoke("restart_runtime");
+      await refresh();
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function crash() {
+    setBusy(true);
+    try {
+      await invoke("simulate_runtime_crash");
+      setHealth(null);
+      setMessage("Runtime process stopped intentionally. Restart it to verify recovery.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="shell">
+      <aside className="rail">
+        <div className="brand-mark"><Icon name="spark" /></div>
+        <div className="rail-divider" />
+        <button className="rail-button active" aria-label="Workspace"><Icon name="layers" /></button>
+        <button className="rail-button" aria-label="Diagnostics" onClick={() => setDiagnostics(value => !value)}><Icon name="activity" /></button>
+        <div className="rail-spacer" />
+        <div className="rail-avatar">S</div>
+      </aside>
+
+      <section className="workspace">
+        <header className="topbar">
+          <div className="wordmark">SIDON <span>PRIVATE INSTANCE</span></div>
+          <div className="topbar-right">
+            <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
+            <label className="scope-control" htmlFor="active-venture">
+              <span>ACTIVE VENTURE</span>
+              <select
+                id="active-venture"
+                value={scopeKey(selectedScope)}
+                disabled={!scopes.length || busy}
+                onChange={event => {
+                  const next = scopes.find(scope => scopeKey(scope) === event.target.value);
+                  if (next) setSelectedScope(next);
+                }}
+              >
+                {scopes.map(scope => <option key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</option>)}
+              </select>
+            </label>
+            <div className="owner-chip"><span className="owner-dot" /> Founder / local</div>
+          </div>
+        </header>
+
+        <div className="content">
+          <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>
+          <section className="hero">
+            <div><h1>Good to have<br /><em>you back.</em></h1><p>One workspace for building, operating and improving your software ventures.</p></div>
+            <div className="hero-orbit" aria-hidden="true">
+              <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
+              <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
+            </div>
+          </section>
+
+          <div className="section-heading">
+            <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
+            <div className="section-actions">
+              <button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</button>
+              <button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</button>
+            </div>
+          </div>
+
+          {workspaceFormOpen && (
+            <form className="panel workspace-form" onSubmit={createWorkspace}>
+              <div className="workspace-form-heading">
+                <div><span className="section-kicker">PORTFOLIO</span><h3>Create a workspace and its first venture</h3></div>
+                <p>Each venture gets its own task scope and membership checks.</p>
+              </div>
+              <div className="workspace-form-grid">
+                <label>Workspace name<input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></label>
+                <label>Workspace slug<input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
+                <label>First venture name<input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></label>
+                <label>First venture slug<input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
+              </div>
+              <div className="form-footer">
+                <span>Workspace and first venture are created together.</span>
+                <button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</button>
+              </div>
+            </form>
+          )}
+
+          <div className="stat-grid">
+            <article className="stat-card"><div className="stat-icon violet"><Icon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
+            <article className="stat-card"><div className="stat-icon blue"><Icon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
+            <article className="stat-card"><div className="stat-icon amber"><Icon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
+          </div>
+
+          <div className="main-grid">
+            <section className="panel task-panel">
+              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><span className="count-pill">{tasks.length}</span></div>
+              <div className="active-scope-note">
+                <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
+                <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
+              </div>
+              <form className="task-form" onSubmit={createTask}>
+                <label htmlFor="task-title">Create a foundation task</label>
+                <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should SIDON work on?" maxLength={120} />
+                <textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Add context (optional)" rows={2} maxLength={2000} />
+                <div className="form-footer"><span>Saved to the selected venture</span><button className="primary-button" type="submit" disabled={!title.trim() || busy || !health || !selectedScope}><Icon name="plus" /> Add task</button></div>
+              </form>
+              <div className="task-list">
+                {tasks.length === 0 ? (
+                  <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
+                ) : tasks.map(task => (
+                  <article className="task-row" key={task.id}>
+                    <div className="task-status" /><div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <aside className="side-column">
+              <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
+              <section className="panel runtime-panel">
+                <div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health ? "status-dot good" : "status-dot bad"} /></div>
+                <p>Restart the isolated runtime to confirm your tasks survive a process restart.</p>
+                <button className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></button>
+                <button className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</button>
+                {diagnostics && <button className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</button>}
+              </section>
+            </aside>
+          </div>
+
+          {message && <div className="notice" role="status">{message}</div>}
+          <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
+        </div>
+      </section>
+    </main>
+  );
+}

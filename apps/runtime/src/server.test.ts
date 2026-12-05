@@ -149,3 +149,16 @@ test("rejects caller-supplied membership event timestamps",async()=>{
  assert.equal(r.ok,false);
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
+
+test("creates a workspace and its first venture atomically and returns readable scope labels",async()=>{
+ const response=await request("workspaces.create",{name:"Portfolio Four",slug:"portfolio-four",initialVenture:{name:"Product Delta",slug:"product-delta"}});
+ assert.equal(response.ok,true);
+ const result=response.result as {organization:{id:string};venture:{id:string}};
+ const scopeResponse=await request("scopes.list");
+ const scopes=(scopeResponse.result as {scopes:Array<{organizationId:string;organizationName:string;ventureId:string;ventureName:string}>}).scopes;
+ const scope=scopes.find(item=>item.ventureId===result.venture.id);
+ assert.ok(scope);
+ assert.equal(scope.organizationId,result.organization.id);
+ assert.equal(scope.organizationName,"Portfolio Four");
+ assert.equal(scope.ventureName,"Product Delta");
+});

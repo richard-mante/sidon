@@ -1,7 +1,202 @@
-mod runtime;use runtime::RuntimeManager;use serde_json::Value;use std::sync::Mutex;use tauri::{Manager,State};struct AppState{runtime:Mutex<RuntimeManager>}
-#[tauri::command]fn runtime_health(state:State<'_,AppState>)->Result<Value,String>{let mut runtime=state.runtime.lock().map_err(|_|"Runtime manager lock is unavailable.".to_string())?;runtime.request("health.get",Value::Null)}
-#[tauri::command]fn list_tasks(state:State<'_,AppState>)->Result<Value,String>{let mut runtime=state.runtime.lock().map_err(|_|"Runtime manager lock is unavailable.".to_string())?;runtime.request("tasks.list",serde_json::json!({"limit":50}))}
-#[tauri::command]fn create_task(state:State<'_,AppState>,title:String,description:String,idempotency_key:String)->Result<Value,String>{let mut runtime=state.runtime.lock().map_err(|_|"Runtime manager lock is unavailable.".to_string())?;runtime.request("tasks.create",serde_json::json!({"title":title,"description":description,"idempotencyKey":idempotency_key}))}
-#[tauri::command]fn restart_runtime(state:State<'_,AppState>)->Result<(),String>{let mut runtime=state.runtime.lock().map_err(|_|"Runtime manager lock is unavailable.".to_string())?;runtime.restart()}
-#[tauri::command]fn simulate_runtime_crash(state:State<'_,AppState>)->Result<(),String>{let mut runtime=state.runtime.lock().map_err(|_|"Runtime manager lock is unavailable.".to_string())?;runtime.simulate_crash()}
-pub fn run(){tauri::Builder::default().setup(|app|{let dir=app.path().app_data_dir()?;std::fs::create_dir_all(&dir)?;use std::os::unix::fs::PermissionsExt;std::fs::set_permissions(&dir,std::fs::Permissions::from_mode(0o700))?;let runtime=RuntimeManager::start(dir).map_err(std::io::Error::other)?;app.manage(AppState{runtime:Mutex::new(runtime)});Ok(())}).invoke_handler(tauri::generate_handler![runtime_health,list_tasks,create_task,restart_runtime,simulate_runtime_crash]).build(tauri::generate_context!()).expect("failed to build SIDON desktop application").run(|_app,event|{if let tauri::RunEvent::Exit=event{/* RuntimeManager is dropped with application state. */}})}
+mod runtime;
+
+use runtime::RuntimeManager;
+use serde_json::{json, Value};
+use std::sync::Mutex;
+use tauri::{Manager, State};
+
+struct AppState {
+    runtime: Mutex<RuntimeManager>,
+}
+
+fn selected_scope(
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+) -> Result<Option<Value>, String> {
+    match (organization_id, venture_id) {
+        (Some(organization_id), Some(venture_id)) => Ok(Some(json!({
+            "organizationId": organization_id,
+            "ventureId": venture_id
+        }))),
+        (None, None) => Ok(None),
+        _ => Err("Both organization and venture identifiers must be supplied together.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("health.get", Value::Null)
+}
+
+#[tauri::command]
+fn list_scopes(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("scopes.list", Value::Null)
+}
+
+#[tauri::command]
+fn list_tasks(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut payload = json!({ "limit": 50 });
+    if let Some(scope) = selected_scope(organization_id, venture_id)? {
+        payload["scope"] = scope;
+    }
+    runtime.request("tasks.list", payload)
+}
+
+#[tauri::command]
+fn create_task(
+    state: State<'_, AppState>,
+    title: String,
+    description: String,
+    idempotency_key: String,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut payload = json!({
+        "title": title,
+        "description": description,
+        "idempotencyKey": idempotency_key
+    });
+    if let Some(scope) = selected_scope(organization_id, venture_id)? {
+        payload["scope"] = scope;
+    }
+    runtime.request("tasks.create", payload)
+}
+
+#[tauri::command]
+fn create_workspace(
+    state: State<'_, AppState>,
+    workspace_name: String,
+    workspace_slug: String,
+    venture_name: String,
+    venture_slug: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspaces.create", json!({
+        "name": workspace_name,
+        "slug": workspace_slug,
+        "initialVenture": {
+            "name": venture_name,
+            "slug": venture_slug
+        }
+    }))
+}
+
+#[tauri::command]
+fn create_organization(
+    state: State<'_, AppState>,
+    name: String,
+    slug: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("organizations.create", json!({ "name": name, "slug": slug }))
+}
+
+#[tauri::command]
+fn create_venture(
+    state: State<'_, AppState>,
+    organization_id: String,
+    name: String,
+    slug: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("ventures.create", json!({
+        "organizationId": organization_id,
+        "name": name,
+        "slug": slug
+    }))
+}
+
+#[tauri::command]
+fn set_scope_membership(
+    state: State<'_, AppState>,
+    actor_id: String,
+    organization_id: String,
+    venture_id: Option<String>,
+    membership_state: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut payload = json!({
+        "actorId": actor_id,
+        "organizationId": organization_id,
+        "state": membership_state,
+        "reason": reason
+    });
+    if let Some(venture_id) = venture_id {
+        payload["ventureId"] = json!(venture_id);
+    }
+    runtime.request("scope.membership.set", payload)
+}
+
+#[tauri::command]
+fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.restart()
+}
+
+#[tauri::command]
+fn simulate_runtime_crash(state: State<'_, AppState>) -> Result<(), String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.simulate_crash()
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+            let runtime = RuntimeManager::start(dir).map_err(std::io::Error::other)?;
+            app.manage(AppState { runtime: Mutex::new(runtime) });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            runtime_health,
+            list_scopes,
+            list_tasks,
+            create_task,
+            create_workspace,
+            create_organization,
+            create_venture,
+            set_scope_membership,
+            restart_runtime,
+            simulate_runtime_crash
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build SIDON desktop application")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // RuntimeManager is dropped with application state.
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::selected_scope;
+
+    #[test]
+    fn selected_scope_accepts_default_or_complete_scope() {
+        assert!(selected_scope(None, None).unwrap().is_none());
+        let scope = selected_scope(Some("org-1".to_string()), Some("venture-1".to_string()))
+            .unwrap()
+            .unwrap();
+        assert_eq!(scope["organizationId"], "org-1");
+        assert_eq!(scope["ventureId"], "venture-1");
+    }
+
+    #[test]
+    fn selected_scope_rejects_partial_scope() {
+        assert!(selected_scope(Some("org-1".to_string()), None).is_err());
+        assert!(selected_scope(None, Some("venture-1".to_string())).is_err());
+    }
+}

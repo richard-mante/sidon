@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
-import { organizationCreateSchema, ventureCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
+import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -117,4 +117,49 @@ export function listAccessibleScopes(db: Database.Database, actorId: string): Pr
     try { assertScopeAccess(db, actorId, scope); return [scope]; }
     catch (error) { if (error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN") return []; throw error; }
   });
+}
+
+export function listAccessibleScopeDetails(db: Database.Database, actorId: string) {
+  const scopes = listAccessibleScopes(db, actorId);
+  const getDetails = db.prepare("SELECT o.name AS organization_name, o.slug AS organization_slug, v.name AS venture_name, v.slug AS venture_slug FROM ventures v JOIN organizations o ON o.id=v.organization_id WHERE v.id=? AND v.organization_id=?");
+  return scopes.map(scope => {
+    const row = getDetails.get(scope.ventureId, scope.organizationId) as Row;
+    return {
+      ...scope,
+      organizationName: String(row.organization_name),
+      organizationSlug: String(row.organization_slug),
+      ventureName: String(row.venture_name),
+      ventureSlug: String(row.venture_slug)
+    };
+  });
+}
+
+export function createWorkspaceWithVenture(db: Database.Database, inputValue: unknown, actor: FounderActor, now = new Date().toISOString()): { organization: OrganizationRecord; venture: VentureRecord } {
+  requireFounder(actor);
+  const input = workspaceCreateSchema.parse(inputValue);
+  const organizationId = randomUUID();
+  const ventureId = randomUUID();
+  const transaction = db.transaction(() => {
+    try {
+      db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)")
+        .run(organizationId, input.name, input.slug, actor.id, now);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "An organization with this slug already exists.");
+      throw error;
+    }
+    db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)")
+      .run(randomUUID(), actor.id, organizationId, actor.id, "Workspace creator ownership", now);
+    try {
+      db.prepare("INSERT INTO ventures(id,organization_id,name,slug,status,created_by,created_at) VALUES(?,?,?,?,'active',?,?)")
+        .run(ventureId, organizationId, input.initialVenture.name, input.initialVenture.slug, actor.id, now);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("VENTURE_SLUG_EXISTS", "The initial venture slug already exists in this organization.");
+      throw error;
+    }
+    return {
+      organization: { id: organizationId, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now },
+      venture: { id: ventureId, organizationId, name: input.initialVenture.name, slug: input.initialVenture.slug, status: "active" as const, createdBy: actor.id, createdAt: now }
+    };
+  });
+  return transaction();
 }

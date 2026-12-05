@@ -10,6 +10,7 @@ import {
   taskCreateSchema,
   taskListSchema,
   ventureCreateSchema,
+  workspaceCreateSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -22,9 +23,10 @@ import { initializeControlStore } from "./control-store.js";
 import {
   assertScopeAccess,
   createOrganization,
+  createWorkspaceWithVenture,
   createVenture,
   initializeOrganizationStore,
-  listAccessibleScopes,
+  listAccessibleScopeDetails,
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
@@ -117,6 +119,12 @@ function handle(
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
       }
 
+      case "workspaces.create": {
+        const input = workspaceCreateSchema.parse(request.payload);
+        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
+        return { ...base, ok: true, result: workspace };
+      }
+
       case "organizations.create": {
         const input = organizationCreateSchema.parse(request.payload);
         const organization = createOrganization(db, input, principal.actor);
@@ -133,7 +141,7 @@ function handle(
         return {
           ...base,
           ok: true,
-          result: { scopes: listAccessibleScopes(db, principal.actor.id), defaultScope: principal.defaultScope }
+          result: { scopes: listAccessibleScopeDetails(db, principal.actor.id), defaultScope: principal.defaultScope }
         };
 
       case "scope.membership.set": {

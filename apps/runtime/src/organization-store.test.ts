@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
-import { createOrganization, createVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
+import { createOrganization, createVenture, createWorkspaceWithVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
 
 const founder = { type: "founder" as const, id: "founder:local" };
 function database() { const db = new Database(":memory:"); db.pragma("foreign_keys = ON"); initializeOrganizationStore(db); return db; }
@@ -69,5 +69,16 @@ test("organization and venture records cannot be updated or deleted", () => {
   const db = database();
   assert.throws(() => db.prepare("UPDATE organizations SET name='Changed' WHERE id='founder'").run());
   assert.throws(() => db.prepare("DELETE FROM ventures WHERE id='sandbox'").run());
+  db.close();
+});
+
+test("creates a workspace and its first venture in one transaction", () => {
+  const db = database();
+  const result = createWorkspaceWithVenture(db, {
+    name: "Atomic Workspace",
+    slug: "atomic-workspace",
+    initialVenture: { name: "Initial Product", slug: "initial-product" }
+  }, founder);
+  assertScopeAccess(db, founder.id, { organizationId: result.organization.id, ventureId: result.venture.id });
   db.close();
 });
