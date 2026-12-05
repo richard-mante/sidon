@@ -95,13 +95,12 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 
 ## Important implementation boundary
 
-The domain and persistence foundations above are **internal modules**, not yet a usable end-to-end operating application.
+Most domain and persistence foundations remain internal modules; the desktop is not yet a complete end-to-end operating application.
 
 Not yet implemented:
-- Desktop membership-administration screens and agent identity provisioning; workspace/venture creation and scope switching are surfaced through the founder UI, but only the local founder can authenticate.
-- Multi-principal identity/session provisioning and reviewer/approver account workflows; only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.
+- Multi-principal identity/session provisioning, membership-administration screens and reviewer/approver account workflows; workspace/venture creation and scope switching exist, but only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.
 - Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
-- Founder-facing UI for SOP management, agent profiles/skills, approval inbox, audit, reporting, budgets and diagnostics.
+- Founder-facing UI for full operation lifecycle and approvals, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics; SOP draft authoring, listing and history are available, but independent review/approval remains blocked.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
