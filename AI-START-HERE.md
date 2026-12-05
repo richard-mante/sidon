@@ -81,12 +81,13 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 
 ## Immediate next engineering priority
 
-Build the authenticated runtime control plane around the foundations already merged:
-1. Add full operation, procedure, skill, agent and approval command bridges to the native host, with founder-facing screens and scope-aware audit views.
-2. Connect policy decisions to atomic budget reservations and emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
-3. Add an append-only audit/outbox path and tests proving scope isolation, authorization, replay safety and exact-payload approvals.
-4. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
-5. Only then add a tool broker and bounded agent execution.
+Complete the authenticated control plane without weakening the governance boundaries:
+1. Design multi-principal identity/session provisioning so an SOP author, independent reviewer and approver are distinct authenticated actors; do not fake actor IDs or allow one local founder session to impersonate multiple people.
+2. Expose skill/agent registry administration and permission/approval workflows through narrow runtime/Tauri commands and founder-facing screens.
+3. Add scope-aware append-only audit/outbox integration across operations, procedures, identities, permissions and approvals.
+4. Connect policy decisions to atomic budget reservations and persistent emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.
+5. Build workflow orchestration: versioned definitions, dependencies, leases, checkpoints, retries, recovery and independent QA.
+6. Only after these controls, add a tool broker and bounded agent execution.
 
 Do not start model calls or unrestricted tool execution ahead of these controls.
 
