@@ -269,15 +269,21 @@ export function transitionProcedureLifecycle(
       const requestId = input.guards?.publicationRequestId;
       const payloadDigest = input.guards?.publicationPayloadDigest;
       const approval = requestId ? db.prepare(`
-        SELECT status, actor_id, payload_digest
-        FROM procedure_publication_events
-        WHERE request_id = ? ORDER BY sequence DESC LIMIT 1
-      `).get(requestId) as Row | undefined : undefined;
+        SELECT event.status, event.actor_id, event.payload_digest, request.request_digest
+        FROM procedure_publication_events AS event
+        INNER JOIN procedure_publication_requests AS request ON request.id=event.request_id
+        WHERE event.request_id=?
+          AND request.organization_id=?
+          AND request.procedure_id=?
+          AND request.procedure_version=?
+        ORDER BY event.sequence DESC LIMIT 1
+      `).get(requestId, input.organizationId, input.procedureId, input.version) as Row | undefined : undefined;
       if (
         !input.guards?.humanApproval ||
         approval?.status !== "approved" ||
         String(approval.actor_id) !== input.actorId ||
-        String(approval.payload_digest) !== payloadDigest
+        String(approval.payload_digest) !== payloadDigest ||
+        String(approval.request_digest) !== payloadDigest
       ) {
         throw new ProcedureRegistryError("HUMAN_APPROVAL_REQUIRED", "Publication requires a trusted, exact-payload approval recorded by this authenticated approver.");
       }
