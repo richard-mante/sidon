@@ -329,3 +329,12 @@ test("authors cannot self-review or skip review before approval and publication"
  assert.equal(publish.ok,false);
  assert.equal(publish.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
 });
+
+test("procedure lifecycle commands reject caller-supplied actor and timestamp claims",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.lifecycle-identity"}});
+ const procedure=created.result as {definition:{id:string}};
+ const transition=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"rejected",reason:"Spoof attempt",actorId:"attacker",occurredAt:"2000-01-01T00:00:00.000Z"});
+ assert.equal(transition.ok,false);
+ assert.equal(transition.error?.code,"VALIDATION_FAILED");
+});
