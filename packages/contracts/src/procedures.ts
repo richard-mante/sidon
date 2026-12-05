@@ -56,6 +56,7 @@ export const procedureDefinitionSchema = z.object({
 });
 
 export const procedureReviewSchema = z.object({
+  organizationId: z.string().trim().min(1).max(128),
   procedureId: z.string().trim().min(1).max(128),
   version: z.string().trim().min(1).max(64),
   reviewerId: z.string().trim().min(1).max(128),
