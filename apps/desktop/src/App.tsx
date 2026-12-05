@@ -469,7 +469,7 @@ export default function App() {
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
             </div>
-            <p className="procedure-intro">Procedures are versioned and immutable. Draft authors cannot review or approve their own work; publication requires independent review, separate approval and explicit founder confirmation.</p>
+            <p className="procedure-intro">Procedures are versioned and immutable. The current runtime has one local founder identity, so it can author drafts but cannot impersonate an independent reviewer or approver. Separate authenticated identities are required before review, approval and publication can proceed; the runtime enforces that separation.</p>
             {procedureFormOpen && (
               <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
