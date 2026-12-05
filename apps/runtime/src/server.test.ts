@@ -338,3 +338,15 @@ test("procedure lifecycle commands reject caller-supplied actor and timestamp cl
  assert.equal(transition.ok,false);
  assert.equal(transition.error?.code,"VALIDATION_FAILED");
 });
+
+test("procedure publication is explicit and cannot bypass author separation",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const created=await request("procedures.create",{scope,definition:{...procedureDraftInput,id:"engineering.publication-guard"}});
+ assert.equal(created.ok,true);
+ const spoof=await request("procedures.publish",{scope,procedureId:"engineering.publication-guard",version:"1.0.0",reason:"Spoof publication",actorId:"independent-publisher",occurredAt:"2000-01-01T00:00:00.000Z",guards:{humanApproval:true}});
+ assert.equal(spoof.ok,false);
+ assert.equal(spoof.error?.code,"VALIDATION_FAILED");
+ const publish=await request("procedures.publish",{scope,procedureId:"engineering.publication-guard",version:"1.0.0",reason:"Founder publication request"});
+ assert.equal(publish.ok,false);
+ assert.equal(publish.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
+});
