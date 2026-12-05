@@ -77,7 +77,7 @@ test("accepts multiple individually valid frames delivered in one socket chunk",
  assert.ok(Buffer.byteLength(helloFrame,"utf8")<=MAX_FRAME_BYTES);
  assert.ok(Buffer.byteLength(requestFrame,"utf8")<=MAX_FRAME_BYTES);
  assert.ok(Buffer.byteLength(helloFrame,"utf8")+1+Buffer.byteLength(requestFrame,"utf8")>MAX_FRAME_BYTES);
- socket.write(helloFrame+"\\n"+requestFrame+"\\n");
+ socket.write(helloFrame+"\n"+requestFrame+"\n");
  const handshake=JSON.parse(await readLine()) as RuntimeResponse;
  const health=JSON.parse(await readLine()) as RuntimeResponse;
  assert.equal(handshake.ok,true);
