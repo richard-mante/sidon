@@ -25,7 +25,7 @@ export function initializeControlStore(db: Database.Database): void {
       id TEXT NOT NULL,
       version INTEGER NOT NULL,
       organization_id TEXT NOT NULL,
-      venture_id TEXT NOT NULL,
+      venture_id TEXT,
       scope_type TEXT NOT NULL,
       scope_id TEXT NOT NULL,
       workflow_id TEXT,
@@ -129,7 +129,7 @@ export function createBudgetLimit(
         model_call_id, amount, currency, starts_at, ends_at, created_by, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      limit.id, limit.version, limit.scope.organizationId, limit.scope.ventureId,
+      limit.id, limit.version, limit.scope.organizationId, limit.scope.ventureId ?? null,
       limit.scopeType, limit.scopeId, limit.workflowId ?? null, limit.agentRunId ?? null,
       limit.modelCallId ?? null, limit.amount, limit.currency.toUpperCase(),
       limit.startsAt, limit.endsAt, limit.createdBy, limit.createdAt
@@ -149,7 +149,7 @@ function applicableBudgetLimits(
   const rows = db.prepare(`
     SELECT b.id, b.version, b.amount, b.currency, b.scope_type, b.scope_id
     FROM budget_limits b
-    WHERE b.organization_id = ? AND b.venture_id = ?
+    WHERE b.organization_id = ? AND (b.venture_id IS NULL OR b.venture_id = ?)
       AND b.version = (SELECT MAX(latest.version) FROM budget_limits latest WHERE latest.id = b.id)
       AND b.starts_at <= ? AND b.ends_at > ?
       AND b.currency = ?
