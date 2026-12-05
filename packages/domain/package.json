@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./operations": "./src/operations/index.ts"
+    "./operations": "./src/operations/index.ts",
+    "./policy": "./src/policy/index.ts"
   },
   "scripts": {
     "test": "tsx --test src/**/*.test.ts",
