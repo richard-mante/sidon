@@ -347,7 +347,7 @@ export default function App() {
             </div>
           </section>
 
-          {message && <div className="notice" role="status">{message}</div>
+          {message && <div className="notice" role="status">{message}</div>}
           <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
         </div>
       </section>
