@@ -118,3 +118,18 @@ export function listAccessibleScopes(db: Database.Database, actorId: string): Pr
     catch (error) { if (error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN") return []; throw error; }
   });
 }
+
+export function listAccessibleScopeDetails(db: Database.Database, actorId: string) {
+  const scopes = listAccessibleScopes(db, actorId);
+  const getDetails = db.prepare("SELECT o.name AS organization_name, o.slug AS organization_slug, v.name AS venture_name, v.slug AS venture_slug FROM ventures v JOIN organizations o ON o.id=v.organization_id WHERE v.id=? AND v.organization_id=?");
+  return scopes.map(scope => {
+    const row = getDetails.get(scope.ventureId, scope.organizationId) as Row;
+    return {
+      ...scope,
+      organizationName: String(row.organization_name),
+      organizationSlug: String(row.organization_slug),
+      ventureName: String(row.venture_name),
+      ventureSlug: String(row.venture_slug)
+    };
+  });
+}
