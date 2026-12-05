@@ -144,3 +144,15 @@
 - Suspending an identity atomically revokes all active sessions; reactivation requires a fresh sign-in and never restores old sessions.
 - Protected the local founder identity from this account-status operation and added runtime, Tauri, desktop and persistence test coverage.
 - Tests and builds remain unexecuted in this environment; CI runner allocation has not yet produced job steps.
+
+
+## 2026-12-05 — Domain package boundary cleanup
+
+- Removed the duplicate policy barrel export from `@sidon/domain`.
+- Added explicit package subpath exports for the existing agent-capabilities and procedures modules.
+- PR #28 was squash-merged as `4730ae8c0cbf90452d8a2e78914a7b19cfae871f`.
+
+## 2026-12-05 — Post-suspension continuity refresh
+
+- Recorded PRs #28 and #29 and updated the main commit, PR ledger, implementation boundary and verification status.
+- The next identity priorities are credential reset/rotation, MFA/device-session controls and fine-grained reviewer/approver grants; trusted exact-payload procedure publication approval remains a separate gate.
