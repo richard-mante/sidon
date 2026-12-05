@@ -403,6 +403,30 @@ test("publication approval is bound to an immutable exact procedure payload and 
   }
 });
 
+test("publication request creation recomputes and rejects a mismatched stored procedure digest", () => {
+  const db = setup();
+  try {
+    const created = registerProcedureVersion(db, definition());
+    db.exec("DROP TRIGGER procedure_versions_no_update");
+    const row = db.prepare("SELECT definition_json FROM procedure_versions WHERE organization_id=? AND procedure_id=? AND version=?")
+      .get("founder", created.definition.id, created.definition.version) as { definition_json: string };
+    const tampered = JSON.parse(row.definition_json) as Record<string, unknown>;
+    tampered.title = "Tampered title";
+    db.prepare("UPDATE procedure_versions SET definition_json=? WHERE organization_id=? AND procedure_id=? AND version=?")
+      .run(JSON.stringify(tampered), "founder", created.definition.id, created.definition.version);
+    assert.throws(
+      () => createProcedurePublicationRequest(db, {
+        organizationId: "founder", ventureId: "sandbox", procedureId: created.definition.id,
+        version: created.definition.version, reason: "Attempt to publish altered content",
+        requestedBy: "founder", requestedAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_CONTENT_DIGEST_MISMATCH"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("rejected publication requests remain audited and require a new author request", () => {
   const db = setup();
   try {
