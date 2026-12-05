@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 type ForeignKeyRow = { table: string; from: string; to: string };
 
 const taskTableSql = (tableName: string) => `
-  CREATE TABLE ${tableName} (
+  CREATE TABLE IF NOT EXISTS ${tableName} (
     id TEXT PRIMARY KEY,
     organization_id TEXT NOT NULL,
     venture_id TEXT NOT NULL,
