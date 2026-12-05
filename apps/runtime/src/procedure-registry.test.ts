@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import test from "node:test";
+import { initializeOrganizationStore } from "./organization-store.js";
 import {
   assertProcedureApplicable,
   getProcedureVersion,
+  listProcedureLifecycleEvents,
+  listProcedureReviews,
+  listProcedureVersions,
   initializeProcedureRegistry,
   ProcedureRegistryError,
   recordProcedureReview,
@@ -16,6 +20,7 @@ const timestamp = "2026-12-05T00:00:00.000Z";
 function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
+  initializeOrganizationStore(db);
   initializeProcedureRegistry(db);
   return db;
 }
@@ -256,6 +261,32 @@ test("procedure author and reviewer cannot publish even with a human-approval fl
       guards: { humanApproval: true }
     });
     assert.equal(published.currentLifecycle, "published");
+  } finally {
+    db.close();
+  }
+});
+
+test("lists immutable procedure versions with review and lifecycle history", () => {
+  const db = setup();
+  try {
+    const published = publish(db);
+    const versions = listProcedureVersions(db, "founder");
+    assert.equal(versions.length, 1);
+    assert.equal(versions[0]?.currentLifecycle, "published");
+    const reviews = listProcedureReviews(db, "founder", published.definition.id, published.definition.version);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0]?.reviewerId, "independent-reviewer");
+    const events = listProcedureLifecycleEvents(db, "founder", published.definition.id, published.definition.version);
+    assert.deepEqual(events.map(event => event.toStatus), ["draft", "reviewed", "approved", "published"]);
+  } finally {
+    db.close();
+  }
+});
+
+test("procedure versions cannot be registered against a nonexistent organization", () => {
+  const db = setup();
+  try {
+    assert.throws(() => registerProcedureVersion(db, definition("missing-org")));
   } finally {
     db.close();
   }
