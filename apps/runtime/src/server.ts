@@ -296,6 +296,53 @@ function handle(
         return { ...base, ok: true, result: { procedure } };
       }
 
+      case "identity.current": {
+        return { ...base, ok: true, result: {
+          actor: principal.actor,
+          displayName: principal.displayName,
+          defaultScope: principal.defaultScope,
+          sessionId: principal.sessionId,
+          sessionExpiresAt: principal.sessionExpiresAt ?? null
+        } };
+      }
+
+      case "identity.login": {
+        requireRole(principal, "founder");
+        const authenticated = authenticateTrustedIdentity(db, request.payload);
+        return { ...base, ok: true, result: {
+          sessionToken: authenticated.sessionToken,
+          actor: authenticated.principal.actor,
+          displayName: authenticated.principal.displayName,
+          defaultScope: authenticated.principal.defaultScope,
+          sessionExpiresAt: authenticated.principal.sessionExpiresAt ?? null
+        } };
+      }
+
+      case "identity.logout": {
+        if (!sessionToken || !revokeTrustedSession(db, sessionToken, { id: principal.actor.id })) {
+          return { ...base, ok: false, error: { code: "SESSION_NOT_FOUND", message: "The active identity session could not be revoked." } };
+        }
+        return { ...base, ok: true, result: { loggedOut: true } };
+      }
+
+      case "identity.create": {
+        requireRole(principal, "founder");
+        const identity = createTrustedIdentity(db, request.payload, principal.actor);
+        return { ...base, ok: true, result: { identity } };
+      }
+
+      case "identity.list": {
+        requireRole(principal, "founder");
+        return { ...base, ok: true, result: { identities: listTrustedIdentities(db, principal.actor) } };
+      }
+
+      case "identity.suspend": {
+        requireRole(principal, "founder");
+        const input = trustedIdentitySuspendSchema.parse(request.payload);
+        suspendTrustedIdentity(db, input.actorId, input.reason, principal.actor);
+        return { ...base, ok: true, result: { suspended: true } };
+      }
+
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
