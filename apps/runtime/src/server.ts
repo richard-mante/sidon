@@ -348,7 +348,7 @@ function handle(
       case "procedures.publication-decide": {
         const input = procedurePublicationDecisionCommandSchema.parse(request.payload);
         if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
-          throw new Error("Only an authenticated human may decide procedure publication.");
+          throw new ProcedureRegistryError("HUMAN_APPROVER_REQUIRED", "Only an authenticated human may decide procedure publication.");
         }
         const outcome = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
