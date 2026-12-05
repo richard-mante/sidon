@@ -194,7 +194,7 @@ export function registerSkillVersion(
 export function recordSkillEvaluation(db: Database.Database, inputValue: unknown): SkillEvaluationResult {
   const result = skillEvaluationResultSchema.parse(inputValue);
   const transaction = db.transaction(() => {
-    const row = db.prepare("SELECT definition_json FROM skill_versions WHERE skill_id = ? AND version = ?")
+    const row = db.prepare("SELECT definition_json, created_by FROM skill_versions WHERE skill_id = ? AND version = ?")
       .get(result.skillId, result.skillVersion) as Row | undefined;
     if (!row) throw new RegistryError("SKILL_VERSION_NOT_FOUND", "The evaluated skill version does not exist.");
     const definition = JSON.parse(String(row.definition_json)) as SkillDefinition;
