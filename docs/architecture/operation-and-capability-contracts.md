@@ -38,3 +38,9 @@ The root test command now includes the domain test suite before runtime integrat
 The runtime now initializes SQLite tables for operations, transitions and operation events. The repository supports idempotent intake, classification with a pinned procedure and acceptance criteria, scoped listing, retrieval and validated state transitions. Transition and event history is append-only at the SQLite layer. Operation updates use optimistic version checks and run with transition/event insertion inside one database transaction.
 
 This remains an internal repository module: no operation IPC endpoints or desktop UI are exposed yet. Transition guard facts are trusted inputs to the internal service and must be supplied only by policy, budget, lease and verification components. The initial scope query filters by organization and venture; authorization enforcement at every call boundary is still required before broader exposure.
+
+## Skill and agent lifecycle enforcement
+
+The domain package now includes pure lifecycle evaluators for skill publication and agent activation. Skill promotion checks evaluation, independent review, provenance, dependency compatibility and human approval for advanced skills. Agent activation requires both a passing evaluation and explicit authorization. Deprecated skills and retired agents are terminal states.
+
+These evaluators do not persist registry state and do not replace a trusted authorization service. The registry must call them transactionally and record the actor, evidence, version and decision. Runtime callers must not provide self-asserted evaluation or approval booleans.
