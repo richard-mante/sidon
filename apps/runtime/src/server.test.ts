@@ -230,8 +230,10 @@ test("filters operations by project when a project scope is selected",async()=>{
 
 test("isolates operations across independent workspaces and ventures",async()=>{
  const workspaceResponse=await request("workspaces.create",{name:"Operations Workspace",slug:"operations-workspace",initialVenture:{name:"Operations Product",slug:"operations-product"}});
- const workspace=(workspaceResponse.result as {organization:{id:string};venture:{id:string}}).workspace??workspaceResponse.result as {organization:{id:string};venture:{id:string}};
+ assert.equal(workspaceResponse.ok,true);
+ const workspace=workspaceResponse.result as {organization:{id:string};venture:{id:string}};
  const created=await request("operations.create",{scope:{organizationId:workspace.organization.id,ventureId:workspace.venture.id},objective:"Private venture operation",category:"engineering"});
+ assert.equal(created.ok,true);
  const operation=(created.result as {operation:{id:string}}).operation;
  const founderList=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:50});
  const otherList=await request("operations.list",{scope:{organizationId:workspace.organization.id,ventureId:workspace.venture.id},limit:50});
