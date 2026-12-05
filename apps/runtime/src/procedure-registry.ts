@@ -470,6 +470,30 @@ export type ListedPublicationRequest = {
   definition: ProcedureDefinition;
 };
 
+export function listProcedurePublicationEvents(
+  db: Database.Database,
+  organizationId: string,
+  ventureId: string,
+  procedureId: string,
+  version: string
+): Array<{ requestId: string; status: string; actorId: string; reason: string; payloadDigest: string; occurredAt: string }> {
+  const rows = db.prepare(`
+    SELECT event.request_id,event.status,event.actor_id,event.reason,event.payload_digest,event.occurred_at
+    FROM procedure_publication_events AS event
+    INNER JOIN procedure_publication_requests AS request ON request.id=event.request_id
+    WHERE request.organization_id=? AND request.venture_id=? AND request.procedure_id=? AND request.procedure_version=?
+    ORDER BY event.sequence
+  `).all(organizationId, ventureId, procedureId, version) as Row[];
+  return rows.map(row => ({
+    requestId: String(row.request_id),
+    status: String(row.status),
+    actorId: String(row.actor_id),
+    reason: String(row.reason),
+    payloadDigest: String(row.payload_digest),
+    occurredAt: String(row.occurred_at)
+  }));
+}
+
 export function createProcedurePublicationRequest(
   db: Database.Database,
   input: { organizationId: string; ventureId: string; procedureId: string; version: string; reason: string; requestedBy: string; requestedAt: string }
