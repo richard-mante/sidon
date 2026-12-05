@@ -107,11 +107,11 @@ export function initializePolicyStore(db: Database.Database): void {
 export function createPermissionGrant(
   db: Database.Database,
   inputValue: unknown,
-  actorType: PolicyActorType,
+  actor: { type: PolicyActorType; id: string },
   reason: string
 ): PermissionGrant {
   const grant = permissionGrantSchema.parse(inputValue);
-  if (actorType !== "founder" || (grant.subjectType === "founder" && grant.issuedBy !== grant.subjectId)) {
+  if (actor.type !== "founder" || grant.issuedBy !== actor.id) {
     throw new PolicyStoreError("GRANT_ISSUER_UNAUTHORIZED", "Only an authorized founder may issue permission grants.");
   }
   const transaction = db.transaction(() => {
@@ -128,7 +128,7 @@ export function createPermissionGrant(
     db.prepare(`
       INSERT INTO permission_grant_events(id, grant_id, grant_version, event_type, actor_id, reason, occurred_at)
       VALUES (?, ?, ?, 'issued', ?, ?, ?)
-    `).run(randomUUID(), grant.id, grant.version, grant.issuedBy, reason, grant.issuedAt);
+    `).run(randomUUID(), grant.id, grant.version, actor.id, reason, grant.issuedAt);
     return grant;
   });
   return transaction();
