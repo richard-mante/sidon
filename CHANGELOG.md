@@ -123,11 +123,11 @@
 - Added tests for immutable versions, organization integrity, history, author spoofing, self-review/self-approval and publication gating. Tests have not run locally.
 
 
-## 2026-12-05 — Multi-principal identity and session implementation (in progress)
+## 2026-12-05 — Multi-principal identity and session implementation (merged in PR #25)
 - Added one-time founder bootstrap and human identity contracts with normalized email and 12–128 character passwords.
 - Added scrypt password hashing, append-only identity/session/login history, 256-bit session tokens stored only as SHA-256 digests, 12-hour expiry, logout revocation and per-email login throttling.
 - Bound every privileged IPC connection to both the native-host launch capability and an authenticated session token; unauthenticated connections can only check health, bootstrap once or sign in.
 - Added founder-only human identity provisioning with initial membership in the selected venture; human identities cannot administer workspaces, memberships or identities.
 - Added authenticated desktop bootstrap/sign-in/sign-out, identity provisioning and account listing. Added independent procedure review and approval actions; publication remains blocked pending trusted exact-payload approval.
 - Added tests for bootstrap, login, session revocation, rate limiting, actor/scope isolation and independent author/reviewer/approver sessions. Tests and builds have not run locally.
-- This work is on `feat/multi-principal-runtime-identity` and is not yet merged.
+- PR #25 was squash-merged as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`. GitHub Actions still failed before source steps; tests and builds remain unverified.
