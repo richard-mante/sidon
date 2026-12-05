@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
-type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string; trigger: string; purpose: string; scope: string; preconditions: string[]; applicableRiskClasses: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string }>; acceptanceCriteria: Array<{ id: string; description: string }>; exceptionRules: string[]; recoveryPlan: string }; currentLifecycle: string };
+type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; createdAt: string; contentDigest: string; trigger: string; purpose: string; scope: string; exclusions: string[]; preconditions: string[]; applicableRiskClasses: string[]; requiredInputContracts: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string; requiredSkillRefs: Array<{ id: string; version: string }>; toolRefs: string[]; permissionRefs: string[]; outputContracts: string[]; evidenceRequired: string[] }>; acceptanceCriteria: Array<{ id: string; description: string; mandatory: boolean; verificationMethod: string; evidenceType: string }>; exceptionRules: string[]; recoveryPlan: string; evaluationSuiteRef: string }; currentLifecycle: string };
 type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
 type ProcedureHistory = {
   reviews: Array<{ reviewerId: string; decision: string; checklistPassed: boolean; securityReviewPassed: boolean; reportRef: string; findings: string[]; reviewedAt: string }>;
@@ -909,19 +909,29 @@ export default function App() {
                     </div>
                     <p>{request.reason}</p>
                     <div className="publication-digests"><small>Content SHA-256: {request.contentDigest}</small><small>Request SHA-256: {request.requestDigest}</small></div>
-                    <small>Requested by {request.requestedBy} · Independent reviewer {request.reviewerId} · Expires {new Date(request.expiresAt).toLocaleString()}</small>
+                    <small>Requested by {request.requestedBy} · Independent reviewer {request.reviewerId} · Requested {new Date(request.requestedAt).toLocaleString()} · Expires {new Date(request.expiresAt).toLocaleString()}</small>
                     <details className="publication-payload">
                       <summary>Inspect complete SOP payload before deciding</summary>
+                      <p><strong>Author:</strong> {request.definition.createdBy} · Created {new Date(request.definition.createdAt).toLocaleString()}</p>
                       <p><strong>Trigger:</strong> {request.definition.trigger}</p>
                       <p><strong>Purpose:</strong> {request.definition.purpose}</p>
                       <p><strong>Scope:</strong> {request.definition.scope}</p>
+                      <strong>Exclusions</strong><ul>{request.definition.exclusions.map((item, index) => <li key={index}>{item}</li>)}</ul>
                       <p><strong>Risk classes:</strong> {request.definition.applicableRiskClasses.join(", ")}</p>
+                      <strong>Required input contracts</strong><ul>{request.definition.requiredInputContracts.map((item, index) => <li key={index}>{item}</li>)}</ul>
                       <strong>Preconditions</strong><ul>{request.definition.preconditions.map((item, index) => <li key={index}>{item}</li>)}</ul>
                       <strong>Procedure steps</strong>
-                      {request.definition.steps.map(step => <div className="publication-step" key={step.id}><strong>{step.order}. {step.title}</strong><small>{step.responsibleRole}</small><p>{step.instructions}</p></div>)}
-                      <strong>Acceptance criteria</strong><ul>{request.definition.acceptanceCriteria.map(item => <li key={item.id}>{item.description}</li>)}</ul>
+                      {request.definition.steps.map(step => <div className="publication-step" key={step.id}>
+                        <strong>{step.order}. {step.title}</strong><small>{step.id} · {step.responsibleRole}</small><p>{step.instructions}</p>
+                        <small>Required skills: {step.requiredSkillRefs.map(ref => `${ref.id}@${ref.version}`).join(", ") || "None"}</small>
+                        <small>Tools: {step.toolRefs.join(", ") || "None"} · Permissions: {step.permissionRefs.join(", ") || "None"}</small>
+                        <small>Outputs: {step.outputContracts.join(", ") || "None"} · Evidence: {step.evidenceRequired.join(", ") || "None"}</small>
+                      </div>)}
+                      <strong>Acceptance criteria</strong>
+                      <ul>{request.definition.acceptanceCriteria.map(item => <li key={item.id}>{item.id}: {item.description} · {item.mandatory ? "Mandatory" : "Optional"} · {item.verificationMethod} · {item.evidenceType}</li>)}</ul>
                       <strong>Exception rules</strong><ul>{request.definition.exceptionRules.map((item, index) => <li key={index}>{item}</li>)}</ul>
                       <p><strong>Recovery plan:</strong> {request.definition.recoveryPlan}</p>
+                      <p><strong>Evaluation suite:</strong> {request.definition.evaluationSuiteRef}</p>
                     </details>
                     {canDecide
                       ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => void decideProcedurePublication(request, "approved")}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => void decideProcedurePublication(request, "rejected")}>Reject request</button></div>
