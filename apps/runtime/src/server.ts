@@ -10,6 +10,7 @@ import {
   taskCreateSchema,
   taskListSchema,
   ventureCreateSchema,
+  workspaceCreateSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -22,6 +23,7 @@ import { initializeControlStore } from "./control-store.js";
 import {
   assertScopeAccess,
   createOrganization,
+  createWorkspaceWithVenture,
   createVenture,
   initializeOrganizationStore,
   listAccessibleScopeDetails,
@@ -115,6 +117,12 @@ function handle(
         const rows = db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
           .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
+      }
+
+      case "workspaces.create": {
+        const input = workspaceCreateSchema.parse(request.payload);
+        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
+        return { ...base, ok: true, result: workspace };
       }
 
       case "organizations.create": {
