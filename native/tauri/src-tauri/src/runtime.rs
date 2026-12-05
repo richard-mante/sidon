@@ -186,6 +186,9 @@ impl RuntimeManager {
     }
 
     pub fn login(&mut self, email: String, password: String) -> Result<Value, String> {
+        if self.session_token.is_some() {
+            self.logout()?;
+        }
         self.session_token = None;
         self.identity = None;
         let result = self.request_with_token("auth.login", json!({ "email": email, "password": password }), None)?;
@@ -193,6 +196,9 @@ impl RuntimeManager {
     }
 
     pub fn bootstrap(&mut self, display_name: String, email: String, password: String) -> Result<Value, String> {
+        if self.session_token.is_some() {
+            self.logout()?;
+        }
         self.session_token = None;
         self.identity = None;
         let result = self.request_with_token("auth.bootstrap", json!({
