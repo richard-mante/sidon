@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import Database from "better-sqlite3";
+import test from "node:test";
+import {
+  createPermissionGrant,
+  decideActionApproval,
+  evaluateStoredPolicyAction,
+  initializePolicyStore,
+  PolicyStoreError,
+  requestActionApproval,
+  revokePermissionGrant
+} from "./policy-store.js";
+
+const timestamp = "2026-12-05T00:00:00.000Z";
+const digest = "e".repeat(64);
+
+function setup() {
+  const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
+  initializePolicyStore(db);
+  return db;
+}
+
+function permission() {
+  return {
+    id: "grant:release",
+    version: 1,
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    subjectType: "agent",
+    subjectId: "agent:release",
+    effect: "allow",
+    actionTypes: ["production.deploy"],
+    toolRefs: ["deployment.create"],
+    riskCeiling: "high",
+    environments: ["production"],
+    requiresApproval: true,
+    issuedBy: "founder",
+    issuedAt: timestamp,
+    expiresAt: "2027-01-01T00:00:00.000Z"
+  };
+}
+
+function action() {
+  return {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    actorType: "agent",
+    actorId: "agent:release",
+    actionClass: "D",
+    actionType: "production.deploy",
+    toolRef: "deployment.create",
+    risk: "high",
+    environment: "production",
+    payloadDigest: digest,
+    estimatedCost: { amount: 2, currency: "USD" },
+    policyVersion: "1.0.0",
+    requestedAt: timestamp
+  };
+}
+
+function approvalRequest() {
+  return {
+    id: randomUUID(),
+    operationId: action().operationId,
+    scope: action().scope,
+    requestedBy: "agent:release",
+    actionType: "production.deploy",
+    target: "service:api",
+    payloadDigest: digest,
+    expectedSideEffects: ["Deploy the approved release"],
+    estimatedCost: { amount: 2, currency: "USD" },
+    policyVersion: "1.0.0",
+    requestedAt: timestamp,
+    expiresAt: "2026-12-05T01:00:00.000Z"
+  };
+}
+
+test("only founder authority can issue and revoke permission grants", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => createPermissionGrant(db, permission(), "agent", "Attempted self-grant"),
+      (error: unknown) => error instanceof PolicyStoreError && error.code === "GRANT_ISSUER_UNAUTHORIZED"
+    );
+    createPermissionGrant(db, permission(), "founder", "Grant release scope");
+    revokePermissionGrant(db, {
+      grantId: "grant:release",
+      version: 1,
+      actorId: "founder",
+      reason: "Access review",
+      occurredAt: timestamp
+    }, "founder");
+    const decision = evaluateStoredPolicyAction(db, action(), {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false
+    });
+    assert.equal(decision.code, "NO_PERMISSION_GRANT");
+  } finally {
+    db.close();
+  }
+});
+
+test("approval requests are immutable and require separate founder decision", () => {
+  const db = setup();
+  try {
+    const request = requestActionApproval(db, approvalRequest());
+    assert.throws(
+      () => decideActionApproval(db, {
+        approvalId: request.id,
+        decision: "approved",
+        decidedBy: "agent:release",
+        decidedAt: timestamp,
+        reason: "Self approval"
+      }, "founder"),
+      (error: unknown) => error instanceof PolicyStoreError && error.code === "SELF_APPROVAL_DENIED"
+    );
+    decideActionApproval(db, {
+      approvalId: request.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Release approved"
+    }, "founder");
+    assert.throws(() => db.prepare("UPDATE approval_requests SET action_type='other' WHERE id=?").run(request.id));
+  } finally {
+    db.close();
+  }
+});
+
+test("stored policy evaluation allows a consequential action only with matching approval", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest());
+    const waiting = evaluateStoredPolicyAction(db, action(), {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(waiting.code, "APPROVAL_REQUIRED");
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approved exact release payload"
+    }, "founder");
+    const allowed = evaluateStoredPolicyAction(db, action(), {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(allowed.outcome, "allow");
+  } finally {
+    db.close();
+  }
+});
+
+test("approval cannot be reused for a different payload or operation", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest());
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approved"
+    }, "founder");
+    const changed = { ...action(), payloadDigest: "f".repeat(64) };
+    const decision = evaluateStoredPolicyAction(db, changed, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(decision.code, "APPROVAL_PAYLOAD_MISMATCH");
+  } finally {
+    db.close();
+  }
+});
+
+test("expired approvals cannot authorize an action", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), "founder", "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest());
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approved"
+    }, "founder");
+    const decision = evaluateStoredPolicyAction(db, action(), {
+      now: "2026-12-05T02:00:00.000Z",
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(decision.code, "APPROVAL_EXPIRED");
+  } finally {
+    db.close();
+  }
+});
