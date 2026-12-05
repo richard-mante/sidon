@@ -188,6 +188,10 @@ export default function App() {
       setScopes([]);
       setSelectedScope(null);
       setIdentities([]);
+      setIdentityPassword("");
+      setAuthPassword("");
+      setAuthPasswordConfirm("");
+      setIdentityFormOpen(false);
       setHealth(null);
       setMessage("");
     } catch (error) {
