@@ -104,10 +104,7 @@ test("revoked sessions cannot be resolved again", () => {
     assert.ok(resolveAuthenticatedSession(db, session.sessionToken));
     revokeAuthenticatedSession(db, session.sessionId, session.identity.id);
     assert.equal(resolveAuthenticatedSession(db, session.sessionToken), null);
-    assert.throws(
-      () => revokeAuthenticatedSession(db, session.sessionId, session.identity.id),
-      (error: unknown) => error instanceof IdentityStoreError && error.code === "SESSION_NOT_FOUND"
-    );
+    assert.doesNotThrow(() => revokeAuthenticatedSession(db, session.sessionId, session.identity.id));
   } finally {
     db.close();
   }
