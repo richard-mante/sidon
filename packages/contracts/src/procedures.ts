@@ -116,9 +116,3 @@ export const procedureLifecycleCommandSchema = z.object({
   reason: z.string().trim().min(1).max(1000)
 }).strict();
 
-export const procedurePublishCommandSchema = z.object({
-  scope: principalScopeSchema,
-  procedureId: z.string().trim().min(1).max(128),
-  version: z.string().trim().min(1).max(64),
-  reason: z.string().trim().min(1).max(1000)
-}).strict();
