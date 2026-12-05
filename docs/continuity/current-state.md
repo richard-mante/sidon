@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest observed main commit:** `b26868c591db2c1dc3305697da251f0bdc4c9749`  
+**Latest implementation commit on main:** `b26868c591db2c1dc3305697da251f0bdc4c9749`  
 **Project phase:** authenticated multi-principal identity and independent SOP review/approval sessions are now implemented; broader control-plane workflows, identity lifecycle hardening and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -115,7 +115,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 
 ## Verification status
 
-- PR #25 is merged as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`; PR #24 as `8a5c0470088b3707b0db5e77f475ad6769fa4916`; PR #23 as `7ee771ee68fdb7ec6575834ef06c92397ad44401`.
+- PR #26 is merged as `b26868c591db2c1dc3305697da251f0bdc4c9749`; PR #25 as `f985fd8ce31bd22c6a5d5fe0939b6e71909edf65`; PR #24 as `8a5c0470088b3707b0db5e77f475ad6769fa4916`; PR #23 as `7ee771ee68fdb7ec6575834ef06c92397ad44401`.
 - Main Actions run `47475693412` failed for both `desktop` and `runtime` before any steps were reported, including after a retry. PR #26 run `47475671040` failed the same way without executing steps. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
 - Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
