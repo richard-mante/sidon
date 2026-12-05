@@ -421,3 +421,13 @@ test("separate authenticated humans can review and approve a procedure without a
  assert.equal(publication.ok,false);
  assert.equal(publication.error?.code,"HUMAN_APPROVAL_REQUIRED");
 });
+
+test("logout revokes the session capability for subsequent IPC connections",async()=>{
+ const staleToken=sessionToken;
+ const logout=await request("auth.logout");
+ assert.equal(logout.ok,true);
+ sessionToken="";
+ const stale=await requestWithSession("tasks.list",{limit:10},capability,staleToken);
+ assert.equal(stale.ok,false);
+ assert.equal(stale.error?.code,"SESSION_INVALID");
+});
