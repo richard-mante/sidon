@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
+import type { OperationStatus } from "@sidon/contracts";
+import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
 import {
   classifyOperation,
@@ -50,7 +52,7 @@ function classify(db: Database.Database, operationId: string) {
   });
 }
 
-function transition(db: Database.Database, operationId: string, expectedVersion: number, from: string, to: string, guards = {}) {
+function transition(db: Database.Database, operationId: string, expectedVersion: number, from: OperationStatus, to: OperationStatus, guards: TransitionGuards = {}) {
   return transitionOperation(db, {
     operationId,
     expectedVersion,
