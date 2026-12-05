@@ -48,7 +48,7 @@ export default function App() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
-  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
+  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");\n  const [reviewFormKey, setReviewFormKey] = useState("");\n  const [reviewDecision, setReviewDecision] = useState<"approved" | "changes_requested" | "rejected">("approved");\n  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(true);\n  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(true);\n  const [reviewReportRef, setReviewReportRef] = useState("artifact://review-report");\n  const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -357,6 +357,70 @@ export default function App() {
       });
       setProcedureHistory(history);
       setProcedureHistoryKey(`${procedure.definition.id}:${procedure.definition.version}`);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitProcedureReview(event: FormEvent<HTMLFormElement>, procedure: Procedure) {
+    event.preventDefault();
+    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
+    setBusy(true);
+    try {
+      await invoke("review_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        decision: reviewDecision,
+        checklistPassed: reviewChecklistPassed,
+        securityReviewPassed: reviewSecurityReviewPassed,
+        reportRef: reviewReportRef.trim(),
+        findings: reviewFindings.split("\n").map(line => line.trim()).filter(Boolean)
+      });
+      if (reviewDecision === "approved" && reviewChecklistPassed && reviewSecurityReviewPassed) {
+        await invoke("transition_procedure", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          procedureId: procedure.definition.id,
+          version: procedure.definition.version,
+          target: "reviewed",
+          reason: "Independent review completed with all required checks passed"
+        });
+      } else if (reviewDecision === "rejected") {
+        await invoke("transition_procedure", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          procedureId: procedure.definition.id,
+          version: procedure.definition.version,
+          target: "rejected",
+          reason: "Rejected during independent SOP review"
+        });
+      }
+      setReviewFormKey("");
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function approveProcedure(procedure: Procedure) {
+    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id) return;
+    setBusy(true);
+    try {
+      await invoke("transition_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        target: "approved",
+        reason: "Independent approver accepted the reviewed procedure"
+      });
+      await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
     } finally {
