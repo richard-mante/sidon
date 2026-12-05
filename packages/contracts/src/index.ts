@@ -13,3 +13,5 @@ export * from "./procedures.js";
 export * from "./policy.js";
 export * from "./budgets.js";
 export * from "./organization.js";
+
+export * from "./identity.js";
