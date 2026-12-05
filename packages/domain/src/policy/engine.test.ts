@@ -116,6 +116,10 @@ test("class D actions require approval bound to exact operation and payload", ()
     ...context,
     approval: { ...validApproval, payloadDigest: "f".repeat(64) }
   }).code, "APPROVAL_PAYLOAD_MISMATCH");
+  assert.equal(evaluatePolicyAction(action, [deployGrant], {
+    ...context,
+    approval: { ...validApproval, requestedBy: "another-agent" }
+  }).code, "APPROVAL_PAYLOAD_MISMATCH");
 });
 
 test("requester cannot approve their own consequential agent action", () => {
