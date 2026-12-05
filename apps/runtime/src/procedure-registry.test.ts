@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
 import { initializeOrganizationStore } from "./organization-store.js";
@@ -30,7 +31,7 @@ function setup() {
 }
 
 function definition(organizationId = "founder") {
-  return {
+  const value = {
     organizationId,
     id: "engineering.release",
     version: "1.0.0",
@@ -68,8 +69,29 @@ function definition(organizationId = "founder") {
     evaluationSuiteRef: "evals.release-procedure.v1",
     createdBy: "founder",
     createdAt: timestamp,
-    contentDigest: "d".repeat(64)
+    contentDigest: ""
   };
+  const content = {
+    organizationId: value.organizationId,
+    id: value.id,
+    version: value.version,
+    title: value.title,
+    domain: value.domain,
+    ownerRole: value.ownerRole,
+    trigger: value.trigger,
+    purpose: value.purpose,
+    scope: value.scope,
+    exclusions: value.exclusions,
+    applicableRiskClasses: value.applicableRiskClasses,
+    requiredInputContracts: value.requiredInputContracts,
+    preconditions: value.preconditions,
+    steps: value.steps,
+    acceptanceCriteria: value.acceptanceCriteria,
+    exceptionRules: value.exceptionRules,
+    recoveryPlan: value.recoveryPlan,
+    evaluationSuiteRef: value.evaluationSuiteRef
+  };
+  return { ...value, contentDigest: createHash("sha256").update(JSON.stringify(content)).digest("hex") };
 }
 
 function publish(db: Database.Database, organizationId = "founder") {
