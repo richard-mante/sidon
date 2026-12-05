@@ -380,6 +380,7 @@ export default function App() {
   async function submitProcedureReview(event: FormEvent<HTMLFormElement>, procedure: Procedure) {
     event.preventDefault();
     if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
+    const requiresSecurityReview = procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     setBusy(true);
     try {
       await invoke("review_procedure", {
@@ -393,7 +394,7 @@ export default function App() {
         reportRef: reviewReportRef.trim(),
         findings: reviewFindings.split("\n").map(line => line.trim()).filter(Boolean)
       });
-      if (reviewDecision === "approved" && reviewChecklistPassed && reviewSecurityReviewPassed) {
+      if (reviewDecision === "approved" && reviewChecklistPassed && (!requiresSecurityReview || reviewSecurityReviewPassed)) {
         await invoke("transition_procedure", {
           organizationId: selectedScope.organizationId,
           ventureId: selectedScope.ventureId,
@@ -744,10 +745,10 @@ export default function App() {
                       </div>
                       <div className="procedure-review-checks">
                         <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
-                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed</label>
+                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed (when required)</label>
                       </div>
                       <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
-                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || !reviewSecurityReviewPassed))}>Record review</button></div></div>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
                     </form>
                   )}
                 </article>
