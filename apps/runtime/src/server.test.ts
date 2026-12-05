@@ -73,7 +73,7 @@ test("accepts multiple individually valid frames delivered in one socket chunk",
   return line;
  };
  const helloFrame=JSON.stringify({type:"hello",version:1,capability});
- const requestFrame=JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{padding:"x".repeat(MAX_FRAME_BYTES-256)}});
+ const requestFrame=JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{padding:"x".repeat(MAX_FRAME_BYTES-128)}});
  assert.ok(Buffer.byteLength(helloFrame,"utf8")<=MAX_FRAME_BYTES);
  assert.ok(Buffer.byteLength(requestFrame,"utf8")<=MAX_FRAME_BYTES);
  assert.ok(Buffer.byteLength(helloFrame,"utf8")+1+Buffer.byteLength(requestFrame,"utf8")>MAX_FRAME_BYTES);
