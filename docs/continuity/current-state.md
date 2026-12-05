@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `db9c036f87dbf063d6083431bdaede1e4da1f902`  
+**Latest verified main commit:** `a07f22054cdf11adc57a2e14801c0ef4676e85b2`  
 **Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned in the latest repository check.
+PRs #1–#16, #18 and #19 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -37,8 +37,9 @@ PRs #1–#16 and #18 are merged. PR #17 was closed without merging because PR #1
 | #16 | Refresh continuity handoff after policy engine | `bcec884e22757622d0b38dc3f1a54b3f640db149` |
 | #17 | Budget/emergency controls attempt, superseded by #18 | Not merged |
 | #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
+| #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19)
 
 ## Implemented foundations
 
@@ -50,6 +51,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Versioned newline-delimited protocol with frame-size checks.
 - SQLite task persistence, Zod validation, idempotent task creation/listing.
 - Runtime restart and diagnostic crash simulation.
+- Host-derived immutable founder principal with a fresh session ID per authenticated socket connection; task scope is no longer accepted as an unchecked renderer claim.
 
 ### Operating Framework
 - Operation and capability Zod contracts.
@@ -75,27 +77,35 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Versioned budgets cover organization, venture, workflow, agent-run and model-call scopes; reservations are atomic across applicable limits, and settlement/release history is append-only.
 - Organization-wide and venture-specific emergency stop/resume controls are persisted as append-only events. Policy preflight reads persisted budget availability and emergency-stop state.
 
+### Organization and venture registry
+- Persistent organization and venture records are immutable after creation; each organization has unique workspace slug and each venture has a slug unique within its organization.
+- Initial local founder workspace and sandbox venture are seeded idempotently.
+- Membership grants/revocations are append-only; organization-wide grants apply to ventures unless a venture-specific revocation overrides them. A venture-specific grant can also authorize an actor without organization-wide membership.
+- Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.
+- Task storage enforces a composite organization/venture foreign key and migrates the legacy task table transactionally while preserving existing rows.
+- The founder principal remains a local single-founder identity; multi-user login and OS account authentication are not implemented.
+
 ## Important implementation boundary
 
 The domain and persistence foundations above are **internal modules**, not yet a usable end-to-end operating application.
 
 Not yet implemented:
-- Organization/venture registry and membership-backed selectable scopes; the current principal is a single-founder Phase 0 principal derived after native-host capability authentication and fixed to `founder` / `sandbox`. This is not OS-user authentication or multi-tenant authorization.
+- Tauri command bridge and desktop UI for organization/venture creation, accessible-scope selection and membership administration; runtime scope authorization exists but is not yet surfaced to the founder UI.
 - Runtime IPC commands for operations, procedures, skills, agents, grants and approvals.
 - Founder-facing UI for operation intake, SOP management, agent profiles/skills, approval inbox, audit and reporting.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
 - Agent harness, model gateway, specialist execution, experience capture and learning/evaluation engine.
-- Organization/venture administration, membership management, backups/restore, packaged sidecar and installer.
+- Desktop organization/venture administration and scope selector, backups/restore, packaged sidecar and installer.
 - Rust process integration tests, full Linux build and founder Zorin OS acceptance.
 
 No agent/model side-effect execution should be enabled until membership-backed scope resolution, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
 
 ## Verification status
 
-- PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
-- The Actions run inspected for that merge, `47466845364`, completed with failure for both `desktop` and `runtime`; the returned jobs contained no executed steps or logs. This does not prove a source failure, and it does not prove the tests pass. CI remains **unverified**.
+- PR #19 is merged as `a07f22054cdf11adc57a2e14801c0ef4676e85b2`; PR #18 is merged as `db9c036f87dbf063d6083431bdaede1e4da1f902`; PR #16 is merged as `bcec884e22757622d0b38dc3f1a54b3f640db149`. PR #17 was superseded and closed.
+- The Actions run inspected for PR #19, `47467963611`, failed for both `desktop` and `runtime` before runner assignment; the returned jobs contained no executed steps or logs, including after a retry. This does not prove a source failure, and it does not prove the tests pass. CI remains **unverified**.
 - No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
 - Tests have been added for the domain and SQLite stores, but execution on a functioning runner or the founder's Linux machine remains required.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
@@ -126,4 +136,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #18, GitHub Actions run `47467463990` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #19, GitHub Actions run `47467963611` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence, including after a retry. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.

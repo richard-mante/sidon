@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import Database from "better-sqlite3";
+import { test } from "node:test";
+import { createOrganization, createVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
+
+const founder = { type: "founder" as const, id: "founder:local" };
+function database() { const db = new Database(":memory:"); db.pragma("foreign_keys = ON"); initializeOrganizationStore(db); return db; }
+
+test("bootstraps one founder organization, sandbox venture and owner scope", () => {
+  const db = database();
+  initializeOrganizationStore(db);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM organizations").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM ventures").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM scope_membership_events").get() as { count: number }).count, 1);
+  assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
+  assert.deepEqual(listAccessibleScopes(db, founder.id), [{ organizationId: "founder", ventureId: "sandbox" }]);
+  db.close();
+});
+
+test("creates isolated organizations and ventures with founder ownership", () => {
+  const db = database();
+  const organization = createOrganization(db, { name: "Studio Two", slug: "studio-two" }, founder);
+  const venture = createVenture(db, { organizationId: organization.id, name: "Product Alpha", slug: "product-alpha" }, founder);
+  assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
+  assertScopeAccess(db, founder.id, { organizationId: organization.id, ventureId: venture.id });
+  assert.ok(listAccessibleScopes(db, founder.id).some(scope => scope.ventureId === venture.id));
+  db.close();
+});
+
+test("denies an actor without an organization or venture membership", () => {
+  const db = database();
+  assert.throws(() => assertScopeAccess(db, "agent:unassigned", { organizationId: "founder", ventureId: "sandbox" }), (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN");
+  db.close();
+});
+
+test("venture-specific revocation overrides an organization-wide membership", () => {
+  const db = database();
+  setScopeMembership(db, { actorId: "agent:restricted", organizationId: "founder", state: "granted", reason: "Test org grant" }, founder);
+  setScopeMembership(db, { actorId: "agent:restricted", organizationId: "founder", ventureId: "sandbox", state: "revoked", reason: "Test venture restriction" }, founder);
+  assert.throws(() => assertScopeAccess(db, "agent:restricted", { organizationId: "founder", ventureId: "sandbox" }), (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN");
+  db.close();
+});
+
+test("venture-specific grant can provide access without organization-wide membership", () => {
+  const db = database();
+  setScopeMembership(db, { actorId: "agent:limited", organizationId: "founder", ventureId: "sandbox", state: "granted", reason: "Test venture grant" }, founder);
+  assertScopeAccess(db, "agent:limited", { organizationId: "founder", ventureId: "sandbox" });
+  db.close();
+});
+
+test("membership history is append-only", () => {
+  const db = database();
+  const event = db.prepare("SELECT id FROM scope_membership_events LIMIT 1").get() as { id: string };
+  assert.throws(() => db.prepare("DELETE FROM scope_membership_events WHERE id=?").run(event.id));
+  db.close();
+});
+
+test("prevents revoking the local founder ownership membership", () => {
+  const db = database();
+  assert.throws(
+    () => setScopeMembership(db, { actorId: founder.id, organizationId: "founder", state: "revoked", reason: "Attempted lockout" }, founder),
+    (error: unknown) => error instanceof OrganizationStoreError && error.code === "FOUNDER_OWNERSHIP_REQUIRED"
+  );
+  assert.deepEqual(resolveDefaultScope(db, founder.id), { organizationId: "founder", ventureId: "sandbox" });
+  db.close();
+});
+
+test("organization and venture records cannot be updated or deleted", () => {
+  const db = database();
+  assert.throws(() => db.prepare("UPDATE organizations SET name='Changed' WHERE id='founder'").run());
+  assert.throws(() => db.prepare("DELETE FROM ventures WHERE id='sandbox'").run());
+  db.close();
+});

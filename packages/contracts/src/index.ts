@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { principalScopeSchema } from "./organization.js";
 export const PROTOCOL_VERSION=1;
 export const MAX_FRAME_BYTES=64*1024;
-export const taskCreateSchema=z.object({title:z.string().trim().min(1).max(120),description:z.string().trim().max(2000).default(""),idempotencyKey:z.string().uuid()}).strict();
-export const taskListSchema=z.object({limit:z.number().int().min(1).max(100).default(50)}).strict();
+export const taskCreateSchema=z.object({title:z.string().trim().min(1).max(120),description:z.string().trim().max(2000).default(""),idempotencyKey:z.string().uuid(),scope:principalScopeSchema.optional()}).strict();
+export const taskListSchema=z.object({limit:z.number().int().min(1).max(100).default(50),scope:principalScopeSchema.optional()}).strict();
 export type Task={id:string;organizationId:string;ventureId:string;title:string;description:string;status:"queued";createdAt:string;updatedAt:string};
 export type RuntimeRequest={version:number;requestId:string;operation:string;payload?:unknown};
 export type RuntimeResponse<T=unknown>={version:number;requestId:string;ok:boolean;result?:T;error?:{code:string;message:string}};
@@ -11,3 +12,4 @@ export * from "./agent-capabilities.js";
 export * from "./procedures.js";
 export * from "./policy.js";
 export * from "./budgets.js";
+export * from "./organization.js";

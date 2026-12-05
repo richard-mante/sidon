@@ -103,3 +103,49 @@ test("assigns new tasks to the authenticated host principal's Phase 0 scope",asy
  assert.equal(task.organizationId,"founder");
  assert.equal(task.ventureId,"sandbox");
 });
+
+test("creates organizations and ventures and enforces their selected task scope",async()=>{
+ const orgResponse=await request("organizations.create",{name:"Portfolio Two",slug:"portfolio-two"});
+ assert.equal(orgResponse.ok,true);
+ const organization=(orgResponse.result as {organization:{id:string}}).organization;
+ const ventureResponse=await request("ventures.create",{organizationId:organization.id,name:"Product Beta",slug:"product-beta"});
+ assert.equal(ventureResponse.ok,true);
+ const venture=(ventureResponse.result as {venture:{id:string}}).venture;
+ const scope={organizationId:organization.id,ventureId:venture.id};
+ const created=await request("tasks.create",{title:"Scoped task",description:"",idempotencyKey:randomUUID(),scope});
+ assert.equal(created.ok,true);
+ const task=(created.result as {task:{organizationId:string;ventureId:string}}).task;
+ assert.equal(task.organizationId,scope.organizationId);
+ assert.equal(task.ventureId,scope.ventureId);
+ const listed=await request("tasks.list",{limit:20,scope});
+ assert.equal((listed.result as {tasks:Array<unknown>}).tasks.length,1);
+ const scopes=await request("scopes.list");
+ assert.ok((scopes.result as {scopes:Array<{ventureId:string}>}).scopes.some(item=>item.ventureId===venture.id));
+});
+test("denies task reads and writes for a scope without membership",async()=>{
+ const scope={organizationId:"not-owned",ventureId:"not-owned"};
+ const write=await request("tasks.create",{title:"Forbidden",description:"",idempotencyKey:randomUUID(),scope});
+ const read=await request("tasks.list",{limit:20,scope});
+ assert.equal(write.ok,false);
+ assert.equal(write.error?.code,"SCOPE_FORBIDDEN");
+ assert.equal(read.ok,false);
+ assert.equal(read.error?.code,"SCOPE_FORBIDDEN");
+});
+test("does not replay an idempotency key across different venture scopes",async()=>{
+ const key=randomUUID();
+ const first=await request("tasks.create",{title:"First scope",description:"",idempotencyKey:key});
+ const orgResponse=await request("organizations.create",{name:"Portfolio Three",slug:"portfolio-three"});
+ const organization=(orgResponse.result as {organization:{id:string}}).organization;
+ const ventureResponse=await request("ventures.create",{organizationId:organization.id,name:"Product Gamma",slug:"product-gamma"});
+ const venture=(ventureResponse.result as {venture:{id:string}}).venture;
+ const second=await request("tasks.create",{title:"First scope",description:"",idempotencyKey:key,scope:{organizationId:organization.id,ventureId:venture.id}});
+ assert.equal(first.ok,true);
+ assert.equal(second.ok,false);
+ assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT");
+});
+
+test("rejects caller-supplied membership event timestamps",async()=>{
+ const r=await request("scope.membership.set",{actorId:"agent:test",organizationId:"founder",state:"granted",reason:"Test",occurredAt:"2000-01-01T00:00:00.000Z"});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});

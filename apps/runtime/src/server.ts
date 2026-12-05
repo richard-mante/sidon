@@ -1,13 +1,249 @@
-import {randomUUID,timingSafeEqual} from "node:crypto";import {chmodSync,existsSync,unlinkSync} from "node:fs";import {createServer,type Server,type Socket} from "node:net";import Database from "better-sqlite3";import {MAX_FRAME_BYTES,PROTOCOL_VERSION,taskCreateSchema,taskListSchema,type RuntimeRequest,type RuntimeResponse,type Task} from "@sidon/contracts";
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import { chmodSync, existsSync, unlinkSync } from "node:fs";
+import { createServer, type Server, type Socket } from "node:net";
+import Database from "better-sqlite3";
+import {
+  MAX_FRAME_BYTES,
+  PROTOCOL_VERSION,
+  organizationCreateSchema,
+  scopeMembershipChangeSchema,
+  taskCreateSchema,
+  taskListSchema,
+  ventureCreateSchema,
+  type RuntimeRequest,
+  type RuntimeResponse,
+  type Task
+} from "@sidon/contracts";
 import { initializeOperationStore } from "./operation-store.js";
 import { initializeAgentRegistry } from "./agent-registry.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeControlStore } from "./control-store.js";
+import {
+  assertScopeAccess,
+  createOrganization,
+  createVenture,
+  initializeOrganizationStore,
+  listAccessibleScopes,
+  OrganizationStoreError,
+  setScopeMembership
+} from "./organization-store.js";
 import { createFounderPrincipal, type RuntimePrincipal } from "./principal.js";
-type Options={socketPath:string;databasePath:string;capability:string};const send=(socket:Socket,response:RuntimeResponse)=>socket.write(JSON.stringify(response)+"\n");function equalSecret(candidate:string,expected:Buffer){const value=Buffer.from(candidate);return value.length===expected.length&&timingSafeEqual(value,expected)}
-function openDb(path:string){const db=new Database(path);chmodSync(path,0o600);db.pragma("journal_mode = WAL");db.pragma("foreign_keys = ON");db.exec(`CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,organization_id TEXT NOT NULL,venture_id TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status='queued'),idempotency_key TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE INDEX IF NOT EXISTS tasks_created_at_idx ON tasks(created_at DESC);`);initializeOperationStore(db);initializeAgentRegistry(db);initializeProcedureRegistry(db);initializePolicyStore(db);initializeControlStore(db);return db}
-function mapTask(row:Record<string,unknown>):Task{return{id:String(row.id),organizationId:String(row.organization_id),ventureId:String(row.venture_id),title:String(row.title),description:String(row.description),status:"queued",createdAt:String(row.created_at),updatedAt:String(row.updated_at)}}
-function handle(db:Database.Database,request:RuntimeRequest,principal:RuntimePrincipal):RuntimeResponse{const base={version:PROTOCOL_VERSION,requestId:request.requestId};try{if(request.version!==PROTOCOL_VERSION)return{...base,ok:false,error:{code:"PROTOCOL_VERSION_UNSUPPORTED",message:"Unsupported protocol version."}};switch(request.operation){case"health.get":return{...base,ok:true,result:{status:"ready",protocolVersion:PROTOCOL_VERSION,storage:"sqlite"}};case"tasks.create":{const input=taskCreateSchema.parse(request.payload);const existing=db.prepare("SELECT * FROM tasks WHERE idempotency_key=?").get(input.idempotencyKey) as Record<string,unknown>|undefined;if(existing){if(existing.title!==input.title||existing.description!==input.description)return{...base,ok:false,error:{code:"IDEMPOTENCY_CONFLICT",message:"This idempotency key was already used with different task data."}};return{...base,ok:true,result:{task:mapTask(existing),replayed:true}}}const now=new Date().toISOString(),id=randomUUID();db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)").run(id,principal.scope.organizationId,principal.scope.ventureId,input.title,input.description,input.idempotencyKey,now,now);const row=db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string,unknown>;return{...base,ok:true,result:{task:mapTask(row),replayed:false}}}case"tasks.list":{const input=taskListSchema.parse(request.payload??{});const rows=db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?").all(principal.scope.organizationId,principal.scope.ventureId,input.limit) as Record<string,unknown>[];return{...base,ok:true,result:{tasks:rows.map(mapTask)}}}default:return{...base,ok:false,error:{code:"OPERATION_NOT_ALLOWED",message:"This operation is not available in Phase 0."}}}}catch(error){if(error instanceof Error&&error.name==="ZodError")return{...base,ok:false,error:{code:"VALIDATION_FAILED",message:"The request payload did not pass validation."}};return{...base,ok:false,error:{code:"INTERNAL_ERROR",message:"The runtime could not complete the request."}}}}
-function attach(socket:Socket,capability:Buffer,db:Database.Database){socket.setEncoding("utf8");socket.setTimeout(15000);let buffer="",authenticated=false;let principal:RuntimePrincipal|undefined;socket.on("timeout",()=>socket.destroy());socket.on("error",()=>undefined);socket.on("data",(chunk:string)=>{buffer+=chunk;while(true){const at=buffer.indexOf("\n");if(at<0){if(Buffer.byteLength(buffer,"utf8")>MAX_FRAME_BYTES)socket.destroy();return}const line=buffer.slice(0,at);buffer=buffer.slice(at+1);if(Buffer.byteLength(line,"utf8")>MAX_FRAME_BYTES){socket.destroy();return}if(!line)continue;let message:unknown;try{message=JSON.parse(line)}catch{socket.destroy();return}if(typeof message!=="object"||message===null||Array.isArray(message)){socket.destroy();return}if(!authenticated){const hello=message as {type?:string;version?:number;capability?:string};if(hello.type!=="hello"||hello.version!==PROTOCOL_VERSION||typeof hello.capability!=="string"||!equalSecret(hello.capability,capability)){send(socket,{version:PROTOCOL_VERSION,requestId:"handshake",ok:false,error:{code:"UNAUTHENTICATED",message:"Runtime authentication failed."}});socket.end();return}authenticated=true;principal=createFounderPrincipal();send(socket,{version:PROTOCOL_VERSION,requestId:"handshake",ok:true,result:{authenticated:true}});continue}const request=message as RuntimeRequest;if(typeof request.requestId!=="string"||typeof request.operation!=="string"){socket.destroy();return}if(!principal){socket.destroy();return}send(socket,handle(db,request,principal))}})}
-export async function startRuntimeServer(options:Options):Promise<Server>{const db=openDb(options.databasePath);const capability=Buffer.from(options.capability);if(existsSync(options.socketPath))unlinkSync(options.socketPath);const server=createServer(socket=>attach(socket,capability,db));server.once("close",()=>{db.close();if(existsSync(options.socketPath))unlinkSync(options.socketPath)});await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(options.socketPath,()=>{server.off("error",reject);try{chmodSync(options.socketPath,0o600);resolve()}catch(error){server.close();reject(error)}})});return server}
+import { initializeTaskStore } from "./task-store.js";
+
+type Options = { socketPath: string; databasePath: string; capability: string };
+
+const send = (socket: Socket, response: RuntimeResponse) =>
+  socket.write(JSON.stringify(response) + "\n");
+
+function equalSecret(candidate: string, expected: Buffer): boolean {
+  const value = Buffer.from(candidate);
+  return value.length === expected.length && timingSafeEqual(value, expected);
+}
+
+function openDb(path: string): Database.Database {
+  const db = new Database(path);
+  chmodSync(path, 0o600);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  initializeOrganizationStore(db);
+  initializeTaskStore(db);
+  initializeOperationStore(db);
+  initializeAgentRegistry(db);
+  initializeProcedureRegistry(db);
+  initializePolicyStore(db);
+  initializeControlStore(db);
+  return db;
+}
+
+function mapTask(row: Record<string, unknown>): Task {
+  return {
+    id: String(row.id),
+    organizationId: String(row.organization_id),
+    ventureId: String(row.venture_id),
+    title: String(row.title),
+    description: String(row.description),
+    status: "queued",
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at)
+  };
+}
+
+function handle(
+  db: Database.Database,
+  request: RuntimeRequest,
+  principal: RuntimePrincipal
+): RuntimeResponse {
+  const base = { version: PROTOCOL_VERSION, requestId: request.requestId };
+  try {
+    if (request.version !== PROTOCOL_VERSION) {
+      return { ...base, ok: false, error: { code: "PROTOCOL_VERSION_UNSUPPORTED", message: "Unsupported protocol version." } };
+    }
+
+    switch (request.operation) {
+      case "health.get":
+        return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
+
+      case "tasks.create": {
+        const input = taskCreateSchema.parse(request.payload);
+        const scope = input.scope ?? principal.defaultScope;
+        assertScopeAccess(db, principal.actor.id, scope);
+
+        const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
+          .get(input.idempotencyKey) as Record<string, unknown> | undefined;
+        if (existing) {
+          const sameScope = existing.organization_id === scope.organizationId
+            && existing.venture_id === scope.ventureId;
+          if (!sameScope || existing.title !== input.title || existing.description !== input.description) {
+            return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data or scope." } };
+          }
+          return { ...base, ok: true, result: { task: mapTask(existing), replayed: true } };
+        }
+
+        const now = new Date().toISOString();
+        const id = randomUUID();
+        db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)")
+          .run(id, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
+        const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
+        return { ...base, ok: true, result: { task: mapTask(row), replayed: false } };
+      }
+
+      case "tasks.list": {
+        const input = taskListSchema.parse(request.payload ?? {});
+        const scope = input.scope ?? principal.defaultScope;
+        assertScopeAccess(db, principal.actor.id, scope);
+        const rows = db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
+          .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
+        return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
+      }
+
+      case "organizations.create": {
+        const input = organizationCreateSchema.parse(request.payload);
+        const organization = createOrganization(db, input, principal.actor);
+        return { ...base, ok: true, result: { organization } };
+      }
+
+      case "ventures.create": {
+        const input = ventureCreateSchema.parse(request.payload);
+        const venture = createVenture(db, input, principal.actor);
+        return { ...base, ok: true, result: { venture } };
+      }
+
+      case "scopes.list":
+        return {
+          ...base,
+          ok: true,
+          result: { scopes: listAccessibleScopes(db, principal.actor.id), defaultScope: principal.defaultScope }
+        };
+
+      case "scope.membership.set": {
+        const input = scopeMembershipChangeSchema.parse(request.payload);
+        setScopeMembership(db, input, principal.actor);
+        return { ...base, ok: true, result: { updated: true } };
+      }
+
+      default:
+        return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === "ZodError") {
+      return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof OrganizationStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
+  }
+}
+
+function attach(socket: Socket, capability: Buffer, db: Database.Database): void {
+  socket.setEncoding("utf8");
+  socket.setTimeout(15000);
+  let buffer = "";
+  let authenticated = false;
+  let principal: RuntimePrincipal | undefined;
+
+  socket.on("timeout", () => socket.destroy());
+  socket.on("error", () => undefined);
+  socket.on("data", (chunk: string) => {
+    buffer += chunk;
+    while (true) {
+      const at = buffer.indexOf("\n");
+      if (at < 0) {
+        if (Buffer.byteLength(buffer, "utf8") > MAX_FRAME_BYTES) socket.destroy();
+        return;
+      }
+      const line = buffer.slice(0, at);
+      buffer = buffer.slice(at + 1);
+      if (Buffer.byteLength(line, "utf8") > MAX_FRAME_BYTES) {
+        socket.destroy();
+        return;
+      }
+      if (!line) continue;
+
+      let message: unknown;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        socket.destroy();
+        return;
+      }
+      if (typeof message !== "object" || message === null || Array.isArray(message)) {
+        socket.destroy();
+        return;
+      }
+
+      if (!authenticated) {
+        const hello = message as { type?: string; version?: number; capability?: string };
+        if (hello.type !== "hello" || hello.version !== PROTOCOL_VERSION
+          || typeof hello.capability !== "string" || !equalSecret(hello.capability, capability)) {
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "UNAUTHENTICATED", message: "Runtime authentication failed." } });
+          socket.end();
+          return;
+        }
+        try {
+          principal = createFounderPrincipal(db);
+        } catch {
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The founder principal has no valid active venture scope." } });
+          socket.end();
+          return;
+        }
+        authenticated = true;
+        send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: true, result: { authenticated: true } });
+        continue;
+      }
+
+      const request = message as RuntimeRequest;
+      if (typeof request.requestId !== "string" || typeof request.operation !== "string" || !principal) {
+        socket.destroy();
+        return;
+      }
+      send(socket, handle(db, request, principal));
+    }
+  });
+}
+
+export async function startRuntimeServer(options: Options): Promise<Server> {
+  const db = openDb(options.databasePath);
+  const capability = Buffer.from(options.capability);
+  if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
+  const server = createServer(socket => attach(socket, capability, db));
+  server.once("close", () => {
+    db.close();
+    if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.socketPath, () => {
+      server.off("error", reject);
+      try {
+        chmodSync(options.socketPath, 0o600);
+        resolve();
+      } catch (error) {
+        server.close();
+        reject(error);
+      }
+    });
+  });
+  return server;
+}
