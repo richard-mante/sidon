@@ -66,5 +66,6 @@ export const scopeMembershipChangeSchema = z.object({
   reason: z.string().trim().min(1).max(2000),
 }).strict();
 
+export type PrincipalScope = z.infer<typeof principalScopeSchema>;
 export type OrganizationRecord = z.infer<typeof organizationRecordSchema>;
 export type VentureRecord = z.infer<typeof ventureRecordSchema>;

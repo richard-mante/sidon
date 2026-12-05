@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { principalScopeSchema } from "./organization.js";
+
+const emailSchema = z.string().trim().email().max(254).transform(value => value.toLowerCase());
+const passwordSchema = z.string().min(12).max(128);
+
+export const identityBootstrapSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: emailSchema,
+  password: passwordSchema
+}).strict();
+
+export const identityLoginSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema
+}).strict();
+
+export const identityCreateSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: emailSchema,
+  password: passwordSchema,
+  scope: principalScopeSchema
+}).strict();
+
+export const identityRecordSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  displayName: z.string().trim().min(2).max(120),
+  email: emailSchema,
+  actorType: z.enum(["founder", "human"]),
+  status: z.enum(["active", "suspended"]),
+  createdAt: z.string().datetime()
+}).strict();
+
+export type IdentityBootstrap = z.infer<typeof identityBootstrapSchema>;
+export type IdentityLogin = z.infer<typeof identityLoginSchema>;
+export type IdentityCreate = z.infer<typeof identityCreateSchema>;
+export type IdentityRecord = z.infer<typeof identityRecordSchema>;

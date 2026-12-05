@@ -14,7 +14,7 @@ import { evaluatePolicyAction, type ApprovalSnapshot, type PolicyContext, type P
 import { isBudgetAvailable, isEmergencyStopActive } from "./control-store.js";
 
 type Row = Record<string, unknown>;
-type PolicyActorType = "founder" | "agent" | "system";
+type PolicyActorType = "founder" | "human" | "agent" | "system";
 
 export class PolicyStoreError extends Error {
   constructor(readonly code: string, message: string) {

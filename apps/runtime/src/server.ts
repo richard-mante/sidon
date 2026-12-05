@@ -14,6 +14,9 @@ import {
   procedureIdCommandSchema,
   procedureReviewCommandSchema,
   procedureLifecycleCommandSchema,
+  identityBootstrapSchema,
+  identityLoginSchema,
+  identityCreateSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -41,7 +44,8 @@ import {
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
-import { createFounderPrincipal, type RuntimePrincipal } from "./principal.js";
+import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
+import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, initializeIdentityStore, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession } from "./identity-store.js";
 import { initializeTaskStore } from "./task-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -66,9 +70,17 @@ function openDb(path: string): Database.Database {
   initializeProcedureRegistry(db);
   initializePolicyStore(db);
   initializeControlStore(db);
+  initializeIdentityStore(db);
   return db;
 }
 
+
+function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id: string } {
+  if (principal.actor.type !== "founder" || principal.actor.id !== "founder:local") {
+    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer workspaces, ventures and memberships.");
+  }
+  return { type: "founder", id: "founder:local" };
+}
 
 function assertOperationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
   try {
@@ -106,13 +118,42 @@ function handle(
     }
 
     switch (request.operation) {
+      case "auth.me":
+        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: principal.defaultScope, sessionId: principal.sessionId } };
+
+      case "auth.logout":
+        revokeAuthenticatedSession(db, principal.sessionId, principal.actor.id);
+        return { ...base, ok: true, result: { loggedOut: true } };
+
+      case "identities.create": {
+        const input = identityCreateSchema.parse(request.payload);
+        const created = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const identity = createHumanIdentity(db, input, principal.actor);
+          setScopeMembership(db, {
+            actorId: identity.id,
+            organizationId: input.scope.organizationId,
+            ventureId: input.scope.ventureId,
+            state: "granted",
+            reason: "Initial scope access provisioned with the identity"
+          }, { type: "founder", id: "founder:local" });
+          return identity;
+        })();
+        return { ...base, ok: true, result: { identity: created } };
+      }
+
+      case "identities.list": {
+        const identities = listHumanIdentities(db, principal.actor);
+        return { ...base, ok: true, result: { identities } };
+      }
+
       case "operations.create": {
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
           return createOperation(db, {
             ...input,
-            source: "founder",
+            source: principal.actor.type,
             requestedBy: principal.actor.id
           });
         })();
@@ -322,19 +363,19 @@ function handle(
 
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
-        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
+        const workspace = createWorkspaceWithVenture(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: workspace };
       }
 
       case "organizations.create": {
         const input = organizationCreateSchema.parse(request.payload);
-        const organization = createOrganization(db, input, principal.actor);
+        const organization = createOrganization(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { organization } };
       }
 
       case "ventures.create": {
         const input = ventureCreateSchema.parse(request.payload);
-        const venture = createVenture(db, input, principal.actor);
+        const venture = createVenture(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { venture } };
       }
 
@@ -348,7 +389,7 @@ function handle(
 
       case "scope.membership.set": {
         const input = scopeMembershipChangeSchema.parse(request.payload);
-        setScopeMembership(db, input, principal.actor);
+        setScopeMembership(db, input, requireFounderActor(principal));
         return { ...base, ok: true, result: { updated: true } };
       }
 
@@ -359,10 +400,48 @@ function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
+    if (error instanceof IdentityStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OrganizationStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
+  }
+}
+
+function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): RuntimeResponse {
+  const base = { version: PROTOCOL_VERSION, requestId: request.requestId };
+  try {
+    if (request.version !== PROTOCOL_VERSION) {
+      return { ...base, ok: false, error: { code: "PROTOCOL_VERSION_UNSUPPORTED", message: "Unsupported protocol version." } };
+    }
+    switch (request.operation) {
+      case "health.get":
+        return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
+      case "auth.status":
+        return { ...base, ok: true, result: { bootstrapRequired: identityBootstrapRequired(db) } };
+      case "auth.bootstrap": {
+        const input = identityBootstrapSchema.parse(request.payload);
+        const session = bootstrapFounderIdentity(db, input);
+        return { ...base, ok: true, result: { sessionToken: session.sessionToken, expiresAt: session.expiresAt, identity: session.identity } };
+      }
+      case "auth.login": {
+        const input = identityLoginSchema.parse(request.payload);
+        const session = authenticateIdentity(db, input);
+        return { ...base, ok: true, result: { sessionToken: session.sessionToken, expiresAt: session.expiresAt, identity: session.identity } };
+      }
+      default:
+        return { ...base, ok: false, error: { code: "AUTHENTICATION_REQUIRED", message: "Sign in before using SIDON." } };
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === "ZodError") {
+      return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof IdentityStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
@@ -407,31 +486,39 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
       }
 
       if (!authenticated) {
-        const hello = message as { type?: string; version?: number; capability?: string };
+        const hello = message as { type?: string; version?: number; capability?: string; sessionToken?: string | null };
         if (hello.type !== "hello" || hello.version !== PROTOCOL_VERSION
           || typeof hello.capability !== "string" || !equalSecret(hello.capability, capability)) {
-          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "UNAUTHENTICATED", message: "Runtime authentication failed." } });
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "UNAUTHENTICATED", message: "Native-host authentication failed." } });
           socket.end();
           return;
         }
         try {
-          principal = createFounderPrincipal(db);
+          if (typeof hello.sessionToken === "string" && hello.sessionToken.length > 0) {
+            const session = resolveAuthenticatedSession(db, hello.sessionToken);
+            if (!session) {
+              send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "SESSION_INVALID", message: "The desktop session has expired or was revoked. Sign in again." } });
+              socket.end();
+              return;
+            }
+            principal = createRuntimePrincipal(db, session.identity, session.sessionId);
+          }
         } catch {
-          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The founder principal has no valid active venture scope." } });
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The authenticated identity has no active venture membership." } });
           socket.end();
           return;
         }
         authenticated = true;
-        send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: true, result: { authenticated: true } });
+        send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: true, result: { authenticated: true, sessionAuthenticated: Boolean(principal) } });
         continue;
       }
 
       const request = message as RuntimeRequest;
-      if (typeof request.requestId !== "string" || typeof request.operation !== "string" || !principal) {
+      if (typeof request.requestId !== "string" || typeof request.operation !== "string") {
         socket.destroy();
         return;
       }
-      send(socket, handle(db, request, principal));
+      send(socket, principal ? handle(db, request, principal) : handleUnauthenticated(db, request));
     }
   });
 }

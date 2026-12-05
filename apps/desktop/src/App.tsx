@@ -15,6 +15,8 @@ type ScopeRef = { organizationId: string; ventureId: string };
 type Scope = ScopeRef & { organizationName: string; organizationSlug: string; ventureName: string; ventureSlug: string };
 type ScopeResponse = { scopes: Scope[]; defaultScope: ScopeRef };
 type WorkspaceResponse = { organization: { id: string }; venture: { id: string } };
+type Identity = { id: string; displayName: string; email: string; actorType: "founder" | "human"; status: "active" | "suspended"; createdAt: string };
+type AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity?: Identity };
 const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
 
 function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
@@ -32,11 +34,28 @@ function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers
 
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");
+  const [identityFormOpen, setIdentityFormOpen] = useState(false);
+  const [identityName, setIdentityName] = useState("");
+  const [identityEmail, setIdentityEmail] = useState("");
+  const [identityPassword, setIdentityPassword] = useState("");
+  const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
+  const [identities, setIdentities] = useState<Identity[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
   const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
+  const [reviewFormKey, setReviewFormKey] = useState("");
+  const [reviewDecision, setReviewDecision] = useState<"approved" | "changes_requested" | "rejected">("approved");
+  const [reviewChecklistPassed, setReviewChecklistPassed] = useState(false);
+  const [reviewSecurityReviewPassed, setReviewSecurityReviewPassed] = useState(false);
+  const [reviewReportRef, setReviewReportRef] = useState("");
+  const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -76,6 +95,7 @@ export default function App() {
     const generation = ++refreshGeneration.current;
     setProcedureHistory(null);
     setProcedureHistoryKey("");
+    setReviewFormKey("");
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
@@ -123,10 +143,133 @@ export default function App() {
       if (generation !== refreshGeneration.current) return;
       setHealth(null);
       setMessage(String(error));
+      try {
+        const status = await invoke<AuthStatus>("auth_status");
+        if (!status.authenticated) setAuthStatus(status);
+      } catch {
+        // Keep the original runtime error visible; the next explicit refresh can retry.
+      }
     }
   }, [selectedScope]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !authStatus) return;
+    if (authStatus.bootstrapRequired && authPassword !== authPasswordConfirm) {
+      setMessage("The passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const identity = authStatus.bootstrapRequired
+        ? await invoke<Identity>("auth_bootstrap", { displayName: authDisplayName.trim(), email: authEmail.trim(), password: authPassword })
+        : await invoke<Identity>("auth_login", { email: authEmail.trim(), password: authPassword });
+      setAuthStatus({ authenticated: true, bootstrapRequired: false, identity });
+      setAuthDisplayName("");
+      setAuthEmail("");
+      setAuthPassword("");
+      setAuthPasswordConfirm("");
+      setMessage("");
+      await refresh();
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke("auth_logout");
+      setAuthStatus({ authenticated: false, bootstrapRequired: false });
+      setTasks([]);
+      setOperations([]);
+      setProcedures([]);
+      setProcedureHistory(null);
+      setProcedureHistoryKey("");
+      setReviewFormKey("");
+      setScopes([]);
+      setSelectedScope(null);
+      setIdentities([]);
+      setIdentityPassword("");
+      setAuthPassword("");
+      setAuthPasswordConfirm("");
+      setIdentityFormOpen(false);
+      setHealth(null);
+      setMessage("");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createIdentity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;
+    if (identityPassword !== identityPasswordConfirm) { setMessage("The identity passwords do not match."); return; }
+    setBusy(true);
+    try {
+      await invoke("create_identity", {
+        displayName: identityName.trim(),
+        email: identityEmail.trim(),
+        password: identityPassword,
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId
+      });
+      setIdentityName("");
+      setIdentityEmail("");
+      setIdentityPassword("");
+      setIdentityFormOpen(false);
+      const result = await invoke<{ identities: Identity[] }>("list_identities");
+      setIdentities(result.identities);
+      setMessage("Identity created and granted access to the selected venture. Share the initial credentials securely.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryAuthenticationStatus() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const status = await invoke<AuthStatus>("auth_status");
+      setAuthStatus(status);
+      if (status.authenticated) await refresh();
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    void invoke<AuthStatus>("auth_status").then(status => {
+      if (!active) return;
+      setAuthStatus(status);
+      if (status.authenticated) void refresh();
+    }).catch(error => {
+      if (active) setMessage(String(error));
+    });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!authStatus?.authenticated || authStatus.identity?.id !== "founder:local") {
+      setIdentities([]);
+      return;
+    }
+    let active = true;
+    void invoke<{ identities: Identity[] }>("list_identities")
+      .then(result => { if (active) setIdentities(result.identities); })
+      .catch(error => { if (active) setMessage(String(error)); });
+    return () => { active = false; };
+  }, [authStatus]);
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
@@ -251,6 +394,76 @@ export default function App() {
     }
   }
 
+  async function submitProcedureReview(event: FormEvent<HTMLFormElement>, procedure: Procedure) {
+    event.preventDefault();
+    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
+    const requiresSecurityReview = procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
+    setBusy(true);
+    try {
+      await invoke("review_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        decision: reviewDecision,
+        checklistPassed: reviewChecklistPassed,
+        securityReviewPassed: reviewSecurityReviewPassed,
+        reportRef: reviewReportRef.trim(),
+        findings: reviewFindings.split("\n").map(line => line.trim()).filter(Boolean)
+      });
+      if (reviewDecision === "approved" && reviewChecklistPassed && (!requiresSecurityReview || reviewSecurityReviewPassed)) {
+        await invoke("transition_procedure", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          procedureId: procedure.definition.id,
+          version: procedure.definition.version,
+          target: "reviewed",
+          reason: "Independent review completed with all required checks passed"
+        });
+      } else if (reviewDecision === "rejected") {
+        await invoke("transition_procedure", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          procedureId: procedure.definition.id,
+          version: procedure.definition.version,
+          target: "rejected",
+          reason: "Rejected during independent SOP review"
+        });
+      }
+      setReviewFormKey("");
+      setReviewDecision("approved");
+      setReviewReportRef("");
+      setReviewFindings("");
+      setReviewChecklistPassed(false);
+      setReviewSecurityReviewPassed(false);
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function approveProcedure(procedure: Procedure) {
+    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id) return;
+    setBusy(true);
+    try {
+      await invoke("transition_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        target: "approved",
+        reason: "Independent approver accepted the reviewed procedure"
+      });
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function rejectProcedure(procedure: Procedure) {
     if (busy || !selectedScope) return;
     setBusy(true);
@@ -320,6 +533,32 @@ export default function App() {
     }
   }
 
+  if (!authStatus) {
+    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<button className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</button></section></main>;
+  }
+
+  if (!authStatus.authenticated) {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card">
+          <div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div>
+          <span className="section-kicker">{authStatus.bootstrapRequired ? "FIRST-RUN SETUP" : "SECURE LOCAL SIGN-IN"}</span>
+          <h1>{authStatus.bootstrapRequired ? "Create your founder account" : "Welcome back"}</h1>
+          <p>{authStatus.bootstrapRequired ? "Set up the owner identity for this private SIDON installation. This account controls workspaces and provisions additional governance identities." : "Sign in with an authenticated SIDON identity to access its assigned ventures and operating records."}</p>
+          <form className="auth-form" onSubmit={submitAuthentication}>
+            {authStatus.bootstrapRequired && <label>Display name<input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></label>}
+            <label>Email<input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></label>
+            <label>Password<input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></label>
+            {authStatus.bootstrapRequired && <label>Confirm password<input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>}
+            <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
+          </form>
+          <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
+          {message && <div className="notice" role="status">{message}</div>}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="shell">
       <aside className="rail">
@@ -350,7 +589,7 @@ export default function App() {
                 {scopes.map(scope => <option key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</option>)}
               </select>
             </label>
-            <div className="owner-chip"><span className="owner-dot" /> Founder / local</div>
+            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</button>
           </div>
         </header>
 
@@ -470,7 +709,7 @@ export default function App() {
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
             </div>
-            <p className="procedure-intro">Procedures are versioned and immutable. The current runtime has one local founder identity, so it can author drafts but cannot impersonate an independent reviewer or approver. Separate authenticated identities are required before review, approval and publication can proceed; the runtime enforces that separation.</p>
+            <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
             {procedureFormOpen && (
               <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
@@ -507,12 +746,29 @@ export default function App() {
                   <div className="procedure-copy"><strong>{procedure.definition.title}</strong><span>{procedure.definition.id} · v{procedure.definition.version} · {procedure.definition.domain}</span><small>Author: {procedure.definition.createdBy} · SHA-256 {procedure.definition.contentDigest.slice(0, 12)}…</small></div>
                   <div className="procedure-actions">
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
-                    {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
+                    {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
+                      ? <small>Independent reviewer required</small>
+                      : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => void approveProcedure(procedure)} disabled={busy}>Approve</button>}
                     {procedure.currentLifecycle === "approved" && <small>Trusted publication approval path is not connected yet</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
+                  {reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}` && (
+                    <form className="procedure-review-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
+                      <div className="procedure-form-grid">
+                        <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
+                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></label>
+                      </div>
+                      <div className="procedure-review-checks">
+                        <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
+                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed (when required)</label>
+                      </div>
+                      <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
+                    </form>
+                  )}
                 </article>
               ))}
             </div>
@@ -543,6 +799,36 @@ export default function App() {
               </div>
             )}
           </section>
+
+          {authStatus.identity?.id === "founder:local" && (
+            <section className="panel identities-panel">
+              <div className="panel-heading">
+                <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
+                <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
+              </div>
+              <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
+              {identityFormOpen && (
+                <form className="identity-form" onSubmit={createIdentity}>
+                  <div className="procedure-form-grid">
+                    <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
+                    <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
+                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                    <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                  </div>
+                  <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
+                </form>
+              )}
+              <div className="identity-list">
+                {identities.map(identity => (
+                  <article className="identity-row" key={identity.id}>
+                    <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
+                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span></div>
+                  </article>
+                ))}
+              </div>
+              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
+            </section>
+          )}
 
           {message && <div className="notice" role="status">{message}</div>}
           <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>

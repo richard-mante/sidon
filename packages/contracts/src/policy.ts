@@ -3,7 +3,7 @@ import { operationRiskSchema, operationScopeSchema } from "./operations.js";
 
 export const actionClassSchema = z.enum(["A", "B", "C", "D", "E"]);
 export const policyEnvironmentSchema = z.enum(["local", "development", "preview", "production", "remote"]);
-export const permissionSubjectTypeSchema = z.enum(["founder", "agent", "system"]);
+export const permissionSubjectTypeSchema = z.enum(["founder", "human", "agent", "system"]);
 export const permissionEffectSchema = z.enum(["allow", "deny"]);
 
 export const permissionGrantSchema = z.object({

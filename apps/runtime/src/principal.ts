@@ -1,21 +1,20 @@
-import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
-import type { PrincipalScope } from "@sidon/contracts";
+import type { IdentityRecord, PrincipalScope } from "@sidon/contracts";
 import { resolveDefaultScope } from "./organization-store.js";
 
 export type RuntimePrincipal = Readonly<{
-  actor: Readonly<{ type: "founder"; id: "founder:local" }>;
+  actor: Readonly<{ type: "founder" | "human"; id: string }>;
+  identity: Readonly<IdentityRecord>;
   defaultScope: Readonly<PrincipalScope>;
   sessionId: string;
 }>;
 
-/**
- * Creates the founder principal only after the native-host launch capability
- * has been authenticated. Its default venture is resolved from persisted
- * membership records; request payloads never establish actor identity.
- */
-export function createFounderPrincipal(db: Database.Database): RuntimePrincipal {
-  const actor = Object.freeze({ type: "founder" as const, id: "founder:local" as const });
-  const defaultScope = Object.freeze(resolveDefaultScope(db, actor.id));
-  return Object.freeze({ actor, defaultScope, sessionId: randomUUID() });
+export function createRuntimePrincipal(
+  db: Database.Database,
+  identity: IdentityRecord,
+  sessionId: string
+): RuntimePrincipal {
+  const actor = Object.freeze({ type: identity.actorType, id: identity.id });
+  const defaultScope = Object.freeze(resolveDefaultScope(db, identity.id));
+  return Object.freeze({ actor, identity: Object.freeze({ ...identity }), defaultScope, sessionId });
 }

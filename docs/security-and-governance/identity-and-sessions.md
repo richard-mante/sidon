@@ -1,0 +1,54 @@
+# Local identity and authenticated sessions
+
+## Purpose
+
+SIDON uses distinct authenticated human identities to attribute consequential actions and enforce separation of duties. These records are security principals and audit identities, not employee or personnel-management records.
+
+A local founder identity provisions additional human identities. Each new identity receives membership in the currently selected venture only. The founder can later grant or revoke other scope memberships through the organization control plane.
+
+## First-run bootstrap
+
+- The first native-host-authenticated request may create exactly one founder account.
+- The founder account keeps the stable actor ID `founder:local`, preserving existing workspace and audit ownership.
+- Bootstrap is one-time and transactional. A second bootstrap attempt is rejected.
+- Email is normalized to lowercase and used as the login identifier.
+- Passwords must be 12–128 characters. Password material is never stored in plaintext.
+
+## Credential and session handling
+
+- Passwords are hashed with Node's scrypt using a fresh random 16-byte salt and a 64-byte derived digest.
+- Failed sign-in attempts are recorded append-only and limited to ten failures per email in a rolling 15-minute window.
+- A successful login issues a 256-bit random session token with a 12-hour lifetime.
+- Only the SHA-256 digest of a session token is stored in SQLite. The raw token stays in the native host's memory and is not returned to the renderer or persisted to disk.
+- Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity before accepting privileged commands.
+- Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at the handshake.
+- Identity credentials, identity-status history, session records, session events and login-attempt history are append-only. Password rotation and identity suspension are not yet implemented.
+
+## Runtime authorization
+
+- The runtime derives actor ID and actor type from the resolved session. Renderer payloads cannot select an actor, reviewer, approver or timestamp.
+- The local founder alone can create workspaces, administer memberships and provision additional human identities.
+- A newly provisioned human identity is granted membership only in the selected venture. Scope checks still run on every request.
+- Human identities cannot administer workspaces, memberships or other identities.
+- Human-initiated operations are attributed with source `human`; founder actions retain source `founder`.
+- Permission subjects support the human actor type so later policy grants can be scoped to authenticated users.
+
+## Separation of duties
+
+For a procedure version:
+1. The author cannot review or approve their own version.
+2. The reviewer cannot approve the same version.
+3. A separate authenticated identity may approve a reviewed version.
+4. Publication remains blocked at the runtime boundary until SIDON has a trusted exact-payload approval workflow. The renderer cannot supply a `humanApproval` flag or actor claim.
+
+The desktop supports signing out and signing in as another identity to perform independent review and approval. The runtime is the authority; UI checks are only affordances.
+
+## Current limitations and follow-up
+
+- Only one account is active in a desktop runtime at a time. Switching accounts requires sign-out and sign-in.
+- Initial credentials are provisioned by the founder and shared out of band; SIDON does not send invitations or email.
+- Password reset/rotation, identity suspension, multi-factor authentication, OS keychain integration and device/session administration are not yet implemented.
+- Venture membership currently controls access to the operation and procedure surfaces. Fine-grained reviewer/approver permission grants must be integrated with the policy engine before external side effects or autonomous execution are enabled.
+- A compromise of the same operating-system user remains outside the current isolation boundary. The session token is protected from the renderer, but not from a fully compromised local account or native host.
+
+These limitations do not authorize bypassing approval or permission controls. Agent execution, tool side effects and model calls remain disabled until the broader control plane is integrated and tested.
