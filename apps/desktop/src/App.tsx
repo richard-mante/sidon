@@ -34,7 +34,9 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
-  const [procedures, setProcedures] = useState<Procedure[]>([]);\n  const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);\n  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
+  const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
+  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -71,7 +73,9 @@ export default function App() {
   const refreshGeneration = useRef(0);
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
-    const generation = ++refreshGeneration.current;\n    setProcedureHistory(null);\n    setProcedureHistoryKey("");
+    const generation = ++refreshGeneration.current;
+    setProcedureHistory(null);
+    setProcedureHistoryKey("");
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
@@ -504,7 +508,8 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "approved" && (procedure.definition.createdBy === "founder:local" ? <small>Independent publisher account required</small> : <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>)}\n                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
+                    {procedure.currentLifecycle === "approved" && (procedure.definition.createdBy === "founder:local" ? <small>Independent publisher account required</small> : <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>)}
+                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
                 </article>
