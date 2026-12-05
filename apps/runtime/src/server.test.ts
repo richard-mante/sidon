@@ -72,10 +72,12 @@ test("accepts multiple individually valid frames delivered in one socket chunk",
   buffer=buffer.slice(index+1);
   return line;
  };
- socket.write(
-  JSON.stringify({type:"hello",version:1,capability})+"\n"+
-  JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:null})+"\n"
- );
+ const helloFrame=JSON.stringify({type:"hello",version:1,capability});
+ const requestFrame=JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{padding:"x".repeat(MAX_FRAME_BYTES-256)}});
+ assert.ok(Buffer.byteLength(helloFrame,"utf8")<=MAX_FRAME_BYTES);
+ assert.ok(Buffer.byteLength(requestFrame,"utf8")<=MAX_FRAME_BYTES);
+ assert.ok(Buffer.byteLength(helloFrame,"utf8")+1+Buffer.byteLength(requestFrame,"utf8")>MAX_FRAME_BYTES);
+ socket.write(helloFrame+"\\n"+requestFrame+"\\n");
  const handshake=JSON.parse(await readLine()) as RuntimeResponse;
  const health=JSON.parse(await readLine()) as RuntimeResponse;
  assert.equal(handshake.ok,true);
