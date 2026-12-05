@@ -42,8 +42,7 @@ import { initializeTaskStore } from "./task-store.js";
 type Options = { socketPath: string; databasePath: string; capability: string };
 
 const send = (socket: Socket, response: RuntimeResponse) =>
-  socket.write(JSON.stringify(response) + "
-");
+  socket.write(JSON.stringify(response) + "\n");
 
 function equalSecret(candidate: string, expected: Buffer): boolean {
   const value = Buffer.from(candidate);
@@ -289,8 +288,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
   socket.on("data", (chunk: string) => {
     buffer += chunk;
     while (true) {
-      const at = buffer.indexOf("
-");
+      const at = buffer.indexOf("\n");
       if (at < 0) {
         if (Buffer.byteLength(buffer, "utf8") > MAX_FRAME_BYTES) socket.destroy();
         return;
