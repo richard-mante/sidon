@@ -45,7 +45,7 @@ The Phase 0 stack is a technical proof, not a final architecture decision.
 
 ## Current technical baseline
 
-PRs #1–#16 and #18–#22 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
+PRs #1–#16 and #18–#23 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
 - SQLite task and operation persistence, scoped workspace/venture registry, and runtime diagnostics.
