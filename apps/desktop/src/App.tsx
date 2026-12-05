@@ -183,6 +183,84 @@ export default function App() {
     }
   }
 
+  async function createProcedure(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope || !procedureId.trim() || !procedureVersion.trim() || procedureRiskClasses.length === 0) return;
+    setBusy(true);
+    try {
+      const splitLines = (value: string) => value.split("\\n").map(line => line.trim()).filter(Boolean);
+      const definition = {
+        id: procedureId.trim(),
+        version: procedureVersion.trim(),
+        title: procedureTitle.trim(),
+        domain: procedureDomain.trim(),
+        ownerRole: procedureOwnerRole.trim(),
+        trigger: procedureTrigger.trim(),
+        purpose: procedurePurpose.trim(),
+        scope: procedureScope.trim(),
+        exclusions: splitLines(procedureExclusions),
+        applicableRiskClasses: procedureRiskClasses,
+        requiredInputContracts: splitLines(procedureInputs),
+        preconditions: splitLines(procedurePreconditions),
+        steps: JSON.parse(procedureStepsJson),
+        acceptanceCriteria: JSON.parse(procedureCriteriaJson),
+        exceptionRules: splitLines(procedureExceptions),
+        recoveryPlan: procedureRecoveryPlan.trim(),
+        evaluationSuiteRef: procedureEvaluationSuite.trim()
+      };
+      await invoke("create_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        definition
+      });
+      setProcedureFormOpen(false);
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rejectProcedure(procedure: Procedure) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      await invoke("transition_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        target: "rejected",
+        reason: "Rejected by the founder"
+      });
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishProcedure(procedure: Procedure) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      await invoke("publish_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        reason: "Explicit founder approval for publication"
+      });
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
