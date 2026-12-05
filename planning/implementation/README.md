@@ -8,6 +8,45 @@ This plan prioritizes demonstrable end-to-end capabilities. Do not build broad f
 
 **Implementation status:** the first Phase 0 vertical slice is merged to `main`. See [Phase 0 local test guide](../../docs/implementation/phase-0-test-guide.md) for the code scope and founder verification steps. CI runner execution and target-machine testing remain unverified; Phase 0 is not accepted until its gates pass.
 
+## Foundational workstream A — Operating Framework
+
+### Deliverables
+- Universal operation contract and durable operation registry.
+- Risk-adaptive lifecycle/state machine with validated transitions.
+- Versioned SOP/procedure registry and publication governance.
+- Workflow definitions, dependencies, checkpoints, retries and recovery.
+- Separation of duties, policy/approval integration and exact-payload authorization.
+- QA/evidence contracts, exception management and append-only audit.
+- Performance reporting and controlled procedure improvement.
+
+### Acceptance
+- Every meaningful operation has scope, objective, risk, procedure/version, acceptance criteria and outcome.
+- Illegal transitions and missing prerequisites are rejected by the domain service.
+- Required approvals cannot be bypassed by agents or UI.
+- Completion requires evidence appropriate to risk.
+- Exceptions, partial completion and recovery remain visible and auditable.
+
+## Foundational workstream B — Agent Capability, Skills and Learning
+
+### Deliverables
+- Agent capability profiles and lifecycle.
+- Versioned core/shared, specialist and advanced skill registry.
+- Explicit separation of skills, knowledge, procedures, tools and permissions.
+- Skill assignment/compatibility checks and pinned versions per run.
+- Provenance-aware knowledge and experience capture.
+- Domain-specific evaluation benchmarks and learning-gap detection.
+- Candidate skill/procedure/knowledge improvements with review, approval, staged promotion and rollback.
+- Curated cross-agent learning with venture isolation and provenance/licensing checks.
+- Controlled proposal/activation of new specialist agents.
+
+### Acceptance
+- Skills never grant permissions; tool calls are independently authorized.
+- Each run records the exact skill/procedure versions used.
+- Agents cannot self-publish production skills or alter approved SOPs/policies.
+- Candidate improvements pass regression/safety evaluation and required review.
+- Shared learning cannot leak venture-private data.
+- Improvement is measured against a baseline and reversible.
+
 ## Workstream 0 — Product definition and governance
 
 ### Deliverables
