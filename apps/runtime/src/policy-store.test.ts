@@ -9,6 +9,7 @@ import {
   initializePolicyStore,
   PolicyStoreError,
   requestActionApproval,
+  revokeActionApproval,
   revokePermissionGrant
 } from "./policy-store.js";
 
@@ -171,6 +172,35 @@ test("stored policy evaluation allows a consequential action only with matching 
       approvalId: approval.id
     });
     assert.equal(allowed.outcome, "allow");
+  } finally {
+    db.close();
+  }
+});
+
+test("approved actions can be revoked before execution", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approved"
+    }, { type: "founder", id: "founder" });
+    revokeActionApproval(db, {
+      approvalId: approval.id,
+      reason: "Deployment window closed",
+      occurredAt: "2026-12-05T00:30:00.000Z"
+    }, { type: "founder", id: "founder" });
+    const decision = evaluateStoredPolicyAction(db, action(), {
+      now: "2026-12-05T00:30:00.000Z",
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(decision.code, "APPROVAL_DENIED");
   } finally {
     db.close();
   }
