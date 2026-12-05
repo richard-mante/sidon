@@ -45,3 +45,9 @@
 ## 2026-12-05
 - Hardened skill registry governance by recording skill authorship and rejecting self-evaluation/self-approval.
 - Scoped agent lifecycle events to immutable profile versions so a proposed profile revision cannot reset the active version's lifecycle.
+
+## 2026-12-05
+- Added organization-scoped, immutable procedure versions with append-only review and lifecycle histories.
+- Added independent author/reviewer/approver separation, mandatory security review for high/critical SOPs and human approval before publication.
+- Connected operation classification to the Procedure Registry; operations must pin a published/monitored SOP valid for their risk class and include its mandatory acceptance criteria.
+- Added procedure registry and operation/SOP integration tests.

@@ -5,6 +5,13 @@ import type { OperationStatus } from "@sidon/contracts";
 import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
 import {
+  initializeProcedureRegistry,
+  ProcedureRegistryError,
+  registerProcedureVersion,
+  recordProcedureReview,
+  transitionProcedureLifecycle
+} from "./procedure-registry.js";
+import {
   classifyOperation,
   createOperation,
   getOperation,
@@ -22,6 +29,87 @@ function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOperationStore(db);
+  initializeProcedureRegistry(db);
+  registerProcedureVersion(db, {
+    organizationId: "founder",
+    id: "engineering.code-review",
+    version: "1.0.0",
+    title: "Engineering code review",
+    domain: "engineering",
+    ownerRole: "operations-manager",
+    lifecycle: "draft",
+    trigger: "A code change is ready for review",
+    purpose: "Verify a proposed engineering change",
+    scope: "Founder organization software repositories",
+    exclusions: [],
+    applicableRiskClasses: ["low", "moderate", "high"],
+    requiredInputContracts: ["engineering.change.v1"],
+    preconditions: ["The change is linked to an operation"],
+    steps: [{
+      id: "inspect-change",
+      order: 1,
+      title: "Inspect the change",
+      instructions: "Review the diff and relevant tests",
+      responsibleRole: "engineering-reviewer",
+      requiredSkillRefs: [],
+      toolRefs: ["repository.read"],
+      permissionRefs: ["repository.read"],
+      outputContracts: ["engineering.review.v1"],
+      evidenceRequired: ["review-report"]
+    }],
+    acceptanceCriteria: [{
+      id: "review-recorded",
+      description: "Review findings are recorded",
+      verificationMethod: "independent_agent",
+      evidenceType: "review"
+    }],
+    exceptionRules: ["Escalate missing context or security concerns"],
+    recoveryPlan: "Return the operation to planning with review findings",
+    evaluationSuiteRef: "evals.code-review.v1",
+    createdBy: "founder",
+    createdAt: timestamp,
+    contentDigest: "c".repeat(64)
+  });
+  recordProcedureReview(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    reviewerId: "procedure-reviewer",
+    decision: "approved",
+    checklistPassed: true,
+    securityReviewPassed: true,
+    reportRef: "artifact://procedure-review/1",
+    findings: [],
+    reviewedAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "reviewed",
+    actorId: "procedure-reviewer",
+    reason: "Checklist passed",
+    occurredAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "approved",
+    actorId: "procedure-approver",
+    reason: "Independent review approved",
+    occurredAt: timestamp
+  });
+  transitionProcedureLifecycle(db, {
+    organizationId: "founder",
+    procedureId: "engineering.code-review",
+    version: "1.0.0",
+    target: "published",
+    actorId: "founder",
+    reason: "Founder authorized publication",
+    occurredAt: timestamp,
+    guards: { humanApproval: true }
+  });
   return db;
 }
 
@@ -89,6 +177,33 @@ test("rejects reuse of an operation idempotency key with changed input", () => {
     assert.throws(
       () => createOperation(db, { ...request, objective: "A different objective" }, timestamp),
       (error: unknown) => error instanceof OperationTransitionError && error.code === "IDEMPOTENCY_CONFLICT"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("operation classification requires a published organization-owned procedure", () => {
+  const db = setup();
+  try {
+    const created = createOperation(db, intake(), timestamp).operation;
+    assert.throws(
+      () => classifyOperation(db, {
+        operationId: created.id,
+        expectedVersion: 1,
+        risk: "moderate",
+        procedure: { procedureId: "missing.procedure", version: "1.0.0" },
+        acceptanceCriteria: [{
+          id: "review-recorded",
+          description: "Review findings are recorded",
+          verificationMethod: "independent_agent",
+          evidenceType: "review"
+        }],
+        actorId: "founder",
+        reason: "Attempt classification without SOP",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ProcedureRegistryError && error.code === "PROCEDURE_VERSION_NOT_FOUND"
     );
   } finally {
     db.close();

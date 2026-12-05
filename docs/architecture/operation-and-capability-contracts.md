@@ -52,3 +52,9 @@ Runtime startup now initializes tables for immutable skill versions, append-only
 Agent activation still depends on trusted evaluation and authorization guard facts. These facts are accepted only by internal registry methods at this stage; they are not exposed over IPC. The registry has no UI, no automatic skill generation and no learning engine. Cross-venture knowledge remains governed by the profile's scoped knowledge references and future authorization checks.
 
 Agent profile lifecycle events are keyed by both agent ID and profile version. Publishing a new proposed profile version therefore does not reset or rewrite the lifecycle of an already active profile version. The profile creator is recorded, skill versions and assignments are immutable, and evaluation/review cannot be performed by the skill author.
+
+## Versioned procedure registry
+
+The runtime now has an organization-scoped Procedure Registry. Procedure versions are immutable; review records and lifecycle events are append-only. Procedure authors cannot review or approve their own version, reviewers cannot also perform the approval transition, high/critical procedures require a passing security review, and publication requires explicit human approval. Revisions require a new version rather than editing a reviewed/approved version in place.
+
+Operation classification now verifies that its pinned procedure version belongs to the operation's organization, is published/monitored, covers the selected risk class and contributes all mandatory acceptance criteria. This connects operation records to approved SOPs rather than accepting arbitrary procedure identifiers.

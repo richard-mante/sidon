@@ -159,3 +159,7 @@ The registry is internal only; no IPC endpoints or UI expose it. Agent activatio
 The registry implementation also records skill authorship and rejects self-evaluation/self-approval. Agent lifecycle histories are scoped to individual immutable profile versions, so a new proposed profile cannot reset an existing active version.
 
 - PR #13, persistent agent and skill registries, was merged as `d98e247a6ee8df51babc7a5a49223e86fb6626ca`. Skill versions, evaluation records and agent profiles now persist with immutable versions and append-only lifecycle histories; registry methods enforce independent author/evaluator/reviewer separation and published-skill-only assignment.
+
+## Procedure registry and operation/SOP integration — pending PR
+
+Branch `feat/procedure-registry` adds organization-scoped immutable procedure versions, append-only reviews and lifecycle events, independent author/reviewer/approver separation, security review for high/critical procedures and human publication approval. Operation classification now rejects missing, cross-organization, unpublished, risk-incompatible or criteria-incomplete SOP references. Runtime startup initializes the Procedure Registry. No IPC/UI endpoints expose procedure authoring or operation workflows yet. Tests were added but not run locally.

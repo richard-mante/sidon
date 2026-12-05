@@ -11,6 +11,7 @@ import {
   type OperationTransition
 } from "@sidon/contracts";
 import { evaluateOperationTransition, type TransitionGuards } from "@sidon/domain";
+import { assertProcedureApplicable } from "./procedure-registry.js";
 
 type Row = Record<string, unknown>;
 
@@ -218,6 +219,14 @@ export function classifyOperation(
     const row = db.prepare("SELECT * FROM operations WHERE id = ?").get(input.operationId) as Row | undefined;
     if (!row) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
     const current = mapOperation(row);
+    assertProcedureApplicable(
+      db,
+      current.scope.organizationId,
+      input.procedure.procedureId,
+      input.procedure.version,
+      input.risk,
+      input.acceptanceCriteria.map(item => item.id)
+    );
     const command: OperationTransition = {
       operationId: input.operationId,
       expectedVersion: input.expectedVersion,
