@@ -121,8 +121,8 @@ export function createBudgetLimit(
     const previous = db.prepare("SELECT MAX(version) AS version FROM budget_limits WHERE id = ?").get(limit.id) as Row | undefined;
     const latestVersion = Number(previous?.version ?? 0);
     if (latestVersion > 0) {
-      const prior = db.prepare("SELECT organization_id, venture_id, scope_type, scope_id, starts_at, ends_at FROM budget_limits WHERE id = ? AND version = ?").get(limit.id, latestVersion) as Row;
-      if (String(prior.organization_id) !== limit.scope.organizationId || (prior.venture_id ?? undefined) !== limit.scope.ventureId || String(prior.scope_type) !== limit.scopeType || String(prior.scope_id) !== limit.scopeId || String(prior.starts_at) !== limit.startsAt || String(prior.ends_at) !== limit.endsAt) {
+      const prior = db.prepare("SELECT organization_id, venture_id, scope_type, scope_id, starts_at, ends_at, currency FROM budget_limits WHERE id = ? AND version = ?").get(limit.id, latestVersion) as Row;
+      if (String(prior.organization_id) !== limit.scope.organizationId || (prior.venture_id ?? undefined) !== limit.scope.ventureId || String(prior.scope_type) !== limit.scopeType || String(prior.scope_id) !== limit.scopeId || String(prior.starts_at) !== limit.startsAt || String(prior.ends_at) !== limit.endsAt || String(prior.currency).toUpperCase() !== limit.currency.toUpperCase()) {
         throw new ControlStoreError("BUDGET_PERIOD_IMMUTABLE", "A budget version may change its limit, but its scope and period are immutable; create a new budget ID for a new period.");
       }
     }
