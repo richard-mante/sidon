@@ -163,7 +163,7 @@ export function initializeIdentityStore(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS auth_sessions_identity_idx ON auth_sessions(identity_id, expires_at);
     CREATE TRIGGER IF NOT EXISTS human_identities_no_update BEFORE UPDATE ON human_identities BEGIN
-      SELECT RAISE(ABORT, 'identity credentials are immutable; create a new credential version');
+      SELECT RAISE(ABORT, 'identity records are immutable');
     END;
     CREATE TRIGGER IF NOT EXISTS human_identities_no_delete BEFORE DELETE ON human_identities BEGIN
       SELECT RAISE(ABORT, 'identity records are immutable');
@@ -192,6 +192,9 @@ export function initializeIdentityStore(db: Database.Database): void {
   const identityColumns = db.pragma("table_info(human_identities)") as Array<{ name: string }>;
   const hasLegacySalt = identityColumns.some(column => column.name === "password_salt");
   const hasLegacyDigest = identityColumns.some(column => column.name === "password_digest");
+  if (hasLegacySalt !== hasLegacyDigest) {
+    throw new IdentityStoreError("IDENTITY_SCHEMA_UNSUPPORTED", "The stored identity credential schema is incomplete; automatic migration was stopped.");
+  }
   if (hasLegacySalt && hasLegacyDigest) {
     db.exec(`
       INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at)
