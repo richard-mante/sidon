@@ -13,6 +13,7 @@ import {
 import { evaluatePolicyAction, type ApprovalSnapshot, type PolicyContext, type PolicyDecision } from "@sidon/domain";
 
 type Row = Record<string, unknown>;
+type PolicyActorType = "founder" | "agent" | "system";
 
 export class PolicyStoreError extends Error {
   constructor(readonly code: string, message: string) {
@@ -106,11 +107,11 @@ export function initializePolicyStore(db: Database.Database): void {
 export function createPermissionGrant(
   db: Database.Database,
   inputValue: unknown,
-  actorType: "founder",
+  actorType: PolicyActorType,
   reason: string
 ): PermissionGrant {
   const grant = permissionGrantSchema.parse(inputValue);
-  if (actorType !== "founder" || grant.issuedBy !== grant.subjectId && grant.subjectType === "founder") {
+  if (actorType !== "founder" || (grant.subjectType === "founder" && grant.issuedBy !== grant.subjectId)) {
     throw new PolicyStoreError("GRANT_ISSUER_UNAUTHORIZED", "Only an authorized founder may issue permission grants.");
   }
   const transaction = db.transaction(() => {
@@ -136,7 +137,7 @@ export function createPermissionGrant(
 export function revokePermissionGrant(
   db: Database.Database,
   input: { grantId: string; version: number; actorId: string; reason: string; occurredAt: string },
-  actorType: "founder"
+  actorType: PolicyActorType
 ): void {
   if (actorType !== "founder") throw new PolicyStoreError("GRANT_REVOCATION_UNAUTHORIZED", "Only an authorized founder may revoke permission grants.");
   const transaction = db.transaction(() => {
@@ -199,7 +200,7 @@ export function requestActionApproval(db: Database.Database, inputValue: unknown
 export function decideActionApproval(
   db: Database.Database,
   inputValue: unknown,
-  actorType: "founder"
+  actorType: PolicyActorType
 ): ApprovalDecision {
   const decision = approvalDecisionSchema.parse(inputValue);
   if (actorType !== "founder") throw new PolicyStoreError("APPROVER_UNAUTHORIZED", "Only an authorized human founder may decide consequential approvals.");
