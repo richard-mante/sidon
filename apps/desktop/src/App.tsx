@@ -188,7 +188,7 @@ export default function App() {
     if (busy || !selectedScope || !procedureId.trim() || !procedureVersion.trim() || procedureRiskClasses.length === 0) return;
     setBusy(true);
     try {
-      const splitLines = (value: string) => value.split("\\n").map(line => line.trim()).filter(Boolean);
+      const splitLines = (value: string) => value.split("\n").map(line => line.trim()).filter(Boolean);
       const definition = {
         id: procedureId.trim(),
         version: procedureVersion.trim(),
