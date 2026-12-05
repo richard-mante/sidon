@@ -4,6 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; contentDigest: string }; currentLifecycle: string };
+type ProcedureHistory = {
+  reviews: Array<{ reviewerId: string; decision: string; checklistPassed: boolean; securityReviewPassed: boolean; reportRef: string; findings: string[]; reviewedAt: string }>;
+  lifecycleEvents: Array<{ fromStatus: string | null; toStatus: string; actorId: string; reason: string; occurredAt: string }>;
+};
 const defaultProcedureSteps = [{ id: "assess-and-execute", order: 1, title: "Assess and complete the work", instructions: "Describe the exact work, verify prerequisites, execute only authorized actions, and capture evidence.", responsibleRole: "engineering-specialist", requiredSkillRefs: [], toolRefs: [], permissionRefs: [], outputContracts: [], evidenceRequired: ["completion-evidence"] }];
 const defaultProcedureCriteria = [{ id: "outcome-verified", description: "The requested outcome meets the approved scope and is independently verified.", mandatory: true, verificationMethod: "human", evidenceType: "verification-report" }];
 type Health = { status: string; protocolVersion: number; storage: string };
@@ -30,7 +34,7 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
-  const [procedures, setProcedures] = useState<Procedure[]>([]);
+  const [procedures, setProcedures] = useState<Procedure[]>([]);\n  const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);\n  const [procedureHistoryKey, setProcedureHistoryKey] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [title, setTitle] = useState("");
@@ -215,6 +219,26 @@ export default function App() {
       });
       setProcedureFormOpen(false);
       await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function viewProcedureHistory(procedure: Procedure) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      const history = await invoke<ProcedureHistory>("list_procedure_history", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version
+      });
+      setProcedureHistory(history);
+      setProcedureHistoryKey(`${procedure.definition.id}:${procedure.definition.version}`);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -499,12 +523,38 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && <small>Independent reviewer required</small>}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "approved" && <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>}
+                    {procedure.currentLifecycle === "approved" && (procedure.definition.createdBy === "founder:local" ? <small>Independent publisher account required</small> : <button className="operation-cancel" onClick={() => void publishProcedure(procedure)} disabled={busy}>Publish</button>)}\n                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
                 </article>
               ))}
             </div>
+            {procedureHistory && (
+              <div className="procedure-history">
+                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
+                <div className="procedure-history-events">
+                  {procedureHistory.lifecycleEvents.map((event, index) => (
+                    <article className="procedure-history-event" key={`${event.occurredAt}:${index}`}>
+                      <span className={`procedure-status procedure-${event.toStatus}`}>{event.toStatus}</span>
+                      <div><strong>{event.fromStatus ? `${event.fromStatus} → ${event.toStatus}` : `Registered as ${event.toStatus}`}</strong><p>{event.reason}</p><small>{event.actorId} · {new Date(event.occurredAt).toLocaleString()}</small></div>
+                    </article>
+                  ))}
+                </div>
+                {procedureHistory.reviews.length > 0 && (
+                  <div className="procedure-review-history">
+                    <strong>Independent reviews</strong>
+                    {procedureHistory.reviews.map((review, index) => (
+                      <article key={`${review.reviewedAt}:${index}`}>
+                        <span>{review.decision} · {review.reviewerId}</span>
+                        <small>Checklist {review.checklistPassed ? "passed" : "not passed"} · Security {review.securityReviewPassed ? "passed" : "not passed"}</small>
+                        <small>Evidence: {review.reportRef}</small>
+                        {review.findings.length > 0 && <ul>{review.findings.map((finding, findingIndex) => <li key={findingIndex}>{finding}</li>)}</ul>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {message && <div className="notice" role="status">{message}</div>}
