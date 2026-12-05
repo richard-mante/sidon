@@ -46,7 +46,6 @@ export const scopeMembershipChangeSchema = z.object({
   ventureId: z.string().trim().min(1).max(128).optional(),
   state: z.enum(["granted", "revoked"]),
   reason: z.string().trim().min(1).max(2000),
-  occurredAt: z.string().datetime().optional()
 }).strict();
 
 export type OrganizationRecord = z.infer<typeof organizationRecordSchema>;
