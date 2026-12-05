@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import type { OperationStatus } from "@sidon/contracts";
 import type { TransitionGuards } from "@sidon/domain";
 import test from "node:test";
+import { createVenture, initializeOrganizationStore } from "./organization-store.js";
 import {
   initializeProcedureRegistry,
   ProcedureRegistryError,
