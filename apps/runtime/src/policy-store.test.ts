@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
+import { createBudgetLimit, initializeControlStore, isBudgetAvailable, reserveActionBudget, releaseBudgetReservation, setEmergencyControl, settleBudgetReservation } from "./control-store.js";
 import {
   createPermissionGrant,
   decideActionApproval,
@@ -20,6 +21,20 @@ function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializePolicyStore(db);
+  initializeControlStore(db);
+  createBudgetLimit(db, {
+    id: "budget:organization",
+    version: 1,
+    scope: { organizationId: "founder" },
+    scopeType: "organization",
+    scopeId: "founder",
+    amount: 100,
+    currency: "USD",
+    startsAt: timestamp,
+    endsAt: "2027-01-01T00:00:00.000Z",
+    createdBy: "founder",
+    createdAt: timestamp
+  }, { type: "founder", id: "founder" });
   return db;
 }
 
@@ -76,6 +91,91 @@ function approvalRequest() {
     expiresAt: "2026-12-05T01:00:00.000Z"
   };
 }
+
+test("budget reservations prevent overspend and release restores availability", () => {
+  const db = setup();
+  try {
+    const reservation = reserveActionBudget(db, {
+      groupId: randomUUID(),
+      operationId: action().operationId,
+      scope: action().scope,
+      amount: 80,
+      currency: "USD",
+      actorId: "agent:release",
+      reason: "Reserve deployment budget",
+      occurredAt: timestamp
+    });
+    assert.equal(isBudgetAvailable(db, { ...action(), estimatedCost: { amount: 30, currency: "USD" } }, timestamp), false);
+    releaseBudgetReservation(db, {
+      groupId: reservation,
+      actorId: "founder",
+      reason: "Deployment cancelled",
+      occurredAt: timestamp
+    });
+    assert.equal(isBudgetAvailable(db, { ...action(), estimatedCost: { amount: 30, currency: "USD" } }, timestamp), true);
+  } finally {
+    db.close();
+  }
+});
+
+test("settlement commits actual spend and prevents exceeding remaining budget", () => {
+  const db = setup();
+  try {
+    const groupId = reserveActionBudget(db, {
+      groupId: randomUUID(),
+      operationId: action().operationId,
+      scope: action().scope,
+      amount: 80,
+      currency: "USD",
+      actorId: "agent:release",
+      reason: "Reserve deployment budget",
+      occurredAt: timestamp
+    });
+    settleBudgetReservation(db, {
+      groupId,
+      actualAmount: 90,
+      actorId: "billing-reconciler",
+      reason: "Provider receipt",
+      occurredAt: timestamp
+    });
+    assert.equal(isBudgetAvailable(db, { ...action(), estimatedCost: { amount: 11, currency: "USD" } }, timestamp), false);
+  } finally {
+    db.close();
+  }
+});
+
+test("emergency stop overrides a matching grant and can be resumed by founder", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
+    setEmergencyControl(db, {
+      organizationId: "founder",
+      state: "stopped",
+      actorId: "founder",
+      reason: "Incident containment",
+      occurredAt: timestamp
+    }, { type: "founder", id: "founder" });
+    assert.equal(evaluateStoredPolicyAction(db, action(), {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false
+    }).code, "EMERGENCY_STOP");
+    setEmergencyControl(db, {
+      organizationId: "founder",
+      state: "resumed",
+      actorId: "founder",
+      reason: "Incident resolved",
+      occurredAt: "2026-12-05T00:30:00.000Z"
+    }, { type: "founder", id: "founder" });
+    assert.equal(evaluateStoredPolicyAction(db, action(), {
+      now: "2026-12-05T00:30:00.000Z",
+      budgetAvailable: true,
+      emergencyStop: false
+    }).code, "APPROVAL_REQUIRED");
+  } finally {
+    db.close();
+  }
+});
 
 test("only founder authority can issue and revoke permission grants", () => {
   const db = setup();
