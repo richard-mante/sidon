@@ -110,3 +110,9 @@ No agent/model side-effect execution should be enabled until principal identity,
 ## Session handoff rule
 
 At the end of each session, update this file, add a dated session log, update CHANGELOG.md for meaningful repository changes, record exact branches/PRs/commits, and state only tests that actually ran.
+
+## Budget ledger and emergency controls — pending PR
+
+Branch `feat/budget-emergency-controls-v2` adds versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic reservations against all applicable limits; settlement/reconciliation and release; append-only reservation history; and founder-controlled organization/venture emergency stop/resume. Policy evaluation now reads persisted budget availability and emergency-stop state. Non-zero actions without a matching budget or with an applicable currency mismatch are denied. Budget revisions preserve scope, period and currency; new periods require new IDs.
+
+The controls are internal and not yet connected to a tool broker or UI. A future tool broker must reserve before side effects and settle/release afterward. Tests were added but not run locally.
