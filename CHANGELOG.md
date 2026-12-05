@@ -23,3 +23,7 @@
 - Added the first typed operation and agent-capability contract slice using Zod: operation intake/records/transitions, risk/state enums, exact-payload approval references, evidence references, agent profiles, versioned skills and skill evaluation results.
 - Added runtime test coverage for scope validation, required procedure/acceptance criteria, approval attribution/digest, transition metadata, skill provenance and permission/skill separation.
 - Added an architecture note clarifying that these schemas are contracts only; persistence, transition enforcement, policy and registries remain future implementation work.
+
+## 2026-12-05
+- Added the first pure operation transition evaluator in the new @sidon/domain package, including legal state edges, optimistic version/source-state checks and required guards for ready, running, completed and partial-completion transitions.
+- Added transition unit tests and updated the root test command to run domain tests before runtime tests.
