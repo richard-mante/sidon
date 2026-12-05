@@ -42,7 +42,8 @@ export default function App() {
   const [identityFormOpen, setIdentityFormOpen] = useState(false);
   const [identityName, setIdentityName] = useState("");
   const [identityEmail, setIdentityEmail] = useState("");
-  const [identityPassword, setIdentityPassword] = useState("");\n  const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
+  const [identityPassword, setIdentityPassword] = useState("");
+  const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
   const [identities, setIdentities] = useState<Identity[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [operations, setOperations] = useState<Operation[]>([]);
@@ -207,7 +208,8 @@ export default function App() {
 
   async function createIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;\n    if (identityPassword !== identityPasswordConfirm) { setMessage("The identity passwords do not match."); return; }
+    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;
+    if (identityPassword !== identityPasswordConfirm) { setMessage("The identity passwords do not match."); return; }
     setBusy(true);
     try {
       await invoke("create_identity", {
@@ -810,7 +812,8 @@ export default function App() {
                   <div className="procedure-form-grid">
                     <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
                     <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
-                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>\n                    <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                    <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
                   </div>
                   <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
                 </form>
