@@ -271,6 +271,25 @@ export default function App() {
     }
   }
 
+  async function publishProcedure(procedure: Procedure) {
+    if (busy || !selectedScope || procedure.definition.createdBy === "founder:local") return;
+    setBusy(true);
+    try {
+      await invoke("publish_procedure", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        procedureId: procedure.definition.id,
+        version: procedure.definition.version,
+        reason: "Explicit founder approval for publication"
+      });
+      await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
