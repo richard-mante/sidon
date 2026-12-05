@@ -37,7 +37,15 @@ export const ventureRecordSchema = z.object({
   createdAt: z.string().datetime()
 }).strict();
 
+export const accessibleScopeSchema = principalScopeSchema.extend({
+  organizationName: z.string().trim().min(1).max(120),
+  organizationSlug: slugSchema,
+  ventureName: z.string().trim().min(1).max(120),
+  ventureSlug: slugSchema
+}).strict();
+
 export type PrincipalScope = z.infer<typeof principalScopeSchema>;
+export type AccessibleScope = z.infer<typeof accessibleScopeSchema>;
 export type OrganizationCreate = z.infer<typeof organizationCreateSchema>;
 export type VentureCreate = z.infer<typeof ventureCreateSchema>;
 export const scopeMembershipChangeSchema = z.object({
