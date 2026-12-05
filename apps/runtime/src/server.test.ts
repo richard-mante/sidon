@@ -370,6 +370,10 @@ test("provisions a human reviewer identity and binds subsequent requests to its 
  sessionToken=(login.result as {sessionToken:string}).sessionToken;
  const me=await request("auth.me");
  assert.equal((me.result as {identity:{id:string}}).identity.id,identity.id);
+ const humanOperation=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Human-initiated operation",category:"engineering"});
+ assert.equal(humanOperation.ok,true);
+ assert.equal((humanOperation.result as {operation:{source:string;requestedBy:string}}).operation.source,"human");
+ assert.equal((humanOperation.result as {operation:{source:string;requestedBy:string}}).operation.requestedBy,identity.id);
  const visibleScopes=await request("scopes.list");
  assert.deepEqual((visibleScopes.result as {scopes:Array<{organizationId:string;ventureId:string}>}).scopes.map(scope=>[scope.organizationId,scope.ventureId]),[["founder","sandbox"]]);
  const denied=await request("identities.list");
