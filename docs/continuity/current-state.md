@@ -2,7 +2,7 @@
 
 > Live handoff snapshot. Verify GitHub state and CI before relying on repository details.
 
-**Last updated:** 2026-12-04  
+**Last updated:** 2026-12-05  
 **Project phase:** Phase 0 foundation merged; code-level follow-up corrections merged; founder-machine verification pending.
 
 ## Product direction
@@ -32,6 +32,7 @@ See the ADR register and individual ADRs. The current code stack is a prototype 
 - Follow-up PR: [#4](https://github.com/richard-mante/sidon/pull/4) — **merged** as `87e823958f18b10bedb82c7a4ec3ad915ecf815d`; corrected malformed-frame test delimiters and synchronized continuity documents.
 - PR [#5](https://github.com/richard-mante/sidon/pull/5) — **merged** as `a01a07ca4bcfa8ab31ccb954022ffc2ac5bfa33d`; added tests for capability rotation, oversized frames and malformed JSON.
 - PR [#6](https://github.com/richard-mante/sidon/pull/6) — **merged** as `20b37e32310b2e1464adfc9caa0c20beb2e1a6d2`; ensures a spawned runtime child is reaped if launch-capability transfer fails.
+- PR [#7](https://github.com/richard-mante/sidon/pull/7) — **open**; applies the 64 KiB limit per protocol frame rather than per socket data chunk and tests coalesced valid frames.
 
 Implemented:
 - Tauri 2 Linux desktop shell with React/TypeScript UI.
@@ -55,6 +56,7 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 - No local Linux build or test has been run in this session.
 - PR #6's process-launch cleanup fix is merged; it has not yet been compiled or exercised.
 - Follow-up runs for PRs #5 and #6 and the latest `main` commits continue to fail before runner assignment. The latest inspected main jobs still report `runner_id: 0` and empty steps.
+- The latest run inspected was `47446510349` (main, 2026-12-04 23:24 UTC); its `desktop` and `runtime` jobs both completed in about one second with `runner_id: 0` and no steps. This is a GitHub Actions runner allocation/availability problem; the workflow never reached checkout or compilation.
 - The post-merge source review found two malformed-frame tests using escaped literal backslash-n sequences rather than newline frame delimiters. PR #4 corrected those test strings and was merged. The corrected tests have not been executed in a working CI runner or on the founder's machine.
 
 ## Architecture and security caveats
@@ -70,8 +72,9 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 ## Not yet done
 
 1. Resolve GitHub Actions runner allocation/availability and obtain a real CI execution.
-2. Execute the new capability-rotation and malformed-frame regression tests.
+2. Execute the capability-rotation, malformed-frame, oversized-frame and coalesced-frame regression tests.
 3. Compile and test the Rust process-launch cleanup path.
+4. Review and merge PR #7 only after source review; do not represent its tests as passing until they execute.
 4. Generate and commit pnpm and Cargo lockfiles after successful dependency resolution.
 5. Run TypeScript tests/typechecks, desktop build and Rust `cargo check` on a real Linux environment.
 6. Add Rust host/runtime process integration tests and improve process supervision.
@@ -82,11 +85,12 @@ The runtime is started from TypeScript source with Node and tsx. The app is curr
 
 ## Immediate next actions
 
-1. Resolve Actions runner allocation and run the merged regression tests.
-2. Collect actual Zorin OS test results and fix any compilation/runtime failures.
-3. Compile and exercise the child-process cleanup fix.
-4. Commit dependency lockfiles after successful package resolution.
-5. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
+1. Resolve Actions runner allocation and run the regression suite.
+2. Review/merge PR #7 after code review; test the per-frame byte-limit correction.
+3. Collect actual Zorin OS test results and fix compilation/runtime failures.
+4. Compile and exercise the child-process cleanup fix.
+5. Commit dependency lockfiles after successful package resolution.
+6. Close Phase 0 runtime lifecycle, recovery and security gaps before adding agent/model integration.
 
 ## Session handoff rule
 
