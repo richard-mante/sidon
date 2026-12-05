@@ -90,6 +90,7 @@ export function initializeAgentRegistry(db: Database.Database): void {
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       id TEXT NOT NULL UNIQUE,
       agent_id TEXT NOT NULL,
+      profile_version INTEGER NOT NULL,
       from_status TEXT,
       to_status TEXT NOT NULL,
       actor_id TEXT NOT NULL,
@@ -156,11 +157,11 @@ function latestSkillLifecycle(db: Database.Database, skillId: string, version: s
   return row ? String(row.to_status) as SkillLifecycle : null;
 }
 
-function latestAgentLifecycle(db: Database.Database, agentId: string): AgentLifecycle | null {
+function latestAgentLifecycle(db: Database.Database, agentId: string, profileVersion: number): AgentLifecycle | null {
   const row = db.prepare(`
     SELECT to_status FROM agent_lifecycle_events
-    WHERE agent_id = ? ORDER BY sequence DESC LIMIT 1
-  `).get(agentId) as Row | undefined;
+    WHERE agent_id = ? AND profile_version = ? ORDER BY sequence DESC LIMIT 1
+  `).get(agentId, profileVersion) as Row | undefined;
   return row ? String(row.to_status) as AgentLifecycle : null;
 }
 
@@ -295,9 +296,9 @@ export function registerAgentProfile(
       `).run(profile.agentId, profile.profileVersion, assignment.skillId, assignment.skillVersion, assignment.assignedBy, assignment.assignedAt);
     }
     db.prepare(`
-      INSERT INTO agent_lifecycle_events(id, agent_id, from_status, to_status, actor_id, reason, guards_json, occurred_at)
-      VALUES (?, ?, NULL, 'proposed', ?, 'Profile registered', '{}', ?)
-    `).run(randomUUID(), profile.agentId, profile.createdBy, profile.createdAt);
+      INSERT INTO agent_lifecycle_events(id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at)
+      VALUES (?, ?, ?, NULL, 'proposed', ?, 'Profile registered', '{}', ?)
+    `).run(randomUUID(), profile.agentId, profile.profileVersion, profile.createdBy, profile.createdAt);
     return profile;
   });
   return transaction();
@@ -307,6 +308,7 @@ export function transitionAgentLifecycle(
   db: Database.Database,
   input: {
     agentId: string;
+    profileVersion: number;
     target: AgentLifecycle;
     actorId: string;
     reason: string;
@@ -315,18 +317,18 @@ export function transitionAgentLifecycle(
   }
 ): AgentLifecycle {
   const transaction = db.transaction(() => {
-    const profile = db.prepare("SELECT 1 FROM agent_profiles WHERE agent_id = ? ORDER BY profile_version DESC LIMIT 1")
-      .get(input.agentId);
+    const profile = db.prepare("SELECT 1 FROM agent_profiles WHERE agent_id = ? AND profile_version = ?")
+      .get(input.agentId, input.profileVersion);
     if (!profile) throw new RegistryError("AGENT_NOT_FOUND", "The agent profile does not exist.");
-    const current = latestAgentLifecycle(db, input.agentId);
+    const current = latestAgentLifecycle(db, input.agentId, input.profileVersion);
     if (!current) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
     const guards = input.guards ?? {};
     const check = evaluateAgentLifecycleTransition(current, input.target, guards);
     if (!check.allowed) throw new RegistryError(check.code, check.message);
     db.prepare(`
-      INSERT INTO agent_lifecycle_events(id, agent_id, from_status, to_status, actor_id, reason, guards_json, occurred_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(randomUUID(), input.agentId, current, input.target, input.actorId, input.reason, JSON.stringify(guards), input.occurredAt);
+      INSERT INTO agent_lifecycle_events(id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(randomUUID(), input.agentId, input.profileVersion, current, input.target, input.actorId, input.reason, JSON.stringify(guards), input.occurredAt);
     return input.target;
   });
   return transaction();
@@ -342,7 +344,7 @@ export function getAgentProfile(
     : db.prepare("SELECT profile_json FROM agent_profiles WHERE agent_id = ? AND profile_version = ?").get(agentId, profileVersion) as Row | undefined;
   if (!row) return null;
   const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(row.profile_json)));
-  const currentLifecycle = latestAgentLifecycle(db, agentId);
+  const currentLifecycle = latestAgentLifecycle(db, agentId, profile.profileVersion);
   if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
   return { profile, currentLifecycle };
 }
