@@ -61,6 +61,7 @@ export const agentCapabilityProfileSchema = z.object({
   permissionGrantRefs: z.array(z.string().trim().min(1).max(128)).max(200),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100),
   budgetPolicyRef: z.string().trim().min(1).max(128),
+  createdBy: z.string().trim().min(1).max(128),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 }).strict();
