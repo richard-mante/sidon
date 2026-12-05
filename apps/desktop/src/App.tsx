@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
@@ -37,13 +37,16 @@ export default function App() {
   const [workspaceSlug, setWorkspaceSlug] = useState("");
   const [ventureName, setVentureName] = useState("");
   const [ventureSlug, setVentureSlug] = useState("");
+  const refreshGeneration = useRef(0);
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
+    const generation = ++refreshGeneration.current;
     try {
       const [runtimeHealth, scopeResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
         invoke<ScopeResponse>("list_scopes")
       ]);
+      if (generation !== refreshGeneration.current) return;
       const requestedKey = scopeKey(preferredScope ?? selectedScope ?? scopeResponse.defaultScope);
       const nextScope = scopeResponse.scopes.find(scope => scopeKey(scope) === requestedKey)
         ?? scopeResponse.scopes.find(scope => scopeKey(scope) === scopeKey(scopeResponse.defaultScope))
@@ -59,12 +62,14 @@ export default function App() {
           organizationId: nextScope.organizationId,
           ventureId: nextScope.ventureId
         });
+        if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
       } else {
         setTasks([]);
       }
       setMessage("");
     } catch (error) {
+      if (generation !== refreshGeneration.current) return;
       setHealth(null);
       setMessage(String(error));
     }
