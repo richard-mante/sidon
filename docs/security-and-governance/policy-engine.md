@@ -42,7 +42,7 @@ Any change to payload, target, scope, action type or policy version requires a n
 A founder may confirm a consequential action directly, but the confirmation digest must equal the exact payload digest evaluated by policy. This represents explicit human confirmation of that exact action, not a general permission.
 
 ## Budgets and emergency stop
-Budget availability and emergency-stop state are supplied by trusted runtime services. The engine denies when budget is unavailable or emergency stop is active. The model cannot set these values.
+Budget availability and emergency-stop state are now backed by trusted SQLite control records. Budget limits are versioned and scoped; spend is reserved before side effects and committed/released with append-only events. Organization and venture emergency stops are append-only controls that remain effective independently of model health. The model cannot set these values.
 
 Numeric limits remain open founder decisions and must be configurable at organization, venture, workflow, agent-run and model-call levels.
 
@@ -50,4 +50,6 @@ Numeric limits remain open founder decisions and must be configurable at organiz
 Permission grant versions and approval requests are immutable. Grant and approval lifecycle histories are append-only. Store decision outcome, matched grant, approval reference, actor, policy version, operation, timestamp and result. Never log secrets or unnecessary sensitive payloads.
 
 ## Current implementation boundary
-The first pure evaluator and SQLite persistence layer are implemented in the repository. They are internal runtime modules only. There is no public IPC route, tool broker integration, UI, budget service or emergency-stop control yet. Until those exist, no agent tool execution is enabled by this policy slice.
+The pure evaluator, SQLite grant/approval persistence, budget ledger and emergency controls are implemented as internal runtime modules. There is still no public IPC route, tool broker integration or UI. Until the tool broker enforces policy and reserves budgets immediately before side effects, no agent tool execution is enabled by this policy slice.
+
+Budget limit revisions keep the same scope and time window. Create a new budget ID for a new period; create a higher version of the same ID only to revise the amount/metadata for that same period. Existing reservations continue to count against revised limits. Before any paid side effect, the tool broker must reserve against all applicable budgets atomically, then commit actual spend or release the unused reservation.
