@@ -34,6 +34,20 @@ export function initializeProcedureRegistry(db: Database.Database): void {
       created_at TEXT NOT NULL,
       PRIMARY KEY(organization_id, procedure_id, version)
     );
+    CREATE TRIGGER IF NOT EXISTS procedure_versions_scope_insert
+      BEFORE INSERT ON procedure_versions
+      WHEN NOT EXISTS (
+        SELECT 1 FROM organizations WHERE id = NEW.organization_id AND status = 'active'
+      ) BEGIN
+        SELECT RAISE(ABORT, 'procedure organization must exist and be active');
+      END;
+    CREATE TRIGGER IF NOT EXISTS procedure_versions_scope_update
+      BEFORE UPDATE OF organization_id ON procedure_versions
+      WHEN NOT EXISTS (
+        SELECT 1 FROM organizations WHERE id = NEW.organization_id AND status = 'active'
+      ) BEGIN
+        SELECT RAISE(ABORT, 'procedure organization must exist and be active');
+      END;
     CREATE TABLE IF NOT EXISTS procedure_reviews (
       id TEXT PRIMARY KEY,
       organization_id TEXT NOT NULL,
