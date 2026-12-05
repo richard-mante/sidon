@@ -106,3 +106,12 @@
 - Exposed operation commands through Tauri and added a founder UI for operation intake, scoped listing and cancellation of received operations.
 - Added atomic scope authorization around task and operation reads/writes, and SQLite triggers enforcing that operation scopes reference an existing venture.
 - Added tests for actor spoofing, timestamp spoofing, SOP enforcement, safe transitions, operation event history, project filtering and cross-workspace isolation. Tests have not run locally.
+
+
+## 2026-12-05 — Procedure governance hardening
+- Fixed the runtime procedure-registration path to import and use SHA-256 hashing correctly.
+- Enforced separation of duties at publication: neither the original procedure author nor its independent reviewer may publish that version.
+- Added runtime command tests for procedure creation, list/get/history, host-derived author identity, rejected caller-supplied authorship/lifecycle/digest fields, self-review rejection, and caller-supplied reviewer/actor/timestamp/approval-guard rejection.
+- Added procedure registry tests proving the author and reviewer cannot publish, even when a human-approval flag is supplied, while a distinct publisher can.
+- Added a desktop procedure version-history view for lifecycle events, review decisions, evidence references and findings; the UI explicitly explains that one local founder identity cannot satisfy independent review and approval.
+- Tests, desktop build and Rust checks have not been executed locally. GitHub Actions runner execution remains unverified.
