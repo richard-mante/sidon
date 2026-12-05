@@ -16,6 +16,15 @@ This roadmap reflects the accepted founder-first, software-first direction. Date
 - [ ] Define numeric budget, approval and evaluation thresholds.
 - [ ] Complete technology spikes and record accepted stack decisions.
 
+## New foundational work — Operating Framework and Agent Capability System
+
+Before broad agent execution, establish the operational control plane and the capability/learning model. These are foundational cross-cutting systems, not optional later UI features.
+
+- Operating Framework: durable operation contract, risk-adaptive lifecycle/state machine, versioned SOP registry, workflow definitions, policy/approval hooks, separation of duties, QA/evidence, exception/recovery, audit and performance reporting.
+- Agent Capability System: agent profiles, versioned skill registry, scoped knowledge, procedure/tool references, separate permission grants, experience capture, domain-specific evaluation, controlled promotion and rollback.
+- Build as a modular monolith first. Keep registries as logical modules with explicit contracts; do not prematurely split into services.
+- No agent/model integration before the runtime and these enforcement boundaries are reliable.
+
 ## Phase 1 — Private desktop and runtime foundation
 
 - Tauri 2 desktop-shell spike and accepted decision.
