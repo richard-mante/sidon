@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-05  
 **Default branch:** `main`  
-**Latest verified main commit:** `5b62323834253c990726dd4f35002d9bbdbde788`  
+**Latest verified main commit:** `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba`  
 **Project phase:** foundational domain and governance services are being established; runtime integration and founder-machine verification remain outstanding.
 
 ## Product direction
@@ -15,7 +15,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#21 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
+PRs #1–#16 and #18–#22 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned immediately before the current organization/venture registry work began.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -39,9 +39,9 @@ PRs #1–#16 and #18–#21 are merged. PR #17 was closed without merging because
 | #18 | Budget ledger and persistent emergency-stop controls | `db9c036f87dbf063d6083431bdaede1e4da1f902` |
 | #19 | Host-derived runtime principal and trusted task scope | `a07f22054cdf11adc57a2e14801c0ef4676e85b2` |
 | #20 | Multi-venture organization registry and scope authorization | `05c59c23f03738eadb85e938154b195b49703d29` |
-| #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |
+| #21 | Tauri portfolio bridge and desktop venture switching | `5b62323834253c990726dd4f35002d9bbdbde788` |\n| #22 | Scoped operation commands and desktop intake | `3d7a0da3366fa4d2d1e2fdba7de86b8610595cba` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22)
 
 ## Implemented foundations
 
@@ -49,7 +49,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Tauri 2 desktop shell, React/TypeScript UI and Rust native host.
 - Separate Node.js/TypeScript runtime launched by the native host.
 - Authenticated local Unix socket; per-launch capability delivered over an inherited private channel.
-- Immutable founder runtime principal and per-connection session ID derived only after native-host capability authentication; Phase 0 scope is fixed to `founder` / `sandbox`.
+- Immutable founder runtime principal and per-connection session ID derived only after native-host capability authentication; the default scope is `founder` / `sandbox`, with additional workspaces and ventures available through membership-checked scope selection.
 - Versioned newline-delimited protocol with frame-size checks.
 - SQLite task persistence, Zod validation, idempotent task creation/listing.
 - Runtime restart and diagnostic crash simulation.
@@ -65,7 +65,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Versioned, organization-scoped Procedure Registry with immutable versions, append-only reviews/lifecycle events, author/reviewer/approver separation, high/critical security review and human approval before publication.
 - Operation classification requires a published/monitored SOP in the same organization, compatible with risk and mandatory acceptance criteria.
 - Runtime operation commands now support scoped intake/list/get/history, SOP-gated classification and a restricted set of safe manual transitions. Actor identity and event timestamps are host-derived; direct transitions into classified, planning, ready, running or completed states are rejected.
-- The desktop supports operation intake/listing and cancellation of received operations; procedure authoring/review and detailed operation history screens are not yet built.
+- Runtime/Tauri exposes scoped procedure create/list/get/history/review/lifecycle/publication commands. The desktop supports SOP draft authoring, listing, rejection and lifecycle/review history. The local runtime currently authenticates only `founder:local`; it cannot act as an independent reviewer or approver for a draft it authored, and the registry rejects self-review, self-approval and self-publication. Separate authenticated principals are required to complete this workflow.
 
 ### Agent skills and capability
 - Skill and agent lifecycle domain evaluators.
@@ -97,7 +97,7 @@ The domain and persistence foundations above are **internal modules**, not yet a
 
 Not yet implemented:
 - Desktop membership-administration screens and agent identity provisioning; workspace/venture creation and scope switching are surfaced through the founder UI, but only the local founder can authenticate.
-- Procedure, skill, agent, permission and approval runtime/Tauri commands and founder screens; operation intake/listing and restricted cancellation are available, but SOP authoring/review and detailed operation history are not.
+- Multi-principal identity/session provisioning and reviewer/approver account workflows; only one local founder principal can currently authenticate. Procedure APIs and draft/history UI exist, but independent review and approval cannot be completed with a single principal.\n- Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
 - Founder-facing UI for SOP management, agent profiles/skills, approval inbox, audit, reporting, budgets and diagnostics.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
@@ -142,4 +142,4 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 
 ## Verification update — 2026-12-05
 
-After PR #21, GitHub Actions run `47469749661` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence, including after a retry. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
+After PR #22, GitHub Actions run `47471220504` failed for both runtime and desktop jobs. The job summaries contained no steps or execution evidence. CI remains unverified. This does not establish a source-code failure or a successful build. Local Node/pnpm/Rust verification has not been run in this environment. Treat all newly added tests as authored but unexecuted until a runner or founder-machine run produces actual test output.
