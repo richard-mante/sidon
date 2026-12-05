@@ -80,3 +80,11 @@
 - Derived Phase 0 task organization/venture scope from that principal rather than hardcoded SQL values, and scoped task listing to the principal's trusted scope.
 - Made task-create and task-list schemas strict so renderer-supplied organization/venture claims are rejected instead of silently stripped.
 - Added principal immutability/session tests and IPC tests for rejected caller-controlled scope fields. Tests have not been executed in this environment.
+
+
+## 2026-12-05
+- Added persistent organization and venture registries with immutable records, unique workspace/venture slugs, idempotent founder bootstrap and append-only scope membership events.
+- Added organization-wide and venture-specific membership grants/revocations; explicit venture revocation overrides organization-wide access, and venture-specific grants can authorize limited access.
+- Resolved the authenticated founder principal's default venture from persisted membership; task create/list now validate requested scope and scope their database queries.
+- Added founder-only runtime commands to create organizations and ventures, list accessible scopes, and administer memberships.
+- Added registry, membership, founder-lockout, scope-isolation and cross-scope idempotency tests. Tests have not been executed locally.
