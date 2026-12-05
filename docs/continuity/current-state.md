@@ -185,3 +185,5 @@ This is still internal. No tool broker, agent side-effect execution, budget serv
 Branch `feat/budget-emergency-controls` adds versioned budgets across organization, venture, workflow, agent-run and model-call scopes; atomic reservations against every applicable limit; settlement/reconciliation and release; append-only reservation history; and founder-controlled organization/venture emergency stop/resume. Policy evaluation now combines caller restrictions with persisted budget availability and emergency-stop state. Non-zero actions without a configured matching budget are denied. No default spending thresholds were invented.
 
 The controls are internal and not yet connected to a tool broker or UI. Tool execution remains disabled until a broker reserves budget before side effects and settles/releases afterward. Tests added but not run locally.
+
+Budget revisions preserve their original scope and period; a new budget period requires a new ID. Existing reservations remain counted across same-period revisions. The current policy check is preflight only; the future tool broker must reserve budget atomically before side effects.
