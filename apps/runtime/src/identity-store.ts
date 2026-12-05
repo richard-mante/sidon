@@ -5,6 +5,7 @@ import {
   identityCreateSchema,
   identityLoginSchema,
   identityStatusChangeSchema,
+  identityCredentialResetSchema,
   type IdentityRecord
 } from "@sidon/contracts";
 
@@ -97,6 +98,31 @@ export function initializeIdentityStore(db: Database.Database): void {
       occurred_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS identity_status_events_latest_idx ON identity_status_events(identity_id, sequence DESC);
+    CREATE TABLE IF NOT EXISTS identity_credential_versions (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      identity_id TEXT NOT NULL REFERENCES human_identities(id),
+      version INTEGER NOT NULL CHECK(version > 0),
+      password_salt TEXT NOT NULL,
+      password_digest TEXT NOT NULL,
+      actor_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(identity_id, version)
+    );
+    CREATE INDEX IF NOT EXISTS identity_credential_versions_latest_idx ON identity_credential_versions(identity_id, version DESC);
+    CREATE TRIGGER IF NOT EXISTS identity_credential_versions_no_update BEFORE UPDATE ON identity_credential_versions BEGIN
+      SELECT RAISE(ABORT, 'identity credential versions are immutable');
+    END;
+    CREATE TRIGGER IF NOT EXISTS identity_credential_versions_no_delete BEFORE DELETE ON identity_credential_versions BEGIN
+      SELECT RAISE(ABORT, 'identity credential versions are immutable');
+    END;
+    INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at)
+    SELECT lower(hex(randomblob(16))), id, 1, password_salt, password_digest, created_by, 'Initial credential migrated to versioned history', created_at
+    FROM human_identities
+    WHERE NOT EXISTS (
+      SELECT 1 FROM identity_credential_versions WHERE identity_id=human_identities.id
+    );
     CREATE TABLE IF NOT EXISTS auth_login_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       id TEXT NOT NULL UNIQUE,
@@ -173,6 +199,8 @@ export function bootstrapFounderIdentity(db: Database.Database, inputValue: unkn
       .run(input.displayName, input.email, salt.toString("hex"), digest.toString("hex"), now);
     db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,'founder:local','active','founder:local','Initial founder account bootstrap',?)")
       .run(randomUUID(), now);
+    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,'founder:local',1,?,?,'founder:local','Initial founder credential',?)")
+      .run(randomUUID(), salt.toString("hex"), digest.toString("hex"), now);
     const identity = toIdentity(
       db.prepare("SELECT * FROM human_identities WHERE id='founder:local'").get() as Row,
       "active"
@@ -201,8 +229,10 @@ export function authenticateIdentity(db: Database.Database, inputValue: unknown)
     recordLoginAttempt(db, input.email, "failure");
     throw new IdentityStoreError("INVALID_CREDENTIALS", "The email or password is incorrect.");
   }
-  const salt = Buffer.from(String(row.password_salt), "hex");
-  const expected = Buffer.from(String(row.password_digest), "hex");
+  const credential = db.prepare("SELECT password_salt,password_digest FROM identity_credential_versions WHERE identity_id=? ORDER BY version DESC LIMIT 1")
+    .get(String(row.id)) as Row | undefined;
+  const salt = Buffer.from(String(credential?.password_salt ?? row.password_salt), "hex");
+  const expected = Buffer.from(String(credential?.password_digest ?? row.password_digest), "hex");
   const candidate = passwordDigest(input.password, salt);
   if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
     recordLoginAttempt(db, input.email, "failure");
@@ -237,6 +267,8 @@ export function createHumanIdentity(
     }
     db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?, 'active',?,'Identity provisioned by founder',?)")
       .run(randomUUID(), id, actor.id, now);
+    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,?,1,?,?,?,'Initial credential',?)")
+      .run(randomUUID(), id, salt.toString("hex"), digest.toString("hex"), actor.id, now);
     const row = db.prepare("SELECT * FROM human_identities WHERE id=?").get(id) as Row;
     return toIdentity(row, "active");
   });
@@ -292,6 +324,50 @@ export function setHumanIdentityStatus(
     }
 
     return toIdentity(row, input.status);
+  });
+  return transaction();
+}
+
+export function resetHumanIdentityCredential(
+  db: Database.Database,
+  inputValue: unknown,
+  actor: IdentityActor
+): IdentityRecord {
+  if (actor.type !== "founder" || actor.id !== "founder:local") {
+    throw new IdentityStoreError("IDENTITY_ADMIN_UNAUTHORIZED", "Only the local founder may reset a human identity credential.");
+  }
+  const input = identityCredentialResetSchema.parse(inputValue);
+  if (!input.identityId.startsWith("human:")) {
+    throw new IdentityStoreError("FOUNDER_CREDENTIAL_PROTECTED", "The local founder credential cannot be reset through human identity administration.");
+  }
+
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT * FROM human_identities WHERE id=?").get(input.identityId) as Row | undefined;
+    if (!row) throw new IdentityStoreError("IDENTITY_NOT_FOUND", "The requested identity does not exist.");
+
+    const salt = randomBytes(16);
+    const digest = passwordDigest(input.newPassword, salt);
+    const now = new Date().toISOString();
+    const version = Number((db.prepare("SELECT COALESCE(MAX(version),0) AS version FROM identity_credential_versions WHERE identity_id=?")
+      .get(input.identityId) as Row).version) + 1;
+
+    db.prepare("INSERT INTO identity_credential_versions(id,identity_id,version,password_salt,password_digest,actor_id,reason,created_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(randomUUID(), input.identityId, version, salt.toString("hex"), digest.toString("hex"), actor.id, input.reason, now);
+
+    const activeSessions = db.prepare(`
+      SELECT session.id
+      FROM auth_sessions AS session
+      WHERE session.identity_id=?
+        AND (
+          SELECT event_type FROM auth_session_events
+          WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
+        )='issued'
+    `).all(input.identityId) as Row[];
+    const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
+    for (const session of activeSessions) {
+      revoke.run(randomUUID(), String(session.id), actor.id, `Credential reset: ${input.reason}`, now);
+    }
+    return toIdentity(row, latestStatus(db, input.identityId) ?? "suspended");
   });
   return transaction();
 }
