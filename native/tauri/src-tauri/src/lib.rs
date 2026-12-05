@@ -381,7 +381,6 @@ pub fn run() {
             list_procedure_history,
             review_procedure,
             transition_procedure,
-            publish_procedure,
             restart_runtime,
             simulate_runtime_crash
         ])
