@@ -45,7 +45,7 @@ The Phase 0 stack is a technical proof, not a final architecture decision.
 
 ## Current technical baseline
 
-PRs #1–#16 and #18–#23 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
+PRs #1–#16 and #18–#24 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
 - SQLite task and operation persistence, scoped workspace/venture registry, and runtime diagnostics.
@@ -55,6 +55,8 @@ PRs #1–#16 and #18–#23 are merged to `main`; PR #17 was closed as superseded
 - Authenticated runtime/Tauri commands for operations and procedure creation, retrieval, history, review and lifecycle transition. Publication remains unavailable until a trusted native approval path is integrated.
 
 Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP draft authoring/listing/rejection and procedure lifecycle/review history. Operation classification requires a published compatible SOP. The current runtime has only one local founder principal: it cannot independently review, approve or publish a procedure authored by that same principal. The registry enforces author/reviewer/approver separation; multi-principal authentication and account provisioning are not implemented. Skill/agent administration, permission/approval workflows, budgets and emergency controls are not yet connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
+
+Work in progress (not yet merged): `feat/multi-principal-runtime-identity` adds one-time founder bootstrap, local password authentication, revocable 12-hour sessions, provisioned human identities, venture-scoped membership and distinct reviewer/approver sessions. Treat this branch as unverified until its PR is reviewed and merged.
 
 Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before source steps execute; CI and founder-machine build/test status remain unverified.
 
