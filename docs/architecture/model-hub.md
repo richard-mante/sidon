@@ -125,9 +125,16 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
-The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 12 specialist models integrated; 14 specialist entries with a typed intended operation but still awaiting endpoint verification; and 4 catalogue-only entries. The 12 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 13 specialist models integrated; 13 specialist entries with a typed intended operation but still awaiting endpoint verification; and 4 catalogue-only entries. The 13 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
 
 The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
+
+
+### GLiNER2 PII detection
+
+GLiNER2 PII is integrated through its dedicated NVIDIA hosted chat-completions contract, not the general SIDON assistant prompt. The caller must explicitly choose a non-empty subset of the model's 42 supported labels. The adapter validates returned character offsets against the submitted text and returns the detected spans and scores.
+
+**Important:** this operation sends the original text to NVIDIA and therefore requires an explicit cloud-consent action. It is a detector only: it does not redact, guarantee detection, or replace deterministic privacy controls. Do not treat an empty result as proof that text contains no personal information. NVIDIA's model documentation reports multilingual training across seven languages and notes limitations in broader language/domain validation; evaluate it on SIDON's actual data before relying on it.
 
 ## Usage, privacy and audit
 

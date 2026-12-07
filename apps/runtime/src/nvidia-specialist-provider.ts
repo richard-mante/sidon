@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { nvidiaFreeEndpoints } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, nvidiaPiiLabelSchema } from "@sidon/contracts";
 
 const EMBEDDING_URL = "https://integrate.api.nvidia.com/v1/embeddings";
 const RERANK_1B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking";
 const RERANK_8B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking";
+const PII_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 const embeddingResponseSchema = z.object({
@@ -41,7 +42,7 @@ export function validateNvidiaApiKey(apiKey: string): void {
   }
 }
 
-export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction"): void {
+export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction" | "pii_detection"): void {
   const allowed = nvidiaFreeEndpoints
     .filter(model => model.integrationStatus === "specialist_api_integrated" && model.apiOperation === operation)
     .map(model => model.apiModelId)
@@ -171,6 +172,132 @@ export async function generateNvidiaEmbeddings(
     inputType,
     dimensions,
     embeddings: sorted.map(item => item.embedding),
+    completedAt: new Date().toISOString()
+  };
+}
+
+
+const piiCompletionSchema = z.object({
+  model: z.string(),
+  choices: z.array(z.object({
+    message: z.object({ role: z.string(), content: z.string() }).passthrough()
+  }).passthrough()).min(1).max(1)
+}).passthrough();
+
+const piiExtractionSchema = z.object({
+  entities: z.array(z.object({
+    text: z.string().min(1).max(16_384),
+    label: z.string().min(1).max(64),
+    start: z.number().int().nonnegative(),
+    end: z.number().int().positive(),
+    score: z.number().min(0).max(1)
+  }).strict()).max(512)
+}).passthrough();
+
+function codePointOffsetToUtf16Offset(text: string, offset: number): number | null {
+  if (!Number.isInteger(offset) || offset < 0) return null;
+  let codePointIndex = 0;
+  let utf16Index = 0;
+  for (const character of text) {
+    if (codePointIndex === offset) return utf16Index;
+    codePointIndex += 1;
+    utf16Index += character.length;
+  }
+  return codePointIndex === offset ? utf16Index : null;
+}
+
+export async function detectNvidiaPii(
+  modelId: string,
+  text: string,
+  labels: string[],
+  options: { threshold: number; chunkLength: number; overlap: number; flatNer: boolean; batchSize: number },
+  apiKey: string,
+  fetcher: typeof fetch = fetch
+): Promise<{
+  provider: "nvidia-nim";
+  model: string;
+  entities: Array<{ text: string; label: string; start: number; end: number; score: number }>;
+  threshold: number;
+  flatNer: boolean;
+  redactionApplied: false;
+  completedAt: string;
+}> {
+  assertNvidiaSpecialistModel(modelId, "pii_detection");
+  validateNvidiaApiKey(apiKey);
+  if (
+    Array.from(text).length < 1 ||
+    Array.from(text).length > 16_384 ||
+    Buffer.byteLength(text, "utf8") > 262_144 ||
+    labels.length < 1 ||
+    labels.length > 42 ||
+    labels.some(label => !nvidiaPiiLabelSchema.safeParse(label).success) ||
+    new Set(labels).size !== labels.length ||
+    !Number.isFinite(options.threshold) || options.threshold < 0.01 || options.threshold > 1 ||
+    !Number.isInteger(options.chunkLength) || options.chunkLength < 64 || options.chunkLength > 2048 ||
+    !Number.isInteger(options.overlap) || options.overlap < 0 || options.overlap >= options.chunkLength ||
+    !Number.isInteger(options.batchSize) || options.batchSize < 1 || options.batchSize > 16
+  ) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "The PII detection request is outside NVIDIA's documented input, label or chunk limits.");
+  }
+
+  const requestBody = {
+    model: modelId,
+    messages: [{ role: "user", content: text }],
+    labels,
+    threshold: options.threshold,
+    chunk_length: options.chunkLength,
+    overlap: options.overlap,
+    flat_ner: options.flatNer,
+    batch_size: options.batchSize,
+    stream: false
+  };
+  if (Buffer.byteLength(JSON.stringify(requestBody), "utf8") > 262_144) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "The PII detection request exceeds NVIDIA's 256 KiB request limit.");
+  }
+
+  const response = await postNvidiaSpecialistJson(PII_URL, apiKey, requestBody, fetcher);
+  const completion = piiCompletionSchema.safeParse(response);
+  if (!completion.success || completion.data.model !== modelId || completion.data.choices[0]!.message.role !== "assistant") {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid or mismatched PII detection completion.");
+  }
+
+  let extractionBody: unknown;
+  try {
+    extractionBody = JSON.parse(completion.data.choices[0]!.message.content);
+  } catch {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned invalid JSON for the PII extraction result.");
+  }
+  const extraction = piiExtractionSchema.safeParse(extractionBody);
+  if (!extraction.success) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned malformed PII entities.");
+  }
+
+  const requestedLabels = new Set(labels);
+  const codePointLength = Array.from(text).length;
+  const entities = extraction.data.entities.map(entity => {
+    const start = codePointOffsetToUtf16Offset(text, entity.start);
+    const end = codePointOffsetToUtf16Offset(text, entity.end);
+    if (
+      entity.end <= entity.start ||
+      entity.end > codePointLength ||
+      start === null ||
+      end === null ||
+      text.slice(start, end) !== entity.text ||
+      !requestedLabels.has(entity.label)
+    ) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a PII span that does not match the submitted text or requested labels.");
+    }
+    // Convert Python/code-point offsets into UTF-16 offsets so JS consumers can safely use String.slice().
+    return { ...entity, start, end };
+  }).sort((a, b) => a.start - b.start || a.end - b.end || a.label.localeCompare(b.label));
+
+  return {
+    provider: "nvidia-nim",
+    model: modelId,
+    entities,
+    threshold: options.threshold,
+    flatNer: options.flatNer,
+    redactionApplied: false,
     completedAt: new Date().toISOString()
   };
 }

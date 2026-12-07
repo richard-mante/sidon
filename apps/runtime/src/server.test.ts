@@ -813,3 +813,47 @@ test("NVIDIA Kumo prediction runtime requires explicit consent and a verified mo
   assert.equal(unsupported.ok, false);
   assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
 });
+
+
+test("NVIDIA PII detection requires explicit cloud consent and a native credential", async () => {
+  const missingConsent = await request("models.nvidia.pii.detect", {
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  });
+  assert.equal(missingConsent.ok, false);
+  assert.equal(missingConsent.error?.code, "VALIDATION_FAILED");
+
+  const missingKey = await request("models.nvidia.pii.detect", {
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    cloudConsent: true
+  });
+  assert.equal(missingKey.ok, false);
+  assert.equal(missingKey.error?.code, "VALIDATION_FAILED");
+});
+
+test("NVIDIA PII detection rejects unknown models and duplicate labels before network access", async () => {
+  const unknownModel = await request("models.nvidia.pii.detect", {
+    modelId: "fastino/not-the-pii-model",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(unknownModel.ok, false);
+  assert.equal(unknownModel.error?.code, "VALIDATION_FAILED");
+
+  const duplicateLabels = await request("models.nvidia.pii.detect", {
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email", "email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(duplicateLabels.ok, false);
+  assert.equal(duplicateLabels.error?.code, "VALIDATION_FAILED");
+});

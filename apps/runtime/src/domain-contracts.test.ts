@@ -11,7 +11,9 @@ import {
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
   NVIDIA_RETRIEVAL_API_REFERENCE_URL,
-  NVIDIA_NEMOTRON_RERANK_1B_API_URL
+  NVIDIA_NEMOTRON_RERANK_1B_API_URL,
+  NVIDIA_GLINER2_PII_API_REFERENCE_URL,
+  nvidiaPiiDetectionCommandSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -161,9 +163,9 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
-  assert.equal(specialists.length, 12);
+  assert.equal(specialists.length, 13);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL));
 });
 
 test("all verified NVIDIA API entries have explicit integrated status", () => {
@@ -175,7 +177,7 @@ test("all verified NVIDIA API entries have explicit integrated status", () => {
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 14);
+  assert.equal(specialists.length, 13);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
@@ -188,4 +190,46 @@ test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API referenc
   assert.equal(model?.apiOperation, "reranking");
   assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
   assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
+});
+
+
+test("GLiNER2 PII is registered as an integrated, model-specific privacy detector", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "gliner2-pii");
+  assert.equal(model?.integrationStatus, "specialist_api_integrated");
+  assert.equal(model?.apiOperation, "pii_detection");
+  assert.equal(model?.apiModelId, "fastino/gliner2-pii");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_GLINER2_PII_API_REFERENCE_URL);
+});
+
+
+test("GLiNER2 PII contract requires explicit cloud consent and supplies bounded extraction defaults", () => {
+  const result = nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.threshold, 0.3);
+    assert.equal(result.data.chunkLength, 384);
+    assert.equal(result.data.overlap, 128);
+    assert.equal(result.data.flatNer, false);
+    assert.equal(result.data.batchSize, 8);
+  }
+  assert.equal(nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  }).success, false);
+  assert.equal(nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email", "email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  }).success, false);
 });

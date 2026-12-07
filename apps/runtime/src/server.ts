@@ -38,6 +38,7 @@ import {
   nvidiaImageAnalysisCommandSchema,
   nvidiaContentSafetyCommandSchema,
   nvidiaStructuredPredictionCommandSchema,
+  nvidiaPiiDetectionCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -66,7 +67,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
+import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
@@ -611,6 +612,24 @@ async function handle(
       case "models.nvidia.structured.predict": {
         const input = nvidiaStructuredPredictionCommandSchema.parse(request.payload);
         const result = await runNvidiaStructuredPrediction(input.modelId, input.payload, input.apiKey);
+        return { ...base, ok: true, result };
+      }
+
+      case "models.nvidia.pii.detect": {
+        const input = nvidiaPiiDetectionCommandSchema.parse(request.payload);
+        const result = await detectNvidiaPii(
+          input.modelId,
+          input.text,
+          input.labels,
+          {
+            threshold: input.threshold,
+            chunkLength: input.chunkLength,
+            overlap: input.overlap,
+            flatNer: input.flatNer,
+            batchSize: input.batchSize
+          },
+          input.apiKey
+        );
         return { ...base, ok: true, result };
       }
 
