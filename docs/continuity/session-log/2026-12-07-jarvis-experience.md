@@ -40,23 +40,3 @@ The founder confirmed that the goal is a Jarvis-like experience. SIDON must be e
 3. Add an explicit push-to-talk audio path with microphone permission, transcription, transcript review and spoken responses.
 4. Connect assistant intent to durable operations and the governed runtime only after identity, policy, budgets, emergency stop, audit and durable workflow controls are verified.
 5. Keep the founder's Zorin verification gate visible and resolve the provisional NVIDIA catalogue documentation aliases.
-
-
-## Follow-up: persistent Jarvis cockpit and NVIDIA-first model choice
-
-- The founder reported that the Jarvis interface was not visible and that Ollama continued to appear while using NVIDIA models.
-- Root causes found in source: the conversation provider state initialized to Ollama regardless of saved NVIDIA credentials, and the large particle face was only rendered in empty states or during inference. Existing conversation history therefore hid the main Jarvis visual.
-- Changed the conversation default to NVIDIA NIM. The Local provider remains explicitly selectable; no automatic provider fallback is introduced.
-- Made the 3D particle presence a persistent cockpit stage above the scrollable conversation history, with the selected provider/model name shown in its status.
-- Model Hub now opens on the NVIDIA catalogue after a configured key is detected and its copy reflects that NVIDIA chat inference is already integrated.
-- The NVIDIA selector continues to include only chat-capable integrated endpoints; specialist endpoints remain task-specific.
-- Validation still requires the founder's Zorin machine. No local build or visual check is claimed.
-
-
-## Follow-up: conversation scrolling containment
-
-- The conversation page had two competing scroll containers: the app-level content pane and the nested message thread. The conversation workspace also used minimum heights without a bounded available height, so the message region could push the composer/page beyond the viewport.
-- Scoped the conversations route to a fixed viewport-height flex layout beneath the workspace header. The Jarvis stage and composer remain fixed; only the message thread scrolls vertically.
-- Removed reliance on `scrollIntoView`, which can scroll ancestor containers as well as the message list. New messages now scroll the thread element itself, and switching/loading conversations positions that thread deliberately.
-- Kept the app sidebar fixed to the screen height and its navigation independently scrollable.
-- Local Tauri verification remains pending.

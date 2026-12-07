@@ -63,15 +63,10 @@ export function ConversationWorkspace({
   onSend,
   onOpenModelHub
 }: ConversationWorkspaceProps) {
-  const threadRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const [cloudConsent, setCloudConsent] = useState(false);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
   const selectedNvidiaModel = nvidiaModels.find(model => model.apiModelId === selectedNvidiaModelId);
-  const selectedLocalModel = models.find(model => model.id === selectedModelId || model.model === selectedModelId);
-  const activeModelLabel = providerMode === "nvidia-nim"
-    ? selectedNvidiaModel?.name ?? "NVIDIA NIM · choose a model"
-    : selectedLocalModel?.name ?? "Ollama · choose a model";
 
   function handleSend(event: FormEvent<HTMLFormElement>) {
     onSend(event, providerMode, providerMode === "ollama" ? selectedModelId : selectedNvidiaModelId, cloudConsent);
@@ -79,13 +74,8 @@ export function ConversationWorkspace({
   }
 
   useEffect(() => {
-    const thread = threadRef.current;
-    if (!thread) return;
-    thread.scrollTo({
-      top: thread.scrollHeight,
-      behavior: loading ? "auto" : "smooth"
-    });
-  }, [activeConversationId, loading, messages.length, sending]);
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length, sending]);
 
   if (!scope) {
     return (
@@ -178,21 +168,23 @@ export function ConversationWorkspace({
           </div>
         )}
 
-        <section className="sidon-assistant-stage" aria-label="SIDON Jarvis interface">
-          <AssistantPresence
-            state={sending ? "thinking" : modelReady ? "ready" : "unavailable"}
-            provider={activeModelLabel}
-          />
-          <div className="sidon-assistant-stage-copy">
-            <span>SIDON CORE · {providerMode === "nvidia-nim" ? "HOSTED NVIDIA INFERENCE" : "LOCAL INFERENCE"}</span>
-            <h1>{sending ? "Working through it." : "What are we working on?"}</h1>
-            <p>{sending
-              ? "Your selected model is processing this conversation."
-              : "Your assistant is ready. Choose a model, bring a question, or direct SIDON toward a problem."}</p>
-          </div>
-        </section>
+        <div className="sidon-assistant-thread">
+          {!activeConversation && (
+            <div className="sidon-assistant-empty">
+              <AssistantPresence state={sending ? "thinking" : modelReady ? "ready" : "unavailable"} provider={providerMode === "ollama" ? "Local Ollama" : "NVIDIA NIM"} />
+              <h1>What are we working on?</h1>
+              <p>Bring an idea, a question or a problem. SIDON will help turn it into clear, evidence-backed work.</p>
+            </div>
+          )}
 
-        <div ref={threadRef} className="sidon-assistant-thread">
+          {activeConversation && !messages.length && !loading && (
+            <div className="sidon-assistant-empty sidon-assistant-empty-thread">
+              <AssistantPresence state={modelReady ? "ready" : "unavailable"} provider={providerMode === "ollama" ? "Local Ollama" : "NVIDIA NIM"} />
+              <h1>I'm here.</h1>
+              <p>Start with whatever is on your mind. You can move between conversations without losing their context.</p>
+            </div>
+          )}
+
           <div className="sidon-assistant-messages">
             {messages.map(message => (
               <article key={message.id} className={message.role === "user" ? "sidon-message sidon-message-user" : "sidon-message sidon-message-assistant"}>
