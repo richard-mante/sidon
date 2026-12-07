@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `e862b554019845d8ddb188cc1966733997295a84`  
+**Latest verified main commit:** `00d3eaacd5354d8c1570b8bada58268993de79da`  
 **Latest merged PR:** [#35 — Knowledge Universe architecture](https://github.com/richard-mante/sidon/pull/35) (squash-merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
@@ -17,7 +17,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31, #33 and #34 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval.
+PRs #1–#16, #18–#31, and #33–#35 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #35 records the accepted Knowledge Universe architecture and delivery plan.
 
 | PR | Work | Merge commit |
 |---|---|---|
