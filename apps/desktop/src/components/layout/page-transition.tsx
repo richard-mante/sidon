@@ -16,7 +16,7 @@ export function PageTransition({ routeKey, children }: PageTransitionProps) {
         initial={reduceMotion ? false : { opacity: 0, y: 5 }}
         animate={{ opacity: 1, y: 0 }}
         {...(reduceMotion ? {} : { exit: { opacity: 0, y: -3 } })}
-        transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] as const }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
       >
         {children}
       </motion.div>
