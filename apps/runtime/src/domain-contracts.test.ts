@@ -12,7 +12,8 @@ import {
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
   NVIDIA_RETRIEVAL_API_REFERENCE_URL,
   NVIDIA_NEMOTRON_RERANK_1B_API_URL,
-  NVIDIA_GLINER2_PII_API_REFERENCE_URL
+  NVIDIA_GLINER2_PII_API_REFERENCE_URL,
+  nvidiaPiiDetectionCommandSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -198,4 +199,37 @@ test("GLiNER2 PII is registered as an integrated, model-specific privacy detecto
   assert.equal(model?.apiOperation, "pii_detection");
   assert.equal(model?.apiModelId, "fastino/gliner2-pii");
   assert.equal(model?.apiReferenceUrl, NVIDIA_GLINER2_PII_API_REFERENCE_URL);
+});
+
+
+test("GLiNER2 PII contract requires explicit cloud consent and supplies bounded extraction defaults", () => {
+  const result = nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.threshold, 0.3);
+    assert.equal(result.data.chunkLength, 384);
+    assert.equal(result.data.overlap, 128);
+    assert.equal(result.data.flatNer, false);
+    assert.equal(result.data.batchSize, 8);
+  }
+  assert.equal(nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  }).success, false);
+  assert.equal(nvidiaPiiDetectionCommandSchema.safeParse({
+    modelId: "fastino/gliner2-pii",
+    text: "Email jane@example.com.",
+    labels: ["email", "email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  }).success, false);
 });
