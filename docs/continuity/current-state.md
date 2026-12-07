@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this branch:** 98cfec3afc0cd7e5cd5b1159b30bbab028914477  
+**Latest main commit before this branch:** 0ba1b9320cf55c8048f6b9c15bb136404b22d77e  
 **Latest merged implementation PR:** [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100). No open PRs were present after #100 merged.  
