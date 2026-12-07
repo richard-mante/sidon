@@ -2,7 +2,8 @@ import { z } from "zod";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
 
 const EMBEDDING_URL = "https://integrate.api.nvidia.com/v1/embeddings";
-const RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking";
+const RERANK_1B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking";
+const RERANK_8B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 const embeddingResponseSchema = z.object({
@@ -170,7 +171,8 @@ export async function rerankNvidiaPassages(
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide a query and between 1 and 128 non-empty passages within the 160,000-character batch limit.");
   }
 
-  const body = await postNvidiaSpecialistJson(RERANK_URL, apiKey, {
+  const rerankUrl = modelId === "nvidia/nemotron-3.5-rerank-1b" ? RERANK_1B_URL : RERANK_8B_URL;
+  const body = await postNvidiaSpecialistJson(rerankUrl, apiKey, {
     model: modelId,
     query: { text: query },
     passages: passages.map(text => ({ text })),

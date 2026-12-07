@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA Nemotron 3.5 Rerank 1B
+
+- Verify and connect the hosted Nemotron 3.5 Rerank 1B endpoint alongside the existing Rerank 8B adapter.
+- Route each model ID to its exact documented NVIDIA retrieval endpoint and retain the shared bounded-input, response-validation, credential and safe-error handling.
+- Update the 37-entry catalogue and Model Hub readiness counts; both rerankers remain distinct choices with separate suitability notes.
+
 ## 2026-12-07 — NVIDIA Kumo structured prediction adapters
 
 - Add Kumo Tabular and Kumo Relational hosted prediction adapters using the documented structured-data prediction endpoints.
