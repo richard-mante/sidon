@@ -206,9 +206,11 @@ impl RuntimeManager {
     }
 
     pub fn request(&mut self, operation: &str, payload: Value) -> Result<Value, String> {
-        let context = self.request_context(operation)?;
-        let timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
-        context.request(operation, payload, timeout)
+        let session_token = match operation {
+            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" => None,
+            _ => self.session_token.clone(),
+        };
+        self.request_with_token(operation, payload, session_token.as_deref())
     }
 
     fn accept_session(&mut self, result: &Value) -> Result<Value, String> {
