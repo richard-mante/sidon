@@ -5,9 +5,9 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Feature branch base commit:** e37ef78e22d020c63f8ee8f1a8f5d3813251fc15 (PR #62 merge)
-**Latest main commit during this work:** d16f6eabe4b1c89576e55a643ff7eee030618813  
-**Latest merged PR:** [#62 — Build SIDON's immersive venture portfolio entry](https://github.com/richard-mante/sidon/pull/62) (squash-merged; PR #61 established the product direction)  
-**Current work:** Portfolio and Venture Environment vertical slice on branch feat/venture-environment-v1.  
+**Latest main commit before this feature branch:** d04f19821a06dc43af01df8ecfb4def6e69274e2  
+**Latest merged PR:** [#64 — Make venture setup conversational and contextual](https://github.com/richard-mante/sidon/pull/64) (squash-merged; PRs #61–#63 established the experience foundation)  
+**Current work:** persisted operation history inspector on branch feat/operation-history-inspector.  
 **Verification:** this branch changes desktop experience code and continuity documentation. No local typecheck, tests, build or native visual verification have been run.
 
 ## Product direction
@@ -40,6 +40,8 @@ Merged work includes:
 - Animation primitive/provider cleanup (PR #59).
 - Curated Agent Library with 18 specialist templates and persisted template provenance (PR #60).
 - Immersive Portfolio entry route, accessible venture cards, founder-only venture creation and Portfolio/Venture/Governance navigation (PR #62).
+- Venture Environment overview with truthful operation, agent-profile and task data plus durable request intake (PR #63).
+- Conversational venture setup with contextual name input and automatically generated identifier (PR #64).
 
 The current desktop is Tauri 2 with React 19, Vite and TypeScript. The runtime is a separately supervised Node/TypeScript process with authenticated local Unix-socket IPC and a per-launch private capability channel. SQLite is the local persistence baseline; Docker Compose remains optional supporting infrastructure.
 
@@ -71,11 +73,13 @@ PR #59's animation simplification requires visual verification in the native app
 
 PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan.
 PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation.
-The current feature branch adds a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. It explicitly does not claim model responses or agent execution. It also adds continuity and changelog updates.
-PR #62 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. This feature branch has not yet received local typecheck, tests, build or native visual verification.
+PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
+PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
+PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
+PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. The current operation-inspector branch has not yet received local typecheck, tests, build or native visual verification.
 
 Before further implementation:
-1. Merge the current Venture Environment vertical slice after review; Actions runners have been failing before steps start.
-2. Complete one comprehensive local verification pass on the founder's Zorin OS after this first experience phase, without discarding local changes.
-3. Continue with the real conversational interface/model gateway and department routing; keep the current request intake explicitly identified as operation registration, not agent execution.
+1. Review and merge the current operation history inspector after checking the UI diff.
+2. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
+3. Implement durable conversations and model/provider routing before presenting a real assistant chat; keep operation registration distinct from execution.
 4. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
