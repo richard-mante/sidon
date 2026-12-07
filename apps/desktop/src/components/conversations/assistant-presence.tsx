@@ -13,7 +13,7 @@ export function AssistantPresence({ state, provider }: AssistantPresenceProps) {
   const copy = presenceCopy[state];
 
   return (
-    <section className="sidon-presence" data-state={state} aria-label={`SIDON status: ${copy.label}`}>
+    <section className={state === "thinking" ? "sidon-presence sidon-presence-compact" : "sidon-presence"} data-state={state} aria-label={`SIDON status: ${copy.label}`}>
       <div className="sidon-presence-orb" aria-hidden="true">
         <span className="sidon-presence-orb-core" />
         <span className="sidon-presence-orbit sidon-presence-orbit-one" />
