@@ -81,7 +81,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   const verifiedChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified").length;
   const multimodalChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat").length;
   const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
-  const integratedSpecialistCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length + multimodalChatCount;
+  const integratedSpecialistCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
   const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
 
@@ -131,7 +131,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
         <section className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">LOCAL PROVIDER</span><h3 className="mt-1 text-lg font-semibold text-white">Installed Ollama models</h3></div>
-            <span className="text-xs text-white/40">Discovery only · generation is the next integration slice</span>
+            <span className="text-xs text-white/40">Local chat inference available · model downloads are not yet built into SIDON</span>
           </div>
           {error ? <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100">{error}</div> : null}
           {!ollamaStatus ? (
@@ -148,7 +148,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
                 <article key={model.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
                   <div className="flex items-start justify-between gap-3"><h4 className="break-all text-sm font-semibold text-white">{model.name}</h4><span className="shrink-0 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[10px] text-emerald-200">Local</span></div>
                   <p className="mt-2 text-xs text-white/45">{[model.family, model.parameterSize, model.quantizationLevel].filter(Boolean).join(" · ") || "Model metadata available"}</p>
-                  <div className="mt-4 flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/40"><span>{formatBytes(model.sizeBytes)}</span><span>Capabilities not yet probed</span></div>
+                  <div className="mt-4 flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/40"><span>{formatBytes(model.sizeBytes)}</span><span>Local chat available · specialist capabilities remain model-dependent</span></div>
                 </article>
               ))}
             </div>
@@ -159,7 +159,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are intended for prototyping, research and development. Access depends on account eligibility, endpoint quotas, availability and model-specific terms; verify current terms before relying on an endpoint for production. Downloadable NIM deployments have separate licensing requirements.</p>
-            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount + multimodalChatCount} conversation models verified · {integratedSpecialistCount} specialist adapters connected · {specialistVerifiedCount - multimodalChatCount} verified specialists still to connect · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only entries</p>
+            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount + multimodalChatCount} conversation models available · {integratedSpecialistCount} specialist adapters connected · {specialistVerifiedCount - multimodalChatCount} verified specialists still to connect · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only entries</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
