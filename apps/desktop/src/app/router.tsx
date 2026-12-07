@@ -1,0 +1,18 @@
+import { createHashRouter, Navigate } from "react-router";
+import App from "../App";
+
+const appElements = [
+  "/dashboard",
+  "/work",
+  "/operations",
+  "/ventures",
+  "/procedures",
+  "/approvals",
+  "/identity"
+].map((path) => ({ path, element: <App /> }));
+
+export const router = createHashRouter([
+  { path: "/", element: <Navigate to="/dashboard" replace /> },
+  ...appElements,
+  { path: "*", element: <Navigate to="/dashboard" replace /> }
+]);
