@@ -16,3 +16,4 @@ export * from "./organization.js";
 
 export * from "./identity.js";
 export * from "./model-hub.js";
+export * from "./nvidia-free-endpoints.js";

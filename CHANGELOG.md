@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — Shared NVIDIA model registry and API readiness metadata
+
+- Move the 37-entry NVIDIA free-endpoint catalogue into the shared contracts package so runtime, agents and desktop UI use one source of truth.
+- Add integration readiness states, typed specialist operation tags, exact provider model IDs and API-reference provenance where verified.
+- Verify seven chat-completions model identifiers against NVIDIA's official LLM API reference; keep 23 specialist adapters pending and seven entries catalogue-only rather than inventing endpoint IDs.
+- Add runtime tests for catalogue completeness, unique IDs and API metadata integrity.
+- Update the Model Hub UI to distinguish verified chat APIs from specialist adapters still awaiting endpoint verification.
+- No local tests/typecheck/build were run in this environment.
+
 ## 2026-12-07 — NVIDIA credential storage and hosted connection probe
 
 - Add founder-only NVIDIA API-key management through the Linux desktop Secret Service using libsecret-tools; keys are not stored in SQLite or returned to the renderer.
