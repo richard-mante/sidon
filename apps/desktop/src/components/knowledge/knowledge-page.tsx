@@ -43,6 +43,14 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
     setLoading(false);
     setSources([]);
     setSourcesError("");
+    setSourcesLoading(false);
+    setAddOpen(false);
+    setDraftTitle("");
+    setDraftContent("");
+    setDraftMediaType("text/markdown");
+    setSaving(false);
+    setDraftError("");
+    setNotice("");
     if (scope) void refreshSources(scope, scopeKey);
   }, [scopeKey]);
 
