@@ -62,11 +62,8 @@ export function VenturesPage({
   const [organizationId, setOrganizationId] = useState(selectedScope?.organizationId ?? organizations[0]?.id ?? "");
 
   useEffect(() => {
-    if (selectedScope?.organizationId) setOrganizationId(selectedScope.organizationId);
-    else if (!organizations.some(organization => organization.id === organizationId)) {
-      setOrganizationId(organizations[0]?.id ?? "");
-    }
-  }, [selectedScope?.organizationId, organizations, organizationId]);
+    setOrganizationId(selectedScope?.organizationId ?? organizations[0]?.id ?? "");
+  }, [selectedScope?.organizationId, organizations]);
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-9">
