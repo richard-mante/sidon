@@ -672,21 +672,31 @@ fn search_knowledge(
     provider_type: Option<String>,
     model_id: Option<String>,
     cloud_consent: Option<bool>,
+    rerank_model_id: Option<String>,
+    rerank_cloud_consent: Option<bool>,
 ) -> Result<Value, String> {
     require_founder(&state)?;
     let provider = provider_type.as_deref().unwrap_or("");
     let consent = cloud_consent.unwrap_or(false);
+    let rerank_consent = rerank_cloud_consent.unwrap_or(false);
     if provider == "nvidia-nim" && !consent {
         return Err("Confirm that this query may be sent to NVIDIA for semantic search.".to_string());
     }
     if provider == "ollama" && consent {
         return Err("Local Ollama semantic search must remain local and does not require cloud consent.".to_string());
     }
+    if rerank_model_id.is_some() && !rerank_consent {
+        return Err("Confirm that the query and candidate passages may be sent to NVIDIA for reranking.".to_string());
+    }
+    if rerank_model_id.is_none() && rerank_consent {
+        return Err("Choose the NVIDIA reranking model before confirming hosted reranking.".to_string());
+    }
     let mut payload = json!({
         "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "query": query,
         "limit": limit.unwrap_or(10),
-        "cloudConsent": consent
+        "cloudConsent": consent,
+        "rerankCloudConsent": rerank_consent
     });
     if let Some(provider_type) = provider_type {
         payload["providerType"] = json!(provider_type);
@@ -694,8 +704,17 @@ fn search_knowledge(
     if let Some(model_id) = model_id {
         payload["modelId"] = json!(model_id);
     }
-    if provider == "nvidia-nim" {
-        payload["apiKey"] = json!(provider_credentials::nvidia_api_key_for_runtime()?);
+    if let Some(model_id) = rerank_model_id {
+        payload["rerankModelId"] = json!(model_id);
+    }
+    if provider == "nvidia-nim" || rerank_consent {
+        let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+        if provider == "nvidia-nim" {
+            payload["apiKey"] = json!(&api_key);
+        }
+        if rerank_consent {
+            payload["rerankApiKey"] = json!(api_key);
+        }
     }
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("knowledge.search", payload)
