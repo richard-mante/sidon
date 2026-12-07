@@ -709,3 +709,27 @@ test("conversation reply rejects an older founder message after a newer message 
   assert.equal(reply.ok, false);
   assert.equal(reply.error?.code, "CONVERSATION_MESSAGE_NOT_LATEST");
 });
+
+
+test("NVIDIA retrieval operations require venture authorization before hosted processing", async () => {
+  const forbidden = await request("nvidia.embeddings.create", {
+    scope: { organizationId: "not-owned", ventureId: "not-owned" },
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    input: ["Private venture text"],
+    inputType: "passage",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(forbidden.ok, false);
+  assert.equal(forbidden.error?.code, "SCOPE_FORBIDDEN");
+});
+
+test("NVIDIA retrieval operations reject requests without native credentials", async () => {
+  const result = await request("nvidia.rerank", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    modelId: "nvidia/nemotron-3.5-rerank-8b",
+    query: "What is SIDON?",
+    passages: ["SIDON is a founder AI operating environment."]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});
