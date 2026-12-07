@@ -98,3 +98,17 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .sidon-decision-payload>code{overflow-wrap:anywhere;color:#b9a6f3;font-size:10px;line-height:1.7}
 .sidon-nav-link>svg{flex:none;opacity:.8}
 .sidon-nav-link.is-active>svg{opacity:1}
+
+
+.agent-list { display: grid; gap: 12px; margin-top: 18px; }
+.agent-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 18px; padding: 17px; border: 1px solid #ffffff10; border-radius: 12px; background: #151721; }
+.agent-card-main { min-width: 0; display: grid; gap: 8px; }
+.agent-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.agent-card-title strong { color: #e5e1ef; font-size: 13px; }
+.agent-card-meta,.agent-card-objectives { color: #9694a3; font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.agent-card-objectives strong { color: #c9c5d3; font-weight: 600; }
+.agent-card-stats { display: flex; flex-wrap: wrap; gap: 7px; }
+.agent-card-stats span { padding: 5px 8px; border-radius: 6px; background: #ffffff08; color: #a8a5b3; font-size: 9px; }
+.agent-form-note { padding: 11px 13px; border: 1px solid #ffffff10; border-radius: 9px; color: #a7a4b2; background: #ffffff05; font-size: 10px; line-height: 1.7; }
+.agent-lifecycle { text-transform: uppercase; }
+@media (max-width: 720px) { .agent-card { grid-template-columns: 1fr; } .agent-card-title { align-items: flex-start; } }

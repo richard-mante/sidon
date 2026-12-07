@@ -83,3 +83,31 @@ export type WorkspaceResponse = { organization: { id: string }; venture: { id: s
 export type Identity = { id: string; displayName: string; email: string; actorType: "founder" | "human"; status: "active" | "suspended"; createdAt: string };
 export type AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity?: Identity };
 export const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
+
+
+export type AgentProfile = {
+  agentId: string;
+  profileVersion: number;
+  name: string;
+  role: string;
+  lifecycle: string;
+  scope: { organizationId: string; ventureIds: string[]; projectIds: string[] };
+  skills: Array<{ skillId: string; skillVersion: string }>;
+  knowledgeCollectionRefs: string[];
+  procedureRefs: Array<{ id: string; version: string }>;
+  toolRefs: string[];
+  permissionGrantRefs: string[];
+  learningObjectives: string[];
+  budgetPolicyRef: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type Agent = { profile: AgentProfile; currentLifecycle: string };
+export const agentInputSchema = z.object({
+  agentId: z.string().trim().min(3, "Enter an agent ID.").max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/, "Use letters, numbers, dots, underscores, colons or hyphens."),
+  name: z.string().trim().min(2, "Enter an agent name.").max(160),
+  role: z.string().trim().min(2, "Enter the agent's role.").max(120),
+  budgetPolicyRef: z.string().trim().min(1, "A budget policy reference is required.").max(128),
+  learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100)
+});

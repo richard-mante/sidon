@@ -1,19 +1,20 @@
 import { NavLink } from "react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, Task01Icon, User02Icon } from "@hugeicons/core-free-icons";
+import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, SparklesIcon, Task01Icon, User02Icon } from "@hugeicons/core-free-icons";
 import { appRoutes } from "@/app/routes";
 
 type AppSidebarProps = {
   identityName: string;
 };
 
-const groupOrder = ["Workspace", "Portfolio", "Governance"] as const;
+const groupOrder = ["Workspace", "Portfolio", "Organisation", "Governance"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,
   "/work": Task01Icon,
   "/operations": Activity01Icon,
   "/ventures": Layers01Icon,
+  "/agents": SparklesIcon,
   "/procedures": BookOpen01Icon,
   "/approvals": Shield01Icon,
   "/identity": User02Icon
