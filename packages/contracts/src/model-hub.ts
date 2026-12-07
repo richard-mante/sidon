@@ -275,7 +275,7 @@ export const nvidiaPiiLabelSchema = z.enum([
 
 export const nvidiaPiiDetectionCommandSchema = z.object({
   modelId: z.literal("fastino/gliner2-pii"),
-  text: z.string().trim().min(1).max(16_384),
+  text: z.string().min(1).max(16_384).refine(value => value.trim().length > 0),
   labels: z.array(nvidiaPiiLabelSchema).min(1).max(42),
   threshold: z.number().min(0.01).max(1).default(0.3),
   chunkLength: z.number().int().min(64).max(2048).default(384),
