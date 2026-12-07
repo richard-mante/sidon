@@ -154,7 +154,7 @@ function mapEntity(row: Row): KnowledgeEntityRecord {
 }
 
 function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
-  const evidence = db.prepare(\`
+  const evidence = db.prepare(`
     SELECT e.id, e.document_id, e.chunk_id, e.start_offset, e.end_offset, e.excerpt, e.created_at,
       d.source_id, d.title AS document_title, d.media_type,
       s.title AS source_title, s.source_type, s.origin AS source_origin, s.owner AS source_owner,
@@ -164,12 +164,12 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
     JOIN knowledge_sources s ON s.id=d.source_id
     WHERE e.claim_id=?
     ORDER BY e.created_at ASC, e.id ASC
-  \`).all(String(row.id)) as Row[];
-  const reviews = db.prepare(\`
+  `).all(String(row.id)) as Row[];
+  const reviews = db.prepare(`
     SELECT id, decision, rationale, reviewed_by, created_at
     FROM knowledge_claim_reviews WHERE claim_id=?
     ORDER BY created_at DESC, id DESC LIMIT 100
-  \`).all(String(row.id)) as Row[];
+  `).all(String(row.id)) as Row[];
   const latest = reviews[0];
   return knowledgeClaimRecordSchema.parse({
     id: String(row.id),
