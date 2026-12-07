@@ -182,6 +182,11 @@ export default function App() {
           invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
+          }),
+          invoke<{ agents: Agent[] }>("list_agents", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId,
+            limit: 100
           })
         ]);
         if (generation !== refreshGeneration.current) return;
