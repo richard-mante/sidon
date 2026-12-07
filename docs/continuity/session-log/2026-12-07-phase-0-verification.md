@@ -24,10 +24,10 @@ Continue the founder-approved project plan by reconciling Phase 0 setup instruct
 
 ## Verification
 
-No application tests, builds, Rust checks or local Zorin OS commands were executed during this correction. The latest Actions runs report failed jobs without steps or logs; they provide no source-execution evidence. Phase 0 remains blocked on actual founder-machine acceptance evidence and usable CI results.
+No application tests, builds, Rust checks or local Zorin OS commands were executed during this correction. Actions run `47737293868` for the final PR revision reports both jobs failed without steps or logs; it provides no source-execution evidence. Phase 0 remains blocked on actual founder-machine acceptance evidence and usable CI results.
 
 ## Branch and PR
 
 - Branch: `fix/phase-0-toolchain-and-verification-guide`.
 - Base commit: `597a7bc52b00c65ba16e8038d6ee0afa88ebce17`.
-- PR: [#39 — Align Phase 0 toolchain and verification guidance](https://github.com/richard-mante/sidon/pull/39), open against `main`.
+- PR: [#39 — Align Phase 0 toolchain and verification guidance](https://github.com/richard-mante/sidon/pull/39), squash-merged into `main` as `39ec6c1e92e41d8bc31a1dcbc0a8524fbb83107b`.
