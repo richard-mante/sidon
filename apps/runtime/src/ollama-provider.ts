@@ -144,7 +144,7 @@ const chatResponseSchema = z.object({
   message: z.object({
     role: z.literal("assistant"),
     content: z.string().max(16000)
-  }).strict(),
+  }).passthrough(),
   done: z.boolean()
 }).passthrough();
 
