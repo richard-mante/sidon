@@ -4,12 +4,12 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
-**Latest merged PR:** [#75 — Connect verified NVIDIA models to SIDON conversations](https://github.com/richard-mante/sidon/pull/75)  
-**Repository history note:** the provider-neutral `model-gateway.ts` and NVIDIA adapter source were initially created through direct main commits rather than their feature PRs. PRs #73 and #75 complete the tested runtime, UI, credential and provider integration around those files.  
+**Latest verified main commit at this handoff:** b99c2d6fe2b39fe371cffc012b5bfb51f7b74880  
+**Latest merged PR:** [#78 — Add NVIDIA multimodal chat and Knowledge retrieval adapters](https://github.com/richard-mante/sidon/pull/78)  
+**Repository history note:** the provider-neutral `model-gateway.ts` and NVIDIA adapter source were initially created through direct main commits rather than their feature PRs. PRs #73, #75 and #78 complete the tested runtime, UI, credential, multimodal chat and retrieval integration around those files.  
 **Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
-**Current work:** NVIDIA chat inference is merged. Next work should add task-specific specialist model adapters and local model lifecycle/streaming.  
-**Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
+**Current work:** adding Nemotron 3.5 Content Safety as a consent-gated specialist operation on feat/nvidia-content-safety. Next: PaliGemma vision and Kumo structured prediction, then remaining specialist APIs.  
+**Verification:** PR #78 adds multimodal chat and retrieval adapter tests. No local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment; complete the full verification on the founder's Zorin machine before treating these changes as production-ready.
 
 ## Product direction
 
