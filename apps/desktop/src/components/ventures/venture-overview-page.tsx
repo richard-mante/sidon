@@ -65,7 +65,7 @@ export function VentureOverviewPage({
             </div>
             <div>
               <h1 className="text-4xl font-medium tracking-[-0.06em] text-white sm:text-5xl">{scope.ventureName}</h1>
-              <p className="mt-2 text-sm text-white/40">{scope.ventureSlug} · {scope.organizationSlug}</p>
+              
             </div>
             <p className="max-w-xl text-sm leading-7 text-white/55">
               This is the working environment for {scope.ventureName}. Talk with SIDON to understand the venture and direct its next outcome.
@@ -93,7 +93,7 @@ export function VentureOverviewPage({
           <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 h-36 w-36 rounded-full border border-emerald-100/[0.05]" />
           <div className="relative space-y-5">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-emerald-100/65">
-              <AppIcon name="spark" /> SIDON CENTRAL / REQUEST INTAKE
+              <AppIcon name="spark" /> VENTURE OPERATIONS / REQUEST INTAKE
             </div>
             <div>
               <h2 className="text-2xl font-medium tracking-tight text-white">What should this venture work on?</h2>
@@ -110,7 +110,7 @@ export function VentureOverviewPage({
                 className="min-h-28 resize-y rounded-2xl border-white/10 bg-black/25 p-4 text-sm leading-6 text-white placeholder:text-white/30 focus-visible:ring-emerald-200/50"
               />
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[10px] leading-5 text-white/35">Creates a scoped operation. Department execution and conversational AI will connect in the next stage.</span>
+                <span className="text-[10px] leading-5 text-white/35">Creates a scoped operation. This records a governed operation request; it does not start agent execution.</span>
                 <Button type="submit" disabled={busy || !health || !requestText.trim()} className="h-10 shrink-0 rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100">
                   Register request <AppIcon name="arrow" />
                 </Button>
