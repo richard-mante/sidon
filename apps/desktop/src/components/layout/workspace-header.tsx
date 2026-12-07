@@ -1,5 +1,4 @@
-import type { Health, Scope, ScopeRef } from "@/app/contracts";
-import { scopeKey } from "@/app/contracts";
+import { scopeKey, type Health, type Scope } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
