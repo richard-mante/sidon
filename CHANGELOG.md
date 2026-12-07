@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA specialist retrieval adapters
+
+- Add three verified multimodal chat models (Kimi K3.1 Pro, Mistral Large 4 and MiniMax M3.1 Flash) to the NVIDIA conversation model selector, using their verified chat-completions route for text turns.
+- Add hosted Nemotron 3.5 Embed 1B/8B adapters with explicit `query`/`passage` modes, ordered vector validation and bounded batch sizes.
+- Add hosted Nemotron 3.5 Rerank 8B with bounded candidate passages and validated relevance logits.
+- Expose retrieval operations through the authenticated runtime and founder-only native commands; require explicit cloud consent for every hosted operation and retrieve credentials from Linux Secret Service.
+- Update Model Hub readiness counts to distinguish verified catalogue APIs from adapters actually connected in SIDON.
+- Document that the remaining verified document parsing, PaliGemma vision, Kumo structured-prediction and content-safety models still need task-specific integration.
+
 ## 2026-12-07 — NVIDIA NIM conversation inference
 
 - Add a NVIDIA chat-completions adapter restricted to the seven model IDs with verified LLM API references in the shared catalogue.
