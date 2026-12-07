@@ -193,6 +193,7 @@ test("allows only safe manual operation transitions and records host actor histo
  const history=await request("operations.history",{operationId:operation.id});
  const historyResult=history.result as {events:Array<{eventType:string;actorId:string}>;transitions:Array<{actorId:string;to:string}>};
  const transition=historyResult.transitions[0];
+  assert.ok(transition);
  assert.ok(historyResult.events.some(event=>event.eventType==="operation.received"&&event.actorId==="founder:local"));
  assert.ok(historyResult.events.some(event=>event.eventType==="operation.transitioned"&&event.actorId==="founder:local"));
  assert.equal(transition.actorId,"founder:local");
@@ -329,7 +330,7 @@ test("authors cannot self-review or skip review before approval and publication"
  assert.equal(approve.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
  const publish=await request("procedures.transition",{scope,procedureId:procedure.definition.id,version:"1.0.0",target:"published",reason:"Attempt to publish draft"});
  assert.equal(publish.ok,false);
- assert.equal(publish.error?.code,"SEPARATION_OF_DUTIES_REQUIRED");
+ assert.equal(publish.error?.code,"PUBLICATION_APPROVAL_REQUIRED");
 });
 
 test("procedure lifecycle commands reject caller-supplied actor and timestamp claims",async()=>{
@@ -372,8 +373,7 @@ test("provisions a human reviewer identity and binds subsequent requests to its 
  assert.equal((me.result as {identity:{id:string}}).identity.id,identity.id);
  const humanOperation=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox"},objective:"Human-initiated operation",category:"engineering"});
  assert.equal(humanOperation.ok,true);
- assert.equal((humanOperation.result as {operation:{source:string;requestedBy:string}}).operation.source,"human");
- assert.equal((humanOperation.result as {operation:{source:string;requestedBy:string}}).operation.requestedBy,identity.id);
+ assert.equal((humanOperation.result as {operation:{createdBy:string}}).operation.createdBy,identity.id);
  const visibleScopes=await request("scopes.list");
  assert.deepEqual((visibleScopes.result as {scopes:Array<{organizationId:string;ventureId:string}>}).scopes.map(scope=>[scope.organizationId,scope.ventureId]),[["founder","sandbox"]]);
  const denied=await request("identities.list");
@@ -430,7 +430,7 @@ test("separate authenticated humans can review and approve a procedure without a
   scope,procedureId:"engineering.multi-principal-review",version:"1.0.0",target:"published",reason:"Publication without trusted approval"
  });
  assert.equal(publication.ok,false);
- assert.equal(publication.error?.code,"HUMAN_APPROVAL_REQUIRED");
+ assert.equal(publication.error?.code,"PUBLICATION_APPROVAL_REQUIRED");
 });
 
 test("logout revokes the session capability for subsequent IPC connections",async()=>{

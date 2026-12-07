@@ -313,8 +313,10 @@ test("legacy identity password hashes migrate into immutable credential history 
     assert.equal(credential.password_digest, "legacy-digest");
     const events = db.prepare("SELECT version,reason FROM identity_credential_events WHERE identity_id='human:legacy'").all() as Array<{ version: number; reason: string }>;
     assert.equal(events.length, 1);
-    assert.equal(events[0].version, 1);
-    assert.match(events[0].reason, /migrated/);
+    const migrationEvent = events[0];
+    assert.ok(migrationEvent);
+    assert.equal(migrationEvent.version, 1);
+    assert.match(migrationEvent.reason, /migrated/);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
   } finally {
     db.close();
