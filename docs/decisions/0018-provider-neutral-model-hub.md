@@ -68,7 +68,7 @@ The initial 37-entry catalogue snapshot, with individual workload notes, is reco
 - The router selects only from founder-approved, policy-eligible models that satisfy required capabilities.
 - Recommendations may use task fit, measured quality, latency, cost, availability and privacy policy. Recommendations must be explainable.
 - Automatic routing and fallback are opt-in and inspectable. The exact model used is always visible.
-- Never treat a provider's free tier as a guaranteed zero-cost or unlimited resource.
+- Never treat a provider's free tier as a guaranteed zero-cost or unlimited resource. NVIDIA Developer Program hosted endpoints are for prototyping, research, development and testing; production use requires an NVIDIA AI Enterprise license.
 
 ## Implementation sequence
 
