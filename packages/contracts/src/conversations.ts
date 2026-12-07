@@ -74,3 +74,16 @@ export const conversationReplyCommandSchema = z.object({
   userMessageId: z.string().uuid(),
   modelId: z.string().trim().min(1).max(256)
 }).strict();
+
+export const conversationReplyContextCommandSchema = z.object({
+  conversationId: z.string().uuid(),
+  userMessageId: z.string().uuid()
+}).strict();
+
+export const conversationReplyPersistCommandSchema = z.object({
+  providerType: z.literal("nvidia-nim"),
+  conversationId: z.string().uuid(),
+  userMessageId: z.string().uuid(),
+  modelId: z.string().trim().min(1).max(256),
+  content: z.string().trim().min(1).max(16000)
+}).strict();
