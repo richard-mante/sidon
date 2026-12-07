@@ -813,3 +813,91 @@ test("NVIDIA Kumo prediction runtime requires explicit consent and a verified mo
   assert.equal(unsupported.ok, false);
   assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
 });
+
+
+test("Knowledge source lifecycle is scoped, review-gated and searchable with source provenance", async () => {
+  const scope = { organizationId: "founder", ventureId: "sandbox" };
+  const payload = {
+    scope,
+    sourceType: "documentation",
+    title: "SIDON retrieval architecture",
+    content: "# Retrieval\n\nSIDON uses local embeddings, provenance and semantic retrieval to ground agent context.",
+    uri: "https://example.test/sidon-retrieval",
+    license: "CC-BY-4.0",
+    idempotencyKey: randomUUID()
+  };
+  const created = await request("knowledge.sources.create", payload);
+  assert.equal(created.ok, true);
+  const source = (created.result as { source: { id: string; reviewStatus: string; chunkCount: number; sourceHash: string }; replayed: boolean }).source;
+  assert.equal(source.reviewStatus, "pending_review");
+  assert.equal(source.chunkCount, 1);
+  assert.equal(source.sourceHash.length, 64);
+
+  const replay = await request("knowledge.sources.create", payload);
+  assert.equal(replay.ok, true);
+  assert.equal((replay.result as { replayed: boolean }).replayed, true);
+  assert.equal((replay.result as { source: { id: string } }).source.id, source.id);
+
+  const pendingSearch = await request("knowledge.search", { scope, query: "provenance semantic retrieval", limit: 10 });
+  assert.equal((pendingSearch.result as { fullTextResults: unknown[] }).fullTextResults.length, 0);
+
+  const reviewed = await request("knowledge.sources.review", {
+    scope,
+    sourceId: source.id,
+    decision: "approved",
+    reason: "Reviewed source origin and license."
+  });
+  assert.equal(reviewed.ok, true);
+  assert.equal((reviewed.result as { source: { reviewStatus: string } }).source.reviewStatus, "approved");
+
+  const listed = await request("knowledge.sources.list", { scope, limit: 10 });
+  assert.equal((listed.result as { sources: Array<{ id: string }> }).sources[0]?.id, source.id);
+  const detail = await request("knowledge.sources.get", { scope, sourceId: source.id });
+  assert.equal((detail.result as { content: string }).content, payload.content);
+
+  const search = await request("knowledge.search", { scope, query: "provenance semantic retrieval", limit: 10 });
+  const results = (search.result as { fullTextResults: Array<{ sourceId: string; title: string; license: string; content: string }>; semanticResults: unknown[] }).fullTextResults;
+  assert.equal(results.length, 1);
+  assert.equal(results[0]?.sourceId, source.id);
+  assert.equal(results[0]?.title, payload.title);
+  assert.equal(results[0]?.license, payload.license);
+  assert.match(results[0]?.content ?? "", /provenance/);
+});
+
+test("Knowledge indexing rejects unapproved sources before attempting any model call", async () => {
+  const created = await request("knowledge.sources.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    sourceType: "note",
+    title: "Awaiting review",
+    content: "This source must be approved before indexing.",
+    idempotencyKey: randomUUID()
+  });
+  const sourceId = (created.result as { source: { id: string } }).source.id;
+  const indexed = await request("knowledge.index", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    sourceId,
+    providerType: "ollama",
+    modelId: "ollama/nomic-embed-text",
+    cloudConsent: false
+  });
+  assert.equal(indexed.ok, false);
+  assert.equal(indexed.error?.code, "KNOWLEDGE_SOURCE_NOT_APPROVED");
+});
+
+test("Knowledge source reads and search cannot cross venture scope", async () => {
+  const created = await request("knowledge.sources.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    sourceType: "note",
+    title: "Private venture note",
+    content: "This content belongs only to the sandbox venture.",
+    idempotencyKey: randomUUID()
+  });
+  const sourceId = (created.result as { source: { id: string } }).source.id;
+  const forbidden = { organizationId: "other-org", ventureId: "other-venture" };
+  const detail = await request("knowledge.sources.get", { scope: forbidden, sourceId });
+  const search = await request("knowledge.search", { scope: forbidden, query: "sandbox venture", limit: 10 });
+  assert.equal(detail.ok, false);
+  assert.equal(detail.error?.code, "SCOPE_FORBIDDEN");
+  assert.equal(search.ok, false);
+  assert.equal(search.error?.code, "SCOPE_FORBIDDEN");
+});
