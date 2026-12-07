@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `cf57d48ee8663a738bbb0e4ce16999c0903eef1c`  
+**Latest verified main commit:** `597a7bc52b00c65ba16e8038d6ee0afa88ebce17`  
 **Latest merged PR:** [#38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) (squash-merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
@@ -219,3 +219,14 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - PR #34, optional Docker Compose infrastructure, was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`. Its YAML passed static parsing, but Docker Compose configuration validation and PostgreSQL startup have not been run. No application test/build result is claimed.
 - PR #35, Knowledge Universe architecture and ADR 0012, was squash-merged to `main` as `f13e38624d9b17b6ec937414acfd2f28b039604a`. It is documentation/roadmap work only; no application code, builds, tests, graph/vector benchmarks or local Zorin OS commands were run. Its Actions workflow failed within seconds with no job steps or logs, consistent with the previously observed runner-allocation issue; it is not source-code test evidence.
 
+
+
+## Phase 0 toolchain and verification documentation update — 2026-12-07
+
+- Confirmed the repository root and lockfile pin pnpm 12.26.0, while the Phase 0 guide and GitHub Actions workflow still used pnpm 10.12.1.
+- Updated the Phase 0 setup guide and CI workflow to use pnpm 12.26.0 and frozen-lockfile installs.
+- Added `pkg-config` to the documented and CI Tauri Linux prerequisites.
+- Clarified that `pnpm dev` launches the native Tauri desktop shell, while `pnpm dev:ui` is browser-only and cannot exercise native invoke commands.
+- Updated the older Phase 0 spike status to distinguish implemented code from still-outstanding acceptance verification.
+- GitHub Actions run 47737089999 reports failed runtime and desktop jobs but no steps or logs; no source-code test failure is inferred from that run.
+- No application tests, builds or local Zorin OS commands were run during this documentation/toolchain correction.
