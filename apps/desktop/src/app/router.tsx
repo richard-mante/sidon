@@ -15,7 +15,7 @@ const appElements = [
 ].map((path) => ({ path, element: <App /> }));
 
 export const router = createHashRouter([
-  { path: "/", element: <Navigate to="/ventures" replace /> },
+  { path: "/", element: <Navigate to="/conversations" replace /> },
   ...appElements,
-  { path: "*", element: <Navigate to="/ventures" replace /> }
+  { path: "*", element: <Navigate to="/conversations" replace /> }
 ]);

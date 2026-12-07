@@ -75,7 +75,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 ## Next implementation sequence
 
 1. **Verification gate:** verify PRs #95 and #96 on the founder's Zorin machine with frozen install, workspace typecheck/tests, desktop typecheck/build and Rust checks. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run; a merged PR is not verification.
-2. **Jarvis-like experience foundation:** complete the Base UI + Animate UI migration, then evolve the conversation surface into persistent SIDON presence with truthful runtime states. Add voice only through explicit push-to-talk and a real audio pipeline; do not add decorative or nonfunctional microphone controls.
+2. **Jarvis-like experience foundation:** the Base UI + Animate UI primitive migration and conversation-first SIDON home are implemented on the open Jarvis branch. They still require a successful frozen install, desktop typecheck/build, native visual review and merge. Add voice only through explicit push-to-talk and a real audio pipeline; do not add decorative or nonfunctional microphone controls.
 3. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
 4. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
 5. **Knowledge Universe vertical slice:** build canonical source/document/chunk/entity/concept/claim/evidence/provenance records, Markdown-compatible source vault, idempotent ingestion and review, exact/full-text search and scope-safe retrieval. Then connect the already-integrated embedding/reranking adapters with explicit per-task cloud consent and evaluation.
@@ -97,3 +97,13 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Keep changes focused on a branch and PR; review actual diffs and safety boundaries before merging.
 - Update this snapshot, the dated session log and changelog after meaningful work.
 - Preserve the founder-approved graph-driven, conversation-first, software-first and agent-only product identity.
+
+
+## 2026-12-07 — Base UI + Animate UI and central assistant home (open PR #97)
+
+- Replaced desktop Radix-based wrappers with Animate UI's Base UI-backed primitives for dialogs, alert dialogs, sheets, menus, popovers, selects, checkboxes, switches, tabs and tooltips. Scroll areas and separators use Base UI directly because Animate UI does not currently provide those primitives.
+- Removed the desktop `radix-ui` dependency, added `@base-ui/react` and `@animate-ui/react`, and updated the pnpm lockfile for their resolved peer/runtime dependencies.
+- Changed the root route and unknown-route fallback to open the central conversation workspace. The old venture overview remains accessible as a route but is no longer part of the navigation rail.
+- Removed the embedded 280px conversation sidebar. Recent threads now appear as a compact horizontal history strip, with provider/model controls in a restrained toolbar and the composer anchored at the bottom.
+- The first venture-scoped conversation is created when the central workspace is opened and the selected venture has no conversation history. The workspace header exposes the existing venture selector so scope remains explicit.
+- This remains a source change on an open PR. GitHub Actions has previously failed before steps were allocated; no local typecheck, build, tests or Zorin visual review have been run. Do not treat the lockfile or API migration as verified until the frozen install and desktop checks pass.

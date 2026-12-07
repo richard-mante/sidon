@@ -8,7 +8,7 @@ type AppSidebarProps = {
   ventureName: string;
 };
 
-const groupOrder = ["Workspace", "Management", "System"] as const;
+const groupOrder = ["Core", "Work", "Agents", "System"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,

@@ -374,3 +374,12 @@
 - Added ADR 0011, root package scripts for the optional PostgreSQL profile, and ignored local `.env` configuration.
 - PR #34 was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`.
 - No Docker/Compose runtime, application build or test suite was executed as part of this documentation/infrastructure change.
+
+
+## 2026-12-07 — Base UI + Animate UI and central assistant home (PR #97)
+
+- Migrated desktop interaction wrappers to Animate UI's Base UI-backed primitives, preserving SIDON-owned component wrappers and styling. Scroll areas and separators use Base UI directly where Animate UI has no corresponding primitive.
+- Removed the desktop `radix-ui` dependency and added `@base-ui/react` plus `@animate-ui/react` with the Base UI primitive entry points.
+- Made SIDON's conversation workspace the default route, removed the dashboard from primary navigation, and simplified the conversation layout around a compact thread strip and persistent composer.
+- A first venture-scoped conversation is provisioned when the selected venture has no conversation history. Existing venture scoping and explicit NVIDIA cloud consent remain in force.
+- Verification remains outstanding: no successful CI execution, local frozen install, TypeScript build, Rust check or visual review has been confirmed.
