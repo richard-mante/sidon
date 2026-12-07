@@ -167,13 +167,16 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 
 test("NVIDIA retrieval adapters are integrated against model-specific official API references", () => {
   const integrated = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
-  assert.equal(integrated.length, 3);
+  assert.equal(integrated.length, 6);
   assert.deepEqual(
     integrated.map(model => model.apiModelId).sort(),
     [
       "nvidia/nemotron-3.5-embed-1b",
       "nvidia/nemotron-3.5-embed-8b",
-      "nvidia/nemotron-3.5-rerank-8b"
+      "nvidia/nemotron-3.5-rerank-8b",
+      "moonshotai/kimi-k3.1-pro",
+      "mistralai/mistral-large-4-1t-a52b",
+      "minimaxai/minimax-m3.1-flash"
     ].sort()
   );
   assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_EMBED_1B_API_URL));
@@ -183,7 +186,7 @@ test("NVIDIA retrieval adapters are integrated against model-specific official A
 
 test("remaining verified NVIDIA specialist APIs are distinct from integrated adapters", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
-  assert.equal(specialists.length, 7);
+  assert.equal(specialists.length, 4);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
   assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL));
 });
