@@ -867,7 +867,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = ["conversations.reply", "nvidia.pii.detect"].includes(request.operation) ? 150_000 : 15_000;
+      const requestTimeout = ["conversations.reply", "models.nvidia.embeddings", "models.nvidia.rerank", "models.nvidia.document.parse", "models.nvidia.vision.analyze", "models.nvidia.safety.classify", "models.nvidia.structured.predict", "nvidia.pii.detect"].includes(request.operation) ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal
