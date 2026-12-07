@@ -698,7 +698,28 @@ async function handle(
             return searchKnowledgeSemantic(db, input.scope, input.providerType!, input.modelId!, generated.embeddings[0]!, input.limit);
           }).deferred();
         }
-        return { ...base, ok: true, result: { fullTextResults, semanticResults } };
+        let rerankedResults = [] as ReturnType<typeof searchKnowledgeSemantic>;
+        if (input.rerankModelId) {
+          const candidateMap = new Map<string, (typeof fullTextResults)[number]>();
+          for (const result of [...fullTextResults, ...semanticResults]) {
+            if (!candidateMap.has(result.chunkId) || result.matchType === "semantic") candidateMap.set(result.chunkId, result);
+          }
+          const candidates = [...candidateMap.values()].slice(0, 64);
+          if (candidates.length) {
+            const ranking = await rerankNvidiaPassages(
+              input.rerankModelId,
+              input.query,
+              candidates.map(result => result.content),
+              input.rerankApiKey ?? ""
+            );
+            rerankedResults = ranking.rankings.map(item => ({
+              ...candidates[item.index]!,
+              matchType: "reranked" as const,
+              score: item.logit
+            }));
+          }
+        }
+        return { ...base, ok: true, result: { fullTextResults, semanticResults, rerankedResults } };
       }
 
       case "models.ollama.status": {
