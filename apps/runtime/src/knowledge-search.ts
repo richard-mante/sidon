@@ -9,7 +9,7 @@ import {
 type Row = Record<string, unknown>;
 
 export function initializeKnowledgeSearch(db: Database.Database): void {
-  db.exec(\`
+  db.exec(`
     CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_chunks_fts USING fts5(
       content,
       content='knowledge_chunks',
@@ -21,20 +21,20 @@ export function initializeKnowledgeSearch(db: Database.Database): void {
         INSERT INTO knowledge_chunks_fts(rowid, content) VALUES (new.rowid, new.content);
       END;
     INSERT INTO knowledge_chunks_fts(knowledge_chunks_fts) VALUES('rebuild');
-  \`);
+  `);
 }
 
 function toMatchExpression(query: string): string {
   const tokens = [...new Set(query.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12);
   if (!tokens.length) return "";
-  return tokens.map(token => \`"\${token.replaceAll('"', '""')}"\`).join(" AND ");
+  return tokens.map(token => `"\${token.replaceAll('"', '""')}"`).join(" AND ");
 }
 
 export function searchKnowledgeChunks(db: Database.Database, input: unknown): KnowledgeSearchResult[] {
   const parsed = knowledgeSearchCommandSchema.parse(input) as KnowledgeSearchCommand;
   const match = toMatchExpression(parsed.query);
   if (!match) return [];
-  const rows = db.prepare(\`
+  const rows = db.prepare(`
     SELECT s.id AS source_id, d.id AS document_id, c.id AS chunk_id,
       s.title AS source_title, d.title AS document_title, s.source_type, d.media_type,
       c.ordinal AS chunk_ordinal,
@@ -48,7 +48,7 @@ export function searchKnowledgeChunks(db: Database.Database, input: unknown): Kn
       AND d.organization_id = ? AND d.venture_id = ?
     ORDER BY relevance ASC, c.document_id ASC, c.ordinal ASC
     LIMIT ?
-  \`).all(match, parsed.scope.organizationId, parsed.scope.ventureId, parsed.limit) as Row[];
+  `).all(match, parsed.scope.organizationId, parsed.scope.ventureId, parsed.limit) as Row[];
   return rows.map(row => knowledgeSearchResultSchema.parse({
     sourceId: String(row.source_id), documentId: String(row.document_id), chunkId: String(row.chunk_id),
     sourceTitle: String(row.source_title), documentTitle: String(row.document_title),

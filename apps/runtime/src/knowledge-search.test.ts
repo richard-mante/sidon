@@ -11,11 +11,11 @@ const acquiredAt = "2026-12-07T00:00:00.000Z";
 function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
-  db.exec(\`
+  db.exec(`
     CREATE TABLE ventures (organization_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (organization_id, id));
     INSERT INTO ventures(organization_id, id) VALUES ('founder', 'sandbox');
     INSERT INTO ventures(organization_id, id) VALUES ('founder', 'private');
-  \`);
+  `);
   initializeKnowledgeStore(db);
   initializeKnowledgeSearch(db);
   return db;
