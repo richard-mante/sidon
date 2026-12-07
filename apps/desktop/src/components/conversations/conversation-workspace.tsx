@@ -249,7 +249,7 @@ export function ConversationWorkspace({
                 </div>
               </article>
             ))}
-            {sending && <div className="mr-auto flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs text-white/45"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-200" /> Local model is thinking…</div>}
+            {sending && <AssistantPresence state="thinking" provider={providerMode === "ollama" ? "Local Ollama" : "NVIDIA NIM"} />}
             <div ref={endRef} />
           </div>
           {loading && <div className="m-auto text-xs text-white/35">Loading conversation…</div>}
