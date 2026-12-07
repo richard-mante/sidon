@@ -14,7 +14,7 @@
 - The private founder product comes first; SaaS is conditional on real-world proof.
 - Conversation and visual UI never bypass runtime authorization, scope, policy, budgets, approvals, emergency stop or audit.
 
-See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md) and [Founder Experience Architecture](docs/product/experience-architecture.md).
+See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md), [ADR 0018](docs/decisions/0018-provider-neutral-model-hub.md), [Founder Experience Architecture](docs/product/experience-architecture.md) and [Model Hub Architecture](docs/architecture/model-hub.md).
 
 ## Accepted AI infrastructure direction
 
@@ -60,7 +60,7 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 - Add conversational intake with context resolution, clarification and contextual inputs.
 - Connect at least one conversational request to a durable, scoped operation.
 
-### Phase 6 — Agent execution and department intelligence
+### Phase 13 — Agent execution and department intelligence
 - Implement model gateway, agent harness, secure tool broker, bounded execution, evidence and cost attribution.
 - Introduce SIDON Central, venture intelligence, department coordination and contextual conversations.
 - Preserve human approvals for consequential actions.
