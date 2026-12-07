@@ -121,7 +121,7 @@ test("claim ingestion is idempotent and refuses mismatched evidence offsets", ()
     assert.throws(() => createKnowledgeClaim(db, {
       ...payload,
       idempotencyKey: randomUUID(),
-      evidence: [{ ...payload.evidence[0], excerpt: "not the source text" }]
+      evidence: [{ ...payload.evidence[0], excerpt: "X".repeat(excerpt.length) }]
     }, "founder"), /Evidence excerpt must exactly match/);
   } finally { db.close(); }
 });
