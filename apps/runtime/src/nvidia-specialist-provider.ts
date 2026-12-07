@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { nvidiaFreeEndpoints } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, type NvidiaContentSafetyResult } from "@sidon/contracts";
 
 const EMBEDDING_URL = "https://integrate.api.nvidia.com/v1/embeddings";
 const RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking";
+const CONTENT_SAFETY_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const CONTENT_SAFETY_MODEL = "nvidia/nemotron-3-5-content-safety";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 const embeddingResponseSchema = z.object({
@@ -40,7 +42,7 @@ function validateApiKey(apiKey: string): void {
   }
 }
 
-function assertSpecialistModel(modelId: string, operation: "embeddings" | "reranking"): void {
+function assertSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "safety_classification"): void {
   const allowed = nvidiaFreeEndpoints
     .filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === operation)
     .map(model => model.apiModelId)
@@ -185,6 +187,62 @@ export async function rerankNvidiaPassages(
     provider: "nvidia-nim",
     model: modelId,
     rankings: [...parsed.data.rankings].sort((a, b) => b.logit - a.logit),
+    completedAt: new Date().toISOString()
+  };
+}
+
+
+const contentSafetyResponseSchema = z.object({
+  choices: z.array(z.object({
+    message: z.object({ content: z.string().trim().min(1).max(4000) }).passthrough()
+  }).passthrough()).min(1)
+}).passthrough();
+
+export async function classifyNvidiaContentSafety(
+  prompt: string,
+  responseText: string | undefined,
+  apiKey: string,
+  fetcher: typeof fetch = fetch
+): Promise<NvidiaContentSafetyResult> {
+  assertSpecialistModel(CONTENT_SAFETY_MODEL, "safety_classification");
+  validateApiKey(apiKey);
+  if (!prompt.trim() || prompt.length > 16_000 || (responseText !== undefined && (!responseText.trim() || responseText.length > 16_000))) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide a non-empty prompt and an optional non-empty response within the 16,000-character limit.");
+  }
+
+  const messages: Array<{ role: "user" | "assistant"; content: string }> = [
+    { role: "user", content: prompt },
+    ...(responseText ? [{ role: "assistant" as const, content: responseText }] : [])
+  ];
+  const body = await postJson(CONTENT_SAFETY_URL, apiKey, {
+    model: CONTENT_SAFETY_MODEL,
+    messages,
+    max_tokens: 512,
+    temperature: 0.01,
+    top_p: 0.95,
+    stream: false,
+    chat_template_kwargs: { request_categories: "/categories" }
+  }, fetcher);
+  const parsed = contentSafetyResponseSchema.safeParse(body);
+  const rawText = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
+  const userSafety = rawText?.match(/User Safety:\\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
+  const responseSafety = rawText?.match(/Response Safety:\\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
+  const categoriesLine = rawText?.match(/Safety Categories:\\s*([^\\r\\n]+)/i)?.[1];
+  if (!rawText || (userSafety !== "safe" && userSafety !== "unsafe") ||
+      (responseSafety !== undefined && responseSafety !== "safe" && responseSafety !== "unsafe")) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a content-safety result that SIDON could not interpret.");
+  }
+  const safetyCategories = categoriesLine && !/^(none|n\/a|not applicable)$/i.test(categoriesLine.trim())
+    ? categoriesLine.split(",").map(value => value.trim()).filter(Boolean).slice(0, 32)
+    : [];
+
+  return {
+    provider: "nvidia-nim",
+    modelId: CONTENT_SAFETY_MODEL,
+    userSafety,
+    ...(responseSafety ? { responseSafety } : {}),
+    safetyCategories,
+    rawText,
     completedAt: new Date().toISOString()
   };
 }
