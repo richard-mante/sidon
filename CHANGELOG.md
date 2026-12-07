@@ -1,3 +1,9 @@
+## 2026-12-07 — Knowledge claim authoring
+
+- Add scoped document summaries to the runtime/native API, preserving source license and usage metadata.
+- Add entity creation and evidence-backed claim authoring to the Knowledge graph workspace.
+- Require claims to cite an exact excerpt from a selected source chunk; claims remain proposed until a human reviews them.
+
 ## 2026-12-07 — Knowledge graph workspace
 
 - Add a graph view to the Knowledge workspace using persisted venture entities and only human-accepted graph edges.

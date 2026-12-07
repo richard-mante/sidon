@@ -424,6 +424,21 @@ fn search_knowledge(
     }))
 }
 
+
+#[tauri::command]
+fn list_knowledge_documents(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.documents.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
 #[tauri::command]
 fn get_knowledge_document(
     state: State<'_, AppState>,
@@ -1266,6 +1281,7 @@ pub fn run() {
             list_knowledge_sources,
             search_knowledge,
             get_knowledge_document,
+            list_knowledge_documents,
             create_knowledge_entity,
             list_knowledge_entities,
             create_knowledge_claim,
