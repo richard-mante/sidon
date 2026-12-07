@@ -102,11 +102,12 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     return () => { active = false; };
   }, [scope?.organizationId, scope?.ventureId]);
 
+  const localEmbeddingModels = ollamaModels.filter(model => /embed|nomic|bge-m3|mxbai|snowflake-arctic|gte-/i.test(`${model.name} ${model.family ?? ""}`));
+
   useEffect(() => {
-    if (ollamaModelId || !ollamaModels.length) return;
-    const preferred = ollamaModels.find(model => /embed/i.test(model.name) || /embed/i.test(model.family ?? ""));
-    setOllamaModelId((preferred ?? ollamaModels[0])!.id);
-  }, [ollamaModelId, ollamaModels]);
+    if (ollamaModelId || !localEmbeddingModels.length) return;
+    setOllamaModelId(localEmbeddingModels[0]!.id);
+  }, [ollamaModelId, localEmbeddingModels]);
 
   async function createSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -286,7 +287,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
 
       {captureOpen && (
         <section className="rounded-[1.75rem] border border-cyan-100/10 bg-[#0e1419] p-5 sm:p-7">
-          <div className="mb-5"><span className="text-[10px] uppercase tracking-[0.18em] text-cyan-100/55">Source registration</span><h3 className="mt-1 text-lg font-medium text-white">Capture knowledge</h3><p className="mt-1 text-xs leading-6 text-white/40">This version accepts up to 1 MB of text or Markdown. Original source content is stored immutably with its SHA-256 digest.</p></div>
+          <div className="mb-5"><span className="text-[10px] uppercase tracking-[0.18em] text-cyan-100/55">Source registration</span><h3 className="mt-1 text-lg font-medium text-white">Capture knowledge</h3><p className="mt-1 text-xs leading-6 text-white/40">This version accepts up to 1,000,000 characters of text or Markdown. Original source content is stored immutably with its SHA-256 digest.</p></div>
           <form onSubmit={event => void createSource(event)} className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-2 text-xs text-white/55">Title<Input value={title} onChange={event => setTitle(event.target.value)} maxLength={200} required placeholder="Name this source" /></label>
@@ -306,11 +307,11 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
           <Input value={query} onChange={event => setQuery(event.target.value)} maxLength={8000} placeholder="Search concepts, evidence, source passages…" />
           <select value={providerMode} onChange={event => setProviderMode(event.target.value as "ollama" | "nvidia-nim")} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="ollama">Local · Ollama</option><option value="nvidia-nim" disabled={!nvidiaConfigured}>Hosted · NVIDIA NIM</option></select>
           {providerMode === "ollama"
-            ? <select value={ollamaModelId} onChange={event => setOllamaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="">Full-text only</option>{ollamaModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>
+            ? <select value={ollamaModelId} onChange={event => setOllamaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="">Full-text only</option>{localEmbeddingModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>
             : <select value={nvidiaModelId} onChange={event => setNvidiaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30">{nvidiaEmbeddingModels.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}</select>}
           <Button type="submit" disabled={searching || !query.trim()}>{searching ? "Searching…" : "Search"}</Button>
         </form>
-        {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}
+        {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}{providerMode === "ollama" && !localEmbeddingModels.length && <p className="mt-3 text-[10px] text-white/35">No local embedding model detected. Install an Ollama embedding model such as nomic-embed-text, mxbai-embed-large or bge-m3 to enable private semantic search.</p>}
         {(fullTextResults.length > 0 || semanticResults.length > 0) && (
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Full-text matches</h4><span className="text-[10px] text-white/30">{fullTextResults.length}</span></div>{fullTextResults.map(result => <article key={result.chunkId} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] uppercase tracking-[0.14em] text-white/30">Source evidence</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
