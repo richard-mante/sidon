@@ -264,6 +264,114 @@ export default function App() {
     setOllamaLoading(false);
   }, []);
 
+
+  const refreshConversations = useCallback(async (scope: ScopeRef, preferredId?: string) => {
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversations: Conversation[] }>("list_conversations", {
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        limit: 50
+      });
+      setConversations(result.conversations);
+      const nextId = preferredId
+        ?? (result.conversations.some(item => item.id === activeConversationId) ? activeConversationId : result.conversations[0]?.id)
+        ?? "";
+      setActiveConversationId(nextId);
+      if (nextId) {
+        const history = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+          conversationId: nextId,
+          limit: 50
+        });
+        setConversationMessages(history.messages);
+      } else {
+        setConversationMessages([]);
+      }
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationLoading(false);
+    }
+  }, [activeConversationId]);
+
+  const openConversation = useCallback(async (conversationId: string) => {
+    setActiveConversationId(conversationId);
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+        conversationId,
+        limit: 50
+      });
+      setConversationMessages(result.messages);
+    } catch (error) {
+      setConversationError(String(error));
+      setConversationMessages([]);
+    } finally {
+      setConversationLoading(false);
+    }
+  }, []);
+
+  const createConversationThread = useCallback(async () => {
+    if (!selectedScope || conversationLoading || conversationSending) return;
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversation: Conversation }>("create_conversation", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        targetType: "central",
+        title: "New conversation",
+        idempotencyKey: crypto.randomUUID()
+      });
+      await refreshConversations(selectedScope, result.conversation.id);
+    } catch (error) {
+      setConversationError(String(error));
+    }
+  }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
+
+  async function sendConversationMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedScope || !activeConversationId || !selectedModelId || !conversationDraft.trim() || conversationSending) return;
+    const content = conversationDraft.trim();
+    setConversationSending(true);
+    setConversationError("");
+    try {
+      const created = await invoke<{ message: ConversationMessage }>("create_conversation_message", {
+        conversationId: activeConversationId,
+        content,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setConversationMessages(previous => [...previous, created.message]);
+      setConversationDraft("");
+      try {
+        const reply = await invoke<{ message: ConversationMessage; providerType: string; modelId: string }>("reply_to_conversation", {
+          conversationId: activeConversationId,
+          userMessageId: created.message.id,
+          modelId: selectedModelId
+        });
+        setConversationMessages(previous => [...previous, reply.message]);
+      } catch (error) {
+        setConversationError(String(error));
+      }
+      await refreshConversations(selectedScope, activeConversationId);
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!ollamaModels.length) {
+      setSelectedModelId("");
+      return;
+    }
+    if (!ollamaModels.some(model => model.id === selectedModelId)) {
+      setSelectedModelId(ollamaModels[0]!.id);
+    }
+  }, [ollamaModels, selectedModelId]);
+
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
       const status = await invoke<NvidiaCredentialStatus>("nvidia_api_key_status");
@@ -534,6 +642,42 @@ export default function App() {
       void refreshNvidiaCredentialStatus();
     }
   }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
+
+
+  useEffect(() => {
+    if (activePath !== "/conversations" || !authStatus?.authenticated || !selectedScope) return;
+    let active = true;
+    setConversationMessages([]);
+    setActiveConversationId("");
+    setConversationError("");
+    setConversationLoading(true);
+    void (async () => {
+      await refreshOllama();
+      const result = await invoke<{ conversations: Conversation[] }>("list_conversations", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        limit: 50
+      });
+      if (!active) return;
+      setConversations(result.conversations);
+      const first = result.conversations[0];
+      if (first) {
+        setActiveConversationId(first.id);
+        const history = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+          conversationId: first.id,
+          limit: 50
+        });
+        if (active) setConversationMessages(history.messages);
+      } else {
+        setActiveConversationId("");
+      }
+    })().catch(error => {
+      if (active) setConversationError(String(error));
+    }).finally(() => {
+      if (active) setConversationLoading(false);
+    });
+    return () => { active = false; };
+  }, [activePath, authStatus?.authenticated, selectedScope?.organizationId, selectedScope?.ventureId, refreshOllama]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
