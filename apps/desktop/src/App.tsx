@@ -730,7 +730,7 @@ export default function App() {
     setAgentName(template.name);
     setAgentRole(template.role);
     setAgentBudgetPolicyRef("");
-    setAgentLearningObjectives(template.learningObjectives.join("\\n"));
+    setAgentLearningObjectives(template.learningObjectives.join("\n"));
     setAgentFormOpen(true);
   }
 
@@ -758,13 +758,15 @@ export default function App() {
         name: parsed.data.name,
         role: parsed.data.role,
         learningObjectives: parsed.data.learningObjectives,
-        budgetPolicyRef: parsed.data.budgetPolicyRef
+        budgetPolicyRef: parsed.data.budgetPolicyRef || undefined,
+        templateRef: agentTemplateRef ?? undefined
       });
       setAgentId("");
       setAgentName("");
       setAgentRole("");
       setAgentBudgetPolicyRef("");
       setAgentLearningObjectives("");
+      setAgentTemplateRef(null);
       setAgentFormOpen(false);
       await refresh(selectedScope);
       setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
