@@ -8,7 +8,8 @@ import { useLocation } from "react-router";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ const identityInputSchema = z.object({
   password: z.string().min(12).max(128),
   confirmPassword: z.string().min(12).max(128)
 }).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The identity passwords do not match." });
+const publicationDecisionSchema = z.object({ reason: z.string().trim().min(3, "Provide a decision reason.").max(500) });
 const credentialResetInputSchema = z.object({
   password: z.string().min(12).max(128),
   confirmPassword: z.string().min(12).max(128),
@@ -120,6 +122,9 @@ export default function App() {
   const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
   const [identities, setIdentities] = useState<Identity[]>([]);
   const [credentialResetIdentityId, setCredentialResetIdentityId] = useState("");
+  const [identityStatusTarget, setIdentityStatusTarget] = useState<Identity | null>(null);
+  const [publicationDecisionTarget, setPublicationDecisionTarget] = useState<{ request: PublicationRequest; decision: "approved" | "rejected" } | null>(null);
+  const [publicationDecisionReason, setPublicationDecisionReason] = useState("");
   const [credentialResetPassword, setCredentialResetPassword] = useState("");
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
@@ -334,12 +339,12 @@ export default function App() {
     const reason = nextStatus === "suspended"
       ? "Access suspended by the local founder"
       : "Access reactivated by the local founder";
-    if (!window.confirm(`${nextStatus === "suspended" ? "Suspend" : "Reactivate"} ${identity.displayName}? ${nextStatus === "suspended" ? "All active sessions will be revoked." : "The user will need to sign in again."}`)) return;
     setBusy(true);
     try {
       await invoke("set_identity_status", { identityId: identity.id, status: nextStatus, reason });
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
+      setIdentityStatusTarget(null);
       setMessage(nextStatus === "suspended"
         ? "Identity suspended. All active sessions have been revoked."
         : "Identity reactivated. Previous sessions remain revoked; a fresh sign-in is required.");
@@ -647,11 +652,10 @@ export default function App() {
     }
   }
 
-  async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected") {
+  async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected", reason: string) {
     if (busy || !selectedScope) return;
-    if (decision === "approved" && !window.confirm(`Publish ${request.definition.title} v${request.version}? Verify the complete SOP and exact SHA-256 request digest first: ${request.requestDigest}`)) return;
-    const reason = window.prompt(`Reason for ${decision === "approved" ? "approving and publishing" : "rejecting"} this exact procedure payload:`);
-    if (!reason || reason.trim().length < 3) return;
+    const parsed = publicationDecisionSchema.safeParse({ reason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a decision reason."); return; }
     setBusy(true);
     try {
       await invoke("decide_procedure_publication", {
@@ -659,9 +663,11 @@ export default function App() {
         ventureId: selectedScope.ventureId,
         requestId: request.id,
         decision,
-        reason: reason.trim()
+        reason: parsed.data.reason
       });
       await refresh(selectedScope);
+      setPublicationDecisionTarget(null);
+      setPublicationDecisionReason("");
       setMessage(decision === "approved" ? "The exact requested procedure version has been approved and published." : "Publication request rejected. The author may submit a new request after addressing the findings.");
     } catch (error) {
       setMessage(String(error));
@@ -1081,12 +1087,35 @@ export default function App() {
                       <p><strong>Evaluation suite:</strong> {request.definition.evaluationSuiteRef}</p>
                     </details>
                     {canDecide
-                      ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => void decideProcedurePublication(request, "approved")}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => void decideProcedurePublication(request, "rejected")}>Reject request</button></div>
+                      ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "approved" }); }}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "rejected" }); }}>Reject request</button></div>
                       : <small className="publication-separation-note">The author, requester and reviewer cannot approve this request. Sign in with a separate human identity.</small>}
                   </article>
                 );
               })}
             </section>
+            <Dialog open={Boolean(publicationDecisionTarget)} onOpenChange={open => { if (!open) { setPublicationDecisionTarget(null); setPublicationDecisionReason(""); } }}>
+              <DialogContent>
+                <DialogHeader>
+                  <span className="section-kicker">EXACT-PAYLOAD DECISION</span>
+                  <DialogTitle>{publicationDecisionTarget?.decision === "approved" ? "Approve and publish SOP" : "Reject publication request"}</DialogTitle>
+                  <DialogDescription>
+                    {publicationDecisionTarget?.decision === "approved"
+                      ? "You are authorizing publication of this exact reviewed procedure version. Verify its full contents and request digest before proceeding."
+                      : "Record why this publication request is being rejected. The author can submit a corrected request later."}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="sidon-decision-payload"><span>REQUEST DIGEST · SHA-256</span><code>{publicationDecisionTarget?.request.requestDigest ?? "—"}</code><strong>{publicationDecisionTarget?.request.definition.title} · v{publicationDecisionTarget?.request.version}</strong></div>
+                <form id="publication-decision-form" className="sidon-drawer-form" onSubmit={event => { event.preventDefault(); if (publicationDecisionTarget) void decideProcedurePublication(publicationDecisionTarget.request, publicationDecisionTarget.decision, publicationDecisionReason); }}>
+                  <Label htmlFor="publication-decision-reason">Decision reason</Label>
+                  <Textarea id="publication-decision-reason" value={publicationDecisionReason} onChange={event => setPublicationDecisionReason(event.target.value)} minLength={3} maxLength={500} rows={4} placeholder="Explain the basis for this decision…" required />
+                </form>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setPublicationDecisionTarget(null); setPublicationDecisionReason(""); }}>Cancel</Button>
+                  <Button type="submit" form="publication-decision-form" disabled={busy || publicationDecisionReason.trim().length < 3}>{busy ? "Recording…" : publicationDecisionTarget?.decision === "approved" ? "Confirm publication" : "Confirm rejection"}</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
             {procedureHistory && (
               <div className="procedure-history">
                 <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
@@ -1163,7 +1192,7 @@ export default function App() {
                     <span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span>
                     <span>{identity.status}</span>
                     {identity.actorType === "human" && <>
-                      <button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>
+                      <button className="secondary-button" type="button" disabled={busy} onClick={() => setIdentityStatusTarget(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>
                       <button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(identity.id); }}>Reset password</button>
                     </>}
                   </div>
@@ -1181,6 +1210,18 @@ export default function App() {
                       </form>
                     </DialogContent>
                   </Dialog>
+                  <AlertDialog open={identityStatusTarget?.id === identity.id} onOpenChange={open => { if (!open) setIdentityStatusTarget(null); }}>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{identity.status === "active" ? "Suspend this identity?" : "Reactivate this identity?"}</AlertDialogTitle>
+                        <AlertDialogDescription>{identity.status === "active" ? "All active sessions will be revoked immediately. The identity will no longer be able to sign in." : "The identity will be allowed to sign in again. Previous sessions remain revoked."}</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel className="quiet-button">Cancel</AlertDialogCancel>
+                        <AlertDialogAction className="primary-button" onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend identity" : "Reactivate identity"}</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </article>
               ))}
             </div>
