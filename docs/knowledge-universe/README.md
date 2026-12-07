@@ -2,6 +2,8 @@
 
 **Status:** Accepted product direction; implementation and technology choices remain staged and evidence-driven.
 
+**Implementation status (in progress on this branch):** the first bounded local ingestion slice adds scoped source metadata, immutable Markdown/plain-text document records, SHA-256 content digests, deterministic addressable text chunks, SQLite migration 3, authenticated runtime operations and native Tauri commands. Documents are capped at 8,000 characters to fit the current local IPC frame budget. This is not the complete Stage A: file-backed Markdown vault/export, multi-document source versioning, entities, claims, relationships, evidence records, review workflow, full-text search, embeddings and retrieval remain outstanding. No cloud provider is called by this local ingestion path.
+
 Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aware knowledge system with an interactive, Obsidian-inspired graph interface. It makes the knowledge SIDON acquires, creates, validates and uses inspectable by the founder. It is a primary perspective inside each Venture Environment, not an isolated knowledge-management application. Its product interaction, visual and conversational context follow [Founder Experience Architecture](../product/experience-architecture.md).
 
 The graph is not a decorative visualization and must never be populated with fabricated relationships merely to look dense. It is connected to Operations Universe through stable references, while knowledge claims and operational state remain separate canonical domains. Every displayed node and edge must resolve to stored records, evidence and access scope.
