@@ -194,8 +194,8 @@ export async function analyzeNvidiaIsingCalibrationPlot(
   assertNvidiaSpecialistModel(modelId, "scientific_design");
   validateNvidiaApiKey(apiKey);
   const image = decodeImageDataUrl(imageDataUrl);
-  if (image.bytes.length > 180 * 1024) {
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "Ising Calibration hosted requests support inline images up to 180 KiB; larger images require the NVCF asset-upload flow, which SIDON does not yet implement.");
+  if (image.bytes.length > 180_000) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "Ising Calibration hosted requests support inline images up to 180 kB; larger images require the NVCF asset-upload flow, which SIDON does not yet implement.");
   }
   if (!prompt.trim() || prompt.length > 8_000) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide a non-empty calibration-plot question of up to 8,000 characters.");
