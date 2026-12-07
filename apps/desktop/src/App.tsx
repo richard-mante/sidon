@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent } from "react";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
@@ -375,7 +375,7 @@ export default function App() {
   }
 
 
-  const conversationModels: ConversationModelOption[] = [
+  const conversationModels = useMemo<ConversationModelOption[]>(() => [
     ...ollamaModels.map(model => ({
       providerType: "ollama" as const,
       id: model.id,
@@ -393,7 +393,7 @@ export default function App() {
         accessLabel: "NVIDIA free endpoint",
         bestFor: model.bestFor
       })) : [])
-  ];
+  ], [ollamaModels, nvidiaConfigured]);
 
   useEffect(() => {
     if (!conversationModels.length) {
