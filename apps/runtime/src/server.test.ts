@@ -901,3 +901,46 @@ test("Knowledge source reads and search cannot cross venture scope", async () =>
   assert.equal(search.ok, false);
   assert.equal(search.error?.code, "SCOPE_FORBIDDEN");
 });
+
+
+test("Knowledge semantic indexing and search enforce local-only versus hosted consent policies", async () => {
+  const scope = { organizationId: "founder", ventureId: "sandbox" };
+  const created = await request("knowledge.sources.create", {
+    scope,
+    sourceType: "note",
+    title: "Consent policy",
+    content: "Knowledge embeddings must follow provider data policies.",
+    idempotencyKey: randomUUID()
+  });
+  const sourceId = (created.result as { source: { id: string } }).source.id;
+
+  const hostedIndexWithoutConsent = await request("knowledge.index", {
+    scope,
+    sourceId,
+    providerType: "nvidia-nim",
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    cloudConsent: false
+  });
+  assert.equal(hostedIndexWithoutConsent.ok, false);
+  assert.equal(hostedIndexWithoutConsent.error?.code, "VALIDATION_FAILED");
+
+  const localSearchWithCloudConsent = await request("knowledge.search", {
+    scope,
+    query: "knowledge",
+    providerType: "ollama",
+    modelId: "ollama/nomic-embed-text",
+    cloudConsent: true
+  });
+  assert.equal(localSearchWithCloudConsent.ok, false);
+  assert.equal(localSearchWithCloudConsent.error?.code, "VALIDATION_FAILED");
+
+  const hostedSearchWithoutConsent = await request("knowledge.search", {
+    scope,
+    query: "knowledge",
+    providerType: "nvidia-nim",
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    cloudConsent: false
+  });
+  assert.equal(hostedSearchWithoutConsent.ok, false);
+  assert.equal(hostedSearchWithoutConsent.error?.code, "VALIDATION_FAILED");
+});
