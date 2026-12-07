@@ -18,9 +18,11 @@ import {
   publicationRequestSchema,
   scopeKey,
   taskInputSchema,
-  workspaceInputSchema
+  workspaceInputSchema,
+  agentInputSchema
 } from "@/app/contracts";
 import type {
+  Agent,
   AuthStatus,
   Health,
   Identity,
@@ -40,6 +42,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { OperationsPage } from "@/components/operations/operations-page";
 import { VenturesPage } from "@/components/ventures/ventures-page";
+import { AgentsPage } from "@/components/agents/agents-page";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -85,6 +88,13 @@ export default function App() {
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentFormOpen, setAgentFormOpen] = useState(false);
+  const [agentId, setAgentId] = useState("");
+  const [agentName, setAgentName] = useState("");
+  const [agentRole, setAgentRole] = useState("");
+  const [agentBudgetPolicyRef, setAgentBudgetPolicyRef] = useState("");
+  const [agentLearningObjectives, setAgentLearningObjectives] = useState("");
   const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
@@ -154,7 +164,7 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const [taskResponse, operationResponse, procedureResponse, publicationResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse] = await Promise.all([
           invoke<{ tasks: Task[] }>("list_tasks", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
@@ -178,12 +188,12 @@ export default function App() {
         setTasks(taskResponse.tasks);
         setOperations(operationResponse.operations);
         setProcedures(procedureResponse.procedures);
-        setPublicationRequests(publicationResponse.requests);
+        setPublicationRequests(publicationResponse.requests);\n        setAgents(agentResponse.agents);
       } else {
         setTasks([]);
         setOperations([]);
         setProcedures([]);
-        setPublicationRequests([]);
+        setPublicationRequests([]);\n        setAgents([]);
       }
       setMessage("");
     } catch (error) {
@@ -703,6 +713,47 @@ export default function App() {
     }
   }
 
+  async function createAgent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope) return;
+    const learningObjectives = agentLearningObjectives.split("\\n").map(value => value.trim()).filter(Boolean);
+    const parsed = agentInputSchema.safeParse({
+      agentId,
+      name: agentName,
+      role: agentRole,
+      budgetPolicyRef: agentBudgetPolicyRef,
+      learningObjectives
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the agent profile details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke("create_agent", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        agentId: parsed.data.agentId,
+        name: parsed.data.name,
+        role: parsed.data.role,
+        learningObjectives: parsed.data.learningObjectives,
+        budgetPolicyRef: parsed.data.budgetPolicyRef
+      });
+      setAgentId("");
+      setAgentName("");
+      setAgentRole("");
+      setAgentBudgetPolicyRef("");
+      setAgentLearningObjectives("");
+      setAgentFormOpen(false);
+      await refresh(selectedScope);
+      setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function restart() {
     setBusy(true);
     try {
@@ -822,6 +873,27 @@ export default function App() {
             onRestartRuntime={() => void restart()}
             onDiagnosticsToggle={() => setDiagnostics(value => !value)}
             onCrashRuntime={() => void crash()}
+          />}
+
+          {activePath === "/agents" && <AgentsPage
+            agents={agents}
+            busy={busy}
+            health={health}
+            hasScope={Boolean(selectedScope)}
+            formOpen={agentFormOpen}
+            agentId={agentId}
+            name={agentName}
+            role={agentRole}
+            budgetPolicyRef={agentBudgetPolicyRef}
+            learningObjectives={agentLearningObjectives}
+            onFormOpenChange={setAgentFormOpen}
+            onAgentIdChange={setAgentId}
+            onNameChange={setAgentName}
+            onRoleChange={setAgentRole}
+            onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
+            onLearningObjectivesChange={setAgentLearningObjectives}
+            onCreateAgent={createAgent}
+            onRefresh={() => void refresh()}
           />}
 
           {activePath === "/operations" && <OperationsPage
