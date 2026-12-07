@@ -12,6 +12,7 @@ type AgentsPageProps = {
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
+  canManage: boolean;
   formOpen: boolean;
   agentId: string;
   name: string;
@@ -29,13 +30,13 @@ type AgentsPageProps = {
 };
 
 export function AgentsPage(props: AgentsPageProps) {
-  const { agents, busy, health, hasScope, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const { agents, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
   return (
     <>
       <div className="section-heading">
         <div><span className="section-kicker">AGENT ORGANISATION</span><h2>Specialist agents</h2></div>
         <div className="section-actions">
-          <Button className="quiet-button" onClick={() => props.onFormOpenChange(!formOpen)} disabled={busy || !health || !hasScope}><AppIcon name="plus" /> {formOpen ? "Close form" : "Create agent"}</Button>
+          {canManage && <Button className="quiet-button" onClick={() => props.onFormOpenChange(!formOpen)} disabled={busy || !health || !hasScope}><AppIcon name="plus" /> {formOpen ? "Close form" : "Create agent"}</Button>}
           <Button className="quiet-button" onClick={props.onRefresh} disabled={busy}><AppIcon name="refresh" /> Refresh</Button>
         </div>
       </div>
@@ -45,7 +46,7 @@ export function AgentsPage(props: AgentsPageProps) {
         <article className="stat-card"><div className="stat-icon blue"><AppIcon name="layers" /></div><div className="stat-label">Published skill links</div><strong>{agents.reduce((total, agent) => total + agent.profile.skills.length, 0).toString().padStart(2, "0")}</strong><span>Versioned assignments</span></article>
         <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Active agents</div><strong>{agents.filter(agent => agent.currentLifecycle === "active").length.toString().padStart(2, "0")}</strong><span>Lifecycle-qualified profiles</span></article>
       </div>
-      <Sheet open={formOpen} onOpenChange={props.onFormOpenChange}>
+      {canManage && <Sheet open={formOpen} onOpenChange={props.onFormOpenChange}>
         <SheetContent>
           <SheetHeader>
             <span className="section-kicker">AGENT REGISTRY</span>
@@ -66,7 +67,7 @@ export function AgentsPage(props: AgentsPageProps) {
             </form>
           </SheetBody>
         </SheetContent>
-      </Sheet>
+      </Sheet>}
       <section className="panel agent-list-panel">
         <div className="panel-heading"><div><span className="section-kicker">PERSISTED REGISTRY</span><h2>Agents in this venture</h2></div><span className="count-pill">{agents.length}</span></div>
         {agents.length === 0 ? <div className="empty-state compact-empty"><strong>No agents registered yet</strong><p>Create your first specialist profile. You can start with Research, Engineering, Marketing or another role.</p></div> : (
