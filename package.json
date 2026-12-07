@@ -14,7 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "tauri:build": "pnpm build && tauri build --config native/tauri/src-tauri/tauri.conf.json",
     "infra:postgres:up": "docker compose --profile postgres up -d postgres",
-    "infra:postgres:stop": "docker compose stop postgres",
+    "infra:postgres:stop": "docker compose --profile postgres stop postgres",
     "infra:status": "docker compose ps"
   },
   "devDependencies": {
