@@ -14,6 +14,7 @@ type ConversationWorkspaceProps = {
   selectedModelId: string;
   nvidiaModels: NvidiaFreeEndpoint[];
   nvidiaConfigured: boolean;
+  nvidiaError: string;
   providerMode: "ollama" | "nvidia-nim";
   selectedNvidiaModelId: string;
   loading: boolean;
@@ -43,6 +44,7 @@ export function ConversationWorkspace({
   selectedModelId,
   nvidiaModels,
   nvidiaConfigured,
+  nvidiaError,
   providerMode,
   selectedNvidiaModelId,
   loading,
@@ -197,7 +199,7 @@ export function ConversationWorkspace({
                 {selectedNvidiaModel && <p className="mt-2 text-[10px] text-white/55">Selected for: {selectedNvidiaModel.bestFor}</p>}
                 {!nvidiaConfigured ? (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <span className="text-[10px] text-amber-100/75">Connect your NVIDIA key in Model Hub first.</span>
+                    <span className="text-[10px] text-amber-100/75">{nvidiaError || "Connect your NVIDIA key in Model Hub first."}</span>
                     <Button type="button" size="sm" variant="outline" onClick={onOpenModelHub} className="h-8 rounded-lg border-white/10 text-[10px] text-white/75">Open Model Hub</Button>
                   </div>
                 ) : (
