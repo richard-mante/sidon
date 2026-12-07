@@ -191,6 +191,14 @@ test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and 
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STUDIO_VOICE_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STREAMPETR_API_REFERENCE_URL));
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "3d-body-pose")?.apiFunctionId, "254b3621-bb66-4b7b-9c89-621c352b4d91");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "synthetic-video-detector")?.apiFunctionId, "847b6e53-0133-452d-ab85-d7acf3ace723");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "active-speaker-detection")?.apiFunctionId, "f286f937-05c4-454b-8312-fba67a2a6fa7");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "background-noise-removal")?.apiFunctionId, "c95bfe76-c553-4975-bc18-8ef9d6e2666b");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "studio-voice")?.apiFunctionId, "3f0aeba3-6d91-4465-b8cc-2aef355186");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "cosmos3-nano")?.apiEndpointUrl, "https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "rfd4-proteina")?.apiEndpointUrl, "https://health.api.nvidia.com/v1/biology/ipd/rfd4-proteina/generative");
+  assert.equal(nvidiaFreeEndpoints.find(model => model.id === "streampetr")?.apiEndpointUrl, "https://ai.api.nvidia.com/v1/av/nvidia/streampetr");
 });
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
