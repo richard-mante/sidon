@@ -2,10 +2,11 @@
 
 > Live handoff snapshot. Verify GitHub and CI again before relying on time-sensitive status.
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest implementation commit on main:** `7f25b52508d7d1047225ce1a3774100fc1243bea`  
-**Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset and independent SOP review/approval sessions are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
+**Latest verified main commit at session start:** `62daa89698c305541ba7796de42e767844b2a613`  
+**Working branch:** `feat/local-compose-development-infrastructure`  
+**Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
 ## Product direction
 
@@ -15,7 +16,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16 and #18–#31 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. No open PRs were returned after PR #31 merged.
+PRs #1–#16, #18–#31 and #33 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #32 is not included in this verified merge list.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -50,8 +51,9 @@ PRs #1–#16 and #18–#31 are merged. PR #17 was closed without merging because
 | #29 | Founder-controlled human identity suspension and session revocation | `5af49d20169a0ef690245d2960e72d0b54433e59` |
 | #30 | Identity controls continuity handoff refresh | `49f02e5e4d61059f4eb5abcc8c52b55abc47828d` |
 | #31 | Versioned human credential reset, current-hash replacement and session revocation | `7f25b52508d7d1047225ce1a3774100fc1243bea` |
+| #33 | Trusted exact-payload SOP publication approval and append-only publication decisions | `62daa89698c305541ba7796de42e767844b2a613` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33)
 
 ## Implemented foundations
 
@@ -75,7 +77,7 @@ PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://gi
 - Versioned, organization-scoped Procedure Registry with immutable versions, append-only reviews/lifecycle events, author/reviewer/approver separation, high/critical security review and human approval before publication.
 - Operation classification requires a published/monitored SOP in the same organization, compatible with risk and mandatory acceptance criteria.
 - Runtime operation commands now support scoped intake/list/get/history, SOP-gated classification and a restricted set of safe manual transitions. Actor identity and event timestamps are host-derived; direct transitions into classified, planning, ready, running or completed states are rejected.
-- Runtime/Tauri exposes scoped procedure create/list/get/history/review and lifecycle commands. Publication remains blocked until trusted native approval and independent authenticated principals are integrated. The desktop supports SOP draft authoring, listing, rejection and lifecycle/review history. The local runtime currently authenticates only `founder:local`; it cannot act as an independent reviewer or approver for a draft it authored, and the registry rejects self-review, self-approval and self-publication. Separate authenticated principals are required to complete this workflow.
+- Runtime/Tauri exposes scoped procedure create/list/get/history/review and lifecycle commands. PR #33 adds immutable, expiring publication requests bound to recomputed exact SOP content digests, an independent authenticated human decision path, author/requester/reviewer separation, atomic approval/publication and append-only publication history. The desktop exposes the complete SOP payload and publication approval queue. A separate authenticated human or founder must approve; self-approval and direct lifecycle publication are rejected.
 
 ### Agent skills and capability
 - Skill and agent lifecycle domain evaluators.
@@ -108,7 +110,7 @@ Most domain and persistence foundations remain internal modules; the desktop is 
 Not yet implemented:
 - MFA, founder credential recovery, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver permission grants. Founder-controlled suspension/reactivation, human credential reset and revocation of all active sessions on suspension or reset are implemented.
 - Skill/agent registry administration and permission/approval founder workflows; the underlying domain/persistence modules remain internal.
-- Founder-facing UI for full operation lifecycle, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics. SOP drafting, independent review and separate approval are available; publication remains blocked pending trusted exact-payload approval.
+- Founder-facing UI for full operation lifecycle, agent profiles/skills, general approval inbox, audit, reporting, budgets and diagnostics. SOP drafting, independent review, separate approval and trusted exact-payload publication are available.
 - Tool broker integrated with policy re-evaluation and atomic budget reservation immediately before side effects, followed by settlement/release.
 - Durable workflow definitions, dependencies, scheduling, leases, checkpoints, retries and recovery.
 - Transactional audit/outbox integration across every domain mutation.
@@ -118,20 +120,29 @@ Not yet implemented:
 
 No agent/model side-effect execution should be enabled until trusted agent identity and scope resolution, policy, budgets, emergency stop, tool broker and audit are integrated and tested together.
 
+## Local development infrastructure
+
+- ADR 0011 records the accepted native-first / optional-container development topology.
+- The Tauri desktop shell, Rust host and Node.js/TypeScript runtime remain native processes on Zorin OS.
+- SQLite remains the active local application database. Root `compose.yaml` provides an optional PostgreSQL 17 profile for explicit server-database experiments only; it is not connected to the runtime.
+- PostgreSQL binds to `127.0.0.1:54329`, has a persistent named volume and a health check. Docker is not required for `pnpm run dev` or core offline operation.
+- Redis and other services are deferred until an implemented feature requires them. See `docs/architecture/local-development-infrastructure.md`.
+
 ## Verification status
 
 - PR #31 is merged as `7f25b52508d7d1047225ce1a3774100fc1243bea`; PR #30 as `49f02e5e4d61059f4eb5abcc8c52b55abc47828d`; PR #29 as `5af49d20169a0ef690245d2960e72d0b54433e59`; PR #28 as `4730ae8c0cbf90452d8a2e78914a7b19cfae871f`; PR #27 as `900b483d7254a35839ea5e1a11d31df57d0f1332`.
 - Main Actions run `47475693412` failed for both `desktop` and `runtime` before any steps were reported, including after a retry. PR #26 run `47475671040` failed the same way without executing steps. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
-- No local Node/pnpm/Rust build, typecheck or test suite was executed during this work.
+- Founder-reported Zorin OS startup: pnpm dependencies now install successfully from the side-effects cache; Vite starts at `http://127.0.0.1:1420/`; Tauri reaches Rust compilation but currently fails because `pkg-config` is missing and `glib-sys` cannot locate GLib. Install `pkg-config` and the required native GTK/WebKit development packages, then retry. This is a founder-reported local result, not a test run by the assistant.
+- No Docker/Compose service, application build, typecheck or full test suite was executed by the assistant during the local-infrastructure documentation change.
 - Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
 - CI remains **unverified**. Re-check Actions availability before attributing failures to code.
 
 ## Next implementation sequence
 
-1. **Verify the baseline:** restore functioning CI or run Node 24, pnpm 10.12.1 and Rust checks on Zorin OS; fix all real failures and commit lockfiles after dependency resolution.
+1. **Verify the Zorin OS baseline:** install the missing `pkg-config` and GTK/WebKit development packages; rerun `pnpm run dev`, then Node/pnpm tests, typechecks and Rust checks. Re-check GitHub Actions runner availability; do not treat runner-allocation failures as source failures.
 2. **Complete identity lifecycle:** add credential reset/rotation, account suspension and session revocation administration; integrate fine-grained reviewer/approver permissions and audit their changes.
-3. **Complete trusted publication approval:** bind human approval to the exact procedure payload/version and approval request; never accept renderer-supplied approval flags or actor claims.
+3. **Verify trusted publication approval:** run the new exact-payload publication workflow tests and review the independent human decision path; never accept renderer-supplied approval flags or actor claims.
 4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
 5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
 6. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
@@ -144,7 +155,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 - One-time founder bootstrap, scrypt password authentication, 12-hour revocable sessions and session-bound native IPC are active on main.
 - The founder can provision human identities with initial access to the selected venture. Actor identity and scope are derived and enforced by the runtime.
 - The desktop supports sign-in/sign-out, account provisioning/listing, independent SOP review and separate approval.
-- Publication remains blocked until trusted exact-payload human approval exists. Password reset/rotation, account suspension, MFA, OS keychain integration and fine-grained reviewer/approver permission grants remain follow-up work.
+- Trusted exact-payload human publication approval is implemented in PR #33. Password reset/rotation and account suspension are implemented; MFA, founder credential recovery, OS keychain integration and fine-grained reviewer/approver permission grants remain follow-up work.
 
 ## Session handoff rule
 
@@ -161,3 +172,11 @@ The controls are internal and not yet connected to a tool broker or UI. The poli
 ## Verification update — 2026-12-05
 
 After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and push run `47531803719` failed for both runtime and desktop jobs before any steps were reported. These results do not establish a source-code failure or a successful build. The SQLite migration and hash-replacement statements were exercised independently, but the TypeScript runtime tests, desktop build and Rust checks have not run. CI remains unverified.
+
+
+## Verification update — 2026-12-07
+
+- PR #33 was squash-merged to `main` as `62daa89698c305541ba7796de42e767844b2a613`; it implements the trusted exact-payload procedure publication approval workflow.
+- The founder resolved the earlier missing-Cargo blocker on Zorin OS. The latest supplied startup log shows Vite starts and Tauri begins compiling Rust crates, then fails at `glib-sys` because `pkg-config` is not installed. The next local step is to install `pkg-config` and the matching Zorin/Ubuntu GTK/WebKit development dependencies.
+- Dependency build scripts for `better-sqlite3` and both `esbuild` versions are now installed successfully according to the founder's pnpm output.
+- The Docker Compose update is on branch `feat/local-compose-development-infrastructure`; its optional PostgreSQL profile has not been run or verified locally. No new test/build result is claimed.
