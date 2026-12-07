@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { KnowledgeSearchResult } from "@sidon/contracts";
+import type { KnowledgeSearchResult, KnowledgeSourceRecord } from "@sidon/contracts";
 import type { Scope } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +17,9 @@ function renderSnippet(snippet: string) {
 export function KnowledgePage({ scope }: KnowledgePageProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KnowledgeSearchResult[]>([]);
+  const [sources, setSources] = useState<KnowledgeSourceRecord[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [sourcesError, setSourcesError] = useState("");
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
@@ -38,14 +41,27 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
     setSearched(false);
     setError("");
     setLoading(false);
-    setAddOpen(false);
-    setDraftTitle("");
-    setDraftContent("");
-    setDraftMediaType("text/markdown");
-    setSaving(false);
-    setDraftError("");
-    setNotice("");
+    setSources([]);
+    setSourcesError("");
+    if (scope) void refreshSources(scope, scopeKey);
   }, [scopeKey]);
+
+  async function refreshSources(targetScope: Scope, requestedScopeKey: string) {
+    setSourcesLoading(true);
+    setSourcesError("");
+    try {
+      const response = await invoke<{ sources: KnowledgeSourceRecord[] }>("list_knowledge_sources", {
+        organizationId: targetScope.organizationId,
+        ventureId: targetScope.ventureId,
+        limit: 50
+      });
+      if (activeScopeKey.current === requestedScopeKey) setSources(response.sources);
+    } catch (reason) {
+      if (activeScopeKey.current === requestedScopeKey) setSourcesError(String(reason));
+    } finally {
+      if (activeScopeKey.current === requestedScopeKey) setSourcesLoading(false);
+    }
+  }
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,6 +152,7 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
         setSearched(false);
         setResults([]);
         setNotice("Source added to this venture's private knowledge.");
+        void refreshSources(targetScope, requestedScopeKey);
       }
     } catch (reason) {
       if (activeScopeKey.current === requestedScopeKey) setDraftError(String(reason));
@@ -215,10 +232,24 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
           <h2 className="text-sm font-medium text-white/80">{searched ? "Search results" : "Your knowledge"}</h2>
           {searched && <span className="text-[10px] text-white/35">{results.length} {results.length === 1 ? "match" : "matches"}</span>}
         </div>
-        {!searched && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-          <p className="text-sm text-white/55">Search across your indexed knowledge.</p>
-          <p className="mt-2 text-xs text-white/30">Lexical search is available now. Semantic retrieval and the interactive knowledge graph are still being built.</p>
+        {!searched && sourcesError && <p role="alert" className="rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{sourcesError}</p>}
+        {!searched && sourcesLoading && <p className="rounded-2xl border border-white/10 px-5 py-8 text-center text-xs text-white/35">Loading this venture's sources…</p>}
+        {!searched && !sourcesLoading && sources.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+          <p className="text-sm text-white/55">No sources added yet.</p>
+          <p className="mt-2 text-xs text-white/30">Add a private note or import a Markdown / text file to begin building this venture's knowledge.</p>
         </div>}
+        {!searched && sources.map(source => (
+          <article key={source.id} className="rounded-2xl border border-white/[0.08] bg-[#0e1519] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-medium text-white/85">{source.title}</h3>
+                <p className="mt-1 text-[10px] text-white/35">{source.type.replaceAll("_", " ")} · {source.origin} · {source.license}</p>
+              </div>
+              <span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-white/45">{source.documentCount} {source.documentCount === 1 ? "document" : "documents"}</span>
+            </div>
+            <p className="mt-3 text-[10px] text-white/25">Added {new Date(source.createdAt).toLocaleDateString()} · {source.usageConstraints}</p>
+          </article>
+        ))}
         {searched && !loading && !error && results.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
           <p className="text-sm text-white/55">No matching passages found.</p>
           <p className="mt-2 text-xs text-white/30">Try different words or add more source material to this venture.</p>

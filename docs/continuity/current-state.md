@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this branch:** 0ba1b9320cf55c8048f6b9c15bb136404b22d77e  
+**Latest main commit before this branch:** 9106281fba10358699c6f5cb2bdc81a0fe454c97  
 **Latest merged implementation PR:** [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100). No open PRs were present after #100 merged.  
@@ -135,7 +135,7 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 ## 2026-12-07 — Knowledge Universe lexical search and desktop entry
 
 - PR #100 merged SQLite FTS5 lexical search with BM25 ranking, literal tokenized queries, bounded snippets and runtime venture-scope enforcement. Migration 4 backfills the index from existing immutable chunks and keeps it synchronized on new chunk inserts.
-- PR #101 adds a dedicated Knowledge route and invokes the authenticated native search command. The current increment adds private-note and Markdown/plain-text ingestion. Semantic retrieval, the graph, source versioning and a file-backed Markdown vault remain future work.
+- PR #101 adds a dedicated Knowledge route and invokes the authenticated native search command. PR #102 adds private-note and Markdown/plain-text ingestion. The current increment adds a source library list. Semantic retrieval, the graph, source versioning and a file-backed Markdown vault remain future work.
 - PR #99 established local/free STT and TTS contracts; no speech engine or model assets are yet installed.
 
 
@@ -144,3 +144,9 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added a compact internal-note editor and Markdown/plain-text import flow to the Knowledge workspace.
 - Imports are read in the desktop webview and submitted to the authenticated native ingestion command; source/document records are scoped to the active venture and retain private/internal usage constraints.
 - The initial UI enforces the existing 8,000-character document limit. External-source licensing metadata, larger file handling, Markdown vault synchronization and version history remain future work.
+
+
+## 2026-12-07 — Knowledge source library
+
+- The Knowledge workspace now lists the active venture's canonical sources through the authenticated source-list command.
+- The source library displays source type, origin, license metadata, document count and acquisition/creation context. It refreshes after a successful note or Markdown/text import and resets when the active venture changes.
