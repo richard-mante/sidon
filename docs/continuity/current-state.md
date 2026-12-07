@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Latest main commit before this branch:** 98cfec3afc0cd7e5cd5b1159b30bbab028914477  
-**Latest merged implementation PR:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
+**Latest merged implementation PR:** [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100). No open PRs were present after #100 merged.  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
@@ -73,7 +73,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - Image/video attachment UX in Conversations; existing multimodal adapters are task-specific and do not make the composer multimodal.
 - PDF rendering, multi-page ingestion, artifact management and document review UX.
 - Embedding/reranking connected to a complete Knowledge Universe indexing and retrieval pipeline.
-- The complete Knowledge Universe remains unfinished: file-backed Markdown vault/export, source versioning, entities, claims, evidence, relationships, review queues, embeddings/vector index, semantic retrieval, source versioning, entities, claims, evidence, relationships, review queues, Markdown vault/export and graph UI remain outstanding. Scoped lexical full-text search is implemented in PR #100.
+- The complete Knowledge Universe remains unfinished: file-backed Markdown vault/export, source versioning, entities, claims, evidence, relationships, review queues, embeddings/vector index, semantic retrieval and graph UI remain outstanding. Scoped lexical full-text search is implemented in PR #100.
 - Durable workflow orchestrator, leases, checkpoints, retries, cancellation and recovery.
 - A secure tool broker and bounded agent execution. Agent templates/profiles are not proof of executing agents.
 - Department routing, real-time Operations Universe graph and autonomous venture operations.

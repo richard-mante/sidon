@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { KnowledgeSearchResult } from "@sidon/contracts";
 import type { Scope } from "@/app/contracts";
@@ -19,18 +19,23 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
+  const scopeKey = `${scope?.organizationId ?? ""}:${scope?.ventureId ?? ""}`;
+  const activeScopeKey = useRef(scopeKey);
+  activeScopeKey.current = scopeKey;
 
   useEffect(() => {
     setQuery("");
     setResults([]);
     setSearched(false);
     setError("");
-  }, [scope?.organizationId, scope?.ventureId]);
+    setLoading(false);
+  }, [scopeKey]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = query.trim();
     if (!scope || !value || loading) return;
+    const requestedScopeKey = scopeKey;
     setLoading(true);
     setError("");
     setSearched(true);
@@ -41,12 +46,14 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
         query: value,
         limit: 20
       });
-      setResults(response.results);
+      if (activeScopeKey.current === requestedScopeKey) setResults(response.results);
     } catch (reason) {
-      setResults([]);
-      setError(String(reason));
+      if (activeScopeKey.current === requestedScopeKey) {
+        setResults([]);
+        setError(String(reason));
+      }
     } finally {
-      setLoading(false);
+      if (activeScopeKey.current === requestedScopeKey) setLoading(false);
     }
   }
 
