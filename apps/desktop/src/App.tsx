@@ -5,6 +5,10 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
@@ -681,6 +685,10 @@ export default function App() {
             <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
           </form>
           <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
+          {activePath === "/identity" && authStatus.identity?.id !== "founder:local" && (
+            <section className="panel"><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Founder access required</h2><p className="procedure-intro">Identity provisioning is restricted to the local founder identity. Your current session does not have access to this control.</p></section>
+          )}
+
           {message && <div className="notice" role="status">{message}</div>}
         </section>
       </main>
@@ -693,7 +701,7 @@ export default function App() {
 
       <section className="workspace">
         <header className="topbar">
-          <div className="wordmark">SIDON <span>PRIVATE INSTANCE</span></div>
+          <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{getRouteTitle(activePath)}</strong></div>
           <div className="topbar-right">
             <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
             <label className="scope-control" htmlFor="active-venture">
@@ -723,10 +731,7 @@ export default function App() {
           {activePath === "/dashboard" && (
             <section className="hero">
               <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
-              <div className="hero-orbit" aria-hidden="true">
-                <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
-                <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
-              </div>
+
             </section>
           )}
 
@@ -776,7 +781,7 @@ export default function App() {
 
           {["/dashboard", "/work"].includes(activePath) && <div className={activePath === "/work" ? "main-grid sidon-work-grid" : "main-grid"}>
             <section className="panel task-panel">
-              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><button className="primary-button" type="button" onClick={() => setTaskFormOpen(true)} disabled={busy || !health || !selectedScope}><Icon name="plus" /> New task</button></div></div>
+              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><Button type="button" onClick={() => setTaskFormOpen(true)} disabled={busy || !health || !selectedScope}><Icon name="plus" /> New task</Button></div></div>
               <div className="active-scope-note">
                 <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
                 <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
@@ -790,16 +795,16 @@ export default function App() {
                   </SheetHeader>
                   <SheetBody>
                     <form id="task-create-form" className="sidon-drawer-form" onSubmit={createTask}>
-                      <label htmlFor="task-title">Task title</label>
-                      <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to be accomplished?" maxLength={120} required autoFocus />
-                      <label htmlFor="task-description">Context and expected outcome</label>
-                      <textarea id="task-description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Add relevant context, constraints or acceptance criteria…" rows={7} maxLength={2000} />
+                      <Label htmlFor="task-title">Task title</Label>
+                      <Input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to be accomplished?" maxLength={120} required autoFocus />
+                      <Label htmlFor="task-description">Context and expected outcome</Label>
+                      <Textarea id="task-description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Add relevant context, constraints or acceptance criteria…" rows={7} maxLength={2000} />
                       <div className="sidon-form-context"><span>ACTIVE VENTURE</span><strong>{selectedScope?.ventureName ?? "No venture selected"}</strong><small>{selectedScope?.organizationName ?? "Select an accessible venture before creating work."}</small></div>
                     </form>
                   </SheetBody>
                   <SheetFooter>
-                    <button className="quiet-button" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</button>
-                    <button className="primary-button" type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</button>
+                    <Button variant="outline" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</Button>
+                    <Button type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</Button>
                   </SheetFooter>
                 </SheetContent>
               </Sheet>
@@ -863,7 +868,7 @@ export default function App() {
 
           {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
-              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
+              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
