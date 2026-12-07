@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { AssistantPresence } from "@/components/conversations/assistant-presence";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type ConversationWorkspaceProps = {
   scope: Scope | null;
@@ -106,19 +107,27 @@ export function ConversationWorkspace({
               <button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => { onProviderModeChange("nvidia-nim"); setCloudConsent(false); }}>NVIDIA</button>
             </div>
             {providerMode === "ollama" ? (
-              <label className="sidon-model-select">
-                <span className="sr-only">Local model</span>
-                <select value={selectedModelId} onChange={event => onModelChange(event.target.value)} disabled={!models.length || sending}>
-                  {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name}</option>) : <option value="">No local models</option>}
-                </select>
-              </label>
+              <div className="sidon-model-select">
+                <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}>
+                  <SelectTrigger aria-label="Local model" className="sidon-model-select-trigger">
+                    <SelectValue placeholder="No local models" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             ) : (
-              <label className="sidon-model-select">
-                <span className="sr-only">NVIDIA model</span>
-                <select value={selectedNvidiaModelId} onChange={event => onNvidiaModelChange(event.target.value)} disabled={!nvidiaModels.length || sending}>
-                  {nvidiaModels.map(model => <option key={model.id} value={model.apiModelId}>{model.name}</option>)}
-                </select>
-              </label>
+              <div className="sidon-model-select">
+                <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}>
+                  <SelectTrigger aria-label="NVIDIA model" className="sidon-model-select-trigger">
+                    <SelectValue placeholder="No NVIDIA models" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
             <Button type="button" size="sm" variant="ghost" onClick={onCreateConversation} disabled={loading || sending} className="sidon-new-thread">
               <AppIcon name="plus" /> <span>New</span>

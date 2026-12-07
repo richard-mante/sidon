@@ -225,8 +225,8 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .sidon-provider-switch{display:flex;gap:2px;padding:3px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff06}
 .sidon-provider-switch button{height:27px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#81918a;font-size:10px}
 .sidon-provider-switch button[aria-pressed=true]{background:#7ce2b51a;color:#c7f4df}
-.sidon-model-select select{max-width:190px;height:32px;padding:0 10px;border:1px solid #ffffff14;border-radius:9px;background:#101a1e;color:#cbd9d2;font-size:10px;outline:none}
-.sidon-model-select select:focus-visible{border-color:#8be8c45c}
+.sidon-model-select{min-width:0}.sidon-model-select-trigger{width:100%;max-width:190px;height:32px;padding:0 10px;border:1px solid #ffffff14;border-radius:9px;background:#101a1e;color:#cbd9d2;font-size:10px;outline:none}
+.sidon-model-select-trigger:focus-visible{border-color:#8be8c45c}
 .sidon-new-thread{height:32px;border:1px solid #ffffff12;color:#b4c5bc}
 .sidon-conversation-history{display:flex;flex:none;gap:7px;overflow-x:auto;padding:10px clamp(16px,3vw,38px);border-bottom:1px solid #ffffff09;scrollbar-width:none}
 .sidon-conversation-history::-webkit-scrollbar{display:none}
@@ -286,7 +286,7 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
  .sidon-assistant-context{width:100%}
  .sidon-assistant-private{margin-left:auto}
  .sidon-model-select{min-width:0;flex:1}
- .sidon-model-select select{width:100%;max-width:none}
+ .sidon-model-select-trigger{width:100%;max-width:none}
  .sidon-new-thread span{display:none}
  .sidon-provider-notice{align-items:flex-start;flex-direction:column;margin:10px 12px 0}
  .sidon-assistant-thread{padding:18px 14px}
