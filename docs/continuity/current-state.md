@@ -7,7 +7,7 @@
 **Latest main commit before this feature branch:** d16f6eabe4b1c89576e55a643ff7eee030618813  
 **Latest merged PR:** [#62 — Build SIDON's immersive venture portfolio entry](https://github.com/richard-mante/sidon/pull/62) (squash-merged; PR #61 established the product direction)  
 **Current work:** Portfolio and Venture Environment vertical slice on branch feat/venture-environment-v1.  
-**Verification:** this branch changes documentation only. No local source build or application tests have been run for it.
+**Verification:** this branch changes desktop experience code and continuity documentation. No local typecheck, tests, build or native visual verification have been run.
 
 ## Product direction
 
@@ -28,7 +28,7 @@ The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT
 
 ## Verified repository baseline on main
 
-Latest main commit before this branch: 5a608975d46c1d1ae773658579d7f320fa653966 (PR #60).
+Latest main commit before this feature branch: d16f6eabe4b1c89576e55a643ff7eee030618813. It includes PR #62, which makes Portfolio the application entry route and adds data-backed venture selection and creation. A VentureOverviewPage component was also added as a preparatory, currently unconnected component; this feature branch wires it into the authenticated venture route.
 
 Merged work includes:
 - Desktop UI foundation, navigation and design-system work through PRs #43–#54.
@@ -38,6 +38,7 @@ Merged work includes:
 - Desktop Agents registry page (PR #58).
 - Animation primitive/provider cleanup (PR #59).
 - Curated Agent Library with 18 specialist templates and persisted template provenance (PR #60).
+- Immersive Portfolio entry route, accessible venture cards, founder-only venture creation and Portfolio/Venture/Governance navigation (PR #62).
 
 The current desktop is Tauri 2 with React 19, Vite and TypeScript. The runtime is a separately supervised Node/TypeScript process with authenticated local Unix-socket IPC and a per-launch private capability channel. SQLite is the local persistence baseline; Docker Compose remains optional supporting infrastructure.
 
@@ -65,11 +66,12 @@ The founder previously reported successful local typecheck, tests, desktop build
 
 PR #59's animation simplification requires visual verification in the native app. Do not claim the earlier animation glitch is resolved until that has been checked.
 
-## Current documentation work
+## Current implementation work
 
 PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan.
-PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation. A preparatory VentureOverviewPage component was added on main before wiring it into the feature branch; PR #63 is intended to integrate it with the existing app routes and runtime data.
-The PR #62 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. No local application tests/builds were run.
+PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation.
+The current feature branch adds a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. It explicitly does not claim model responses or agent execution. It also adds continuity and changelog updates.
+PR #62 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. This feature branch has not yet received local typecheck, tests, build or native visual verification.
 
 Before further implementation:
 1. Merge the current Venture Environment vertical slice after review; Actions runners have been failing before steps start.
