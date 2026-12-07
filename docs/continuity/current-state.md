@@ -4,11 +4,11 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
+**Latest verified main commit at this handoff:** 85165acce8ef0c6fa7eca35b17109c3e378c310e  
 **Latest merged PR:** [#73 — Connect SIDON conversations to local Ollama inference](https://github.com/richard-mante/sidon/pull/73)  
 
 **Current work:** secure NVIDIA NIM conversation inference for the seven verified chat models is being implemented on feat/nvidia-nim-conversation-inference.  
-**Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
+**Verification:** PR #73's authored tests cover Ollama generation and trusted conversation replies, but GitHub Actions did not allocate runners and no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. The NVIDIA branch adds runtime, Rust allowlist and UI coverage; verify it on the founder machine before relying on it.
 
 ## Product direction
 
@@ -53,7 +53,7 @@ The Agent Library is currently a curated set of static templates, not yet a full
 The repository has useful foundations for identity/session, organization and venture scope, operations, procedures, agent/skill lifecycle, policy, budgets and emergency controls. However, the product is not yet a functioning autonomous agent operating system.
 
 Not yet demonstrated as a complete end-to-end system:
-- Production model gateway and standardized agent harness.
+- Complete production model gateway and standardized agent harness; Ollama chat is implemented and NVIDIA hosted chat is being added, but streaming, usage accounting, specialist task adapters and other cloud providers remain incomplete.
 - Fail-closed secure tool broker and sandboxed side-effect execution.
 - Durable workflow orchestration with full checkpoint/retry/recovery semantics.
 - Live, event-derived Operations Universe.
@@ -72,19 +72,24 @@ PR #59's animation simplification requires visual verification in the native app
 
 ## Current implementation work
 
-PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan.
-PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation.
-PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
-PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
-PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
-PR #66 establishes the provider-neutral Model Hub architecture and sequencing in ADR 0018, including a 37-entry NVIDIA Free Endpoint catalogue with individual workload notes. PR #67 adds provider/model/profile/task-routing contracts and privacy-aware route selection. PR #68 adds an authenticated loopback-only Ollama status/model inventory path and a searchable NVIDIA catalogue screen. PR #69 adds Linux Secret Service key storage and a one-token NVIDIA NIM connection probe. PR #70 centralizes the 37-entry catalogue in @sidon/contracts and tracks exact API readiness: 7 chat-completions IDs verified, 11 multimodal/retrieval/specialist IDs verified, 15 specialist operations pending endpoint verification, and 4 catalogue-only entries. NVIDIA API keys can be stored in Linux Secret Service and tested with a one-token probe. Actual NVIDIA conversation inference, all specialist endpoint adapters, Ollama generation/pull and durable provider connections remain unimplemented.
-PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
-PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 was documentation-only. PR #67 adds contract/domain source and authored tests; PR #68 adds Ollama runtime discovery and the desktop Model Hub; PR #69 adds Linux keyring-backed NVIDIA credential handling and a connection probe. PR #70 centralizes model registry metadata and adds catalogue tests. Local execution and native visual verification are still required.
+- PR #61 established the founder-first, immersive and conversation-led product architecture in ADR 0017.
+- PRs #62–#65 delivered the Portfolio entry, first Venture Environment, conversational venture setup and persisted operation history inspector.
+- PRs #66–#70 established the Model Hub, provider/model/task contracts, Ollama discovery, NVIDIA key storage and a 37-entry curated NVIDIA catalogue. The catalogue records each model's workload strengths and exact integration readiness; it distinguishes seven verified chat-completion IDs from specialist APIs.
+- PR #71 refreshed the Model Hub implementation handoff.
+- PR #72 added persistent, venture-scoped conversations, append-only message history, authenticated Tauri commands and scope checks.
+- PR #73 connected the existing Conversations workspace to non-streaming local Ollama inference. It verifies that the selected model is installed, keeps requests on loopback, stores trusted assistant replies and has no cloud fallback.
+- Current branch `feat/nvidia-nim-conversation-inference` adds NVIDIA hosted chat inference for the seven curated `chat_api_verified` entries. The native host retrieves the API key from Linux Secret Service, fetches authorized conversation context, calls NVIDIA directly and asks the runtime to persist the reply. The raw key is not sent to the runtime or renderer. The conversation selector combines installed Ollama models with NVIDIA chat models when a key is configured.
+- NVIDIA specialist models are not all ordinary chat models. Embeddings, reranking, document parsing, PII/safety, speech and multimodal APIs need their own task-specific adapters. The registry tracks these individually; do not claim all 37 entries can be invoked through chat.
 
-Before further implementation:
-1. Complete local typecheck, runtime tests, desktop build, Rust check and native visual verification for PRs #68–#72 and the Ollama inference branch on Zorin OS, preserving uncommitted changes.
-2. Verify the local Ollama chat experience with installed models, then add model pull/progress and native streaming transport.
-3. Implement NVIDIA chat inference for the seven verified chat models through the same gateway, with native-host key retrieval and no secret exposure to the renderer; retain explicit cloud consent and no silent fallback.
-4. Verify specialist NVIDIA endpoint schemas and add their task-specific adapters before claiming the entire catalogue is callable.
-4. Implement Ollama model pull/progress and streaming; then add specialist NVIDIA adapters for the 11 verified non-chat endpoints and verify the remaining 15 specialist endpoints plus 4 catalogue-only entries.
-5. Add OpenAI-compatible and native OpenAI/Anthropic/Gemini adapters after the first provider gateway is stable. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
+## Next implementation sequence
+
+1. Finish and verify NVIDIA hosted chat inference for the seven chat models, including runtime authorization, keyring handling, rate-limit diagnostics and model-specific labels.
+2. Implement the verified NVIDIA specialist endpoints as separate adapters for embeddings, reranking, document parsing, PII/safety and multimodal tasks; verify remaining pending catalogue entries before marking them callable.
+3. Add Ollama model pull/progress and streaming, then design streaming/cancellation transport shared by hosted providers.
+4. Add OpenAI-compatible and native OpenAI/Anthropic/Gemini adapters with explicit provider/data-policy selection and no silent local-to-cloud fallback.
+5. Add inference usage records, evaluation harnesses and policy-based task routing.
+6. Continue toward real Knowledge Universe and Operations Universe experiences only when canonical records and event/query contracts support truthful visualizations.
+
+## Verification status
+
+The founder previously reported successful local typecheck, tests, desktop build and Rust check on an earlier baseline. That does not verify the latest main commit or this branch. GitHub Actions runner allocation has been unreliable; no successful current CI run or local Zorin verification has been confirmed for this branch. Run the full workspace typecheck/tests, desktop build, Rust check and native visual smoke test before treating this milestone as complete. Preserve uncommitted local work during synchronization and verification.
