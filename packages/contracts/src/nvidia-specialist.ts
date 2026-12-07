@@ -18,9 +18,6 @@ export const nvidiaEmbeddingCommandSchema = z.object({
   if (!value.apiKey) {
     ctx.addIssue({ code: "custom", path: ["apiKey"], message: "The native host must provide the stored NVIDIA credential." });
   }
-  if (value.inputType === "query" && value.input.length !== 1) {
-    ctx.addIssue({ code: "custom", path: ["input"], message: "Query embeddings accept one query at a time." });
-  }
 });
 
 export const nvidiaRerankCommandSchema = z.object({
