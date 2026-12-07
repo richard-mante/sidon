@@ -8,7 +8,7 @@ This plan prioritizes demonstrable end-to-end capabilities. Do not build broad f
 
 **Baseline status (2026-12-07):** the original Phase 0 technical spike has been extended by substantial product and inference vertical slices. Portfolio, the first Venture Environment, persistent venture-scoped conversations, local Ollama inference, consent-gated NVIDIA chat and 14 specialist NVIDIA adapters are present. The current NVIDIA catalogue also records eight verified specialist endpoints that are not yet integrated. See [current project state](../../docs/continuity/current-state.md) for exact scope and limitations.
 
-**Verification status:** the latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 (run #618) is reported failed, with no job steps or downloadable logs; no current local Zorin verification is confirmed. Do not treat merged code or authored tests as proof of a passing baseline. The next work is verification and diagnosis, then completion of governance and durable workflow foundations before enabling bounded agent execution.
+**Verification status:** the latest inspected push workflow for main commit bd5c0ae3e653c030cff7384c66fee1e5053de77f (run #620) is reported failed, with no job steps or downloadable logs; no current local Zorin verification is confirmed. Do not treat merged code or authored tests as proof of a passing baseline. The next work is verification and diagnosis, then completion of governance and durable workflow foundations before enabling bounded agent execution.
 
 
 ## Foundational workstream A — Operating Framework
