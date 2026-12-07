@@ -12,6 +12,55 @@ use std::{
 };
 use uuid::Uuid;
 
+
+pub struct RuntimeRequestContext {
+    socket_path: PathBuf,
+    capability: String,
+    session_token: Option<String>,
+}
+
+impl RuntimeRequestContext {
+    pub fn request(&self, operation: &str, payload: Value, timeout: Duration) -> Result<Value, String> {
+        let mut stream = UnixStream::connect(&self.socket_path)
+            .map_err(|e| format!("Could not connect to the local runtime: {e}"))?;
+        stream.set_read_timeout(Some(Duration::from_secs(3))).map_err(|e| e.to_string())?;
+        stream.set_write_timeout(Some(Duration::from_secs(3))).map_err(|e| e.to_string())?;
+
+        let hello = json!({
+            "type": "hello",
+            "version": 1,
+            "capability": self.capability,
+            "sessionToken": self.session_token
+        });
+        writeln!(stream, "{hello}").map_err(|e| e.to_string())?;
+        let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
+        let mut line = String::new();
+        reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        let handshake: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        if handshake.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(handshake.pointer("/error/message").and_then(Value::as_str)
+                .unwrap_or("Runtime rejected native-host authentication.").to_string());
+        }
+
+        stream.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
+        let request = json!({
+            "version": 1,
+            "requestId": Uuid::new_v4().to_string(),
+            "operation": operation,
+            "payload": payload
+        });
+        writeln!(stream, "{request}").map_err(|e| e.to_string())?;
+        line.clear();
+        reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        let response: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        if response.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(response.pointer("/error/message").and_then(Value::as_str)
+                .unwrap_or("Runtime request failed.").to_string());
+        }
+        response.get("result").cloned().ok_or_else(|| "Runtime returned an empty result.".to_string())
+    }
+}
+
 pub struct RuntimeManager {
     child: Option<Child>,
     socket_path: PathBuf,
@@ -120,60 +169,46 @@ impl RuntimeManager {
         Err("Runtime did not become ready within eight seconds.".to_string())
     }
 
+    fn ensure_running(&mut self) -> Result<(), String> {
+        if let Some(status) = self.child.as_mut().ok_or("Runtime process has not started.")?.try_wait().map_err(|e| e.to_string())? {
+            return Err(format!("Runtime process is not running ({status}). Restart it to recover."));
+        }
+        Ok(())
+    }
+
+    pub fn request_context(&mut self, operation: &str) -> Result<RuntimeRequestContext, String> {
+        self.ensure_running()?;
+        let session_token = match operation {
+            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" => None,
+            _ => self.session_token.clone(),
+        };
+        Ok(RuntimeRequestContext {
+            socket_path: self.socket_path.clone(),
+            capability: self.capability.clone(),
+            session_token,
+        })
+    }
+
     fn request_with_token(
         &mut self,
         operation: &str,
         payload: Value,
         session_token: Option<&str>,
     ) -> Result<Value, String> {
-        if let Some(status) = self.child.as_mut().ok_or("Runtime process has not started.")?.try_wait().map_err(|e| e.to_string())? {
-            return Err(format!("Runtime process is not running ({status}). Restart it to recover."));
-        }
-        let mut stream = UnixStream::connect(&self.socket_path)
-            .map_err(|e| format!("Could not connect to the local runtime: {e}"))?;
-        let request_timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
-        stream.set_read_timeout(Some(request_timeout)).map_err(|e| e.to_string())?;
-        stream.set_write_timeout(Some(Duration::from_secs(3))).map_err(|e| e.to_string())?;
-
-        let hello = json!({
-            "type": "hello",
-            "version": 1,
-            "capability": self.capability,
-            "sessionToken": session_token
-        });
-        writeln!(stream, "{hello}").map_err(|e| e.to_string())?;
-        let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
-        let mut line = String::new();
-        reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        let handshake: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-        if handshake.get("ok").and_then(Value::as_bool) != Some(true) {
-            return Err(handshake.pointer("/error/message").and_then(Value::as_str)
-                .unwrap_or("Runtime rejected native-host authentication.").to_string());
-        }
-
-        let request = json!({
-            "version": 1,
-            "requestId": Uuid::new_v4().to_string(),
-            "operation": operation,
-            "payload": payload
-        });
-        writeln!(stream, "{request}").map_err(|e| e.to_string())?;
-        line.clear();
-        reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        let response: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-        if response.get("ok").and_then(Value::as_bool) != Some(true) {
-            return Err(response.pointer("/error/message").and_then(Value::as_str)
-                .unwrap_or("Runtime request failed.").to_string());
-        }
-        response.get("result").cloned().ok_or_else(|| "Runtime returned an empty result.".to_string())
+        self.ensure_running()?;
+        let context = RuntimeRequestContext {
+            socket_path: self.socket_path.clone(),
+            capability: self.capability.clone(),
+            session_token: session_token.map(str::to_string),
+        };
+        let timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
+        context.request(operation, payload, timeout)
     }
 
     pub fn request(&mut self, operation: &str, payload: Value) -> Result<Value, String> {
-        let session_token = match operation {
-            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" => None,
-            _ => self.session_token.clone(),
-        };
-        self.request_with_token(operation, payload, session_token.as_deref())
+        let context = self.request_context(operation)?;
+        let timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
+        context.request(operation, payload, timeout)
     }
 
     fn accept_session(&mut self, result: &Value) -> Result<Value, String> {
