@@ -13,7 +13,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
 }
 
 function SelectContent({ className, children, sideOffset = 6 }: { className?: string; children: React.ReactNode; sideOffset?: number }) {
-  return <Primitive.Portal><Primitive.Positioner sideOffset={sideOffset} align="start" alignItemWithTrigger><Primitive.Popup className={cn("z-50 max-h-80 min-w-32 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl outline-none      ", className)}><Primitive.List className="p-1">{children}</Primitive.List></Primitive.Popup></Primitive.Positioner></Primitive.Portal>;
+  return <Primitive.Portal><Primitive.Positioner sideOffset={sideOffset} side="bottom" align="start" alignItemWithTrigger={false}><Primitive.Popup className={cn("z-50 max-h-80 min-w-32 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl outline-none      ", className)}><Primitive.List className="p-1">{children}</Primitive.List></Primitive.Popup></Primitive.Positioner></Primitive.Portal>;
 }
 
 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof Primitive.Item>) {

@@ -26,7 +26,7 @@ export function AppSidebar({ identityName, ventureName }: AppSidebarProps) {
   return (
     <aside className="sidon-sidebar sidon-sidebar-minimal" aria-label="SIDON navigation">
       <div className="sidon-sidebar-top">
-        <NavLink to="/ventures" end className="sidon-brand sidon-brand-minimal" aria-label="SIDON home" title="SIDON home">
+        <NavLink to="/conversations" end className="sidon-brand sidon-brand-minimal" aria-label="SIDON home" title="SIDON home">
           <span className="sidon-brand-mark" aria-hidden="true">S</span>
         </NavLink>
         <NavLink to="/ventures" end className="sidon-rail-link" aria-label="All ventures" title="All ventures">
