@@ -61,14 +61,21 @@ test("NVIDIA Embed 8B validates its 4096-dimensional vectors and query mode", as
   assert.equal(result.modelId, "nvidia/nemotron-3.5-embed-8b");
 });
 
-test("NVIDIA embedding rejects multiple queries and malformed dimensions", async () => {
-  let called = false;
-  const fetcher: typeof fetch = async () => { called = true; return jsonResponse({}); };
-  await assert.rejects(
-    () => generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-1b", ["one", "two"], "query", apiKey, fetcher),
-    (error: unknown) => error instanceof NvidiaRetrievalProviderError && error.code === "NVIDIA_RETRIEVAL_REQUEST_FAILED"
-  );
-  assert.equal(called, false);
+test("NVIDIA embedding supports batched queries and rejects malformed dimensions", async () => {
+  let body: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (_input, init) => {
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return jsonResponse({
+      data: [
+        { index: 1, embedding: Array.from({ length: 2048 }, () => 0.2) },
+        { index: 0, embedding: Array.from({ length: 2048 }, () => 0.1) }
+      ]
+    });
+  };
+  const result = await generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-1b", ["one", "two"], "query", apiKey, fetcher);
+  assert.equal(body?.input_type, "query");
+  assert.equal(result.embeddings.length, 2);
+  assert.deepEqual(result.embeddings.map(item => item.index), [0, 1]);
 
   const badDimensions: typeof fetch = async () => jsonResponse({ data: [{ index: 0, embedding: [0.1, 0.2] }] });
   await assert.rejects(
