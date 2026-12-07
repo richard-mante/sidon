@@ -4,7 +4,7 @@ type AssistantPresenceProps = {
 };
 
 const presenceCopy = {
-  ready: { label: "Ready", title: "I'm here.", detail: "Bring me an idea, a question or a problem. We can work through it together." },
+  ready: { label: "Configured", title: "I'm here.", detail: "A model is selected. Send a message when you are ready; SIDON will report connection issues without silently switching providers." },
   thinking: { label: "Thinking", title: "Working through it.", detail: "The selected model is generating a response." },
   unavailable: { label: "Model unavailable", title: "Let's get connected.", detail: "Choose or install an available model in Model Hub before starting a conversation." }
 } as const;
