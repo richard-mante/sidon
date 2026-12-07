@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — Model Hub entry and local Ollama discovery
+
+- Add the Model Hub navigation and a searchable NVIDIA catalogue view containing all 37 Free Endpoint entries with publisher, access label and workload guidance.
+- Add a local Ollama provider adapter for version checks and installed-model discovery through the loopback default endpoint only.
+- Expose authenticated runtime and Tauri commands for Ollama status and model inventory; reject caller-supplied endpoints.
+- Bound provider requests with timeouts, response-size limits, JSON validation and sanitized diagnostics.
+- Model capabilities are deliberately marked unprobed; discovery does not guess tool-calling or model-task support.
+- NVIDIA API credentials, live NIM inference, Ollama model pulling and chat generation are not implemented in this slice.
+- Authored runtime/provider tests; local test/typecheck/build/native visual verification remains pending.
+
 ## 2026-12-07 — Model Hub domain contracts and routing foundation
 
 - Add provider-neutral schemas for provider connections, model metadata, capabilities, modalities, model profiles, task assignments and routing policies.
