@@ -11,7 +11,12 @@ import {
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
   NVIDIA_RETRIEVAL_API_REFERENCE_URL,
-  NVIDIA_NEMOTRON_RERANK_1B_API_URL
+  NVIDIA_NEMOTRON_RERANK_1B_API_URL,
+  NVIDIA_GLINER2_PII_API_URL,
+  NVIDIA_ISING_CALIBRATION_1_5_31B_API_URL,
+  nvidiaPiiLabels,
+  nvidiaPiiDetectionCommandSchema,
+  nvidiaPiiDetectionResultSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -161,9 +166,9 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
-  assert.equal(specialists.length, 12);
+  assert.equal(specialists.length, 14);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_31B_API_URL));
 });
 
 test("all verified NVIDIA API entries have explicit integrated status", () => {
@@ -186,6 +191,37 @@ test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API referenc
   const model = nvidiaFreeEndpoints.find(entry => entry.id === "nemotron-3-5-rerank-1b");
   assert.equal(model?.integrationStatus, "specialist_api_integrated");
   assert.equal(model?.apiOperation, "reranking");
-  assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
+  assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b",
+      "fastino/gliner2-pii",
+      "nvidia/ising-calibration-1.5-31b");
   assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
+});
+
+test("GLiNER2 PII contract exposes the complete 42-label taxonomy and scoped request", () => {
+  assert.equal(nvidiaPiiLabels.length, 42);
+  const valid = nvidiaPiiDetectionCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    text: "Contact jane@example.com",
+    labels: ["email", "person"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(valid.success, true);
+  const invalid = nvidiaPiiDetectionCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    text: "Contact jane@example.com",
+    labels: ["email", "email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(invalid.success, false);
+});
+
+test("GLiNER2 PII result contract validates entity spans and confidence", () => {
+  const result = nvidiaPiiDetectionResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "fastino/gliner2-pii",
+    textLength: 24,
+    entities: [{ label: "email", text: "jane@example.com", start: 8, end: 24, confidence: 0.98 }],
+    completedAt: timestamp
+  });
+  assert.equal(result.success, true);
 });
