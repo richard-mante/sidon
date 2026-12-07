@@ -42,11 +42,10 @@ export function validateNvidiaApiKey(apiKey: string): void {
   }
 }
 
-export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction" | "pii_detection" | "scientific_design"): void {
+export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction" | "pii_detection" | "scientific_design" | "audio"): void {
   const allowed = nvidiaFreeEndpoints
     .filter(model => model.integrationStatus === "specialist_api_integrated" && model.apiOperation === operation)
-    .map(model => model.apiModelId)
-    .filter((value): value is string => Boolean(value));
+    .map(model => model.apiModelId ?? model.id);
   if (!allowed.includes(modelId)) {
     throw new NvidiaSpecialistProviderError(
       "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED",
