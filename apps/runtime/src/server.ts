@@ -61,6 +61,7 @@ import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
+import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -527,7 +528,8 @@ async function handle(
         const generated = await generateModelResponse({
           providerType: input.providerType,
           modelId: input.modelId,
-          messages: context.messages
+          messages: context.messages,
+          ...(input.apiKey ? { apiKey: input.apiKey } : {})
         });
         const persisted = db.transaction(() => {
           const conversation = getConversation(db, input.conversationId);
@@ -649,6 +651,9 @@ async function handle(
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof NvidiaProviderError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ModelGatewayError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
