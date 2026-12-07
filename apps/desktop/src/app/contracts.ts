@@ -137,3 +137,26 @@ export const agentInputSchema = z.object({
   budgetPolicyRef: z.string().trim().max(128).optional().or(z.literal("")),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100)
 });
+
+export type OllamaStatus = {
+  providerType: "ollama";
+  connected: true;
+  endpoint: string;
+  version: string;
+  checkedAt: string;
+};
+export type OllamaModelSummary = {
+  providerType: "ollama";
+  id: string;
+  name: string;
+  model: string;
+  modifiedAt?: string;
+  sizeBytes?: number;
+  digest?: string;
+  format?: string;
+  family?: string;
+  families?: string[];
+  parameterSize?: string;
+  quantizationLevel?: string;
+  capabilities: "not-probed";
+};
