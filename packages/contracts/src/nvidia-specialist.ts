@@ -42,7 +42,7 @@ export const nvidiaEmbeddingResultSchema = z.object({
   embeddings: z.array(z.object({
     index: z.number().int().nonnegative(),
     vector: z.array(z.number().finite()).min(128).max(4096)
-  }).strict()).min(1).max(64),
+  }).strict()).min(1).max(8),
   completedAt: z.string().datetime()
 }).strict();
 
@@ -52,7 +52,7 @@ export const nvidiaRerankResultSchema = z.object({
   rankings: z.array(z.object({
     index: z.number().int().nonnegative(),
     logit: z.number().finite()
-  }).strict()).min(1).max(128),
+  }).strict()).min(1).max(48),
   completedAt: z.string().datetime()
 }).strict();
 
