@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA Background Noise Removal gRPC integration
+
+- Integrated NVIDIA BNR as SIDON's first NVCF gRPC specialist using Node's built-in HTTP/2 client and the official BNR protobuf wire contract.
+- Added PCM16 mono WAV validation (16/48 kHz, up to 35 MB and six minutes), 10 ms float32 audio framing, bounded response decoding and PCM16 WAV output.
+- Added a founder-only Tauri command requiring explicit cloud consent and keyring-backed NVIDIA credentials; staged input files are removed and enhanced audio is written to a private managed artifact directory.
+- Added lock-free runtime request contexts so long-running inference does not hold the RuntimeManager mutex.
+- Updated Model Hub readiness to 15 integrated specialist adapters, 7 verified-but-not-integrated APIs, 4 pending API verifications and 4 catalogue-only entries.
+- The voice capture UI is not yet wired to invoke BNR; a live NVIDIA gRPC call and local Zorin verification remain outstanding.
+
 ## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
 
 - Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
