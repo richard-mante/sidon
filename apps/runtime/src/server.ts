@@ -32,6 +32,8 @@ import {
   conversationMessagesListCommandSchema,
   conversationMessageCreateCommandSchema,
   conversationReplyCommandSchema,
+  conversationReplyContextCommandSchema,
+  conversationReplyPersistCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -548,6 +550,52 @@ async function handle(
           });
         })();
         return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
+      }
+
+
+      case "conversations.reply.context": {
+        const input = conversationReplyContextCommandSchema.parse(request.payload);
+        const context = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) return null;
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The founder message does not exist in this conversation.");
+          }
+          const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+          if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }> };
+          const messages = listConversationMessages(db, input.conversationId, 50)
+            .filter(message => message.role === "user" || message.role === "assistant")
+            .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
+          return { existing: null, messages };
+        }).deferred();
+        if (!context) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        return { ...base, ok: true, result: context };
+      }
+
+      case "conversations.reply.persist": {
+        const input = conversationReplyPersistCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) return null;
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The founder message does not exist in this conversation.");
+          }
+          return appendTrustedConversationReply(db, {
+            conversationId: input.conversationId,
+            userMessageId: input.userMessageId,
+            content: input.content,
+            modelId: input.modelId,
+            providerType: input.providerType
+          });
+        })();
+        if (!outcome) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        return { ...base, ok: true, result: outcome };
       }
 
       case "models.ollama.status": {
