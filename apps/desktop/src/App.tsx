@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { useLocation } from "react-router";
+import { AuthScreen } from "@/components/auth/auth-screen";
 import {
   bootstrapInputSchema,
   credentialResetInputSchema,
@@ -741,29 +742,21 @@ export default function App() {
   }
 
   if (!authStatus.authenticated) {
-    return (
-      <main className="auth-shell">
-        <section className="auth-card">
-          <div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div>
-          <span className="section-kicker">{authStatus.bootstrapRequired ? "FIRST-RUN SETUP" : "SECURE LOCAL SIGN-IN"}</span>
-          <h1>{authStatus.bootstrapRequired ? "Create your founder account" : "Welcome back"}</h1>
-          <p>{authStatus.bootstrapRequired ? "Set up the owner identity for this private SIDON installation. This account controls workspaces and provisions additional governance identities." : "Sign in with an authenticated SIDON identity to access its assigned ventures and operating records."}</p>
-          <form className="auth-form" onSubmit={submitAuthentication}>
-            {authStatus.bootstrapRequired && <Label>Display name<Input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></Label>}
-            <Label>Email<Input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></Label>
-            <Label>Password<Input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></Label>
-            {authStatus.bootstrapRequired && <Label>Confirm password<Input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>}
-            <Button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</Button>
-          </form>
-          <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
-          {activePath === "/identity" && authStatus.identity?.id !== "founder:local" && (
-            <section className="panel"><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Founder access required</h2><p className="procedure-intro">Identity provisioning is restricted to the local founder identity. Your current session does not have access to this control.</p></section>
-          )}
-
-          {message && <div className="notice" role="status">{message}</div>}
-        </section>
-      </main>
-    );
+    return <AuthScreen
+      status={authStatus}
+      activePath={activePath}
+      displayName={authDisplayName}
+      email={authEmail}
+      password={authPassword}
+      passwordConfirm={authPasswordConfirm}
+      busy={busy}
+      message={message}
+      onDisplayNameChange={setAuthDisplayName}
+      onEmailChange={setAuthEmail}
+      onPasswordChange={setAuthPassword}
+      onPasswordConfirmChange={setAuthPasswordConfirm}
+      onSubmit={submitAuthentication}
+    />;
   }
 
   return (
