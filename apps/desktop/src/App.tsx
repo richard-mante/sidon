@@ -38,6 +38,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
 import { AppIcon } from "@/components/ui/app-icon";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
+import { OperationsPage } from "@/components/operations/operations-page";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -845,49 +846,24 @@ export default function App() {
             onCrashRuntime={() => void crash()}
           />}
 
-          {activePath === "/operations" && <section className="panel operations-panel">
-            <div className="panel-heading">
-              <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
-              <div className="section-actions"><span className="count-pill">{operations.length}</span><Button className="primary-button" type="button" onClick={() => setOperationFormOpen(true)} disabled={busy || !health || !selectedScope}>New operation</Button></div>
-            </div>
-            <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
-            <Sheet open={operationFormOpen} onOpenChange={setOperationFormOpen}>
-              <SheetContent>
-                <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
-                <SheetBody>            <form className="sidon-drawer-form" onSubmit={createOperation}>
-              <Label htmlFor="operation-objective">Register an operation</Label>
-              <Textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
-              <div className="operation-form-row">
-                <Label>Category<Input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
-                <Label>Priority<Select value={priority} onValueChange={value => setPriority(value as typeof priority)}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
-                <Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><AppIcon name="plus" /> Register operation</Button>
-              </div>
-            </form></SheetBody>
-              </SheetContent>
-            </Sheet>
-            <div className="operation-list">
-              {operations.length === 0 ? (
-                <div className="empty-state compact-empty"><strong>No operations registered</strong><p>New requests will appear here with their lifecycle status and version history.</p></div>
-              ) : operations.map(operation => (
-                <article className="operation-row" key={operation.id}>
-                  <div className="operation-copy">
-                    <strong>{operation.objective}</strong>
-                    <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
-                  </div>
-                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <Button variant="destructive" className="operation-cancel" onClick={() => setOperationCancelTarget(operation)} disabled={busy}>Cancel</Button>}</div>
-                </article>
-              ))}
-            </div>
-            <AlertDialog open={Boolean(operationCancelTarget)} onOpenChange={open => { if (!open) setOperationCancelTarget(null); }}>
-              <AlertDialogContent>
-                <AlertDialogHeader><AlertDialogTitle>Cancel this operation?</AlertDialogTitle><AlertDialogDescription>{operationCancelTarget?.objective} will be transitioned to cancelled. This is recorded in the operation history.</AlertDialogDescription></AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel className="quiet-button">Keep operation</AlertDialogCancel>
-                  <Button variant="destructive" onClick={() => { if (operationCancelTarget) void cancelOperation(operationCancelTarget); }} disabled={busy}>Cancel operation</Button>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </section>}
+          {activePath === "/operations" && <OperationsPage
+            operations={operations}
+            busy={busy}
+            health={health}
+            hasScope={Boolean(selectedScope)}
+            formOpen={operationFormOpen}
+            objective={objective}
+            category={category}
+            priority={priority}
+            cancelTarget={operationCancelTarget}
+            onFormOpenChange={setOperationFormOpen}
+            onObjectiveChange={setObjective}
+            onCategoryChange={setCategory}
+            onPriorityChange={setPriority}
+            onCreateOperation={createOperation}
+            onCancelTargetChange={setOperationCancelTarget}
+            onCancelOperation={operation => void cancelOperation(operation)}
+          />}
 
           {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
