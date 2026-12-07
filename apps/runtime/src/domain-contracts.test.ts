@@ -165,6 +165,13 @@ test("NVIDIA specialist API references are verified separately from chat complet
   assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL));
 });
 
+test("no verified NVIDIA API entry is left without an integration status", () => {
+  assert.equal(
+    nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified").length,
+    0
+  );
+});
+
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
   assert.equal(specialists.length, 15);
