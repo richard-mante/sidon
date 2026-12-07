@@ -12,11 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 10.12.1
+          version: 12.26.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @sidon/runtime test
       - run: pnpm --filter @sidon/runtime typecheck
   desktop:
@@ -27,14 +27,14 @@ jobs:
       - uses: swatinem/rust-cache@v2
       - uses: pnpm/action-setup@v4
         with:
-          version: 10.12.1
+          version: 12.26.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
-      - run: pnpm install --no-frozen-lockfile
+          sudo apt-get install -y build-essential curl wget file pkg-config libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @sidon/desktop build
       - run: cargo check --manifest-path native/tauri/src-tauri/Cargo.toml
