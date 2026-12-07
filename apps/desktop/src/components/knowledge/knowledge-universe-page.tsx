@@ -59,6 +59,10 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
   const [nvidiaModelId, setNvidiaModelId] = useState(nvidiaEmbeddingModels[0]!.id);
   const [cloudAction, setCloudAction] = useState<CloudAction>(null);
   const [cloudConsentBusy, setCloudConsentBusy] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<KnowledgeSourceRecord | null>(null);
+  const [reviewContent, setReviewContent] = useState("");
+  const [reviewReason, setReviewReason] = useState("");
+  const [reviewLoading, setReviewLoading] = useState(false);
 
   const refreshSources = useCallback(async () => {
     if (!scope) {
@@ -135,20 +139,46 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     }
   }
 
-  async function reviewSource(source: KnowledgeSourceRecord, decision: "approved" | "rejected" | "archived") {
+  async function openSourceReview(source: KnowledgeSourceRecord) {
     if (!scope) return;
-    setBusySourceId(source.id);
+    setReviewTarget(source);
+    setReviewContent("");
+    setReviewReason("");
+    setReviewLoading(true);
+    setError("");
+    try {
+      const detail = await invoke<{ source: KnowledgeSourceRecord; content: string }>("get_knowledge_source", {
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        sourceId: source.id
+      });
+      setReviewTarget(detail.source);
+      setReviewContent(detail.content);
+    } catch (reason) {
+      setError(String(reason));
+      setReviewTarget(null);
+    } finally {
+      setReviewLoading(false);
+    }
+  }
+
+  async function reviewSource(decision: "approved" | "rejected" | "archived") {
+    if (!scope || !reviewTarget || reviewReason.trim().length < 3) return;
+    setBusySourceId(reviewTarget.id);
     setError("");
     setNotice("");
     try {
       await invoke("review_knowledge_source", {
         organizationId: scope.organizationId,
         ventureId: scope.ventureId,
-        sourceId: source.id,
+        sourceId: reviewTarget.id,
         decision,
-        reason: decision === "approved" ? "Founder reviewed source origin and license." : decision === "rejected" ? "Founder rejected this source from the knowledge vault." : "Founder archived this source from active retrieval."
+        reason: reviewReason.trim()
       });
       await refreshSources();
+      setReviewTarget(null);
+      setReviewContent("");
+      setReviewReason("");
       setNotice(`Source ${decision.replace("_", " ")}.`);
     } catch (reason) {
       setError(String(reason));
@@ -296,7 +326,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
         {!loading && sources.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-5 py-10 text-center"><h4 className="text-sm font-medium text-white/75">Your knowledge starts with a source.</h4><p className="mt-2 text-xs text-white/35">Capture a note, paper, book excerpt or technical reference. It stays out of retrieval until you approve it.</p><Button className="mt-4" onClick={() => setCaptureOpen(true)}>Capture first source</Button></div>}
         <div className="space-y-3">{sources.map(source => (
           <article key={source.id} className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-medium text-white/85">{source.title}</h4><span className={`rounded-full border px-2 py-1 text-[9px] uppercase tracking-[0.12em] ${sourceStatusClass(source.reviewStatus)}`}>{source.reviewStatus.replace("_", " ")}</span></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/35"><span>{source.sourceType}</span><span>{source.license}</span><span>{source.chunkCount} chunks</span><span>{formatDate(source.createdAt)}</span></div>{source.uri && <a className="mt-2 block truncate text-[10px] text-cyan-100/45 hover:text-cyan-100/75" href={source.uri} target="_blank" rel="noreferrer">{source.uri}</a>}</div><div className="flex flex-wrap items-center gap-2">{source.reviewStatus === "pending_review" && <><Button size="sm" onClick={() => void reviewSource(source, "approved")} disabled={busySourceId === source.id}>Approve</Button><Button size="sm" variant="outline" onClick={() => void reviewSource(source, "rejected")} disabled={busySourceId === source.id}>Reject</Button></>}{source.reviewStatus === "approved" && <><Button size="sm" variant="outline" onClick={() => { if (providerMode === "nvidia-nim") setCloudAction({ kind: "index", sourceId: source.id }); else void indexSource(source.id, false); }} disabled={busySourceId === source.id || (providerMode === "ollama" && !ollamaModelId) || (providerMode === "nvidia-nim" && !nvidiaConfigured)}>Index with {providerMode === "ollama" ? "Ollama" : "NVIDIA"}</Button><Button size="sm" variant="ghost" onClick={() => void reviewSource(source, "archived")} disabled={busySourceId === source.id}>Archive</Button></>}</div></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-medium text-white/85">{source.title}</h4><span className={`rounded-full border px-2 py-1 text-[9px] uppercase tracking-[0.12em] ${sourceStatusClass(source.reviewStatus)}`}>{source.reviewStatus.replace("_", " ")}</span></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/35"><span>{source.sourceType}</span><span>{source.license}</span><span>{source.chunkCount} chunks</span><span>{formatDate(source.createdAt)}</span></div>{source.uri && <a className="mt-2 block truncate text-[10px] text-cyan-100/45 hover:text-cyan-100/75" href={source.uri} target="_blank" rel="noreferrer">{source.uri}</a>}</div><div className="flex flex-wrap items-center gap-2">{source.reviewStatus === "pending_review" && <><Button size="sm" onClick={() => void openSourceReview(source)} disabled={busySourceId === source.id}>Inspect & review</Button></>}{source.reviewStatus === "approved" && <><Button size="sm" variant="outline" onClick={() => { if (providerMode === "nvidia-nim") setCloudAction({ kind: "index", sourceId: source.id }); else void indexSource(source.id, false); }} disabled={busySourceId === source.id || (providerMode === "ollama" && !ollamaModelId) || (providerMode === "nvidia-nim" && !nvidiaConfigured)}>Index with {providerMode === "ollama" ? "Ollama" : "NVIDIA"}</Button><Button size="sm" variant="ghost" onClick={() => void openSourceReview(source)} disabled={busySourceId === source.id}>Inspect</Button></>}</div></div>
             {source.embeddingModels.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{source.embeddingModels.map(model => <span key={model} className="rounded-md border border-cyan-100/10 bg-cyan-100/[0.03] px-2 py-1 text-[9px] text-cyan-100/55">{model}</span>)}</div>}
           </article>
         ))}</div>
@@ -307,6 +337,24 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
       </section>
 
       {(error || notice) && <div role={error ? "alert" : "status"} className={error ? "rounded-xl border border-rose-200/15 bg-rose-100/[0.04] px-4 py-3 text-xs text-rose-100/75" : "rounded-xl border border-emerald-200/10 bg-emerald-100/[0.03] px-4 py-3 text-xs text-emerald-100/70"}>{error || notice}</div>}
+
+
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="knowledge-review-title" className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#10181e] p-5 shadow-2xl sm:p-7">
+            <span className="text-[10px] uppercase tracking-[0.18em] text-cyan-100/55">Source provenance review</span>
+            <h3 id="knowledge-review-title" className="mt-2 text-lg font-medium text-white">{reviewTarget.title}</h3>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-white/40"><span>{reviewTarget.sourceType}</span><span>{reviewTarget.license}</span><span>{reviewTarget.sourceHash}</span></div>
+            {reviewLoading ? <p className="py-10 text-xs text-white/40">Loading original source…</p> : <pre className="mt-5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/[0.07] bg-black/20 p-4 text-xs leading-6 text-white/65">{reviewContent}</pre>}
+            <label className="mt-5 grid gap-2 text-xs text-white/55">Review reason<Textarea value={reviewReason} onChange={event => setReviewReason(event.target.value)} minLength={3} maxLength={1000} rows={3} placeholder="Record why this source should be approved, rejected or archived." className="bg-[#151e24] text-white" /></label>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={() => { setReviewTarget(null); setReviewReason(""); }} disabled={reviewLoading || busySourceId === reviewTarget.id}>Close</Button>
+              {reviewTarget.reviewStatus === "pending_review" && <><Button variant="outline" onClick={() => void reviewSource("rejected")} disabled={reviewLoading || busySourceId === reviewTarget.id || reviewReason.trim().length < 3}>Reject source</Button><Button onClick={() => void reviewSource("approved")} disabled={reviewLoading || busySourceId === reviewTarget.id || reviewReason.trim().length < 3}>Approve source</Button></>}
+              {reviewTarget.reviewStatus === "approved" && <Button variant="outline" onClick={() => void reviewSource("archived")} disabled={reviewLoading || busySourceId === reviewTarget.id || reviewReason.trim().length < 3}>Archive source</Button>}
+            </div>
+          </section>
+        </div>
+      )}
 
       {cloudAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="presentation">
