@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — Local voice provider research snapshot
+
+- Evaluate whisper.cpp for local STT, Kokoro 82M ONNX for local TTS and Piper as an alternative, including implementation/weight licensing distinctions and memory footprints.
+- Keep provider selection open pending benchmarks on the founder's Linux hardware and real Ghanaian English recordings.
+- Define the first push-to-talk implementation boundary: local transcription and speech output share the existing authenticated conversation path; no wake word or default raw-audio retention.
+
 ## 2026-12-07 — Knowledge Universe ingestion merged (PR #94)
 
 - Merge the first local-only source/document/chunk ingestion slice to main, including SQLite migration 3, scoped immutable records, idempotent bounded ingestion, runtime authorization and native Tauri commands.

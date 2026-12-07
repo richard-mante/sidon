@@ -106,6 +106,38 @@ Use short-lived session credentials minted by a trusted gateway. Never embed pro
 - Reference: https://developers.openai.com/api/docs/guides/realtime-vad
 - Lesson: speech-to-speech can support low-latency turn-taking, tool use and barge-in. Chained pipelines offer more control. SIDON keeps business logic and permissions in its backend.
 
+## Local-first candidate assessment (research snapshot: 2026-12-07)
+
+No provider is selected yet. The first implementation should use replaceable local providers and remain able to switch to a hosted realtime provider later with explicit consent.
+
+| Capability | Candidate | Evidence and constraints | Decision |
+|---|---|---|---|
+| Speech-to-text | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | MIT-licensed C/C++ implementation; supports CPU-only inference, quantization and VAD. Its published memory table lists approximately 388 MB for base and 852 MB for small; medium is approximately 2.1 GB. | First STT benchmark candidate. Compare base/base.en and small/small.en with real founder recordings before selecting. |
+| Text-to-speech | [Kokoro 82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) | The model card declares Apache-2.0 and documents JavaScript/ONNX use, including quantized runtime options. Runtime packaging, first-audio latency, pronunciation and voice quality still need testing. | First TTS benchmark candidate. Evaluate q8 and q4 variants and inspect all runtime dependencies/notices before packaging. |
+| TTS alternative | [Piper (OHF-Voice)](https://github.com/OHF-Voice/piper1-gpl) | The current engine is GPL-3.0-or-later. Voice weights have separate licenses; the upstream licensing guide says the full training chain matters, and some commonly used voices inherit non-commercial dataset restrictions. | Do not bundle as the default until the exact voice's full model-card chain and distribution obligations are audited. |
+
+### Hardware-aware benchmark plan
+
+The founder's Linux desktop has 12 GB RAM and 20 GB swap. Swap is not a substitute for RAM in an interactive audio path. Start with Whisper base/base.en and Kokoro 82M quantized; compare Whisper small only if base accuracy is insufficient. Avoid loading STT and TTS models concurrently until peak resident memory and thermal behavior are measured.
+
+Benchmark with consented, locally stored sample recordings and a repeatable test set:
+- Ghanaian English pronunciation, names, numbers, technical vocabulary and natural speaking pace.
+- Recognition accuracy for short commands and longer conversational turns; include realistic room noise and headset microphones.
+- End-of-utterance-to-final-transcript latency, TTS time-to-first-audio, total generation time and interruption response.
+- Peak resident memory, CPU utilization, model load time, disk footprint and sustained-session stability.
+- Voice naturalness, pronunciation, intelligibility and the exact voice/model license chain.
+
+Do not upload recordings to a hosted service during the local benchmark. Do not retain raw audio by default. No speech model has been downloaded, installed or benchmarked as part of this research snapshot.
+
+### First implementation boundary
+
+1. Add provider-neutral STT/TTS contracts and runtime health/capability reporting; do not hardwire a model into conversation UI.
+2. Add explicit push-to-talk capture in the desktop client with clear permission, recording, stop and cancel states. No wake word or background capture.
+3. Transcribe locally and submit the resulting text through the existing authenticated conversation-message path so voice and text share the same conversation ID and policy boundary.
+4. Synthesize assistant replies locally, with stop/interruption support and text always available as the canonical transcript.
+5. Connect the particle presence to actual capture, transcription, generation and playback lifecycle events. Never infer microphone activity from a UI toggle.
+6. Keep NVIDIA BNR optional and explicit; the existing backend integration is not yet invoked by voice capture.
+
 ## Research conclusion
 
 Do not select one voice provider yet. Benchmark realtime speech-to-speech, chained STT/agent/TTS and local speech pipelines. Measure first-audio latency, command accuracy, task completion, interruption recovery, cost, privacy, network resilience, language/accent performance and integration with shared policy.
