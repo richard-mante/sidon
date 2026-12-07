@@ -132,7 +132,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
         <section className="space-y-4">
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
-            <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are for prototyping, research and development; production use requires an NVIDIA AI Enterprise license. Access is subject to account eligibility, quotas, availability and model terms.</p>
+            <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are intended for prototyping, research and development. Access depends on account eligibility, endpoint quotas, availability and model-specific terms; verify the current terms before relying on an endpoint for production. Downloadable NIM deployments have separate licensing requirements.</p>
             <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat API IDs verified · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist adapters pending · {catalogueOnlyCount} entries need API verification</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
@@ -148,7 +148,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             </div>
             {nvidiaError && <p role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{nvidiaError}</p>}
             {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
-            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota and does not yet enable SIDON chat. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
+            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota. Once the key is saved, the seven catalogue entries marked Chat API verified become selectable in SIDON Conversations. Specialist endpoints remain available in their own task-specific catalogue entries and are not treated as chat models. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
           </div>
           <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />
