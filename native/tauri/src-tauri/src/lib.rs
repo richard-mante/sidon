@@ -697,6 +697,9 @@ fn search_knowledge(
     if provider == "ollama" && consent {
         return Err("Local Ollama semantic search must remain local and does not require cloud consent.".to_string());
     }
+    if rerank_model_id.as_deref().is_some_and(|model| model.trim().is_empty() || model.len() > 256) {
+        return Err("Choose a valid NVIDIA reranking model.".to_string());
+    }
     if rerank_model_id.is_some() && !rerank_consent {
         return Err("Confirm that the query and candidate passages may be sent to NVIDIA for reranking.".to_string());
     }
