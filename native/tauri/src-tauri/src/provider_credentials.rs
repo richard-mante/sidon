@@ -16,6 +16,118 @@ pub struct NvidiaConnectionTest {
     pub probe_tokens: u8,
 }
 
+
+const NVIDIA_CHAT_MODELS: [&str; 7] = [
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "z-ai/glm-5.3-flash",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/riva-translate-4b-instruct-v2",
+    "poolside/laguna-xs-2-1",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+];
+
+fn validate_nvidia_chat_model(model_id: &str) -> Result<(), String> {
+    if NVIDIA_CHAT_MODELS.contains(&model_id) {
+        Ok(())
+    } else {
+        Err("This NVIDIA model is not currently approved for SIDON chat inference. Choose a verified chat model from Model Hub.".to_string())
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn generate_nvidia_chat(model_id: &str, messages: &[Value]) -> Result<String, String> {
+    validate_nvidia_chat_model(model_id)?;
+    if messages.is_empty() || messages.len() > 50 {
+        return Err("The NVIDIA conversation context is outside the supported limits.".to_string());
+    }
+    let mut total_chars = 0usize;
+    let mut normalized_messages = Vec::with_capacity(messages.len());
+    for message in messages {
+        let role = message.get("role").and_then(Value::as_str)
+            .ok_or_else(|| "The conversation context contains an invalid message.".to_string())?;
+        let content = message.get("content").and_then(Value::as_str)
+            .ok_or_else(|| "The conversation context contains an invalid message.".to_string())?;
+        if !matches!(role, "user" | "assistant") || content.trim().is_empty() || content.len() > 16_000 {
+            return Err("The conversation context contains an unsupported message.".to_string());
+        }
+        total_chars = total_chars.saturating_add(content.len());
+        if total_chars > 32_000 {
+            return Err("The NVIDIA conversation context exceeds the 32,000-character limit.".to_string());
+        }
+        normalized_messages.push(json!({ "role": role, "content": content }));
+    }
+
+    let api_key = read_nvidia_api_key()?;
+    let body = json!({
+        "model": model_id,
+        "messages": normalized_messages,
+        "max_tokens": 1024,
+        "temperature": 0.2,
+        "stream": false
+    }).to_string();
+    let config = format!(
+        "header = \"Authorization: Bearer {api_key}\"\nheader = \"Content-Type: application/json\"\ndata = {}\n",
+        serde_json::to_string(&body).map_err(|_| "SIDON could not prepare the NVIDIA inference request.".to_string())?
+    );
+
+    let mut child = Command::new("curl")
+        .args([
+            "--silent", "--show-error",
+            "--connect-timeout", "10",
+            "--max-time", "120",
+            "--max-filesize", "2097152",
+            "--config", "-",
+            "--write-out", "\\n%{http_code}",
+            NVIDIA_CHAT_URL
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "SIDON could not start the HTTPS client required for NVIDIA inference.".to_string())?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(config.as_bytes()).map_err(|_| "SIDON could not submit the NVIDIA inference request.".to_string())?;
+    }
+    let output = child.wait_with_output().map_err(|_| "SIDON could not complete NVIDIA inference.".to_string())?;
+    if !output.status.success() {
+        return Err("NVIDIA NIM could not be reached or the response exceeded the allowed size. Check your connection and retry.".to_string());
+    }
+
+    let response = String::from_utf8(output.stdout)
+        .map_err(|_| "NVIDIA NIM returned an unreadable response.".to_string())?;
+    let (response_body, status) = response.rsplit_once('\n')
+        .ok_or_else(|| "NVIDIA NIM returned an unexpected response.".to_string())?;
+    match status.trim() {
+        "200" => {
+            if response_body.len() > 2 * 1024 * 1024 {
+                return Err("NVIDIA NIM returned a response larger than SIDON allows.".to_string());
+            }
+            let parsed: Value = serde_json::from_str(response_body)
+                .map_err(|_| "NVIDIA NIM returned an invalid chat response.".to_string())?;
+            let content = parsed.pointer("/choices/0/message/content").and_then(Value::as_str)
+                .ok_or_else(|| "NVIDIA NIM returned an incomplete chat response.".to_string())?
+                .trim();
+            if content.is_empty() || content.len() > 16_000 {
+                return Err("NVIDIA NIM returned an empty or oversized assistant response.".to_string());
+            }
+            Ok(content.to_string())
+        }
+        "401" | "403" => Err("NVIDIA rejected the stored API key or this account does not have access to the selected model.".to_string()),
+        "404" => Err("The selected NVIDIA model endpoint is unavailable. Refresh the Model Hub catalogue and choose another verified model.".to_string()),
+        "429" => Err("NVIDIA's free endpoint rate limit has been reached. Wait and try again, or select a local Ollama model.".to_string()),
+        "408" | "504" => Err("NVIDIA inference timed out. Try a smaller model or shorter request.".to_string()),
+        "500" | "502" | "503" => Err("NVIDIA's model service is temporarily unavailable. Try again later.".to_string()),
+        _ => Err("NVIDIA NIM did not accept this inference request. Check model availability and try again.".to_string()),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn generate_nvidia_chat(_model_id: &str, _messages: &[Value]) -> Result<String, String> {
+    Err("Secure NVIDIA credential access and inference are currently implemented for Linux desktop only.".to_string())
+}
+
 fn validate_api_key(api_key: &str) -> Result<(), String> {
     if api_key.len() < 24
         || api_key.len() > 512
@@ -185,7 +297,14 @@ pub fn test_nvidia_connection() -> Result<NvidiaConnectionTest, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_api_key;
+    use super::{validate_api_key, validate_nvidia_chat_model};
+
+    #[test]
+    fn accepts_only_catalogued_nvidia_chat_models() {
+        assert!(validate_nvidia_chat_model("nvidia/nemotron-3.5-bolt-e4b").is_ok());
+        assert!(validate_nvidia_chat_model("nvidia/nemotron-3.5-embed-1b").is_err());
+        assert!(validate_nvidia_chat_model("unknown/model").is_err());
+    }
 
     #[test]
     fn accepts_nvidia_api_key_shape() {
