@@ -53,6 +53,8 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
   const [query, setQuery] = useState("");
   const [fullTextResults, setFullTextResults] = useState<KnowledgeSearchResult[]>([]);
   const [semanticResults, setSemanticResults] = useState<KnowledgeSearchResult[]>([]);
+  const [rerankedResults, setRerankedResults] = useState<KnowledgeSearchResult[]>([]);
+  const [useNvidiaRerank, setUseNvidiaRerank] = useState(false);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("ollama");
@@ -84,6 +86,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     setNotice("");
     setFullTextResults([]);
     setSemanticResults([]);
+    setRerankedResults([]);
     setHasSearched(false);
     if (!scope) {
       setSources([]);
@@ -215,24 +218,27 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     }
   }
 
-  async function runSearch(cloudConsent: boolean) {
+  async function runSearch(cloudConsent: boolean, rerankCloudConsent: boolean) {
     if (!scope || !query.trim()) return;
     setSearching(true);
     setError("");
     setNotice("");
     try {
       const semanticEnabled = providerMode === "ollama" ? Boolean(ollamaModelId) : nvidiaConfigured;
-      const result = await invoke<{ fullTextResults: KnowledgeSearchResult[]; semanticResults: KnowledgeSearchResult[] }>("search_knowledge", {
+      const result = await invoke<{ fullTextResults: KnowledgeSearchResult[]; semanticResults: KnowledgeSearchResult[]; rerankedResults: KnowledgeSearchResult[] }>("search_knowledge", {
         organizationId: scope.organizationId,
         ventureId: scope.ventureId,
         query: query.trim(),
         limit: 12,
         providerType: semanticEnabled ? providerMode : null,
         modelId: semanticEnabled ? (providerMode === "ollama" ? ollamaModelId : nvidiaModelId) : null,
-        cloudConsent
+        cloudConsent,
+        rerankModelId: useNvidiaRerank ? "nvidia/nemotron-3.5-rerank-8b" : null,
+        rerankCloudConsent
       });
       setFullTextResults(result.fullTextResults);
       setSemanticResults(result.semanticResults);
+      setRerankedResults(result.rerankedResults);
       setHasSearched(true);
     } catch (reason) {
       setError(String(reason));
@@ -245,18 +251,18 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (providerMode === "nvidia-nim" && nvidiaConfigured) {
+    if ((providerMode === "nvidia-nim" && nvidiaConfigured) || useNvidiaRerank) {
       setCloudAction({ kind: "search" });
       return;
     }
-    void runSearch(false);
+    void runSearch(false, false);
   }
 
   async function confirmCloudAction() {
     if (!cloudAction) return;
     setCloudConsentBusy(true);
     if (cloudAction.kind === "index") await indexSource(cloudAction.sourceId, true);
-    else await runSearch(true);
+    else await runSearch(providerMode === "nvidia-nim" && nvidiaConfigured, useNvidiaRerank);
     setCloudAction(null);
     setCloudConsentBusy(false);
   }
@@ -307,7 +313,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
       <section className="rounded-[1.75rem] border border-white/[0.08] bg-[#0e1419] p-5 sm:p-7">
         <div className="mb-4"><span className="text-[10px] uppercase tracking-[0.18em] text-cyan-100/55">Retrieval</span><h3 className="mt-1 text-lg font-medium text-white">Search the approved knowledge</h3><p className="mt-1 text-xs text-white/40">Full-text search works without an embedding model. Semantic search uses the exact model used to index a source.</p></div>
         <form onSubmit={submitSearch} className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px_auto]">
-          <Input value={query} onChange={event => { setQuery(event.target.value); setHasSearched(false); setFullTextResults([]); setSemanticResults([]); }} maxLength={8000} placeholder="Search concepts, evidence, source passages…" />
+          <Input value={query} onChange={event => { setQuery(event.target.value); setHasSearched(false); setFullTextResults([]); setSemanticResults([]); setRerankedResults([]); }} maxLength={8000} placeholder="Search concepts, evidence, source passages…" />
           <select value={providerMode} onChange={event => setProviderMode(event.target.value as "ollama" | "nvidia-nim")} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="ollama">Local · Ollama</option><option value="nvidia-nim" disabled={!nvidiaConfigured}>Hosted · NVIDIA NIM</option></select>
           {providerMode === "ollama"
             ? <select value={ollamaModelId} onChange={event => setOllamaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="">Full-text only</option>{localEmbeddingModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>
@@ -315,13 +321,13 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
           <Button type="submit" disabled={searching || !query.trim()}>{searching ? "Searching…" : "Search"}</Button>
         </form>
         {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}{providerMode === "ollama" && !localEmbeddingModels.length && <p className="mt-3 text-[10px] text-white/35">No local embedding model detected. Install an Ollama embedding model such as nomic-embed-text, mxbai-embed-large or bge-m3 to enable private semantic search.</p>}
-        {(fullTextResults.length > 0 || semanticResults.length > 0) && (
+        {(fullTextResults.length > 0 || semanticResults.length > 0 || rerankedResults.length > 0) && (
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Full-text matches</h4><span className="text-[10px] text-white/30">{fullTextResults.length}</span></div>{fullTextResults.map(result => <article key={result.chunkId} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] uppercase tracking-[0.14em] text-white/30">Source evidence</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Semantic matches</h4><span className="text-[10px] text-white/30">{semanticResults.length}</span></div>{semanticResults.map(result => <article key={result.chunkId} className="rounded-xl border border-cyan-100/10 bg-cyan-100/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] text-cyan-100/55">Similarity {result.score.toFixed(3)}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
           </div>
         )}
-        {hasSearched && !searching && query.trim() && fullTextResults.length === 0 && semanticResults.length === 0 && <p className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/35">No approved source passages matched this query. Review sources and index them with a compatible embedding model.</p>}
+        {hasSearched && !searching && query.trim() && fullTextResults.length === 0 && semanticResults.length === 0 && rerankedResults.length === 0 && <p className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/35">No approved source passages matched this query. Review sources and index them with a compatible embedding model.</p>}
       </section>
 
       <section className="rounded-[1.75rem] border border-white/[0.08] bg-[#0e1419] p-5 sm:p-7">
@@ -365,7 +371,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
           <section role="dialog" aria-modal="true" aria-labelledby="knowledge-cloud-consent-title" className="w-full max-w-md rounded-2xl border border-amber-100/15 bg-[#10181e] p-6 shadow-2xl">
             <span className="text-[10px] uppercase tracking-[0.18em] text-amber-100/55">Hosted model consent</span>
             <h3 id="knowledge-cloud-consent-title" className="mt-2 text-lg font-medium text-white">Send this content to NVIDIA?</h3>
-            <p className="mt-3 text-sm leading-6 text-white/55">{cloudAction.kind === "search" ? "Your search query will be sent to NVIDIA to create a query embedding for semantic retrieval." : "The approved source's text chunks will be sent to NVIDIA to create hosted embeddings."} NVIDIA's free endpoints are subject to account quotas and provider terms. Do not send confidential content unless its data policy permits it.</p>
+            <p className="mt-3 text-sm leading-6 text-white/55">{cloudAction.kind === "search" ? `Your query ${providerMode === "nvidia-nim" && nvidiaConfigured ? "will be sent to NVIDIA for query embeddings" : ""}${useNvidiaRerank ? " and the candidate passages will be sent to NVIDIA for reranking" : ""}.` : "The approved source's text chunks will be sent to NVIDIA to create hosted embeddings."} NVIDIA's free endpoints are subject to account quotas and provider terms. Do not send confidential content unless its data policy permits it.</p>
             <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={() => setCloudAction(null)} disabled={cloudConsentBusy}>Cancel</Button><Button onClick={() => void confirmCloudAction()} disabled={cloudConsentBusy}>{cloudConsentBusy ? "Sending…" : "I consent · Continue"}</Button></div>
           </section>
         </div>
