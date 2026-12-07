@@ -15,6 +15,7 @@ const navigationIcons = {
   "/conversations": SparklesIcon,
   "/work": Task01Icon,
   "/operations": Activity01Icon,
+  "/knowledge": BookOpen01Icon,
   "/agents": SparklesIcon,
   "/procedures": BookOpen01Icon,
   "/approvals": Shield01Icon,

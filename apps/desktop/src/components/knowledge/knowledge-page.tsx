@@ -1,0 +1,112 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { KnowledgeSearchResult } from "@sidon/contracts";
+import type { Scope } from "@/app/contracts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+type KnowledgePageProps = { scope: Scope | null };
+
+function renderSnippet(snippet: string) {
+  return snippet.split(/(‹[^›]+›)/g).map((part, index) => part.startsWith("‹") && part.endsWith("›")
+    ? <mark key={index} className="rounded bg-emerald-200/15 px-0.5 text-emerald-100">{part.slice(1, -1)}</mark>
+    : <span key={index}>{part}</span>);
+}
+
+export function KnowledgePage({ scope }: KnowledgePageProps) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<KnowledgeSearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setQuery("");
+    setResults([]);
+    setSearched(false);
+    setError("");
+  }, [scope?.organizationId, scope?.ventureId]);
+
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = query.trim();
+    if (!scope || !value || loading) return;
+    setLoading(true);
+    setError("");
+    setSearched(true);
+    try {
+      const response = await invoke<{ results: KnowledgeSearchResult[] }>("search_knowledge", {
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        query: value,
+        limit: 20
+      });
+      setResults(response.results);
+    } catch (reason) {
+      setResults([]);
+      setError(String(reason));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (!scope) {
+    return <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
+      <h2 className="text-base font-medium text-white">Choose a venture first</h2>
+      <p className="mt-2 text-sm text-white/45">Knowledge is isolated by venture. Select a venture to search its sources.</p>
+    </section>;
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[1100px] space-y-6">
+      <div className="rounded-3xl border border-white/[0.08] bg-[#0e1519] p-5 sm:p-7">
+        <div className="mb-5">
+          <span className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / {scope.ventureName}</span>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">Search the sources and notes you've added to this venture. Results are grounded in stored documents and their original source records.</p>
+        </div>
+        <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            type="search"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search concepts, notes, documentation…"
+            maxLength={200}
+            disabled={loading}
+            className="h-11 flex-1 border-white/10 bg-[#101b20] text-sm text-white placeholder:text-white/30"
+            aria-label="Search venture knowledge"
+          />
+          <Button type="submit" disabled={loading || !query.trim()} className="h-11 min-w-28">
+            {loading ? "Searching…" : "Search"}
+          </Button>
+        </form>
+        {error && <p role="alert" className="mt-4 rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{error}</p>}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-medium text-white/80">{searched ? "Search results" : "Your knowledge"}</h2>
+          {searched && <span className="text-[10px] text-white/35">{results.length} {results.length === 1 ? "match" : "matches"}</span>}
+        </div>
+        {!searched && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+          <p className="text-sm text-white/55">Search across your indexed knowledge.</p>
+          <p className="mt-2 text-xs text-white/30">Lexical search is available now. Semantic retrieval and the interactive knowledge graph are still being built.</p>
+        </div>}
+        {searched && !loading && !error && results.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+          <p className="text-sm text-white/55">No matching passages found.</p>
+          <p className="mt-2 text-xs text-white/30">Try different words or add more source material to this venture.</p>
+        </div>}
+        {results.map(result => (
+          <article key={result.chunkId} className="rounded-2xl border border-white/[0.08] bg-[#0e1519] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] text-white/35">
+              <span className="rounded-full border border-emerald-200/15 bg-emerald-100/[0.05] px-2 py-1 text-emerald-100/70">{result.sourceType.replaceAll("_", " ")}</span>
+              <span>{result.sourceTitle}</span>
+            </div>
+            <h3 className="mt-3 text-sm font-medium text-white/90">{result.documentTitle}</h3>
+            <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-6 text-white/55">{renderSnippet(result.snippet)}</p>
+            <div className="mt-3 text-[10px] text-white/25">Passage {result.chunkOrdinal + 1} · {result.mediaType}</div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

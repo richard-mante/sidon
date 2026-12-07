@@ -52,6 +52,7 @@ import { VentureOverviewPage } from "@/components/ventures/venture-overview-page
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
+import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -1200,7 +1201,7 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          showScopeSelector={activePath === "/conversations"}
+          showScopeSelector={["/conversations", "/knowledge"].includes(activePath)}
         />}
 
         <div className={activePath === "/conversations" ? "content sidon-content sidon-assistant-content" : "content sidon-content"}>
@@ -1284,6 +1285,8 @@ export default function App() {
             onSend={sendConversationMessage}
             onOpenModelHub={() => navigate("/models")}
           />}
+
+          {activePath === "/knowledge" && <KnowledgePage scope={selectedScope} />}
 
           {activePath === "/models" && <ModelHubPage
             ollamaStatus={ollamaStatus}
