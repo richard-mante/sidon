@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 
 test("runtime database bootstrap applies private SQLite defaults", () => {
