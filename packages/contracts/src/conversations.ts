@@ -67,3 +67,9 @@ export const conversationMessageCreateCommandSchema = z.object({
 export type ConversationTarget = z.infer<typeof conversationTargetSchema>;
 export type ConversationRecord = z.infer<typeof conversationRecordSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+
+export const conversationReplyCommandSchema = z.object({
+  conversationId: z.string().uuid(),
+  userMessageId: z.string().uuid(),
+  modelId: z.string().trim().min(1).max(256)
+}).strict();
