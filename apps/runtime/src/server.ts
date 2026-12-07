@@ -516,9 +516,9 @@ async function handle(
         const generated = await generateNvidiaEmbeddings(input.modelId, input.input, input.inputType, input.apiKey!);
         const result = nvidiaEmbeddingResultSchema.parse({
           provider: "nvidia-nim",
-          modelId: generated.model,
+          modelId: generated.modelId,
           inputType: input.inputType,
-          embeddings: generated.embeddings.map((vector, index) => ({ index, vector })),
+          embeddings: generated.embeddings,
           completedAt: generated.completedAt
         });
         return { ...base, ok: true, result };
@@ -530,8 +530,8 @@ async function handle(
         const generated = await rerankNvidiaPassages(input.modelId, input.query, input.passages, input.apiKey!);
         const result = nvidiaRerankResultSchema.parse({
           provider: "nvidia-nim",
-          modelId: generated.model,
-          rankings: generated.rankings.map(item => ({ index: item.index, logit: item.logit ?? item.relevanceScore ?? 0 })),
+          modelId: generated.modelId,
+          rankings: generated.rankings,
           completedAt: generated.completedAt
         });
         return { ...base, ok: true, result };
