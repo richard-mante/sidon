@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  classifyNvidiaContentSafety,
   generateNvidiaEmbeddings,
   NvidiaSpecialistProviderError,
   rerankNvidiaPassages
@@ -140,4 +141,76 @@ test("NVIDIA specialist adapters sanitize quota and rate-limit failures", async 
         && !error.message.includes("private diagnostics")
     );
   }
+});
+
+
+test("Nemotron 3.5 Content Safety classifies user input and assistant output with categories", async () => {
+  let url = "";
+  let headers: Headers | undefined;
+  let body: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (input, init) => {
+    url = String(input);
+    headers = new Headers(init?.headers);
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return mockResponse({
+      choices: [{
+        message: {
+          role: "assistant",
+          content: "User Safety: safe\\nResponse Safety: unsafe\\nSafety Categories: Violence, Harassment"
+        }
+      }]
+    });
+  };
+  const result = await classifyNvidiaContentSafety(
+    "How do I protect my account?",
+    "Here is an unsafe example response.",
+    apiKey,
+    fetcher
+  );
+  assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+  assert.equal(headers?.get("authorization"), `Bearer ${apiKey}`);
+  assert.equal(body?.model, "nvidia/nemotron-3-5-content-safety");
+  assert.equal(body?.max_tokens, 512);
+  assert.equal(body?.stream, false);
+  assert.deepEqual(body?.chat_template_kwargs, { request_categories: "/categories" });
+  assert.deepEqual(body?.messages, [
+    { role: "user", content: "How do I protect my account?" },
+    { role: "assistant", content: "Here is an unsafe example response." }
+  ]);
+  assert.equal(JSON.stringify(body).includes(apiKey), false);
+  assert.equal(result.userSafety, "safe");
+  assert.equal(result.responseSafety, "unsafe");
+  assert.deepEqual(result.safetyCategories, ["Violence", "Harassment"]);
+});
+
+test("Nemotron 3.5 Content Safety supports prompt-only checks and rejects unparseable labels", async () => {
+  const valid: typeof fetch = async () => mockResponse({
+    choices: [{ message: { content: "User Safety: unsafe" } }]
+  });
+  const result = await classifyNvidiaContentSafety("Unsafe prompt example", undefined, apiKey, valid);
+  assert.equal(result.userSafety, "unsafe");
+  assert.equal(result.responseSafety, undefined);
+  assert.deepEqual(result.safetyCategories, []);
+
+  const malformed: typeof fetch = async () => mockResponse({
+    choices: [{ message: { content: "This is not a safety classification." } }]
+  });
+  await assert.rejects(
+    () => classifyNvidiaContentSafety("Check this input", undefined, apiKey, malformed),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
+  );
+});
+
+test("Nemotron 3.5 Content Safety rejects malformed prompts and missing credentials before network access", async () => {
+  let called = false;
+  const fetcher: typeof fetch = async () => { called = true; return mockResponse({}); };
+  await assert.rejects(
+    () => classifyNvidiaContentSafety(" ", undefined, apiKey, fetcher),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_REQUEST_FAILED"
+  );
+  await assert.rejects(
+    () => classifyNvidiaContentSafety("Check this input", undefined, "bad-key", fetcher),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_CREDENTIAL_INVALID"
+  );
+  assert.equal(called, false);
 });
