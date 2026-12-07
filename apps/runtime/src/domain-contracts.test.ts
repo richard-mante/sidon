@@ -10,7 +10,10 @@ import {
   nvidiaFreeEndpoints,
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
-  NVIDIA_RETRIEVAL_API_REFERENCE_URL
+  NVIDIA_RETRIEVAL_API_REFERENCE_URL,
+  NVIDIA_NEMOTRON_CONTENT_SAFETY_API_URL,
+  nvidiaContentSafetyCommandSchema,
+  nvidiaContentSafetyResultSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -171,4 +174,50 @@ test("NVIDIA specialist models without verified endpoint references remain pendi
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
+});
+
+ 
+test("Nemotron 3.5 Content Safety catalogue entry is linked to its exact API reference", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "nemotron-3-5-content-safety");
+  assert.equal(model?.integrationStatus, "specialist_api_integrated");
+  assert.equal(model?.apiOperation, "safety_classification");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_CONTENT_SAFETY_API_URL);
+});
+
+test("NVIDIA content-safety command requires explicit hosted consent and bounded text", () => {
+  const valid = nvidiaContentSafetyCommandSchema.safeParse({
+    prompt: "Review this user prompt.",
+    response: "A sample assistant response.",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  const missingConsent = nvidiaContentSafetyCommandSchema.safeParse({
+    prompt: "Review this user prompt.",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  assert.equal(valid.success, true);
+  assert.equal(missingConsent.success, false);
+});
+
+test("NVIDIA content-safety result requires parsed user and optional response labels", () => {
+  const valid = nvidiaContentSafetyResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "nvidia/nemotron-3-5-content-safety",
+    userSafety: "safe",
+    responseSafety: "unsafe",
+    safetyCategories: ["Violence"],
+    rawText: "User Safety: safe\\nResponse Safety: unsafe\\nSafety Categories: Violence",
+    completedAt: timestamp
+  });
+  const invalid = nvidiaContentSafetyResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "nvidia/nemotron-3-5-content-safety",
+    userSafety: "maybe",
+    safetyCategories: [],
+    rawText: "unclear",
+    completedAt: timestamp
+  });
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
 });
