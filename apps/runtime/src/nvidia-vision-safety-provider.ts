@@ -103,7 +103,8 @@ export async function parseNvidiaDocumentPage(
   validateNvidiaApiKey(apiKey);
   const image = decodeImageDataUrl(imageDataUrl);
   const form = new FormData();
-  form.append("document", new Blob([image.bytes], { type: image.mimeType }), `document-page.${image.extension}`);
+  const imageBuffer = image.bytes.buffer.slice(image.bytes.byteOffset, image.bytes.byteOffset + image.bytes.byteLength) as ArrayBuffer;
+  form.append("document", new Blob([imageBuffer], { type: image.mimeType }), `document-page.${image.extension}`);
   form.append("options", new Blob([JSON.stringify({ decoding: { max_output_tokens: 4096 } })], { type: "application/json" }));
 
   let response: Response;
@@ -125,6 +126,8 @@ export async function parseNvidiaDocumentPage(
     if (response.status === 401 || response.status === 403) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_AUTHENTICATION_FAILED", "NVIDIA rejected the stored API key or parser access.");
     if (response.status === 402) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_QUOTA_OR_ACCESS", "NVIDIA requires additional access or credits for document parsing.");
     if (response.status === 429) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_RATE_LIMITED", "NVIDIA rate-limited document parsing. Wait and retry.");
+    if ([413, 415, 422].includes(response.status)) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "NVIDIA could not decode this document page. Use a valid PNG or JPEG image.");
+    if (response.status === 503 || response.status === 504) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA document parsing is temporarily unavailable or timed out. Retry with a smaller page image.");
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_PARSE_FAILED", `NVIDIA document parsing failed with HTTP ${response.status}.`);
   }
   if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
