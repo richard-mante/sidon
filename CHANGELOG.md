@@ -1,3 +1,10 @@
+## 2026-12-07 — Knowledge Universe full-text search
+
+- Add SQLite migration 4 with an FTS5 external-content index over canonical immutable knowledge chunks.
+- Add scoped lexical search with tokenized literal queries, BM25 ranking, bounded results and text-only highlighted snippets.
+- Expose authenticated runtime search and a native Tauri command; enforce venture scope before executing the search.
+- Keep lexical search independent of embeddings or hosted inference, consistent with the free-model-only decision.
+
 ## 2026-12-07 — Free-model-only policy and local voice contracts
 
 - Accept ADR 0021: no paid model APIs, subscriptions, usage-based inference or paid fallback; hosted endpoints are eligible only while their exact access terms remain explicitly free.
