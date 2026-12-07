@@ -117,6 +117,18 @@ fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn get_ollama_status(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.ollama.status", json!({}))
+}
+
+#[tauri::command]
+fn list_ollama_models(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.ollama.list", json!({}))
+}
+
+#[tauri::command]
 fn list_scopes(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("scopes.list", Value::Null)
@@ -578,6 +590,8 @@ pub fn run() {
             set_identity_status,
             reset_identity_credential,
             runtime_health,
+            get_ollama_status,
+            list_ollama_models,
             list_scopes,
             list_tasks,
             create_task,

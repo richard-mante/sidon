@@ -7,7 +7,7 @@ type AppSidebarProps = {
   identityName: string;
 };
 
-const groupOrder = ["Portfolio", "Venture", "Governance"] as const;
+const groupOrder = ["Portfolio", "Venture", "Platform", "Governance"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,
@@ -17,7 +17,8 @@ const navigationIcons = {
   "/agents": SparklesIcon,
   "/procedures": BookOpen01Icon,
   "/approvals": Shield01Icon,
-  "/identity": User02Icon
+  "/identity": User02Icon,
+  "/models": Activity01Icon
 } as const;
 
 export function AppSidebar({ identityName }: AppSidebarProps) {

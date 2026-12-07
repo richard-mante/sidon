@@ -35,6 +35,8 @@ import type {
   ScopeRef,
   ScopeResponse,
   Task,
+  OllamaStatus,
+  OllamaModelSummary
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -44,6 +46,7 @@ import { OperationsPage } from "@/components/operations/operations-page";
 import { VenturesPage } from "@/components/ventures/ventures-page";
 import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
+import { ModelHubPage } from "@/components/models/model-hub-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
@@ -96,6 +99,10 @@ export default function App() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
+  const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
+  const [ollamaLoading, setOllamaLoading] = useState(false);
+  const [ollamaError, setOllamaError] = useState("");
   const [agentFormOpen, setAgentFormOpen] = useState(false);
   const [agentId, setAgentId] = useState("");
   const [agentName, setAgentName] = useState("");
@@ -223,6 +230,22 @@ export default function App() {
       }
     }
   }, [selectedScope]);
+
+  const refreshOllama = useCallback(async () => {
+    setOllamaLoading(true);
+    setOllamaError("");
+    const [statusResult, modelsResult] = await Promise.allSettled([
+      invoke<OllamaStatus>("get_ollama_status"),
+      invoke<{ models: OllamaModelSummary[] }>("list_ollama_models")
+    ]);
+    if (statusResult.status === "fulfilled") setOllamaStatus(statusResult.value);
+    else setOllamaStatus(null);
+    if (modelsResult.status === "fulfilled") setOllamaModels(modelsResult.value.models);
+    else setOllamaModels([]);
+    const failures = [statusResult, modelsResult].filter(result => result.status === "rejected");
+    if (failures.length) setOllamaError("Ollama could not be reached. Start the local service and retry.");
+    setOllamaLoading(false);
+  }, []);
 
   async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -427,6 +450,10 @@ export default function App() {
     return () => { active = false; };
   }, [authStatus]);
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
+
+  useEffect(() => {
+    if (activePath === "/models" && authStatus?.authenticated) void refreshOllama();
+  }, [activePath, authStatus?.authenticated, refreshOllama]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -919,13 +946,13 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          showScopeSelector={activePath !== "/ventures"}
+          showScopeSelector={activePath !== "/ventures" && activePath !== "/models"}
         />
 
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
           <div className="sidon-page-heading">
-            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
+            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
           {activePath === "/dashboard" && <VentureOverviewPage
@@ -976,6 +1003,14 @@ export default function App() {
             onRestartRuntime={() => void restart()}
             onDiagnosticsToggle={() => setDiagnostics(value => !value)}
             onCrashRuntime={() => void crash()}
+          />}
+
+          {activePath === "/models" && <ModelHubPage
+            ollamaStatus={ollamaStatus}
+            ollamaModels={ollamaModels}
+            loading={ollamaLoading}
+            error={ollamaError}
+            onRefresh={() => void refreshOllama()}
           />}
 
           {activePath === "/agents" && <AgentsPage
