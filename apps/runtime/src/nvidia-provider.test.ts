@@ -9,7 +9,7 @@ const mockResponse = (body: unknown, status = 200) => new Response(JSON.stringif
   headers: { "content-type": "application/json" }
 });
 
-const defaultModel = nvidiaFreeEndpoints.find(model => model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions")!;
+const defaultModel = nvidiaFreeEndpoints.find(model => model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions")!;
 
 test("NVIDIA adapter calls the official chat-completions endpoint with an allowlisted model", async () => {
   let requestedUrl = "";
