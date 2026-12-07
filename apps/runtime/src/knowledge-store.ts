@@ -43,7 +43,7 @@ function mapSource(db: Database.Database, row: Row): KnowledgeSourceRecord {
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     chunkCount,
-    embeddingModels: embeddingRows.map(item => `${String(item.provider_type)}/${String(item.model_id)}`)
+    embeddingModels: embeddingRows.map(item => `${String(item.provider_type)}:${String(item.model_id).replace(/^ollama\//, "")}`)
   });
 }
 
