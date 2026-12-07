@@ -6,6 +6,7 @@
 **Default branch:** `main`  
 **Latest verified main commit at session start:** `62daa89698c305541ba7796de42e767844b2a613`  
 **Working branch:** `feat/local-compose-development-infrastructure`  
+**Current PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (open; not merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
 ## Product direction
@@ -54,6 +55,10 @@ PRs #1–#16, #18–#31 and #33 are merged. PR #17 was closed without merging be
 | #33 | Trusted exact-payload SOP publication approval and append-only publication decisions | `62daa89698c305541ba7796de42e767844b2a613` |
 
 PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33)
+
+## Current work in progress
+
+PR #34 adds an optional PostgreSQL Docker Compose profile, Zorin OS infrastructure documentation, ADR 0011, package scripts and continuity updates. The profile is not connected to the current runtime. Static YAML parsing passed; Docker Compose configuration validation and service startup remain unverified because Docker Compose was unavailable in the assistant execution environment. PR #34 is open and has not been merged.
 
 ## Implemented foundations
 
