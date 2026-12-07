@@ -72,7 +72,7 @@ export async function generateNvidiaChat(
         model: modelId,
         messages: [
           { role: "system", content: SIDON_SYSTEM_PROMPT },
-          ...selectedContext
+          ...normalizeOllamaChatMessages(selectedContext)
         ],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 0.2,
