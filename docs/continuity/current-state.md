@@ -154,6 +154,8 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 
 ## Next implementation sequence
 
+0. **Knowledge Universe foundation (accepted direction, not yet implemented):** define source/provenance/graph contracts and a Markdown-compatible vault; implement scope-safe canonical graph records, full-text search and traversal; benchmark local/remote vector options before selecting one; then build ingestion/review, graph UI and harness retrieval in the documented order. Do not add speculative services or mock production graph data.
+
 1. **Verify the Zorin OS baseline:** install the missing `pkg-config` and GTK/WebKit development packages; rerun `pnpm run dev`, then Node/pnpm tests, typechecks and Rust checks. Re-check GitHub Actions runner availability; do not treat runner-allocation failures as source failures.
 2. **Complete remaining identity lifecycle:** add MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permissions; audit all authority changes. Credential reset, account suspension and session revocation are already implemented.
 3. **Verify trusted publication approval:** run the new exact-payload publication workflow tests and review the independent human decision path; never accept renderer-supplied approval flags or actor claims.
