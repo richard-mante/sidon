@@ -83,7 +83,6 @@ export function initializeKnowledgeStore(db: Database.Database): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE(organization_id, idempotency_key),
-      UNIQUE(organization_id, venture_id, source_hash),
       FOREIGN KEY(organization_id, venture_id) REFERENCES ventures(organization_id, id)
     );
     CREATE INDEX IF NOT EXISTS knowledge_sources_scope_status_idx
@@ -225,8 +224,8 @@ export function createKnowledgeSource(
     ) throw new KnowledgeStoreError("KNOWLEDGE_IDEMPOTENCY_CONFLICT", "This source creation key was already used with different data.");
     return { source: mapSource(db, existingByKey), replayed: true };
   }
-  const duplicate = db.prepare("SELECT * FROM knowledge_sources WHERE organization_id=? AND venture_id=? AND source_hash=?")
-    .get(parsed.scope.organizationId, parsed.scope.ventureId, sourceHash) as Row | undefined;
+  const duplicate = db.prepare("SELECT * FROM knowledge_sources WHERE organization_id=? AND venture_id=? AND source_hash=? AND source_type=? AND title=? AND license=? AND COALESCE(uri, '')=COALESCE(?, '')")
+    .get(parsed.scope.organizationId, parsed.scope.ventureId, sourceHash, parsed.sourceType, parsed.title, parsed.license, parsed.uri ?? null) as Row | undefined;
   if (duplicate) return { source: mapSource(db, duplicate), replayed: true };
 
   const sourceId = randomUUID();
