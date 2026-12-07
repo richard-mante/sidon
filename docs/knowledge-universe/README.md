@@ -1,6 +1,6 @@
 # Knowledge Universe
 
-**Status:** Accepted product direction; implementation and technology choices remain staged and evidence-driven.
+**Status:** Product direction accepted; source-vault and initial retrieval implementation in progress.
 
 Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aware knowledge system with an interactive, Obsidian-inspired graph interface. It makes the knowledge SIDON acquires, creates, validates and uses inspectable by the founder. It is a primary perspective inside each Venture Environment, not an isolated knowledge-management application. Its product interaction, visual and conversational context follow [Founder Experience Architecture](../product/experience-architecture.md).
 
@@ -17,10 +17,10 @@ The first source-vault and retrieval slice is now being implemented on top of th
 - Indexing is a separate operation and is blocked until the source is approved. Index events record provider, model, dimensions and chunk count.
 - Embeddings are stored as replaceable derived records in SQLite, not as canonical knowledge. The first semantic index uses JSON vectors and cosine similarity; this is a deliberately simple initial implementation, not a commitment to a dedicated vector database.
 - Local Ollama embeddings use the local `/api/embed` endpoint. Hosted NVIDIA Embed 1B/8B is available only after explicit per-operation cloud consent. Search must use the same provider/model used to index the source; there is no automatic provider fallback.
-- The Model Hub's NVIDIA reranker, Nemotron Parse, PaliGemma, Content Safety and Kumo adapters are available through task-specific runtime/native operations, but are not yet orchestrated into Knowledge ingestion/retrieval. Content Safety remains advisory.
+- The NVIDIA Rerank 8B adapter can reorder hybrid search candidates after a separate explicit cloud-consent step. Nemotron Parse, PaliGemma, Content Safety and Kumo are available as task-specific runtime/native adapters but are not yet orchestrated into Knowledge ingestion. Content Safety remains advisory.
 - A bounded 20 MiB local runtime frame supports multimodal/document payloads; operation schemas impose tighter per-task limits.
 
-**Not implemented yet:** canonical concepts/entities/claims/relationships, graph traversal, automated extraction and entity resolution, PDF/file import and page rendering, source deletion/retention workflow, hybrid result reranking, retrieval-use trace events and graph visualization. The current UI is a source vault and retrieval workspace, not the finished graph. Never fabricate graph nodes or edges to fill the space.
+**Not implemented yet:** canonical concepts/entities/claims/relationships, graph traversal, automated extraction and entity resolution, PDF/file import and page rendering, source deletion/retention workflow, automated entity/relationship extraction, retrieval-use trace events and graph visualization. The current UI is a source vault and retrieval workspace, not the finished graph. Never fabricate graph nodes or edges to fill the space.
 
 ## Product experience
 
@@ -103,7 +103,7 @@ A model's answer is not itself proof that a retrieved claim is true. Record whic
 
 **Stage C — semantic index and retrieval (initial slice in progress)**
 - Implemented first slice: local Ollama and consent-gated NVIDIA embeddings, SQLite vector records and cosine-similarity search tied to the exact provider/model used for indexing.
-- Remaining: evaluate embedding quality on SIDON tasks and Zorin hardware, add the NVIDIA reranker to hybrid search, re-indexing/version management, deletion propagation and retrieval evaluation.
+- Remaining: evaluate embedding quality on SIDON tasks and Zorin hardware, improve reranker candidate selection, add re-indexing/version management, deletion propagation and retrieval evaluation.
 - Acceptance: semantic search improves measured task retrieval quality without weakening privacy, provenance or offline behavior.
 
 **Stage D — ingestion and learning pipeline**
