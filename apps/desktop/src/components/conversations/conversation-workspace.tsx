@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FormEvent } from "react";
-import type { Conversation, ConversationMessage, OllamaModelSummary, Scope } from "@/app/contracts";
+import type { Conversation, ConversationMessage, ConversationModelOption, Scope } from "@/app/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +9,7 @@ type ConversationWorkspaceProps = {
   conversations: Conversation[];
   messages: ConversationMessage[];
   activeConversationId: string;
-  models: OllamaModelSummary[];
+  models: ConversationModelOption[];
   selectedModelId: string;
   loading: boolean;
   sending: boolean;
@@ -122,7 +122,7 @@ export function ConversationWorkspace({
               disabled={!models.length || sending}
               className="h-9 max-w-[210px] rounded-xl border border-white/10 bg-[#111b20] px-3 text-[11px] text-white/75 outline-none focus:border-emerald-100/30 disabled:opacity-40"
             >
-              {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name}</option>) : <option value="">No local models</option>}
+              {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name} · {model.accessLabel}</option>) : <option value="">No local models</option>}
             </select>
             <Button type="button" size="sm" variant="outline" onClick={onCreateConversation} className="h-9 rounded-xl border-white/10 bg-white/[0.03] text-xs text-white/70 hover:bg-white/[0.07]">
               <AppIcon name="plus" /> <span className="hidden sm:inline">New</span>
@@ -151,8 +151,8 @@ export function ConversationWorkspace({
         {!models.length && (
           <div className="mx-5 mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200/15 bg-amber-100/[0.04] p-4 sm:mx-7 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="text-xs font-medium text-amber-100/85">No installed Ollama models found</div>
-              <p className="mt-1 text-[10px] leading-5 text-white/40">Connect Ollama and install a local model before starting AI conversations.</p>
+              <div className="text-xs font-medium text-amber-100/85">No connected conversation models found</div>
+              <p className="mt-1 text-[10px] leading-5 text-white/40">Connect Ollama and install a model, or add an NVIDIA API key for hosted free endpoints.</p>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={onOpenModelHub} className="rounded-xl border-white/10 text-xs text-white/75">Open Model Hub</Button>
           </div>
@@ -185,14 +185,14 @@ export function ConversationWorkspace({
                   ? "rounded-2xl rounded-br-md border border-emerald-100/15 bg-emerald-100/[0.08] px-4 py-3"
                   : "rounded-2xl rounded-bl-md border border-white/[0.08] bg-white/[0.035] px-4 py-3"}>
                   <div className="mb-2 flex items-center gap-2 text-[9px] uppercase tracking-[0.16em] text-white/35">
-                    <span>{message.role === "user" ? "You" : message.role === "assistant" ? "SIDON · LOCAL MODEL" : message.role}</span>
+                    <span>{message.role === "user" ? "You" : message.role === "assistant" ? (message.authorId.startsWith("model:nvidia-nim:") ? "SIDON · NVIDIA NIM" : "SIDON · LOCAL MODEL") : message.role}</span>
                     <span>·</span><time>{formatTime(message.createdAt)}</time>
                   </div>
                   <p className="whitespace-pre-wrap text-sm leading-7 text-white/85">{message.content}</p>
                 </div>
               </article>
             ))}
-            {sending && <div className="mr-auto flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs text-white/45"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-200" /> Local model is thinking…</div>}
+            {sending && <div className="mr-auto flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs text-white/45"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-200" /> Selected model is thinking…</div>}
             <div ref={endRef} />
           </div>
           {loading && <div className="m-auto text-xs text-white/35">Loading conversation…</div>}
@@ -205,14 +205,14 @@ export function ConversationWorkspace({
               <Textarea
                 value={draft}
                 onChange={event => onDraftChange(event.target.value)}
-                placeholder={models.length ? "Message SIDON Central…" : "Install a local model to begin…"}
+                placeholder={models.length ? "Message SIDON Central…" : "Connect Ollama or NVIDIA in Model Hub to begin…"}
                 rows={2}
                 maxLength={16000}
                 disabled={!activeConversation || !models.length || sending}
                 className="max-h-40 min-h-14 resize-y border-0 bg-transparent px-3 py-2 text-sm leading-6 text-white placeholder:text-white/30 focus-visible:ring-0"
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                <span className="text-[9px] text-white/25">Local Ollama · No cloud fallback</span>
+                <span className="text-[9px] text-white/25">Ollama local or NVIDIA hosted · explicit model selection</span>
                 <Button type="submit" size="sm" disabled={!activeConversation || !models.length || sending || !draft.trim()} className="h-9 rounded-xl bg-emerald-200 px-4 text-xs font-semibold text-[#10201b] hover:bg-emerald-100">
                   {sending ? "Sending…" : "Send"} <AppIcon name="arrow" />
                 </Button>
