@@ -35,6 +35,8 @@ import type {
   ScopeRef,
   ScopeResponse,
   Task,
+  OllamaStatus,
+  OllamaModelSummary
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
