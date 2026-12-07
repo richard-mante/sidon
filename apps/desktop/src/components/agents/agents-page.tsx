@@ -59,10 +59,10 @@ export function AgentsPage(props: AgentsPageProps) {
                 <Label>Agent ID<Input value={agentId} onChange={event => props.onAgentIdChange(event.target.value)} placeholder="agent:research:market" maxLength={128} required /></Label>
                 <Label>Display name<Input value={name} onChange={event => props.onNameChange(event.target.value)} placeholder="Market Research Analyst" maxLength={160} required /></Label>
                 <Label>Role<Input value={role} onChange={event => props.onRoleChange(event.target.value)} placeholder="market-research-specialist" maxLength={120} required /></Label>
-                <Label>Budget policy reference<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Existing budget policy reference" maxLength={128} required /></Label>
+                <Label>Budget policy reference<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Configured budget reference" maxLength={128} required /></Label>
               </div>
               <Label>Learning objectives (one per line)<Textarea value={learningObjectives} onChange={event => props.onLearningObjectivesChange(event.target.value)} rows={5} maxLength={10000} placeholder={"Produce evidence-backed market research\nIdentify competitor positioning"} /></Label>
-              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
+              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. Use a configured budget reference; this field does not create a budget or authorize spending. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
             </form>
           </SheetBody>
