@@ -1,0 +1,33 @@
+# ADR 0014 — Background Runtime Lifecycle and Founder-Controlled Autonomy
+
+- **Status:** Accepted
+- **Date:** 2026-12-07
+- **Decision owners:** Founder
+- **Context:** SIDON must continue authorized work independently of its desktop window while remaining private, observable, recoverable and under founder control. Its initial autonomy model must allow useful low-risk work without permitting consequential actions to bypass explicit human authorization.
+- **Options considered:**
+  - Tie runtime lifetime to the desktop window and stop all work when it closes.
+  - Run an always-on privileged system daemon.
+  - Use a separately supervised, user-scoped background runtime that the desktop can attach to and detach from.
+- **Decision:** Adopt a background-capable, separately supervised, user-scoped runtime. Closing the desktop window detaches the UI and does not terminate explicitly enabled background work. The founder can reconnect, inspect, pause, resume, cancel or explicitly stop work. Initial autonomy is approval-based: low-risk actions may execute automatically only within explicit permissions, scope, budgets and policy; consequential actions require founder approval before the side effect. Approvals bind to the exact action, payload, scope and policy version.
+- **Runtime lifecycle requirements:**
+  - Runtime lifetime is independent of desktop-window lifetime.
+  - Background service runs without root privileges and exposes only authenticated, versioned local IPC.
+  - Work and approval waits are durable; restart/reconnect must not lose committed state or duplicate side effects.
+  - Window close is detach, not implicit cancellation or shutdown.
+  - Explicit stop/pause/cancel, emergency stop, permission revocation, budget exhaustion and policy changes are enforced by the runtime.
+  - Graceful OS logout/shutdown, process upgrade and recovery must checkpoint or safely interrupt work.
+  - Start-on-login, unattended execution after reboot and notification behavior while the UI is closed require separate design and explicit authorization. This decision does not silently enable them.
+  - systemd --user or another user service manager may be evaluated; no service manager is selected by this ADR.
+- **Autonomy requirements:**
+  - The policy engine is authoritative and outside the model.
+  - Low-risk automatic execution requires a matching explicit grant, scope, data policy and budget.
+  - Consequential external communications, purchases/spending, financial commitments, public publishing, production deployments/data mutations, credential/access/security changes and trusted production promotions require a valid founder approval before execution.
+  - Changed payloads invalidate approval. Approval cannot be inferred from window closure, silence, agent identity or background status.
+  - Policy, budget, approval, emergency-stop and audit checks are re-evaluated immediately before side effects.
+- **Consequences:**
+  - The desktop becomes a client/control surface, not the owner of runtime process lifetime.
+  - Durable workflows, authenticated reconnection, health/status reporting, notifications and explicit runtime controls become first-class requirements.
+  - Agent execution must be blocked until identity, scope, policy, approval, budgets, emergency stop, tool broker and audit are integrated and tested together.
+  - Background work must be visible and controllable when the founder next opens the app.
+  - Linux implementation must remain user-scoped and least-privilege; Docker is not a runtime requirement.
+- **Revisit triggers:** reliability or security evidence shows the service lifecycle is unsafe; OS integration requirements change; or founder explicitly changes background/autonomy expectations.
