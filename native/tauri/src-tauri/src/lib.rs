@@ -598,11 +598,20 @@ fn nvidia_bnr_enhance(
     let output_dir = app_data_dir.join("artifacts").join("nvidia-bnr");
     std::fs::create_dir_all(&input_dir).map_err(|_| "SIDON could not create its temporary audio directory.".to_string())?;
     std::fs::create_dir_all(&output_dir).map_err(|_| "SIDON could not create its audio artifact directory.".to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&input_dir, std::fs::Permissions::from_mode(0o700));
+        let _ = std::fs::set_permissions(&output_dir, std::fs::Permissions::from_mode(0o700));
+    }
 
     let artifact_id = uuid::Uuid::new_v4().to_string();
     let input_path = input_dir.join(format!("{artifact_id}.input.wav"));
     let output_path = output_dir.join(format!("{artifact_id}.wav"));
-    std::fs::write(&input_path, &audio_data).map_err(|_| "SIDON could not stage the audio for enhancement.".to_string())?;
+    if std::fs::write(&input_path, &audio_data).is_err() {
+        let _ = std::fs::remove_file(&input_path);
+        return Err("SIDON could not stage the audio for enhancement.".to_string());
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
