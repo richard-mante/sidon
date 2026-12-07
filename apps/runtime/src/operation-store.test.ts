@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import type { OperationStatus } from "@sidon/contracts";
 import type { TransitionGuards } from "@sidon/domain";
@@ -10,7 +10,9 @@ import {
   ProcedureRegistryError,
   registerProcedureVersion,
   recordProcedureReview,
-  transitionProcedureLifecycle
+  transitionProcedureLifecycle,
+  createProcedurePublicationRequest,
+  decideProcedurePublication
 } from "./procedure-registry.js";
 import {
   classifyOperation,
@@ -32,14 +34,14 @@ function setup() {
   initializeOrganizationStore(db);
   initializeOperationStore(db);
   initializeProcedureRegistry(db);
-  registerProcedureVersion(db, {
+  const procedureDefinition = {
     organizationId: "founder",
     id: "engineering.code-review",
     version: "1.0.0",
     title: "Engineering code review",
     domain: "engineering",
     ownerRole: "operations-manager",
-    lifecycle: "draft",
+    lifecycle: "draft" as const,
     trigger: "A code change is ready for review",
     purpose: "Verify a proposed engineering change",
     scope: "Founder organization software repositories",
@@ -62,6 +64,7 @@ function setup() {
     acceptanceCriteria: [{
       id: "review-recorded",
       description: "Review findings are recorded",
+      mandatory: true,
       verificationMethod: "independent_agent",
       evidenceType: "review"
     }],
@@ -69,8 +72,31 @@ function setup() {
     recoveryPlan: "Return the operation to planning with review findings",
     evaluationSuiteRef: "evals.code-review.v1",
     createdBy: "founder",
-    createdAt: timestamp,
-    contentDigest: "c".repeat(64)
+    createdAt: timestamp
+  };
+  const content = {
+    organizationId: procedureDefinition.organizationId,
+    id: procedureDefinition.id,
+    version: procedureDefinition.version,
+    title: procedureDefinition.title,
+    domain: procedureDefinition.domain,
+    ownerRole: procedureDefinition.ownerRole,
+    trigger: procedureDefinition.trigger,
+    purpose: procedureDefinition.purpose,
+    scope: procedureDefinition.scope,
+    exclusions: procedureDefinition.exclusions,
+    applicableRiskClasses: procedureDefinition.applicableRiskClasses,
+    requiredInputContracts: procedureDefinition.requiredInputContracts,
+    preconditions: procedureDefinition.preconditions,
+    steps: procedureDefinition.steps,
+    acceptanceCriteria: procedureDefinition.acceptanceCriteria,
+    exceptionRules: procedureDefinition.exceptionRules,
+    recoveryPlan: procedureDefinition.recoveryPlan,
+    evaluationSuiteRef: procedureDefinition.evaluationSuiteRef
+  };
+  registerProcedureVersion(db, {
+    ...procedureDefinition,
+    contentDigest: createHash("sha256").update(JSON.stringify(content)).digest("hex")
   });
   recordProcedureReview(db, {
     organizationId: "founder",
@@ -102,15 +128,24 @@ function setup() {
     reason: "Independent review approved",
     occurredAt: timestamp
   });
-  transitionProcedureLifecycle(db, {
+  const publicationRequest = createProcedurePublicationRequest(db, {
     organizationId: "founder",
+    ventureId: "sandbox",
     procedureId: "engineering.code-review",
     version: "1.0.0",
-    target: "published",
-    actorId: "founder",
-    reason: "Founder authorized publication",
-    occurredAt: timestamp,
-    guards: { humanApproval: true }
+    reason: "Author requests publication after independent review",
+    requestedBy: "founder",
+    requestedAt: timestamp
+  });
+  decideProcedurePublication(db, {
+    organizationId: "founder",
+    ventureId: "sandbox",
+    requestId: publicationRequest.id,
+    decision: "approved",
+    reason: "Independent human approved the exact procedure payload",
+    actorId: "publication-approver",
+    actorType: "human",
+    occurredAt: timestamp
   });
   return db;
 }
