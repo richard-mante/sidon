@@ -5,6 +5,8 @@ import {
   encodeBnrAudioFrame,
   encodeBnrConfigFrame,
   enhanceNvidiaBnrAudio,
+  float32ToPcm16,
+  makePcm16Wav,
   parsePcm16MonoWav
 } from "./nvidia-bnr-grpc-provider.js";
 
@@ -89,4 +91,27 @@ test("NVIDIA BNR rejects paths outside the app data root before opening a networ
     ),
     (error: unknown) => error instanceof Error && error.message.includes("application data directory")
   );
+});
+
+
+test("NVIDIA BNR converts float32 output to a valid PCM16 WAV artifact", () => {
+  const floats = Buffer.alloc(16);
+  [0, 1, -1, 0.5].forEach((sample, index) => floats.writeFloatLE(sample, index * 4));
+  const pcm16 = float32ToPcm16(floats, 4);
+  assert.deepEqual(
+    [0, 1, 2, 3].map(index => pcm16.readInt16LE(index * 2)),
+    [0, 32767, -32768, 16384]
+  );
+  const wav = makePcm16Wav(16_000, pcm16);
+  const parsed = parsePcm16MonoWav(wav);
+  assert.equal(parsed.sampleRate, 16_000);
+  assert.equal(parsed.sampleCount, 4);
+  assert.deepEqual(parsed.pcm16, pcm16);
+});
+
+test("NVIDIA BNR rejects incomplete and non-finite float32 output", () => {
+  assert.throws(() => float32ToPcm16(Buffer.alloc(4), 2));
+  const invalid = Buffer.alloc(4);
+  invalid.writeFloatLE(Number.NaN, 0);
+  assert.throws(() => float32ToPcm16(invalid, 1));
 });
