@@ -35,7 +35,7 @@ Branch: docs/reconcile-post-pr90-current-state
 
 ## Verification
 
-Documentation-only changes. No application tests, desktop build, Rust check, runtime execution or native visual verification were run. The branch still requires review and PR creation. Do not claim the application baseline is verified.
+Documentation-only changes. No application tests, desktop build, Rust check, runtime execution or native visual verification were run. PR #91 was opened at https://github.com/richard-mante/sidon/pull/91. The PR diff was reviewed; it contains seven documentation files and no application source changes. Do not claim the application baseline is verified.
 
 ## Next exact actions
 
