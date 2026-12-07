@@ -5,6 +5,8 @@ import {
   validateNvidiaApiKey
 } from "./nvidia-specialist-provider.js";
 
+export { NvidiaSpecialistProviderError };
+
 const CHAT_COMPLETION_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const PALIGEMMA_URL = "https://ai.api.nvidia.com/v1/vlm/google/paligemma";
 const NEMOTRON_PARSE_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-parse/parse";
