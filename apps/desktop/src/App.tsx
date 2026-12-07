@@ -43,6 +43,7 @@ import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { OperationsPage } from "@/components/operations/operations-page";
 import { VenturesPage } from "@/components/ventures/ventures-page";
 import { AgentsPage } from "@/components/agents/agents-page";
+import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -95,6 +96,9 @@ export default function App() {
   const [agentRole, setAgentRole] = useState("");
   const [agentBudgetPolicyRef, setAgentBudgetPolicyRef] = useState("");
   const [agentLearningObjectives, setAgentLearningObjectives] = useState("");
+  const [agentTemplateRef, setAgentTemplateRef] = useState<{ id: string; version: string } | null>(null);
+  const [agentMission, setAgentMission] = useState("");
+  const [agentResponsibilities, setAgentResponsibilities] = useState<string[]>([]);
   const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
@@ -722,6 +726,27 @@ export default function App() {
     }
   }
 
+  function handleAgentFormOpenChange(open: boolean) {
+    if (open) {
+      setAgentTemplateRef(null);
+      setAgentMission("");
+      setAgentResponsibilities([]);
+    }
+    setAgentFormOpen(open);
+  }
+
+  function useAgentTemplate(template: AgentTemplate) {
+    setAgentTemplateRef({ id: template.id, version: template.version });
+    setAgentId(`sidon:${template.id}`);
+    setAgentName(template.name);
+    setAgentRole(template.role);
+    setAgentMission(template.summary);
+    setAgentResponsibilities(template.responsibilities);
+    setAgentBudgetPolicyRef("");
+    setAgentLearningObjectives(template.learningObjectives.join("\n"));
+    setAgentFormOpen(true);
+  }
+
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !selectedScope) return;
@@ -746,13 +771,19 @@ export default function App() {
         name: parsed.data.name,
         role: parsed.data.role,
         learningObjectives: parsed.data.learningObjectives,
-        budgetPolicyRef: parsed.data.budgetPolicyRef
+        budgetPolicyRef: parsed.data.budgetPolicyRef || undefined,
+        templateRef: agentTemplateRef ?? undefined,
+        mission: agentMission || undefined,
+        responsibilities: agentResponsibilities.length ? agentResponsibilities : undefined
       });
       setAgentId("");
       setAgentName("");
       setAgentRole("");
       setAgentBudgetPolicyRef("");
       setAgentLearningObjectives("");
+      setAgentTemplateRef(null);
+      setAgentMission("");
+      setAgentResponsibilities([]);
       setAgentFormOpen(false);
       await refresh(selectedScope);
       setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
@@ -896,7 +927,8 @@ export default function App() {
             role={agentRole}
             budgetPolicyRef={agentBudgetPolicyRef}
             learningObjectives={agentLearningObjectives}
-            onFormOpenChange={setAgentFormOpen}
+            onUseTemplate={useAgentTemplate}
+            onFormOpenChange={handleAgentFormOpenChange}
             onAgentIdChange={setAgentId}
             onNameChange={setAgentName}
             onRoleChange={setAgentRole}

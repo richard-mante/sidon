@@ -245,6 +245,9 @@ function handle(
             name: input.name,
             role: input.role,
             lifecycle: "proposed",
+            templateRef: input.templateRef ?? undefined,
+            mission: input.mission ?? undefined,
+            responsibilities: input.responsibilities ?? undefined,
             scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: [] },
             skills: input.skills.map((skill) => ({ ...skill, assignedAt: createdAt, assignedBy: actor.id })),
             knowledgeCollectionRefs: input.knowledgeCollectionRefs,
@@ -252,7 +255,7 @@ function handle(
             toolRefs: input.toolRefs,
             permissionGrantRefs: input.permissionGrantRefs,
             learningObjectives: input.learningObjectives,
-            budgetPolicyRef: input.budgetPolicyRef,
+            budgetPolicyRef: input.budgetPolicyRef ?? undefined,
             createdBy: actor.id,
             createdAt,
             updatedAt: createdAt

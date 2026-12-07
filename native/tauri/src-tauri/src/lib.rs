@@ -490,7 +490,10 @@ fn create_agent(
     tool_refs: Option<Vec<String>>,
     permission_grant_refs: Option<Vec<String>>,
     learning_objectives: Option<Vec<String>>,
-    budget_policy_ref: String,
+    budget_policy_ref: Option<String>,
+    template_ref: Option<Value>,
+    mission: Option<String>,
+    responsibilities: Option<Vec<String>>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let scope = selected_scope(organization_id, venture_id)?
@@ -506,7 +509,10 @@ fn create_agent(
         "toolRefs": tool_refs.unwrap_or_default(),
         "permissionGrantRefs": permission_grant_refs.unwrap_or_default(),
         "learningObjectives": learning_objectives.unwrap_or_default(),
-        "budgetPolicyRef": budget_policy_ref
+        "budgetPolicyRef": budget_policy_ref,
+        "templateRef": template_ref,
+        "mission": mission,
+        "responsibilities": responsibilities
     }))
 }
 

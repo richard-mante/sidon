@@ -342,3 +342,43 @@ test("agent listing returns only the latest profile version within the selected 
     db.close();
   }
 });
+
+
+test("agent library template provenance is persisted and budget policy may be configured later", () => {
+  const db = setup();
+  try {
+    const created = registerAgentProfile(db, {
+      agentId: "sidon:research.market-analyst",
+      profileVersion: 1,
+      name: "Market Research Analyst",
+      role: "market-research-analyst",
+      lifecycle: "proposed",
+      templateRef: { id: "research.market-analyst", version: "1.0.0" },
+      mission: "Investigates markets using traceable evidence.",
+      responsibilities: ["Market sizing", "Customer problem discovery"],
+      scope: { organizationId: "org-1", ventureIds: ["venture-a"], projectIds: [] },
+      skills: [],
+      knowledgeCollectionRefs: [],
+      procedureRefs: [],
+      toolRefs: [],
+      permissionGrantRefs: [],
+      learningObjectives: ["Produce source-backed market research"],
+      createdBy: "founder",
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+
+    assert.deepEqual(created.templateRef, { id: "research.market-analyst", version: "1.0.0" });
+    assert.equal(created.mission, "Investigates markets using traceable evidence.");
+    assert.deepEqual(created.responsibilities, ["Market sizing", "Customer problem discovery"]);
+    assert.equal(created.budgetPolicyRef, undefined);
+    assert.equal(getAgentProfile(db, created.agentId)?.profile.mission, "Investigates markets using traceable evidence.");
+    assert.deepEqual(getAgentProfile(db, created.agentId)?.profile.responsibilities, ["Market sizing", "Customer problem discovery"]);
+    assert.deepEqual(getAgentProfile(db, created.agentId)?.profile.templateRef, {
+      id: "research.market-analyst",
+      version: "1.0.0"
+    });
+  } finally {
+    db.close();
+  }
+});

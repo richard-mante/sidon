@@ -91,6 +91,9 @@ export type AgentProfile = {
   name: string;
   role: string;
   lifecycle: string;
+  templateRef?: { id: string; version: string };
+  mission?: string;
+  responsibilities?: string[];
   scope: { organizationId: string; ventureIds: string[]; projectIds: string[] };
   skills: Array<{ skillId: string; skillVersion: string }>;
   knowledgeCollectionRefs: string[];
@@ -98,7 +101,7 @@ export type AgentProfile = {
   toolRefs: string[];
   permissionGrantRefs: string[];
   learningObjectives: string[];
-  budgetPolicyRef: string;
+  budgetPolicyRef?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -108,6 +111,6 @@ export const agentInputSchema = z.object({
   agentId: z.string().trim().min(3, "Enter an agent ID.").max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/, "Use letters, numbers, dots, underscores, colons or hyphens."),
   name: z.string().trim().min(2, "Enter an agent name.").max(160),
   role: z.string().trim().min(2, "Enter the agent's role.").max(120),
-  budgetPolicyRef: z.string().trim().min(1, "A budget policy reference is required.").max(128),
+  budgetPolicyRef: z.string().trim().max(128).optional().or(z.literal("")),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100)
 });

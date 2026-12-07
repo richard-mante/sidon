@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { Agent, Health } from "@/app/contracts";
+import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ type AgentsPageProps = {
   role: string;
   budgetPolicyRef: string;
   learningObjectives: string;
+  onUseTemplate: (template: AgentTemplate) => void;
   onFormOpenChange: (open: boolean) => void;
   onAgentIdChange: (value: string) => void;
   onNameChange: (value: string) => void;
@@ -46,6 +48,27 @@ export function AgentsPage(props: AgentsPageProps) {
         <article className="stat-card"><div className="stat-icon blue"><AppIcon name="layers" /></div><div className="stat-label">Published skill links</div><strong>{agents.reduce((total, agent) => total + agent.profile.skills.length, 0).toString().padStart(2, "0")}</strong><span>Versioned assignments</span></article>
         <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Active agents</div><strong>{agents.filter(agent => agent.currentLifecycle === "active").length.toString().padStart(2, "0")}</strong><span>Lifecycle-qualified profiles</span></article>
       </div>
+      <section className="agent-library-section">
+        <div className="panel-heading"><div><span className="section-kicker">CURATED STARTING POINTS</span><h2>Agent library</h2></div><span className="count-pill">{agentLibrary.length} templates</span></div>
+        <p className="agent-library-intro">Choose a specialist blueprint and add it to the selected venture. Each addition creates a real proposed profile you can configure further.</p>
+        <div className="agent-library-grid">
+          {agentLibrary.map(template => {
+            const alreadyAdded = agents.some(agent => agent.profile.templateRef?.id === template.id || agent.profile.agentId === `sidon:${template.id}`);
+            return (
+              <article className="agent-template-card" key={template.id}>
+                <div className="agent-template-topline"><span className="agent-template-category">{template.category}</span><span className="agent-template-version">v{template.version}</span></div>
+                <h3>{template.name}</h3>
+                <p>{template.summary}</p>
+                <div className="agent-template-responsibilities">{template.responsibilities.slice(0, 3).map(item => <span key={item}>{item}</span>)}</div>
+                <Button className="quiet-button agent-template-action" disabled={!canManage || busy || !health || !hasScope || alreadyAdded} onClick={() => props.onUseTemplate(template)}>
+                  <AppIcon name={alreadyAdded ? "check" : "plus"} /> {alreadyAdded ? "Added to venture" : "Add to venture"}
+                </Button>
+              </article>
+            );
+          })}
+        </div>
+        <div className="agent-library-note">Templates provide a role, responsibilities and initial learning objectives. Skills, knowledge sources, procedures, tools, permissions and budgets are configured separately; adding a template does not grant access or start an agent.</div>
+      </section>
       {canManage && <Sheet open={formOpen} onOpenChange={props.onFormOpenChange}>
         <SheetContent>
           <SheetHeader>
@@ -59,10 +82,10 @@ export function AgentsPage(props: AgentsPageProps) {
                 <Label>Agent ID<Input value={agentId} onChange={event => props.onAgentIdChange(event.target.value)} placeholder="agent:research:market" maxLength={128} required /></Label>
                 <Label>Display name<Input value={name} onChange={event => props.onNameChange(event.target.value)} placeholder="Market Research Analyst" maxLength={160} required /></Label>
                 <Label>Role<Input value={role} onChange={event => props.onRoleChange(event.target.value)} placeholder="market-research-specialist" maxLength={120} required /></Label>
-                <Label>Budget policy reference<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Configured budget reference" maxLength={128} required /></Label>
+                <Label>Budget policy reference (optional)<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Add after configuring a budget policy" maxLength={128} /></Label>
               </div>
               <Label>Learning objectives (one per line)<Textarea value={learningObjectives} onChange={event => props.onLearningObjectivesChange(event.target.value)} rows={5} maxLength={10000} placeholder={"Produce evidence-backed market research\nIdentify competitor positioning"} /></Label>
-              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. Use a configured budget reference; this field does not create a budget or authorize spending. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
+              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
             </form>
           </SheetBody>
@@ -76,7 +99,9 @@ export function AgentsPage(props: AgentsPageProps) {
               <article className="agent-card" key={agent.profile.agentId}>
                 <div className="agent-card-main">
                   <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="procedure-status agent-lifecycle">{agent.currentLifecycle}</span></div>
-                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}</div>
+                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? ` · Template ${agent.profile.templateRef.id} v${agent.profile.templateRef.version}` : ""}</div>
+                  {agent.profile.mission && <div className="agent-card-objectives">{agent.profile.mission}</div>}
+                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.map(item => <span key={item}>{item}</span>)}</div>}
                   <div className="agent-card-stats">
                     <span>{agent.profile.skills.length} skill assignments</span>
                     <span>{agent.profile.toolRefs.length} tool references</span>

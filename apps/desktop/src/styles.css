@@ -112,3 +112,20 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .agent-form-note { padding: 11px 13px; border: 1px solid #ffffff10; border-radius: 9px; color: #a7a4b2; background: #ffffff05; font-size: 10px; line-height: 1.7; }
 .agent-lifecycle { text-transform: uppercase; }
 @media (max-width: 720px) { .agent-card { grid-template-columns: 1fr; } .agent-card-title { align-items: flex-start; } }
+
+.agent-library-section { margin-top: 22px; padding: 20px; border: 1px solid #ffffff10; border-radius: 13px; background: linear-gradient(145deg,#151721,#11131b); }
+.agent-library-intro { max-width: 720px; margin: 9px 0 17px; color: #9694a3; font-size: 10px; line-height: 1.75; }
+.agent-library-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; }
+.agent-template-card { display: flex; min-width: 0; flex-direction: column; gap: 9px; padding: 14px; border: 1px solid #ffffff10; border-radius: 10px; background: #0e1018; }
+.agent-template-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agent-template-category { color: #b6a4f4; background: #a58bf31a; border-radius: 5px; padding: 4px 7px; font-size: 8px; letter-spacing: .04em; }
+.agent-template-version { color: #737180; font-family: ui-monospace,monospace; font-size: 8px; }
+.agent-template-card h3 { margin: 2px 0 0; color: #e5e1ef; font-size: 12px; letter-spacing: -.02em; }
+.agent-template-card p { margin: 0; min-height: 48px; color: #9694a3; font-size: 9px; line-height: 1.7; }
+.agent-template-responsibilities { display: grid; gap: 5px; margin: 2px 0 5px; }
+.agent-template-responsibilities span { color: #aaa7b5; font-size: 9px; line-height: 1.5; }
+.agent-template-responsibilities span::before { content: "•"; color: #a58bf2; margin-right: 7px; }
+.agent-template-action { justify-content: center; margin-top: auto; }
+.agent-library-note { margin-top: 14px; padding: 10px 12px; border: 1px solid #ffffff0d; border-radius: 8px; color: #9694a3; background: #ffffff04; font-size: 9px; line-height: 1.7; }
+@media (max-width: 1050px) { .agent-library-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 700px) { .agent-library-grid { grid-template-columns: 1fr; } .agent-template-card p { min-height: 0; } }
