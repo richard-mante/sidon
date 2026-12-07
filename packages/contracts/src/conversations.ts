@@ -69,6 +69,7 @@ export type ConversationRecord = z.infer<typeof conversationRecordSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 
 export const conversationReplyCommandSchema = z.object({
+  providerType: z.literal("ollama").default("ollama"),
   conversationId: z.string().uuid(),
   userMessageId: z.string().uuid(),
   modelId: z.string().trim().min(1).max(256)
