@@ -193,12 +193,14 @@ export default function App() {
         setTasks(taskResponse.tasks);
         setOperations(operationResponse.operations);
         setProcedures(procedureResponse.procedures);
-        setPublicationRequests(publicationResponse.requests);\n        setAgents(agentResponse.agents);
+        setPublicationRequests(publicationResponse.requests);
+        setAgents(agentResponse.agents);
       } else {
         setTasks([]);
         setOperations([]);
         setProcedures([]);
-        setPublicationRequests([]);\n        setAgents([]);
+        setPublicationRequests([]);
+        setAgents([]);
       }
       setMessage("");
     } catch (error) {
@@ -721,7 +723,7 @@ export default function App() {
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !selectedScope) return;
-    const learningObjectives = agentLearningObjectives.split("\\n").map(value => value.trim()).filter(Boolean);
+    const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
     const parsed = agentInputSchema.safeParse({
       agentId,
       name: agentName,
