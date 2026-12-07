@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
+import { generateOllamaChat, getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 
 const mockResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
