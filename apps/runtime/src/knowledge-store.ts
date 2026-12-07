@@ -338,7 +338,8 @@ export function listKnowledgeSources(
 export function listKnowledgeDocuments(db: Database.Database, input: unknown): KnowledgeDocumentSummaryRecord[] {
   const parsed = knowledgeDocumentsListCommandSchema.parse(input);
   const rows = db.prepare(`
-    SELECT d.*, s.title AS source_title, s.source_type, s.origin AS source_origin, s.owner AS source_owner,
+    SELECT d.id, d.source_id, d.organization_id, d.venture_id, d.title, d.media_type, d.character_count, d.chunk_count, d.created_at,
+      s.title AS source_title, s.source_type, s.origin AS source_origin, s.owner AS source_owner,
       s.license AS source_license, s.usage_constraints AS source_usage_constraints, s.original_uri AS source_original_uri
     FROM knowledge_documents d
     JOIN knowledge_sources s ON s.id=d.source_id
