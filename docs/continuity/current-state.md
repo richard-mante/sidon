@@ -25,7 +25,7 @@ SIDON is a private, founder-first, AI-powered operating environment for a portfo
 
 Authoritative product references: [ADR 0017](../decisions/0017-founder-experience-and-conversational-interaction.md), [Founder Experience Architecture](../product/experience-architecture.md), [ADR 0018](../decisions/0018-provider-neutral-model-hub.md), and [Model Hub Architecture](../architecture/model-hub.md).
 
-## Verified implementation state
+## Current Jarvis redesign work (open PR #97)\n\n- Founder-approved decisions are recorded in [ADR 0019](../decisions/0019-jarvis-like-immersive-assistant-experience.md): immersive visual personality, minimal navigation and equal voice/text interaction.\n- The open Jarvis foundation branch replaces the placeholder orb/orbit with a canvas particle formation and changes the venture sidebar to a compact icon rail. These changes are committed but not merged.\n- Voice capture, speech transcription/synthesis, persistent portfolio-wide conversation context and durable background execution remain unimplemented. No microphone control is presented until a real audio pipeline exists.\n- The latest GitHub Actions Phase 0 run failed with empty job-step lists; it provided no build/test output. Local typecheck, tests, desktop build, Rust checks and visual review remain unverified.\n\n## Verified implementation state
 
 ### Portfolio, venture and operations foundation
 
