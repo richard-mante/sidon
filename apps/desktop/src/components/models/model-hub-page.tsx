@@ -173,7 +173,7 @@ export function ModelHubPage({ scope, ollamaStatus, ollamaModels, loading, error
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 NVIDIA model entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Hosted NVIDIA Developer Program preview endpoints are for prototyping, research and development; production use requires an NVIDIA AI Enterprise license. Access is subject to account eligibility, quotas, availability and model terms. Some catalogue entries require self-hosted NIM rather than a hosted endpoint.</p>
-            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat APIs verified · {specialistIntegratedCount} specialist models integrated · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist pending · {catalogueOnlyCount} catalogue-only</p>
+            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} standard chat APIs verified · {specialistIntegratedCount} specialist models integrated · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist pending · {catalogueOnlyCount} catalogue-only</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
