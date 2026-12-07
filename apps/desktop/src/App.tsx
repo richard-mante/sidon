@@ -857,6 +857,7 @@ export default function App() {
           )}
 
           {activePath === "/ventures" && (
+          <>
           <div className="section-heading">
             <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
             <div className="section-actions">
@@ -892,6 +893,7 @@ export default function App() {
                 </SheetBody>
               </SheetContent>
             </Sheet>
+          </>
           )}
 
           {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
