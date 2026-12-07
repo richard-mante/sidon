@@ -30,6 +30,7 @@ test("NVIDIA adapter calls the official chat-completions endpoint with an allowl
   assert.equal(requestBody?.model, defaultModel.apiModelId);
   assert.equal(requestBody?.stream, false);
   assert.equal(requestBody?.max_tokens, 1024);
+  assert.equal(JSON.stringify(requestBody).includes(apiKey), false);
   const messages = requestBody?.messages as Array<{ role: string; content: string }>;
   assert.equal(messages[0]?.role, "system");
   assert.equal(messages[1]?.content, "First part.\n\nHelp me plan the next step.");
