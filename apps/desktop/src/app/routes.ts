@@ -1,9 +1,9 @@
 export const appRoutes = [
-  { path: "/dashboard", label: "Overview", group: "Workspace" },
-  { path: "/work", label: "My work", group: "Workspace" },
-  { path: "/operations", label: "Operations", group: "Workspace" },
-  { path: "/ventures", label: "Ventures", group: "Portfolio" },
-  { path: "/agents", label: "Agents", group: "Organisation" },
+  { path: "/ventures", label: "Portfolio", group: "Portfolio" },
+  { path: "/dashboard", label: "Overview", group: "Venture" },
+  { path: "/work", label: "My work", group: "Venture" },
+  { path: "/operations", label: "Operations", group: "Venture" },
+  { path: "/agents", label: "Agents", group: "Venture" },
   { path: "/procedures", label: "Procedures", group: "Governance" },
   { path: "/approvals", label: "Approvals", group: "Governance" },
   { path: "/identity", label: "Identity", group: "Governance" }
