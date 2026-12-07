@@ -63,6 +63,7 @@ export function ConversationWorkspace({
   onSend,
   onOpenModelHub
 }: ConversationWorkspaceProps) {
+  const threadRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const [cloudConsent, setCloudConsent] = useState(false);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
@@ -78,8 +79,13 @@ export function ConversationWorkspace({
   }
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, sending]);
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({
+      top: thread.scrollHeight,
+      behavior: loading ? "auto" : "smooth"
+    });
+  }, [activeConversationId, loading, messages.length, sending]);
 
   if (!scope) {
     return (
@@ -186,7 +192,7 @@ export function ConversationWorkspace({
           </div>
         </section>
 
-        <div className="sidon-assistant-thread">
+        <div ref={threadRef} className="sidon-assistant-thread">
           <div className="sidon-assistant-messages">
             {messages.map(message => (
               <article key={message.id} className={message.role === "user" ? "sidon-message sidon-message-user" : "sidon-message sidon-message-assistant"}>
