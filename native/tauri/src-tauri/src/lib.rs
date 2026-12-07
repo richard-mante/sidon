@@ -440,56 +440,6 @@ fn reply_to_conversation(
 
 
 #[tauri::command]
-fn create_nvidia_embeddings(
-    state: State<'_, AppState>,
-    organization_id: String,
-    venture_id: String,
-    model_id: String,
-    input: Vec<String>,
-    input_type: String,
-    cloud_consent: bool,
-) -> Result<Value, String> {
-    if !cloud_consent {
-        return Err("Confirm that this venture's text may be sent to NVIDIA for embedding.".to_string());
-    }
-    require_founder(&state)?;
-    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("nvidia.embeddings.create", json!({
-        "scope": { "organizationId": organization_id, "ventureId": venture_id },
-        "modelId": model_id,
-        "input": input,
-        "inputType": input_type,
-        "apiKey": api_key
-    }))
-}
-
-#[tauri::command]
-fn rerank_nvidia_passages(
-    state: State<'_, AppState>,
-    organization_id: String,
-    venture_id: String,
-    model_id: String,
-    query: String,
-    passages: Vec<String>,
-    cloud_consent: bool,
-) -> Result<Value, String> {
-    if !cloud_consent {
-        return Err("Confirm that this venture's query and passages may be sent to NVIDIA for reranking.".to_string());
-    }
-    require_founder(&state)?;
-    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("nvidia.rerank", json!({
-        "scope": { "organizationId": organization_id, "ventureId": venture_id },
-        "modelId": model_id,
-        "query": query,
-        "passages": passages,
-        "apiKey": api_key
-    }))
-}
-
-#[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
     organization_id: Option<String>,
@@ -859,8 +809,6 @@ pub fn run() {
             list_conversation_messages,
             create_conversation_message,
             reply_to_conversation,
-            create_nvidia_embeddings,
-            rerank_nvidia_passages,
             list_tasks,
             create_task,
             create_workspace,
