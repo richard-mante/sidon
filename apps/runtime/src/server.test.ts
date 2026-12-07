@@ -442,3 +442,69 @@ test("logout revokes the session capability for subsequent IPC connections",asyn
  assert.equal(stale.ok,false);
  assert.equal(stale.error?.code,"SESSION_INVALID");
 });
+
+
+test("creates and reads a persisted agent profile only within its authorized venture",async()=>{
+ const created=await request("agents.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  agentId:"agent:research:market",
+  name:"Market Research Analyst",
+  role:"market-research-specialist",
+  learningObjectives:["Produce evidence-backed market research"],
+  budgetPolicyRef:"budget:default"
+ });
+ assert.equal(created.ok,true);
+ const result=created.result as {agent:{profile:{agentId:string;name:string;profileVersion:number;createdBy:string;scope:{ventureIds:string[]}};currentLifecycle:string}};
+ assert.equal(result.agent.profile.agentId,"agent:research:market");
+ assert.equal(result.agent.profile.profileVersion,1);
+ assert.equal(result.agent.profile.createdBy,"founder:local");
+ assert.deepEqual(result.agent.profile.scope.ventureIds,["sandbox"]);
+ assert.equal(result.agent.currentLifecycle,"proposed");
+
+ const listed=await request("agents.list",{scope:{organizationId:"founder",ventureId:"sandbox"},limit:20});
+ const agents=(listed.result as {agents:Array<{profile:{agentId:string};currentLifecycle:string}>}).agents;
+ assert.ok(agents.some(agent=>agent.profile.agentId==="agent:research:market"&&agent.currentLifecycle==="proposed"));
+
+ const fetched=await request("agents.get",{scope:{organizationId:"founder",ventureId:"sandbox"},agentId:"agent:research:market"});
+ assert.equal(fetched.ok,true);
+ assert.equal((fetched.result as {agent:{profile:{name:string}}}).agent.profile.name,"Market Research Analyst");
+});
+
+test("prevents duplicate initial agent profiles and rejects cross-venture agent reads",async()=>{
+ const payload={
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  agentId:"agent:engineering:backend",
+  name:"Backend Engineer",
+  role:"backend-engineer",
+  budgetPolicyRef:"budget:default"
+ };
+ assert.equal((await request("agents.create",payload)).ok,true);
+ const duplicate=await request("agents.create",payload);
+ assert.equal(duplicate.ok,false);
+ assert.equal(duplicate.error?.code,"AGENT_PROFILE_EXISTS");
+
+ const workspace=await request("workspaces.create",{
+  name:"Isolated Agent Workspace",
+  slug:"isolated-agent-workspace",
+  initialVenture:{name:"Isolated Product",slug:"isolated-product"}
+ });
+ const other=workspace.result as {organization:{id:string};venture:{id:string}};
+ const denied=await request("agents.get",{
+  scope:{organizationId:other.organization.id,ventureId:other.venture.id},
+  agentId:"agent:engineering:backend"
+ });
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"AGENT_NOT_FOUND");
+});
+
+test("rejects agent creation outside a scope the founder can access",async()=>{
+ const response=await request("agents.create",{
+  scope:{organizationId:"unknown-org",ventureId:"unknown-venture"},
+  agentId:"agent:unauthorized",
+  name:"Unauthorized Agent",
+  role:"research-specialist",
+  budgetPolicyRef:"budget:default"
+ });
+ assert.equal(response.ok,false);
+ assert.equal(response.error?.code,"SCOPE_FORBIDDEN");
+});

@@ -4,6 +4,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import Database from "better-sqlite3";
 import {
   MAX_FRAME_BYTES,
+  agentCreateCommandSchema,
   agentGetCommandSchema,
   agentListCommandSchema,
   operationCreateCommandSchema,
@@ -48,7 +49,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
-import { getAgentProfile, listAgentProfiles } from "./agent-registry.js";
+import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
@@ -230,6 +231,34 @@ function handle(
           }, {});
         })();
         return { ...base, ok: true, result: { operation: transitioned } };
+      }
+
+      case "agents.create": {
+        const input = agentCreateCommandSchema.parse(request.payload);
+        const actor = requireFounderActor(principal);
+        const createdAt = new Date().toISOString();
+        const profile = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return registerAgentProfile(db, {
+            agentId: input.agentId,
+            profileVersion: 1,
+            name: input.name,
+            role: input.role,
+            lifecycle: "proposed",
+            scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: [] },
+            skills: input.skills.map((skill) => ({ ...skill, assignedAt: createdAt, assignedBy: actor.id })),
+            knowledgeCollectionRefs: input.knowledgeCollectionRefs,
+            procedureRefs: input.procedureRefs,
+            toolRefs: input.toolRefs,
+            permissionGrantRefs: input.permissionGrantRefs,
+            learningObjectives: input.learningObjectives,
+            budgetPolicyRef: input.budgetPolicyRef,
+            createdBy: actor.id,
+            createdAt,
+            updatedAt: createdAt
+          });
+        })();
+        return { ...base, ok: true, result: { agent: { profile, currentLifecycle: "proposed" } } };
       }
 
       case "agents.list": {
@@ -484,7 +513,7 @@ function handle(
     if (error instanceof IdentityStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
-    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError) {
+    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError || error instanceof RegistryError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OrganizationStoreError) {
