@@ -889,6 +889,7 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            canManage={authStatus.identity?.actorType === "founder"}
             formOpen={agentFormOpen}
             agentId={agentId}
             name={agentName}
