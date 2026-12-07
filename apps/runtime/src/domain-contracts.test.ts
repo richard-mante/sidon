@@ -182,6 +182,9 @@ test("NVIDIA retrieval adapters are integrated against model-specific official A
   assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_EMBED_1B_API_URL));
   assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_EMBED_8B_API_URL));
   assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_8B_API_URL));
+  assert.ok(integrated.some(model => model.apiModelId === "moonshotai/kimi-k3.1-pro"));
+  assert.ok(integrated.some(model => model.apiModelId === "mistralai/mistral-large-4-1t-a52b"));
+  assert.ok(integrated.some(model => model.apiModelId === "minimaxai/minimax-m3.1-flash"));
 });
 
 test("remaining verified NVIDIA specialist APIs are distinct from integrated adapters", () => {
