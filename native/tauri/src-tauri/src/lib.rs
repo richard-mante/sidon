@@ -400,6 +400,12 @@ fn nvidia_embed_texts(
     if !cloud_consent {
         return Err("Confirm that these text inputs may be sent to NVIDIA before generating hosted embeddings.".to_string());
     }
+    if inputs.is_empty() || inputs.len() > 64 || inputs.iter().any(|input| input.trim().is_empty() || input.len() > 40_000) || inputs.iter().map(|input| input.len()).sum::<usize>() > 120_000 {
+        return Err("Provide 1 to 64 non-empty text inputs within SIDON's 120,000-character batch limit.".to_string());
+    }
+    if !matches!(input_type.as_str(), "query" | "passage") {
+        return Err("Choose query or passage mode for NVIDIA embeddings.".to_string());
+    }
     require_founder(&state)?;
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
@@ -422,6 +428,9 @@ fn nvidia_rerank_passages(
 ) -> Result<Value, String> {
     if !cloud_consent {
         return Err("Confirm that the query and passages may be sent to NVIDIA before reranking.".to_string());
+    }
+    if query.trim().is_empty() || query.len() > 16_000 || passages.is_empty() || passages.len() > 128 || passages.iter().any(|passage| passage.trim().is_empty() || passage.len() > 40_000) || passages.iter().map(|passage| passage.len()).sum::<usize>() + query.len() > 160_000 {
+        return Err("Provide a query and 1 to 128 non-empty passages within SIDON's 160,000-character batch limit.".to_string());
     }
     require_founder(&state)?;
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
