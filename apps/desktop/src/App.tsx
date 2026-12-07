@@ -1256,6 +1256,7 @@ export default function App() {
             selectedModelId={selectedModelId}
             nvidiaModels={nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions")}
             nvidiaConfigured={nvidiaConfigured}
+            nvidiaError={nvidiaError}
             providerMode={providerMode}
             selectedNvidiaModelId={selectedNvidiaModelId}
             loading={conversationLoading}
