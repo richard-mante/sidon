@@ -174,3 +174,35 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 }
 
 .sidon-shell .workspace>.topbar{flex:none}
+
+
+/* SIDON assistant presence: ambient identity with state derived from real inference state */
+.sidon-presence{display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;max-width:440px}
+.sidon-presence-orb{position:relative;display:grid;width:148px;height:148px;place-items:center;isolation:isolate}
+.sidon-presence-orb-core{position:relative;z-index:2;width:66px;height:66px;border:1px solid #a7f3d04d;border-radius:50%;background:radial-gradient(circle at 34% 28%,#e2fff1 0%,#76dcb6 17%,#257b69 43%,#122c32 72%,#0b171e 100%);box-shadow:0 0 24px #69dcb54a,0 0 68px #46c6a32b,inset 0 0 20px #d6fff044;animation:sidon-presence-breathe 4.2s ease-in-out infinite}
+.sidon-presence-orbit{position:absolute;z-index:1;inset:12px;border:1px solid #8ce7c42b;border-radius:50%;transform:rotate(-28deg) scaleY(.58)}
+.sidon-presence-orbit-one{animation:sidon-presence-orbit 16s linear infinite}
+.sidon-presence-orbit-two{inset:1px;border-color:#9ddfd51c;transform:rotate(58deg) scaleY(.42);animation:sidon-presence-orbit 22s linear infinite reverse}
+.sidon-presence-orb-glow{position:absolute;z-index:0;inset:28px;border-radius:50%;background:#36c99b20;filter:blur(28px)}
+.sidon-presence-copy{text-align:center}
+.sidon-presence-status{display:inline-flex;align-items:center;gap:8px;color:#a5b8b1;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.13em;text-transform:uppercase}
+.sidon-presence-status i{width:6px;height:6px;border-radius:50%;background:#75dcb3;box-shadow:0 0 10px #75dcb377}
+.sidon-presence-status>span{color:#66746e}
+.sidon-presence-copy h3{margin:12px 0 0;color:#f0f5f2;font-size:27px;font-weight:520;letter-spacing:-.045em}
+.sidon-presence-copy p{max-width:390px;margin:10px auto 0;color:#87958f;font-size:12px;line-height:1.8}
+.sidon-presence[data-state="thinking"] .sidon-presence-orb-core{animation-duration:1.6s;box-shadow:0 0 30px #69dcb57a,0 0 88px #46c6a34a,inset 0 0 20px #d6fff055}
+.sidon-presence[data-state="unavailable"] .sidon-presence-orb-core{filter:grayscale(.8);opacity:.58;animation:none}
+.sidon-presence[data-state="unavailable"] .sidon-presence-status i{background:#d7a46c;box-shadow:none}
+.sidon-presence-compact{flex-direction:row;align-items:center;gap:12px;max-width:none;padding:8px 12px;border:1px solid #ffffff10;border-radius:16px;background:#ffffff06}
+.sidon-presence-compact .sidon-presence-orb{width:48px;height:48px;flex:none}
+.sidon-presence-compact .sidon-presence-orb-core{width:23px;height:23px}
+.sidon-presence-compact .sidon-presence-orbit{inset:5px}
+.sidon-presence-compact .sidon-presence-orbit-two{inset:0}
+.sidon-presence-compact .sidon-presence-orb-glow{inset:8px}
+.sidon-presence-compact .sidon-presence-copy{text-align:left}
+.sidon-presence-compact .sidon-presence-copy h3{margin:3px 0 0;font-size:12px;letter-spacing:0}
+.sidon-presence-compact .sidon-presence-copy p{display:none}
+@keyframes sidon-presence-breathe{0%,100%{transform:scale(.96);filter:saturate(.88)}50%{transform:scale(1.05);filter:saturate(1.2)}}
+@keyframes sidon-presence-orbit{from{rotate:0deg}to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.sidon-presence-orb-core,.sidon-presence-orbit-one,.sidon-presence-orbit-two{animation:none!important}}
+@media(max-width:640px){.sidon-presence-orb{width:124px;height:124px}.sidon-presence-copy h3{font-size:23px}}
