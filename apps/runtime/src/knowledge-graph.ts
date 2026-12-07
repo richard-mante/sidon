@@ -85,7 +85,7 @@ export function initializeKnowledgeGraph(db: Database.Database): void {
       created_at TEXT NOT NULL,
       UNIQUE(organization_id, venture_id, id),
       FOREIGN KEY(organization_id, venture_id, claim_id) REFERENCES knowledge_claims(organization_id, venture_id, id),
-      FOREIGN KEY(organization_id, venture_id, document_id) REFERENCES knowledge_documents(organization_id, venture_id, id),
+      FOREIGN KEY(document_id) REFERENCES knowledge_documents(id),
       FOREIGN KEY(chunk_id) REFERENCES knowledge_chunks(id),
       FOREIGN KEY(organization_id, venture_id) REFERENCES ventures(organization_id, id)
     );
