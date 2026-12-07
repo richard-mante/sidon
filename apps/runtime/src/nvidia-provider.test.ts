@@ -32,7 +32,7 @@ test("NVIDIA adapter calls the official chat-completions endpoint with an allowl
   assert.equal(requestBody?.max_tokens, 1024);
   const messages = requestBody?.messages as Array<{ role: string; content: string }>;
   assert.equal(messages[0]?.role, "system");
-  assert.equal(messages[1]?.content, "First part.\\n\\nHelp me plan the next step.");
+  assert.equal(messages[1]?.content, "First part.\n\nHelp me plan the next step.");
   assert.equal(result.provider, "nvidia-nim");
   assert.equal(result.model, defaultModel.apiModelId);
   assert.equal(result.content, "A grounded NVIDIA response.");
