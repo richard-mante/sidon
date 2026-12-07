@@ -786,7 +786,7 @@ export default function App() {
   }
 
   if (!authStatus) {
-    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<button className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</button></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<Button variant="ghost" className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</Button></section></main>;
   }
 
   if (!authStatus.authenticated) {
@@ -802,7 +802,7 @@ export default function App() {
             <Label>Email<Input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></Label>
             <Label>Password<Input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></Label>
             {authStatus.bootstrapRequired && <Label>Confirm password<Input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>}
-            <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
+            <Button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</Button>
           </form>
           <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
           {activePath === "/identity" && authStatus.identity?.id !== "founder:local" && (
@@ -838,7 +838,7 @@ export default function App() {
                 <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
               </Select>
             </Label>
-            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</button>
+            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><Button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</Button>
           </div>
         </header>
 
@@ -860,8 +860,8 @@ export default function App() {
           <div className="section-heading">
             <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
             <div className="section-actions">
-              <button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</button>
-              <button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</button>
+              <Button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</Button>
+              <Button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</Button>
             </div>
           </div>
 
@@ -886,7 +886,7 @@ export default function App() {
               </div>
               <div className="form-footer">
                 <span>Workspace and first venture are created together.</span>
-                <button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</button>
+                <Button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</Button>
               </div>
             </form>
                 </SheetBody>
@@ -933,9 +933,9 @@ export default function App() {
                 {tasks.length === 0 ? (
                   <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
                 ) : tasks.map(task => (
-                  <button className="task-row task-row-button" type="button" key={task.id} onClick={() => setSelectedTask(task)}>
+                  <Button variant="ghost" className="task-row task-row-button h-auto w-full rounded-none px-0 py-3 text-left font-normal text-foreground hover:bg-transparent" type="button" key={task.id} onClick={() => setSelectedTask(task)}>
                     <div className="task-status" /><div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               <Sheet open={Boolean(selectedTask)} onOpenChange={(open) => { if (!open) setSelectedTask(null); }}>
@@ -963,9 +963,9 @@ export default function App() {
               <section className="panel runtime-panel">
                 <div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health ? "status-dot good" : "status-dot bad"} /></div>
                 <p>Restart the isolated runtime to confirm your tasks survive a process restart.</p>
-                <button className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></button>
-                <button className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</button>
-                {diagnostics && <button className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</button>}
+                <Button variant="outline" className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></Button>
+                <Button variant="link" className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</Button>
+                {diagnostics && <Button variant="destructive" className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</Button>}
               </section>
             </aside>
           </div>}
@@ -973,7 +973,7 @@ export default function App() {
           {activePath === "/operations" && <section className="panel operations-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
-              <div className="section-actions"><span className="count-pill">{operations.length}</span><button className="primary-button" type="button" onClick={() => setOperationFormOpen(true)} disabled={busy || !health || !selectedScope}>New operation</button></div>
+              <div className="section-actions"><span className="count-pill">{operations.length}</span><Button className="primary-button" type="button" onClick={() => setOperationFormOpen(true)} disabled={busy || !health || !selectedScope}>New operation</Button></div>
             </div>
             <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
             <Sheet open={operationFormOpen} onOpenChange={setOperationFormOpen}>
@@ -985,7 +985,7 @@ export default function App() {
               <div className="operation-form-row">
                 <Label>Category<Input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
                 <Label>Priority<Select value={priority} onValueChange={value => setPriority(value as typeof priority)}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
-                <button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</button>
+                <Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</Button>
               </div>
             </form></SheetBody>
               </SheetContent>
@@ -999,7 +999,7 @@ export default function App() {
                     <strong>{operation.objective}</strong>
                     <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
                   </div>
-                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <button className="operation-cancel" onClick={() => setOperationCancelTarget(operation)} disabled={busy}>Cancel</button>}</div>
+                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <Button variant="destructive" className="operation-cancel" onClick={() => setOperationCancelTarget(operation)} disabled={busy}>Cancel</Button>}</div>
                 </article>
               ))}
             </div>
@@ -1017,7 +1017,7 @@ export default function App() {
           {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
-              <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
 <Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
@@ -1054,7 +1054,7 @@ export default function App() {
                   <Label>Recovery plan<Textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></Label>
                   <Label>Evaluation suite reference<Input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></Label>
                 </div>
-                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
+                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</Button></div>
               </form>
                 </SheetBody>
               </SheetContent>
@@ -1067,17 +1067,17 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
                       ? <small>Independent reviewer required</small>
-                      : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
+                      : <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</button>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
-                        : <button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</button>
+                        : <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
-                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
-                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</button>}
+                    <Button variant="ghost" className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</Button>
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
                   </div>
 <Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
                     <SheetContent>
@@ -1092,7 +1092,7 @@ export default function App() {
                         <Label><Checkbox checked={reviewSecurityReviewPassed} onCheckedChange={checked => setReviewSecurityReviewPassed(checked === true)} /> Security review passed (when required)</Label>
                       </div>
                       <Label>Findings (one per line)<Textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></Label>
-                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><Button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</Button> <Button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</Button></div></div>
                     </form></SheetBody>
                     </SheetContent>
                   </Sheet>
@@ -1158,7 +1158,7 @@ export default function App() {
                       <p><strong>Evaluation suite:</strong> {request.definition.evaluationSuiteRef}</p>
                     </details>
                     {canDecide
-                      ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "approved" }); }}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "rejected" }); }}>Reject request</button></div>
+                      ? <div className="publication-actions"><Button className="primary-button" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "approved" }); }}>Approve and publish</Button><Button className="operation-cancel" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "rejected" }); }}>Reject request</Button></div>
                       : <small className="publication-separation-note">The author, requester and reviewer cannot approve this request. Sign in with a separate human identity.</small>}
                   </article>
                 );
@@ -1208,7 +1208,7 @@ export default function App() {
 
             {procedureHistory && (
               <div className="procedure-history">
-                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
+                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><Button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</Button></div>
                 <div className="procedure-history-events">
                   {procedureHistory.lifecycleEvents.map((event, index) => (
                     <article className="procedure-history-event" key={`${event.occurredAt}:${index}`}>
@@ -1251,7 +1251,7 @@ export default function App() {
             <section className="panel identities-panel">
               <div className="panel-heading">
                 <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
-                <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
+                <div className="section-actions"><span className="count-pill">{identities.length}</span><Button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</Button></div>
               </div>
               <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
 <Sheet open={identityFormOpen} onOpenChange={setIdentityFormOpen}>
@@ -1269,7 +1269,7 @@ export default function App() {
                       <Label>Initial password<Input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
                       <Label>Confirm initial password<Input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
                     </div>
-                    <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
+                    <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><Button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</Button></div>
                   </form>
                 </SheetBody>
               </SheetContent>
@@ -1282,8 +1282,8 @@ export default function App() {
                     <span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span>
                     <span>{identity.status}</span>
                     {identity.actorType === "human" && <>
-                      <button className="secondary-button" type="button" disabled={busy} onClick={() => setIdentityStatusTarget(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>
-                      <button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(identity.id); }}>Reset password</button>
+                      <Button className="secondary-button" type="button" disabled={busy} onClick={() => setIdentityStatusTarget(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</Button>
+                      <Button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(identity.id); }}>Reset password</Button>
                     </>}
                   </div>
                   <Dialog open={credentialResetIdentityId === identity.id} onOpenChange={(open) => { if (!open) setCredentialResetIdentityId(""); }}>
@@ -1296,7 +1296,7 @@ export default function App() {
                         <Label>New password<Input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
                         <Label>Confirm new password<Input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
                         <Label>Reason<Input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></Label>
-                        <div className="form-footer"><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
+                        <div className="form-footer"><Button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</Button></div>
                       </form>
                     </DialogContent>
                   </Dialog>
