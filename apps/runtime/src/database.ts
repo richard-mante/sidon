@@ -9,18 +9,56 @@ import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
 import { initializeTaskStore } from "./task-store.js";
 
+type Migration = (db: Database.Database) => void;
+
+// Keep applied migrations immutable. Add a new numbered migration instead of
+// changing the contents of an existing migration.
+const migrations: Record<number, Migration> = {
+  1(db) {
+    initializeOrganizationStore(db);
+    initializeTaskStore(db);
+    initializeOperationStore(db);
+    initializeAgentRegistry(db);
+    initializeProcedureRegistry(db);
+    initializePolicyStore(db);
+    initializeControlStore(db);
+    initializeIdentityStore(db);
+  }
+};
+
+const latestSchemaVersion = Math.max(0, ...Object.keys(migrations).map(Number));
+
+function migrateRuntimeDatabase(db: Database.Database): void {
+  const currentVersion = Number(db.pragma("user_version", { simple: true }));
+  if (!Number.isInteger(currentVersion) || currentVersion < 0) {
+    throw new Error("Runtime database schema version is invalid.");
+  }
+  if (currentVersion > latestSchemaVersion) {
+    throw new Error(
+      `Runtime database schema version ${currentVersion} is newer than this SIDON runtime supports (${latestSchemaVersion}).`
+    );
+  }
+
+  for (let version = currentVersion + 1; version <= latestSchemaVersion; version += 1) {
+    const migration = migrations[version];
+    if (!migration) throw new Error(`Runtime database migration ${version} is unavailable.`);
+    db.transaction(() => {
+      migration(db);
+      db.pragma(`user_version = ${version}`);
+    })();
+  }
+}
+
 export function openRuntimeDatabase(path: string): Database.Database {
   const db = new Database(path);
-  chmodSync(path, 0o600);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  initializeOrganizationStore(db);
-  initializeTaskStore(db);
-  initializeOperationStore(db);
-  initializeAgentRegistry(db);
-  initializeProcedureRegistry(db);
-  initializePolicyStore(db);
-  initializeControlStore(db);
-  initializeIdentityStore(db);
-  return db;
+  try {
+    chmodSync(path, 0o600);
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    migrateRuntimeDatabase(db);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }

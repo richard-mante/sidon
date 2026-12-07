@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 
-test("runtime database bootstrap applies private SQLite defaults", () => {
+test("runtime database bootstrap applies private SQLite defaults and schema version", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-runtime-db-"));
   const databasePath = join(directory, "runtime.sqlite");
   const db = openRuntimeDatabase(databasePath);
@@ -13,9 +14,51 @@ test("runtime database bootstrap applies private SQLite defaults", () => {
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
+    assert.equal(db.pragma("user_version", { simple: true }), 1);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("runtime database migration is safe to run again on an existing database", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sidon-runtime-db-"));
+  const databasePath = join(directory, "runtime.sqlite");
+
+  try {
+    const first = openRuntimeDatabase(databasePath);
+    first.close();
+
+    const second = openRuntimeDatabase(databasePath);
+    try {
+      assert.equal(second.pragma("user_version", { simple: true }), 1);
+      assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
+      assert.equal(
+        second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
+        true
+      );
+    } finally {
+      second.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("runtime refuses to open a database created by a newer schema version", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sidon-runtime-db-"));
+  const databasePath = join(directory, "runtime.sqlite");
+  const newerDatabase = new Database(databasePath);
+  newerDatabase.pragma("user_version = 999");
+  newerDatabase.close();
+
+  try {
+    assert.throws(
+      () => openRuntimeDatabase(databasePath),
+      /newer than this SIDON runtime supports/
+    );
+  } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
