@@ -38,6 +38,13 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
     setSearched(false);
     setError("");
     setLoading(false);
+    setAddOpen(false);
+    setDraftTitle("");
+    setDraftContent("");
+    setDraftMediaType("text/markdown");
+    setSaving(false);
+    setDraftError("");
+    setNotice("");
   }, [scopeKey]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
@@ -68,33 +75,46 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
 
   async function loadFile(file?: File) {
     if (!file) return;
+    const requestedScopeKey = scopeKey;
     setDraftError("");
     setNotice("");
     if (file.size > 32_000) {
+      setAddOpen(true);
       setDraftError("Choose a Markdown or text file no larger than 32 KB.");
       return;
     }
-    const content = await file.text();
-    if (content.length > 8_000) {
-      setDraftError("This initial ingestion path supports up to 8,000 characters per document.");
-      return;
+    try {
+      const content = await file.text();
+      if (activeScopeKey.current !== requestedScopeKey) return;
+      if (content.length > 8_000) {
+        setAddOpen(true);
+        setDraftError("This initial ingestion path supports up to 8,000 characters per document.");
+        return;
+      }
+      setDraftTitle(file.name.replace(/\.(md|markdown|txt)$/i, "").slice(0, 200));
+      setDraftContent(content);
+      setDraftMediaType(/\.txt$/i.test(file.name) ? "text/plain" : "text/markdown");
+      setAddOpen(true);
+    } catch {
+      if (activeScopeKey.current === requestedScopeKey) {
+        setAddOpen(true);
+        setDraftError("The selected file could not be read.");
+      }
     }
-    setDraftTitle(file.name.replace(/\.(md|markdown|txt)$/i, "").slice(0, 200));
-    setDraftContent(content);
-    setDraftMediaType(/\.txt$/i.test(file.name) ? "text/plain" : "text/markdown");
-    setAddOpen(true);
   }
 
   async function addDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!scope || saving || !draftTitle.trim() || !draftContent.trim()) return;
+    const requestedScopeKey = scopeKey;
+    const targetScope = scope;
     setSaving(true);
     setDraftError("");
     setNotice("");
     try {
       await invoke("create_knowledge_document", {
-        organizationId: scope.organizationId,
-        ventureId: scope.ventureId,
+        organizationId: targetScope.organizationId,
+        ventureId: targetScope.ventureId,
         sourceTitle: draftTitle.trim(),
         sourceType: "internal_artifact",
         sourceOrigin: "internal",
@@ -108,17 +128,19 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
         content: draftContent,
         idempotencyKey: crypto.randomUUID()
       });
-      setDraftTitle("");
-      setDraftContent("");
-      setDraftMediaType("text/markdown");
-      setAddOpen(false);
-      setSearched(false);
-      setResults([]);
-      setNotice("Source added to this venture's private knowledge.");
+      if (activeScopeKey.current === requestedScopeKey) {
+        setDraftTitle("");
+        setDraftContent("");
+        setDraftMediaType("text/markdown");
+        setAddOpen(false);
+        setSearched(false);
+        setResults([]);
+        setNotice("Source added to this venture's private knowledge.");
+      }
     } catch (reason) {
-      setDraftError(String(reason));
+      if (activeScopeKey.current === requestedScopeKey) setDraftError(String(reason));
     } finally {
-      setSaving(false);
+      if (activeScopeKey.current === requestedScopeKey) setSaving(false);
     }
   }
 
