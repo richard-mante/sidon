@@ -64,3 +64,14 @@ test("Ollama non-success HTTP responses do not expose provider response bodies",
       && !error.message.includes("internal details")
   );
 });
+
+test("Ollama discovery rejects oversized local responses", async () => {
+  const fetcher: typeof fetch = async () => new Response(JSON.stringify({ models: [], extra: "x".repeat(2 * 1024 * 1024) }), {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  });
+  await assert.rejects(
+    () => listOllamaModels(fetcher),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_INVALID_RESPONSE"
+  );
+});
