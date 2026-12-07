@@ -122,7 +122,16 @@ export async function detectNvidiaPii(
     if (response.status === 413) {
       throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_TOO_LARGE", "NVIDIA rejected the PII request because it exceeded the request size limit.");
     }
-    throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_FAILED", `NVIDIA PII detection failed (HTTP ${response.status}).`);
+    if (response.status === 408) {
+      throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_TIMEOUT", "NVIDIA's PII gateway could not receive the request within its upload budget.");
+    }
+    if (response.status === 404 || response.status === 503) {
+      throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_FAILED", "The NVIDIA PII model is temporarily unavailable.");
+    }
+    if (response.status === 422) {
+      throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_FAILED", "NVIDIA rejected the PII request settings or label selection.");
+    }
+    throw new NvidiaPiiProviderError("NVIDIA_PII_REQUEST_FAILED", "NVIDIA PII detection failed (HTTP " + response.status + ").");
   }
 
   const contentType = response.headers.get("content-type") ?? "";
