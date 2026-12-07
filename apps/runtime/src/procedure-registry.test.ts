@@ -61,6 +61,7 @@ function definition(organizationId = "founder") {
     acceptanceCriteria: [{
       id: "tests-passed",
       description: "Mandatory tests passed",
+      mandatory: true,
       verificationMethod: "automated",
       evidenceType: "test_result"
     }],
