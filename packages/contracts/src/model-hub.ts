@@ -213,3 +213,20 @@ export type ModelProviderConnectionCreate = z.infer<typeof modelProviderConnecti
 export type ModelProfile = z.infer<typeof modelProfileSchema>;
 export type ModelTaskAssignment = z.infer<typeof modelTaskAssignmentSchema>;
 export type ModelRoutePolicy = z.infer<typeof modelRoutePolicySchema>;
+
+
+export const nvidiaEmbeddingsCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  inputs: z.array(z.string().trim().min(1).max(40000)).min(1).max(64),
+  inputType: z.enum(["query", "passage"]),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
+
+export const nvidiaRerankCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  query: z.string().trim().min(1).max(16000),
+  passages: z.array(z.string().trim().min(1).max(40000)).min(1).max(128),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
