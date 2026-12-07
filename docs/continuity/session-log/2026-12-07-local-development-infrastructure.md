@@ -31,4 +31,4 @@ Record the founder-approved local development infrastructure direction and add a
 
 - Branch: `feat/local-compose-development-infrastructure`
 - PR: [#34](https://github.com/richard-mante/sidon/pull/34).
-- Merge status: open and not merged.
+- Merge status: squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`.
