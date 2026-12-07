@@ -37,6 +37,8 @@ import {
   nvidiaParseDocumentPageCommandSchema,
   nvidiaImageAnalysisCommandSchema,
   nvidiaContentSafetyCommandSchema,
+  nvidiaPiiDetectionCommandSchema,
+  nvidiaPiiDetectionResultSchema,
   nvidiaStructuredPredictionCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
@@ -608,6 +610,14 @@ async function handle(
       }
 
 
+      case "models.nvidia.pii-detection": {
+        const input = nvidiaPiiDetectionCommandSchema.parse(request.payload);
+        const result = nvidiaPiiDetectionResultSchema.parse(
+          await detectNvidiaPii(input.text, input.labels, input.threshold, input.apiKey)
+        );
+        return { ...base, ok: true, result };
+      }
+
       case "models.nvidia.structured.predict": {
         const input = nvidiaStructuredPredictionCommandSchema.parse(request.payload);
         const result = await runNvidiaStructuredPrediction(input.modelId, input.payload, input.apiKey);
@@ -849,7 +859,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      const requestTimeout = ["conversations.reply", "models.nvidia.pii-detection"].includes(request.operation) ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal
