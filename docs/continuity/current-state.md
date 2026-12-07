@@ -154,19 +154,20 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
 - CI remains **unverified**. Re-check Actions availability before attributing failures to code.
 
-## Next implementation sequence
+## Current project-wide implementation priority
 
-0. **Knowledge Universe foundation (accepted direction, not yet implemented):** define source/provenance/graph contracts and a Markdown-compatible vault; implement scope-safe canonical graph records, full-text search and traversal; benchmark local/remote vector options before selecting one; then build ingestion/review, graph UI and harness retrieval in the documented order. Do not add speculative services or mock production graph data.
+The founder-approved [Project-Wide Implementation Blueprint](../../planning/implementation/PROJECT-BLUEPRINT.md) supersedes the older numbered next-step sequence below. Current priority is:
 
-1. **Verify the Zorin OS baseline:** install the missing `pkg-config` and GTK/WebKit development packages; rerun `pnpm run dev`, then Node/pnpm tests, typechecks and Rust checks. Re-check GitHub Actions runner availability; do not treat runner-allocation failures as source failures.
-2. **Complete remaining identity lifecycle:** add MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permissions; audit all authority changes. Credential reset, account suspension and session revocation are already implemented.
-3. **Verify trusted publication approval:** run the new exact-payload publication workflow tests and review the independent human decision path; never accept renderer-supplied approval flags or actor claims.
-4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
-5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
-6. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
-7. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
-8. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
-9. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
+1. Refresh and verify repository continuity, including PR #36 (Operations Universe) and PR #37 (Tauri desktop icon).
+2. Complete founder Zorin OS pull/build/test verification while preserving all local changes.
+3. Establish a truthful baseline report; then modularize desktop/runtime boundaries.
+4. Complete identity, policy, approvals, budgets, emergency-stop, audit and tool-broker enforcement before enabling agent side effects.
+5. Implement the background-capable runtime lifecycle and durable workflow engine; closing the window detaches the UI, not the runtime.
+6. Implement bounded agent execution, founder controls, Knowledge Universe and Operations Universe in dependency order.
+7. Select the pilot from an inventory of existing ventures and deliver one complete real workflow.
+8. Measure outcomes before evolution, Android/voice, private readiness and any conditional SaaS work.
+
+The founder has confirmed: **existing venture pilot; background-capable runtime; approval-based initial autonomy; explicitly enabled background work may continue after desktop close.** The exact pilot venture/workflow, numeric budgets, final service manager and start-on-login/reboot behavior remain open.
 
 ## Identity and session implementation merged in PR #25
 
