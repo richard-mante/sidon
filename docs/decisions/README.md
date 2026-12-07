@@ -30,5 +30,7 @@ Record significant product and architecture decisions here. One file per decisio
 | 0010 | Evolution Engine and evidence-based product readiness | Accepted direction |
 | 0011 | Local development infrastructure with Docker Compose | Accepted |
 | 0012 | Knowledge Universe and provenance-aware knowledge architecture | Accepted direction; technology choices open |
+| 0013 | Operations Universe and event-derived operational visibility | Accepted direction; sequencing and transport open |
+| 0014 | Background runtime lifecycle and founder-controlled autonomy | Accepted |
 
 See each ADR for rationale, consequences and revisit triggers. A decision's status in this register must match its document.
