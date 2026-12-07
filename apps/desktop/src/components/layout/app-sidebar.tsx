@@ -1,4 +1,6 @@
 import { NavLink } from "react-router";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, Task01Icon, User01Icon } from "@hugeicons/core-free-icons";
 import { appRoutes } from "@/app/routes";
 
 type AppSidebarProps = {
@@ -6,6 +8,16 @@ type AppSidebarProps = {
 };
 
 const groupOrder = ["Workspace", "Portfolio", "Governance"] as const;
+
+const navigationIcons = {
+  "/dashboard": Home01Icon,
+  "/work": Task01Icon,
+  "/operations": Activity01Icon,
+  "/ventures": Layers01Icon,
+  "/procedures": BookOpen01Icon,
+  "/approvals": Shield01Icon,
+  "/identity": User01Icon
+} as const;
 
 export function AppSidebar({ identityName }: AppSidebarProps) {
   return (
@@ -29,7 +41,7 @@ export function AppSidebar({ identityName }: AppSidebarProps) {
                 end
                 className={({ isActive }) => isActive ? "sidon-nav-link is-active" : "sidon-nav-link"}
               >
-                <span className="sidon-nav-marker" aria-hidden="true" />
+                <HugeiconsIcon icon={navigationIcons[route.path]} size={17} strokeWidth={1.6} aria-hidden="true" />
                 <span>{route.label}</span>
               </NavLink>
             ))}
