@@ -90,6 +90,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     setHasSearched(false);
     if (!scope) {
       setSources([]);
+      setLoading(false);
       return () => { active = false; };
     }
     setLoading(true);
