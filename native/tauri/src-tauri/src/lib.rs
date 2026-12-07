@@ -444,6 +444,109 @@ fn nvidia_rerank_passages(
     }))
 }
 
+
+#[tauri::command]
+fn nvidia_parse_document_page(
+    state: State<'_, AppState>,
+    model_id: String,
+    image_data_url: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this document page may be sent to NVIDIA for parsing.".to_string());
+    }
+    if image_data_url.len() > 16_777_216 || !image_data_url.starts_with("data:image/") {
+        return Err("Provide one PNG or JPEG document page within the 12 MiB image limit.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.document.parse", json!({
+        "modelId": model_id,
+        "imageDataUrl": image_data_url,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
+fn nvidia_analyze_image(
+    state: State<'_, AppState>,
+    model_id: String,
+    prompt: String,
+    image_data_url: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this image may be sent to NVIDIA for visual analysis.".to_string());
+    }
+    if prompt.trim().is_empty() || prompt.len() > 8_000 || image_data_url.len() > 16_777_216 || !image_data_url.starts_with("data:image/") {
+        return Err("Provide an image and a question within SIDON's supported size limits.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.vision.analyze", json!({
+        "modelId": model_id,
+        "prompt": prompt,
+        "imageDataUrl": image_data_url,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
+fn nvidia_classify_content_safety(
+    state: State<'_, AppState>,
+    model_id: String,
+    input: String,
+    response_text: Option<String>,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this text may be sent to NVIDIA for safety classification.".to_string());
+    }
+    if input.trim().is_empty() || input.len() > 12_000 || response_text.as_ref().is_some_and(|value| value.trim().is_empty() || value.len() > 12_000) {
+        return Err("Provide input and optional response text within SIDON's 12,000-character limits.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.safety.classify", json!({
+        "modelId": model_id,
+        "input": input,
+        "responseText": response_text,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+
+#[tauri::command]
+fn nvidia_structured_prediction(
+    state: State<'_, AppState>,
+    model_id: String,
+    payload: Value,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this structured dataset may be sent to NVIDIA for prediction.".to_string());
+    }
+    let payload_size = serde_json::to_vec(&payload).map_err(|_| "SIDON could not validate the structured-data request.".to_string())?.len();
+    if payload_size > 2 * 1024 * 1024 {
+        return Err("The structured-data payload exceeds SIDON's 2 MiB request limit.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.structured.predict", json!({
+        "modelId": model_id,
+        "payload": payload,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -814,6 +917,10 @@ pub fn run() {
             reply_to_conversation,
             nvidia_embed_texts,
             nvidia_rerank_passages,
+            nvidia_parse_document_page,
+            nvidia_analyze_image,
+            nvidia_classify_content_safety,
+            nvidia_structured_prediction,
             list_tasks,
             create_task,
             create_workspace,

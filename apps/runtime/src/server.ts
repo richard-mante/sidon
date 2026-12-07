@@ -34,6 +34,10 @@ import {
   conversationReplyCommandSchema,
   nvidiaEmbeddingsCommandSchema,
   nvidiaRerankCommandSchema,
+  nvidiaParseDocumentPageCommandSchema,
+  nvidiaImageAnalysisCommandSchema,
+  nvidiaContentSafetyCommandSchema,
+  nvidiaStructuredPredictionCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -63,6 +67,8 @@ import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
+import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
+import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
@@ -579,6 +585,32 @@ async function handle(
           input.passages,
           input.apiKey
         );
+        return { ...base, ok: true, result };
+      }
+
+
+      case "models.nvidia.document.parse": {
+        const input = nvidiaParseDocumentPageCommandSchema.parse(request.payload);
+        const result = await parseNvidiaDocumentPage(input.modelId, input.imageDataUrl, input.apiKey);
+        return { ...base, ok: true, result };
+      }
+
+      case "models.nvidia.vision.analyze": {
+        const input = nvidiaImageAnalysisCommandSchema.parse(request.payload);
+        const result = await analyzeNvidiaImage(input.modelId, input.prompt, input.imageDataUrl, input.apiKey);
+        return { ...base, ok: true, result };
+      }
+
+      case "models.nvidia.safety.classify": {
+        const input = nvidiaContentSafetyCommandSchema.parse(request.payload);
+        const result = await classifyNvidiaContentSafety(input.modelId, input.input, input.responseText, input.apiKey);
+        return { ...base, ok: true, result };
+      }
+
+
+      case "models.nvidia.structured.predict": {
+        const input = nvidiaStructuredPredictionCommandSchema.parse(request.payload);
+        const result = await runNvidiaStructuredPrediction(input.modelId, input.payload, input.apiKey);
         return { ...base, ok: true, result };
       }
 

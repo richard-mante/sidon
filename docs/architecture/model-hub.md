@@ -140,7 +140,7 @@ The NVIDIA connection check currently uses a one-token probe against the documen
 1. Domain contracts and schema, secure credential references, provider health.
 2. Ollama connection/discovery and local generation.
 3. NVIDIA NIM chat, embeddings and reranking adapters with explicit consent and model-specific use notes.
-4. NVIDIA document parsing, safety classification, PaliGemma vision and Kumo structured-data adapters.
+4. Connect document parsing, embeddings, reranking, vision and Kumo to the Knowledge Universe ingestion/retrieval workflows with explicit per-task cloud consent; build PDF page rendering and attachment UX.
 5. OpenAI-compatible adapter and native OpenAI, Anthropic and Gemini adapters.
 6. Streaming, cancellation, usage records and explicit task routing/fallback.
 7. Evaluation harnesses and per-task model recommendations.
