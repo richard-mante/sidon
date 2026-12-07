@@ -7,7 +7,8 @@
 - SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
 - The venture environment connects intelligence/analytics, Operations Universe, Knowledge Universe, departments, projects and conversations.
 - Operations and Knowledge are separate but connected, evidence-backed graph experiences.
-- Conversation is the default way to express intent. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.
+- Conversation is the default way to express intent, with a persistent Jarvis-like SIDON presence across portfolio and venture contexts. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.
+- Voice is a first-class target: explicit push-to-talk first, then transcription and speech responses; wake-word activation is deferred until privacy and lifecycle controls are proven.
 - Dark-first, premium, futuristic visual language with purposeful motion, accessibility and truthful data visualization.
 - Conventional lists, tables and settings support the immersive experience rather than define it.
 - SIDON manages AI agents and software systems, not human employees.
@@ -32,9 +33,9 @@ The roadmap below remains the dependency and target sequence, not a claim that e
 
 **Current NVIDIA catalogue readiness:** 7 chat models integrated, 14 specialist models integrated, 8 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
 
-**Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice.
+**Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice. The Jarvis-like experience is the product north star, not a claim that voice or autonomous execution already exists.
 
-**Immediate priority:** diagnose the latest failed Actions run and complete a real Zorin verification pass; reconcile overlapping open PRs #84 and #85 without duplicating merged work; then deliver the governance and durable-workflow foundations before enabling agent side effects. Use the current-state snapshot for the exact next sequence.
+**Immediate priority:** verify the newly merged startup and portfolio-shell changes on the founder's Zorin machine; complete the agreed Base UI + Animate UI component migration; then establish the persistent SIDON presence and conversation surface as the first Jarvis-like UX slice. In parallel, continue the governance and durable-workflow foundations before enabling agent side effects. Use the current-state snapshot for the exact next sequence.
 
 ## Delivery sequence
 
