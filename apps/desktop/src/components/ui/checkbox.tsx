@@ -1,4 +1,4 @@
-import { Checkbox as CheckboxPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
