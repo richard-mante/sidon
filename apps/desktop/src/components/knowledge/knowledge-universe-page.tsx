@@ -54,6 +54,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
   const [fullTextResults, setFullTextResults] = useState<KnowledgeSearchResult[]>([]);
   const [semanticResults, setSemanticResults] = useState<KnowledgeSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("ollama");
   const [ollamaModelId, setOllamaModelId] = useState("");
   const [nvidiaModelId, setNvidiaModelId] = useState(nvidiaEmbeddingModels[0]!.id);
@@ -83,6 +84,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     setNotice("");
     setFullTextResults([]);
     setSemanticResults([]);
+    setHasSearched(false);
     if (!scope) {
       setSources([]);
       return () => { active = false; };
@@ -231,6 +233,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
       });
       setFullTextResults(result.fullTextResults);
       setSemanticResults(result.semanticResults);
+      setHasSearched(true);
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -304,7 +307,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
       <section className="rounded-[1.75rem] border border-white/[0.08] bg-[#0e1419] p-5 sm:p-7">
         <div className="mb-4"><span className="text-[10px] uppercase tracking-[0.18em] text-cyan-100/55">Retrieval</span><h3 className="mt-1 text-lg font-medium text-white">Search the approved knowledge</h3><p className="mt-1 text-xs text-white/40">Full-text search works without an embedding model. Semantic search uses the exact model used to index a source.</p></div>
         <form onSubmit={submitSearch} className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px_auto]">
-          <Input value={query} onChange={event => setQuery(event.target.value)} maxLength={8000} placeholder="Search concepts, evidence, source passages…" />
+          <Input value={query} onChange={event => { setQuery(event.target.value); setHasSearched(false); setFullTextResults([]); setSemanticResults([]); }} maxLength={8000} placeholder="Search concepts, evidence, source passages…" />
           <select value={providerMode} onChange={event => setProviderMode(event.target.value as "ollama" | "nvidia-nim")} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="ollama">Local · Ollama</option><option value="nvidia-nim" disabled={!nvidiaConfigured}>Hosted · NVIDIA NIM</option></select>
           {providerMode === "ollama"
             ? <select value={ollamaModelId} onChange={event => setOllamaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30"><option value="">Full-text only</option>{localEmbeddingModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>
@@ -318,7 +321,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Semantic matches</h4><span className="text-[10px] text-white/30">{semanticResults.length}</span></div>{semanticResults.map(result => <article key={result.chunkId} className="rounded-xl border border-cyan-100/10 bg-cyan-100/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] text-cyan-100/55">Similarity {result.score.toFixed(3)}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
           </div>
         )}
-        {!searching && query.trim() && fullTextResults.length === 0 && semanticResults.length === 0 && <p className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/35">No approved source passages matched this query. Review sources and index them with a compatible embedding model.</p>}
+        {hasSearched && !searching && query.trim() && fullTextResults.length === 0 && semanticResults.length === 0 && <p className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/35">No approved source passages matched this query. Review sources and index them with a compatible embedding model.</p>}
       </section>
 
       <section className="rounded-[1.75rem] border border-white/[0.08] bg-[#0e1419] p-5 sm:p-7">
