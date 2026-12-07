@@ -965,3 +965,44 @@ test("Knowledge search requires explicit hosted consent before invoking the NVID
   assert.equal(consentWithoutModel.ok, false);
   assert.equal(consentWithoutModel.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("Knowledge semantic indexing and search reject unverified NVIDIA embedding models without fallback", async () => {
+  const scope = { organizationId: "founder", ventureId: "sandbox" };
+  const created = await request("knowledge.sources.create", {
+    scope,
+    sourceType: "note",
+    title: "Model verification",
+    content: "Only verified embedding models may index this knowledge.",
+    idempotencyKey: randomUUID()
+  });
+  const sourceId = (created.result as { source: { id: string } }).source.id;
+  await request("knowledge.sources.review", {
+    scope,
+    sourceId,
+    decision: "approved",
+    reason: "Approved for retrieval testing."
+  });
+
+  const invalidIndex = await request("knowledge.index", {
+    scope,
+    sourceId,
+    providerType: "nvidia-nim",
+    modelId: "nvidia/unverified-embedding",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  assert.equal(invalidIndex.ok, false);
+  assert.equal(invalidIndex.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+
+  const invalidSearch = await request("knowledge.search", {
+    scope,
+    query: "verified embedding",
+    providerType: "nvidia-nim",
+    modelId: "nvidia/unverified-embedding",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  assert.equal(invalidSearch.ok, false);
+  assert.equal(invalidSearch.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+});
