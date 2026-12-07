@@ -1,6 +1,6 @@
 # SIDON Roadmap
 
-**Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017, the blueprint and accepted ADR govern.
+**Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017/0018, the blueprint and accepted ADRs govern.
 
 ## Accepted product decisions
 
