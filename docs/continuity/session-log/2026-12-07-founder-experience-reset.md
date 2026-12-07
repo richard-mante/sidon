@@ -33,14 +33,18 @@ The founder also confirmed a premium, futuristic visual direction and a conversa
 - Replaced the conflicting ROADMAP.md phase sequence with a reference to the authoritative blueprint.
 - Updated README.md, AI-START-HERE.md and this continuity snapshot.
 
+## Merge status
+
+- PR #61: https://github.com/richard-mante/sidon/pull/61
+- Squash-merged to main as 80ec34c62e5a8049a1ead84917a2cd4b64de8ea4.
+- GitHub Actions runtime and desktop jobs failed before any steps were allocated; this is an infrastructure/runner failure, not a demonstrated source failure.
+
 ## Implementation status
 
-Documentation changes only. No application source code was changed. No local tests, typecheck, build or native app visual verification were run for this documentation branch.
+Documentation changes only. No application source code was changed. No local tests, typecheck, build or native app visual verification were run for this documentation change.
 
 ## Next steps
 
-1. Review the full documentation diff for contradictions and stale references.
-2. Reconcile ADR 0015/0016 and remaining continuity history.
-3. Merge the documentation PR.
-4. Verify the current main baseline on the founder's Zorin OS.
-5. Implement the first vertical slice connecting the immersive portfolio/venture shell to real records and conversational operation intake.
+1. Verify the current main baseline on the founder's Zorin OS without discarding local changes.
+2. Inspect the current desktop route/shell and runtime contracts before redesigning the primary experience.
+3. Implement the first vertical slice connecting the immersive portfolio/venture shell to real records and conversational operation intake.
