@@ -170,7 +170,9 @@ test("GLiNER2 PII extracts verified spans and builds a local redacted preview", 
   let url = "";
   let headers: Headers | undefined;
   let body: Record<string, unknown> | undefined;
-  const text = "Contact Jane Doe at jane.doe@example.test.";
+  const text = "Contact 👋 Jane Doe at jane.doe@example.test.";
+  const personStart = Array.from(text.slice(0, text.indexOf("Jane Doe"))).length;
+  const emailStart = Array.from(text.slice(0, text.indexOf("jane.doe@example.test"))).length;
   const fetcher: typeof fetch = async (input, init) => {
     url = String(input);
     headers = new Headers(init?.headers);
@@ -181,8 +183,8 @@ test("GLiNER2 PII extracts verified spans and builds a local redacted preview", 
           role: "assistant",
           content: JSON.stringify({
             entities: {
-              person: [{ text: "Jane Doe", start: 8, end: 16, confidence: 0.96 }],
-              email: [{ text: "jane.doe@example.test", start: 20, end: 41, confidence: 0.99 }]
+              person: [{ text: "Jane Doe", start: personStart, end: personStart + 8, confidence: 0.96 }],
+              email: [{ text: "jane.doe@example.test", start: emailStart, end: emailStart + 21, confidence: 0.99 }]
             }
           })
         }
@@ -205,7 +207,7 @@ test("GLiNER2 PII extracts verified spans and builds a local redacted preview", 
   assert.equal(body?.stream, false);
   assert.equal(JSON.stringify(body).includes(apiKey), false);
   assert.deepEqual(result.entities.map(entity => entity.label), ["person", "email"]);
-  assert.equal(result.redactedText, "Contact [PERSON] at [EMAIL].");
+  assert.equal(result.redactedText, "Contact 👋 [PERSON] at [EMAIL].");
 });
 
 test("GLiNER2 PII rejects spans that do not align to submitted text", async () => {
