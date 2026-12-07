@@ -184,7 +184,7 @@ function handle(
           assertScopeAccess(db, principal.actor.id, scope);
           return listOperations(db, scope, input.limit);
         });
-        return { ...base, ok: true, result: { operations: list.deferred()() } };
+        return { ...base, ok: true, result: { operations: list.deferred() } };
       }
 
       case "operations.get": {
@@ -193,7 +193,7 @@ function handle(
           const found = getOperation(db, input.operationId);
           if (found) assertOperationVisible(db, principal.actor.id, found.scope);
           return found;
-        }).deferred()();
+        }).deferred();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
         return { ...base, ok: true, result: { operation } };
       }
@@ -208,7 +208,7 @@ function handle(
             events: listOperationEvents(db, input.operationId),
             transitions: listOperationTransitions(db, input.operationId)
           };
-        }).deferred()();
+        }).deferred();
         if (!history) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
         return { ...base, ok: true, result: history };
       }
@@ -269,7 +269,7 @@ function handle(
         const procedures = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
           return listProcedureVersions(db, input.scope.organizationId, input.limit);
-        }).deferred()();
+        }).deferred();
         return { ...base, ok: true, result: { procedures } };
       }
 
@@ -278,7 +278,7 @@ function handle(
         const procedure = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
           return getProcedureVersion(db, input.scope.organizationId, input.procedureId, input.version);
-        }).deferred()();
+        }).deferred();
         if (!procedure) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
         return { ...base, ok: true, result: { procedure } };
       }
@@ -294,7 +294,7 @@ function handle(
             lifecycleEvents: listProcedureLifecycleEvents(db, input.scope.organizationId, input.procedureId, input.version),
             publicationEvents: listProcedurePublicationEvents(db, input.scope.organizationId, input.scope.ventureId, input.procedureId, input.version)
           };
-        }).deferred()();
+        }).deferred();
         if (!history) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
         return { ...base, ok: true, result: history };
       }
@@ -324,7 +324,7 @@ function handle(
         const requests = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
           return listPendingProcedurePublicationRequests(db, input.scope.organizationId, input.scope.ventureId, new Date().toISOString());
-        }).deferred()();
+        }).deferred();
         return { ...base, ok: true, result: { requests } };
       }
 
@@ -425,7 +425,7 @@ function handle(
           return db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
             .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
         });
-        const rows = list.deferred()();
+        const rows = list.deferred();
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
       }
 
@@ -451,13 +451,19 @@ function handle(
         const result = db.transaction(() => ({
           scopes: listAccessibleScopeDetails(db, principal.actor.id),
           defaultScope: resolveDefaultScope(db, principal.actor.id)
-        })).deferred()();
+        })).deferred();
         return { ...base, ok: true, result };
       }
 
       case "scope.membership.set": {
         const input = scopeMembershipChangeSchema.parse(request.payload);
-        setScopeMembership(db, input, requireFounderActor(principal));
+        setScopeMembership(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          ...(input.ventureId === undefined ? {} : { ventureId: input.ventureId }),
+          state: input.state,
+          reason: input.reason
+        }, requireFounderActor(principal));
         return { ...base, ok: true, result: { updated: true } };
       }
 
