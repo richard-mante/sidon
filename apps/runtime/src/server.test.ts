@@ -784,3 +784,32 @@ test("NVIDIA vision, document parsing and safety operations require cloud consen
   assert.equal(invalidSafetyCredential.ok, false);
   assert.equal(invalidSafetyCredential.error?.code, "NVIDIA_SPECIALIST_CREDENTIAL_INVALID");
 });
+
+
+test("NVIDIA Kumo prediction runtime requires explicit consent and a verified model", async () => {
+  const payload = {
+    model: "kumo-tabular",
+    task: { kind: "classification" },
+    schema: { instance_table: { columns: {} }, related_tables: {}, relationships: [] },
+    context: { instance_table: { format: "arrays", columns: ["id"], rows: [[1]] }, related_tables: {} },
+    predict: { instance_table: { format: "arrays", columns: ["id"], rows: [[2]] }, related_tables: {} },
+    output: { fields: ["prediction"] }
+  };
+  const noConsent = await request("models.nvidia.structured.predict", {
+    modelId: "nvidia/kumo-tabular",
+    payload,
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  assert.equal(noConsent.ok, false);
+  assert.equal(noConsent.error?.code, "VALIDATION_FAILED");
+
+  const unsupported = await request("models.nvidia.structured.predict", {
+    modelId: "nvidia/unknown-structured",
+    payload,
+    apiKey: "invalid",
+    cloudConsent: true
+  });
+  assert.equal(unsupported.ok, false);
+  assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+});
