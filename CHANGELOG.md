@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 — Project-wide implementation blueprint
+
+- Added the founder-approved project-wide implementation blueprint, with 13 ordered phases, cross-cutting dependencies, delivery procedure, immediate backlog and explicit deferrals.
+- Recorded ADR 0014: background-capable user-scoped runtime, desktop close as UI detach, and approval-based autonomy for consequential actions.
+- Confirmed the first real pilot will use an existing venture; the specific venture and workflow remain open until an inventory is completed.
+- Updated project entry points and continuity handoff. Documentation-only change; no application build or tests were run.
+
 ## 2026-12-07 — Knowledge Universe architecture
 
 - Accepted Knowledge Universe as a first-class SIDON capability: an Obsidian-compatible Markdown source vault, canonical provenance-aware records, explicit evidence-backed graph, replaceable semantic indexes and interactive graph exploration.
