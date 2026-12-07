@@ -31,8 +31,14 @@ function decodeImageDataUrl(dataUrl: string): { bytes: Uint8Array; mimeType: str
   if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "The image must be non-empty and no larger than 12 MiB.");
   }
-  const mimeType = match[1] === "png" ? "image/png" : "image/jpeg";
-  const extension = match[1] === "png" ? "png" : "jpg";
+  const isPng = match[1] === "png";
+  const hasPngSignature = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  const hasJpegSignature = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  if ((isPng && !hasPngSignature) || (!isPng && !hasJpegSignature)) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "The image bytes do not match the declared PNG or JPEG format.");
+  }
+  const mimeType = isPng ? "image/png" : "image/jpeg";
+  const extension = isPng ? "png" : "jpg";
   return { bytes: new Uint8Array(bytes), mimeType, extension };
 }
 
