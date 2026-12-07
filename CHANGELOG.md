@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 — Model Hub integration readiness states
+
+- Distinguish integrated chat and specialist APIs from catalogue entries that only have a verified endpoint reference.
+- Mark seven standard chat models and eleven task-specific specialist models as integrated in the shared 37-entry NVIDIA registry.
+- Update provider allowlists, Model Hub status badges, coverage counts and runtime contract tests to use the explicit integration states.
+- Keep fifteen specialist entries pending endpoint verification and four catalogue-only entries visibly separate; do not imply those models are callable yet.
+
 ## 2026-12-07 — NVIDIA Kumo structured prediction adapters
 
 - Add Kumo Tabular and Kumo Relational hosted prediction adapters using the documented structured-data prediction endpoints.
