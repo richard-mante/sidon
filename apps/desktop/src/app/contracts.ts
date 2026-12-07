@@ -92,6 +92,8 @@ export type AgentProfile = {
   role: string;
   lifecycle: string;
   templateRef?: { id: string; version: string };
+  mission?: string;
+  responsibilities?: string[];
   scope: { organizationId: string; ventureIds: string[]; projectIds: string[] };
   skills: Array<{ skillId: string; skillVersion: string }>;
   knowledgeCollectionRefs: string[];
