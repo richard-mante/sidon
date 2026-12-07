@@ -303,3 +303,14 @@ export const nvidiaIsingCalibrationCommandSchema = z.object({
   apiKey: z.string().min(24).max(512),
   cloudConsent: z.literal(true)
 }).strict();
+
+
+export const nvidiaBnrEnhanceCommandSchema = z.object({
+  modelId: z.literal("background-noise-removal"),
+  dataRoot: z.string().min(1).max(4_096),
+  inputPath: z.string().min(1).max(4_096),
+  outputPath: z.string().min(1).max(4_096),
+  intensityRatio: z.number().min(0).max(1).default(1),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
