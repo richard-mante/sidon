@@ -384,15 +384,15 @@ export default function App() {
     }
   }, [ollamaModels, selectedModelId]);
 
-  const runNvidiaEmbeddings = useCallback(async (modelId: string, inputs: string[], inputType: "passage" | "query") => {
-    return invoke<{ model: string; embeddings: number[][]; completedAt: string }>("nvidia_embed_texts", {
-      modelId, inputs, inputType, cloudConsent: true
+  const runNvidiaEmbeddings = useCallback(async (scope: Scope, modelId: string, inputs: string[], inputType: "passage" | "query") => {
+    return invoke<{ modelId: string; embeddings: Array<{ index: number; vector: number[] }>; completedAt: string }>("nvidia_embed_texts", {
+      modelId, inputs, inputType, organizationId: scope.organizationId, ventureId: scope.ventureId, cloudConsent: true
     });
   }, []);
 
-  const runNvidiaReranking = useCallback(async (modelId: string, query: string, passages: string[]) => {
-    return invoke<{ model: string; rankings: Array<{ index: number; relevanceScore?: number; logit?: number }>; completedAt: string }>("nvidia_rerank_passages", {
-      modelId, query, passages, cloudConsent: true
+  const runNvidiaReranking = useCallback(async (scope: Scope, modelId: string, query: string, passages: string[]) => {
+    return invoke<{ modelId: string; rankings: Array<{ index: number; logit: number }>; completedAt: string }>("nvidia_rerank_passages", {
+      modelId, query, passages, organizationId: scope.organizationId, ventureId: scope.ventureId, cloudConsent: true
     });
   }, []);
 
@@ -1294,6 +1294,7 @@ export default function App() {
             nvidiaBusy={nvidiaBusy}
             nvidiaError={nvidiaError}
             nvidiaTestResult={nvidiaTestResult}
+            scope={selectedScope}
             onSaveNvidiaApiKey={saveNvidiaApiKey}
             onTestNvidiaConnection={testNvidiaConnection}
             onRemoveNvidiaApiKey={removeNvidiaApiKey}
