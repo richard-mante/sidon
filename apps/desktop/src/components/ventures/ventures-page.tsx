@@ -104,7 +104,6 @@ export function VenturesPage({
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {scopes.map((scope, index) => {
-              const selected = scopeKey(scope) === scopeKey(selectedScope);
               return (
                 <button
                   key={scopeKey(scope)}
