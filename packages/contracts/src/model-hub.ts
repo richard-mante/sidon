@@ -292,3 +292,14 @@ export const nvidiaPiiDetectionCommandSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["labels"], message: "PII detection labels must be unique." });
   }
 });
+
+export const nvidiaIsingCalibrationCommandSchema = z.object({
+  modelId: z.literal("nvidia/ising-calibration-1.5-31b"),
+  prompt: z.string().min(1).max(8_000).refine(value => value.trim().length > 0),
+  imageDataUrl: z.string().min(32).max(262_144),
+  maxTokens: z.number().int().min(1).max(32_768).default(8_192),
+  temperature: z.number().min(0).max(1).default(0.2),
+  topP: z.number().min(0).max(1).default(1),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
