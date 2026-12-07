@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit:** 80ec34c62e5a8049a1ead84917a2cd4b64de8ea4  
-**Latest merged PR:** [#61 — Define SIDON's immersive founder experience and conversational architecture](https://github.com/richard-mante/sidon/pull/61) (squash-merged; includes the product-experience reset)  
-**Current work:** founder-experience product and architecture reset merged to main in PR #61.  
+**Latest main commit before this feature branch:** d16f6eabe4b1c89576e55a643ff7eee030618813  
+**Latest merged PR:** [#62 — Build SIDON's immersive venture portfolio entry](https://github.com/richard-mante/sidon/pull/62) (squash-merged; PR #61 established the product direction)  
+**Current work:** Portfolio and Venture Environment vertical slice on branch feat/venture-environment-v1.  
 **Verification:** this branch changes documentation only. No local source build or application tests have been run for it.
 
 ## Product direction
@@ -67,10 +67,12 @@ PR #59's animation simplification requires visual verification in the native app
 
 ## Current documentation work
 
-PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan. It was documentation-only; GitHub Actions jobs failed before any steps were allocated, and no application tests/builds were run.
+PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan.
+PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation. A preparatory VentureOverviewPage component was added on main before wiring it into the feature branch; PR #63 is intended to integrate it with the existing app routes and runtime data.
+The PR #62 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. No local application tests/builds were run.
 
 Before further implementation:
-1. Review and merge the documentation PR.
-2. Reconcile remaining stale continuity/session history and ADR 0015/0016 status.
-3. Verify the current main branch on the founder's Zorin OS without discarding local changes.
-4. Start the first vertical slice: real portfolio/venture experience plus contextual conversational operation intake, integrated with trusted runtime contracts.
+1. Merge the current Venture Environment vertical slice after review; Actions runners have been failing before steps start.
+2. Complete one comprehensive local verification pass on the founder's Zorin OS after this first experience phase, without discarding local changes.
+3. Continue with the real conversational interface/model gateway and department routing; keep the current request intake explicitly identified as operation registration, not agent execution.
+4. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
