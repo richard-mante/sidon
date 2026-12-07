@@ -8,7 +8,9 @@ import {
   operationTransitionSchema,
   skillDefinitionSchema,
   nvidiaFreeEndpoints,
-  NVIDIA_LLM_API_REFERENCE_URL
+  NVIDIA_LLM_API_REFERENCE_URL,
+  NVIDIA_MULTIMODAL_API_REFERENCE_URL,
+  NVIDIA_RETRIEVAL_API_REFERENCE_URL
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -156,9 +158,17 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
   );
 });
 
-test("NVIDIA specialist models declare their intended operation without pretending the API adapter is ready", () => {
+test("NVIDIA specialist API references are verified separately from chat completions", () => {
+  const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
+  assert.equal(specialists.length, 11);
+  assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL));
+});
+
+test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 23);
+  assert.equal(specialists.length, 15);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
+  assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
 });
