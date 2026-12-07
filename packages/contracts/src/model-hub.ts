@@ -98,6 +98,33 @@ export const modelProviderConnectionSchema = z.object({
   }
 });
 
+
+export const modelProviderConnectionCreateSchema = z.object({
+  providerType: modelProviderTypeSchema,
+  displayName: z.string().trim().min(1).max(120),
+  connectionClass: modelConnectionClassSchema,
+  baseUrl: z.string().url().max(2048).optional(),
+  credentialMode: modelCredentialModeSchema,
+  dataPolicy: modelDataPolicySchema,
+  allowRemoteLocalEndpoint: z.boolean().default(false)
+}).strict().superRefine((value, ctx) => {
+  if (value.providerType === "ollama") {
+    if (value.connectionClass !== "local" || value.credentialMode !== "none" || value.dataPolicy !== "local_only" || !value.baseUrl) {
+      ctx.addIssue({ code: "custom", message: "Ollama must be configured as a local, credential-free, local-only endpoint.", path: ["providerType"] });
+    }
+  }
+  if (value.connectionClass === "local" && value.dataPolicy !== "local_only") {
+    ctx.addIssue({ code: "custom", message: "Local model connections must use the local-only data policy.", path: ["dataPolicy"] });
+  }
+  if (value.providerType === "openai-compatible" && !value.baseUrl) {
+    ctx.addIssue({ code: "custom", message: "Compatible endpoints require an explicit base URL.", path: ["baseUrl"] });
+  }
+});
+
+export const modelProviderConnectionIdSchema = z.object({
+  connectionId: z.string().uuid()
+}).strict();
+
 export const modelRecordSchema = z.object({
   id: z.string().trim().min(1).max(256),
   providerType: modelProviderTypeSchema,
@@ -167,6 +194,7 @@ export type ModelTask = z.infer<typeof modelTaskSchema>;
 export type ModelModality = z.infer<typeof modelModalitySchema>;
 export type ModelRecord = z.infer<typeof modelRecordSchema>;
 export type ModelProviderConnection = z.infer<typeof modelProviderConnectionSchema>;
+export type ModelProviderConnectionCreate = z.infer<typeof modelProviderConnectionCreateSchema>;
 export type ModelProfile = z.infer<typeof modelProfileSchema>;
 export type ModelTaskAssignment = z.infer<typeof modelTaskAssignmentSchema>;
 export type ModelRoutePolicy = z.infer<typeof modelRoutePolicySchema>;
