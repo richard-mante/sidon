@@ -296,7 +296,7 @@ export const nvidiaPiiDetectionResultSchema = z.object({
     end: z.number().int().min(1).max(16_384),
     confidence: z.number().min(0).max(1)
   }).strict()).max(2048),
-  redactedText: z.string().max(16_384),
+  redactedText: z.string().max(32_768),
   completedAt: z.string().datetime()
 }).strict();
 
