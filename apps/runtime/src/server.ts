@@ -31,6 +31,7 @@ import {
   conversationIdCommandSchema,
   conversationMessagesListCommandSchema,
   conversationMessageCreateCommandSchema,
+  conversationReplyCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -57,7 +58,8 @@ import {
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
-import { appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, listConversationMessages, listConversations } from "./conversation-store.js";
+import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
+import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
@@ -500,6 +502,54 @@ async function handle(
         return { ...base, ok: true, result: outcome };
       }
 
+
+      case "conversations.reply": {
+        const input = conversationReplyCommandSchema.parse(request.payload);
+        const context = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) return null;
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The founder message does not exist in this conversation.");
+          }
+          const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+          if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }> };
+          const messages = listConversationMessages(db, input.conversationId, 50)
+            .filter(message => message.role === "user" || message.role === "assistant")
+            .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
+          return { existing: null, messages };
+        }).deferred();
+        if (!context) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        if (context.existing) return { ...base, ok: true, result: { message: context.existing, replayed: true } };
+
+        const generated = await generateModelResponse({
+          providerType: input.providerType,
+          modelId: input.modelId,
+          messages: context.messages
+        });
+        const persisted = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The founder message does not exist in this conversation.");
+          }
+          const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+          if (existing) return { message: existing, replayed: true };
+          return appendTrustedConversationReply(db, {
+            conversationId: input.conversationId,
+            userMessageId: input.userMessageId,
+            content: generated.content,
+            modelId: generated.modelId
+          });
+        })();
+        return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
+      }
+
       case "models.ollama.status": {
         z.object({}).strict().parse(request.payload ?? {});
         const status = await getOllamaStatus();
@@ -599,6 +649,9 @@ async function handle(
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof ModelGatewayError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ConversationStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
