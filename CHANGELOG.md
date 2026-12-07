@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Conversational venture setup
+
+- Replace the multi-field venture creation form with a short guided conversation and contextual name input.
+- Generate and preview the venture identifier automatically; only request organization selection when multiple organizations exist.
+- Preserve founder-only creation and runtime-side authorization.
+- This is guided intake, not model-driven chat. Full conversational intelligence remains a later runtime capability.
+- No local tests, typecheck, desktop build or native visual verification were run.
+
 ## 2026-12-07 — Portfolio and Venture Environment vertical slice
 
 - Make SIDON Portfolio the authenticated entry route.

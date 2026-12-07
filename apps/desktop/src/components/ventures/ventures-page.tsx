@@ -16,11 +16,9 @@ type VenturesPageProps = {
   canCreateVenture: boolean;
   formOpen: boolean;
   ventureName: string;
-  ventureSlug: string;
   onFormOpenChange: (open: boolean) => void;
   onVentureNameChange: (value: string) => void;
-  onVentureSlugChange: (value: string) => void;
-  onCreateVenture: (event: FormEvent<HTMLFormElement>, organizationId: string) => void;
+  onCreateVenture: (event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) => void;
   onScopeSelect: (scope: Scope) => void;
 };
 
@@ -39,13 +37,12 @@ export function VenturesPage({
   canCreateVenture,
   formOpen,
   ventureName,
-  ventureSlug,
   onFormOpenChange,
   onVentureNameChange,
-  onVentureSlugChange,
   onCreateVenture,
   onScopeSelect
 }: VenturesPageProps) {
+  const suggestedSlug = ventureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
   const organizations = useMemo(() => {
     const byId = new Map<string, { id: string; name: string; slug: string }>();
     for (const scope of scopes) {
@@ -176,34 +173,47 @@ export function VenturesPage({
         <SheetContent>
           <SheetHeader>
             <span className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/70">Portfolio / New venture</span>
-            <SheetTitle>Create a venture</SheetTitle>
-            <SheetDescription>Give this venture an identity. SIDON will create it inside the selected organization and keep its data isolated.</SheetDescription>
+            <SheetTitle>Let's make room for a new venture.</SheetTitle>
+            <SheetDescription>Tell SIDON what to call it. The rest of its workspace can be shaped as you start working.</SheetDescription>
           </SheetHeader>
           <SheetBody>
-            <form className="space-y-5 p-1" onSubmit={event => onCreateVenture(event, organizationId)}>
+            <form className="space-y-6 p-1" onSubmit={event => onCreateVenture(event, organizationId, suggestedSlug)}>
+              <div className="flex items-start gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-emerald-200/15 bg-emerald-200/[0.08] text-emerald-100"><AppIcon name="spark" /></div>
+                <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm leading-6 text-white/75">
+                  What should we call this venture?
+                </div>
+              </div>
+
+              <div className="ml-12 space-y-2">
+                <Label htmlFor="venture-name" className="text-xs text-white/55">Venture name</Label>
+                <Input id="venture-name" autoFocus value={ventureName} onChange={event => onVentureNameChange(event.target.value)} placeholder="e.g. Catpad" maxLength={120} minLength={2} required className="h-12 rounded-xl border-white/10 bg-white/[0.04] text-base text-white placeholder:text-white/25" />
+                {ventureName.trim().length > 0 && (
+                  <div className="rounded-xl border border-white/[0.07] bg-black/20 px-3 py-2">
+                    <div className="text-[9px] uppercase tracking-[0.16em] text-white/35">Venture identifier · generated automatically</div>
+                    <div className="mt-1 text-xs text-emerald-100/80">{suggestedSlug || "Use a name containing letters or numbers"}</div>
+                  </div>
+                )}
+              </div>
+
               {organizations.length > 1 && (
-                <Label className="block space-y-2">
-                  <span>Organization</span>
+                <div className="ml-12 space-y-2">
+                  <div className="text-xs text-white/55">Where should it live?</div>
                   <Select value={organizationId} onValueChange={setOrganizationId}>
-                    <SelectTrigger><SelectValue placeholder="Choose an organization" /></SelectTrigger>
+                    <SelectTrigger className="rounded-xl border-white/10 bg-white/[0.04] text-white"><SelectValue placeholder="Choose an organization" /></SelectTrigger>
                     <SelectContent>{organizations.map(organization => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>
                   </Select>
-                </Label>
+                </div>
               )}
-              <Label className="block space-y-2">
-                <span>Venture name</span>
-                <Input value={ventureName} onChange={event => onVentureNameChange(event.target.value)} placeholder="e.g. Catpad" maxLength={120} minLength={2} required />
-              </Label>
-              <Label className="block space-y-2">
-                <span>Venture identifier</span>
-                <Input value={ventureSlug} onChange={event => onVentureSlugChange(event.target.value)} placeholder="e.g. catpad" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required />
-              </Label>
-              <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-xs leading-5 text-white/45">
-                This creates a separate venture scope. Agents, operations, knowledge, budgets and records remain isolated unless explicitly shared.
+
+              <div className="ml-12 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-xs leading-5 text-white/45">
+                SIDON will create a separate venture scope. Its agents, operations, knowledge, budgets and records stay isolated unless you explicitly share them.
               </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={() => onFormOpenChange(false)}>Cancel</Button>
-                <Button type="submit" className="rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100" disabled={busy || !canCreateVenture || !organizationId || ventureName.trim().length < 2 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ventureSlug)}>Create venture</Button>
+              <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                <Button type="button" variant="ghost" onClick={() => onFormOpenChange(false)} className="text-white/50 hover:text-white">Not now</Button>
+                <Button type="submit" className="rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100" disabled={busy || !canCreateVenture || !organizationId || ventureName.trim().length < 2 || suggestedSlug.length < 2}>
+                  Create venture <AppIcon name="arrow" />
+                </Button>
               </div>
             </form>
           </SheetBody>
