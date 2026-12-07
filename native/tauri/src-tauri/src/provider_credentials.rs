@@ -12,7 +12,7 @@ pub struct NvidiaConnectionTest {
     pub connected: bool,
     pub provider: &'static str,
     pub model: &'static str,
-    pub tested_at: String,
+    pub tested_at_unix_seconds: u64,
     pub probe_tokens: u8,
 }
 
@@ -161,7 +161,7 @@ pub fn test_nvidia_connection() -> Result<NvidiaConnectionTest, String> {
                 connected: true,
                 provider: "nvidia-nim",
                 model: NVIDIA_PROBE_MODEL,
-                tested_at: chrono_timestamp(),
+                tested_at_unix_seconds: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
                 probe_tokens: 1,
             })
         }
@@ -174,17 +174,6 @@ pub fn test_nvidia_connection() -> Result<NvidiaConnectionTest, String> {
 #[cfg(not(target_os = "linux"))]
 pub fn test_nvidia_connection() -> Result<NvidiaConnectionTest, String> {
     Err("Secure NVIDIA credential storage is currently implemented for Linux desktop only.".to_string())
-}
-
-fn chrono_timestamp() -> String {
-    // Use a UTC timestamp without introducing a date/time dependency.
-    let output = Command::new("date").args(["-u", "+%Y-%m-%dT%H:%M:%SZ"]).output();
-    output
-        .ok()
-        .filter(|result| result.status.success())
-        .and_then(|result| String::from_utf8(result.stdout).ok())
-        .map(|value| value.trim().to_string())
-        .unwrap_or_else(|| "unknown".to_string())
 }
 
 #[cfg(test)]
