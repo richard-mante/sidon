@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nvidiaFreeEndpoints } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, nvidiaPiiLabelSchema } from "@sidon/contracts";
 
 const EMBEDDING_URL = "https://integrate.api.nvidia.com/v1/embeddings";
 const RERANK_1B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking";
@@ -217,6 +217,7 @@ export async function detectNvidiaPii(
     Buffer.byteLength(text, "utf8") > 262_144 ||
     labels.length < 1 ||
     labels.length > 42 ||
+    labels.some(label => !nvidiaPiiLabelSchema.safeParse(label).success) ||
     new Set(labels).size !== labels.length ||
     !Number.isFinite(options.threshold) || options.threshold < 0.01 || options.threshold > 1 ||
     !Number.isInteger(options.chunkLength) || options.chunkLength < 64 || options.chunkLength > 2048 ||
