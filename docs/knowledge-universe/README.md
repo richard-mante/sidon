@@ -128,6 +128,4 @@ These choices should be recorded in follow-up ADRs after small, representative b
 SQLite FTS5 indexes immutable knowledge chunks. Queries are tokenized and quoted before they reach the FTS parser, results are ranked by BM25, and every query is constrained by the authenticated organization/venture scope. Snippets use visible text markers rather than HTML. This is exact lexical retrieval; it does not claim semantic understanding or use paid inference.
 
 
-## Provenance-backed entities, claims and graph edges
-
-The next knowledge layer stores scoped entities and immutable claims. Every claim must cite one or more exact excerpts from an ingested document chunk. Claims begin as proposed; a human review event is required before an entity-to-entity claim becomes a graph edge. Rejected or superseded claims remain in the audit history but are not shown as accepted graph edges. The graph query returns only accepted, evidence-backed relationships in the active venture. No model-generated relationship is silently treated as fact.
+Every claim response carries its exact evidence excerpts, document/chunk offsets, source identity, license and usage constraints, plus the append-only human review history. A graph edge is traceable back to its claim and cited evidence; the graph query never exposes proposed or rejected relationships.
