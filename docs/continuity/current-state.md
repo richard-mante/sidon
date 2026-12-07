@@ -17,7 +17,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31, and #33–#37 are merged except #32 (verify PR history if needed); PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #35 records the accepted Knowledge Universe architecture and delivery plan.
+PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #35 records the accepted Knowledge Universe architecture and delivery plan.
 
 | PR | Work | Merge commit |
 |---|---|---|
