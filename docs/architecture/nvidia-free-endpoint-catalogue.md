@@ -70,6 +70,14 @@ Free Endpoint is a time-sensitive catalog label, not a promise of unlimited usag
 | sparsedrive | NVIDIA | Free Endpoint | End-to-end autonomous-driving perception, prediction and planning using sparse scene representations. |
 | bevformer | NVIDIA | Free Endpoint | Multi-frame bird's-eye-view 3D perception for autonomous-driving scenes. |
 
+## SIDON integration status (7 December 2026)
+
+- **Conversation models connected:** seven verified chat-completions models plus three verified multimodal chat models. The current conversation composer supports text turns; multimodal image/video attachments are not yet wired.
+- **Specialist adapters connected:** Nemotron 3.5 Embed 1B and 8B (query/passage embeddings), Nemotron 3.5 Rerank 8B (passage ranking), and Nemotron 3.5 Content Safety (prompt/response moderation labels).
+- **Verified but not yet connected:** PaliGemma vision and the two Kumo structured-prediction models. Nemotron 3.5 Parse is a self-hosted NIM deployment, not a hosted Free Endpoint.
+- **Pending verification:** 15 specialist operations. **Catalogue-only:** four entries.
+- Every hosted specialist request requires explicit consent and uses the native host's Linux Secret Service credential boundary. The content-safety result is advisory and must never replace SIDON's deterministic authorization or policy controls.
+
 ## How SIDON should expose these models
 
 - Show every entry in the NVIDIA catalogue with its publisher, exact catalog name, access label, official source, last-checked timestamp and workload tags.
