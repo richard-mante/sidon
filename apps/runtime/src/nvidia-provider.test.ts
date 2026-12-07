@@ -93,7 +93,8 @@ test("NVIDIA chat adapter accepts the three catalogue-verified multimodal chat m
   for (const modelId of [
     "moonshotai/kimi-k3.1-pro",
     "mistralai/mistral-large-4-1t-a52b",
-    "minimaxai/minimax-m3.1-flash"
+    "minimaxai/minimax-m3.1-flash",
+    "nvidia/ising-calibration-1.5-31b"
   ]) {
     const fetcher: typeof fetch = async () => mockResponse({
       choices: [{ message: { role: "assistant", content: "Verified multimodal chat model." } }]
