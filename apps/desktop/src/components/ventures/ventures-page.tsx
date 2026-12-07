@@ -42,7 +42,7 @@ export function VenturesPage({
   onCreateVenture,
   onScopeSelect
 }: VenturesPageProps) {
-  const suggestedSlug = ventureName.trim().toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
+  const suggestedSlug = ventureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
   const organizations = useMemo(() => {
     const byId = new Map<string, { id: string; name: string; slug: string }>();
     for (const scope of scopes) {
