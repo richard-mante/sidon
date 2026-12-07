@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Persistent scoped conversation foundation
+
+- Add versioned SQLite migration for venture-scoped conversations and append-only message history.
+- Add native Tauri commands and authenticated runtime operations to create/list/get conversations and create/list messages.
+- Bind message authorship to the authenticated runtime principal; renderer cannot submit assistant/agent/system roles or authors.
+- Add idempotency, scope checks, inaccessible-conversation concealment, database immutability triggers and persistence/security tests.
+- This slice provides durable conversation storage only; model inference, assistant responses, streaming, tool calls and department routing are not yet enabled.
+
 ## 2026-12-07 — Shared NVIDIA model registry and API readiness metadata
 
 - Move the 37-entry NVIDIA free-endpoint catalogue into the shared contracts package so runtime, agents and desktop UI use one source of truth.
