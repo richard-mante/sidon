@@ -41,7 +41,7 @@ export function validateNvidiaApiKey(apiKey: string): void {
   }
 }
 
-export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction"): void {
+export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction" | "pii_detection"): void {
   const allowed = nvidiaFreeEndpoints
     .filter(model => model.integrationStatus === "specialist_api_integrated" && model.apiOperation === operation)
     .map(model => model.apiModelId)
