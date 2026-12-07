@@ -101,7 +101,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 - Complete MFA, founder credential recovery, OS keychain integration, device/session administration and fine-grained reviewer/approver grants.
 - Expose founder-facing agent/skill registry, permission grants, approval inbox, audit history, budgets, emergency stop and diagnostics.
-- Integrate policy re-evaluation, atomic budget reservation, emergency-stop checks, exact-payload approval validation, side-effect execution and settlement/release as one fail-closed tool-broker boundary.
+- Define the tool-broker contract and integration points for policy re-evaluation, atomic budget reservation, emergency-stop checks, exact-payload approval validation, side-effect execution and settlement/release. Implement and enable the broker only after durable runtime/workflow foundations are ready.
 - Add scope-aware append-only audit and transactional outbox coverage across identity, operations, procedures, approvals, budgets and policy changes.
 - Define retention, encryption, backup/restore and credential lifecycle.
 
@@ -123,7 +123,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 - Implement the agent harness, typed run contracts, context assembly and model gateway.
 - Add local/remote model adapters with data-policy-aware routing, cost limits and traceability.
-- Implement scoped tool registry, secure broker, sandboxed execution and untrusted-content handling.
+- Implement the scoped tool registry and fail-closed secure broker after durable runtime/workflow foundations; integrate sandboxed execution and untrusted-content handling.
 - Add bounded concurrency, agent-run budgets, timeouts, cancellation and durable artifacts.
 - Build the Operations Manager coordinator and specialist agent definitions (research, product, design, engineering, QA, security, operations, finance) as versioned capabilities—not unbounded autonomous actors.
 - Pin agent, model, skill, procedure and knowledge versions per run.
@@ -242,9 +242,9 @@ Only after private product readiness and real venture proof:
 2. Complete founder Zorin OS pull/build/test verification while preserving local changes.
 3. Produce an implementation baseline report and identify refactoring seams.
 4. Modularize desktop/runtime boundaries with behavior-preserving tests.
-5. Complete identity/session and governance gaps; expose approval, audit, budget and emergency controls.
-6. Implement a fail-closed tool broker and transactional audit/outbox.
-7. Design and implement background runtime lifecycle and durable workflow engine.
+5. Complete identity/session and governance gaps; expose approval, audit, budget and emergency controls, including transactional audit/outbox.
+6. Design and implement background runtime lifecycle and durable workflow engine.
+7. Implement the fail-closed tool broker and bounded side-effect boundary.
 8. Implement bounded agent harness/model gateway and specialist execution.
 9. Deliver founder command centre for runtime controls and approvals.
 10. Implement canonical Knowledge Universe and Operations Universe foundations and interfaces.
