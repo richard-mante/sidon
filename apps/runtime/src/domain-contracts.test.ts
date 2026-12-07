@@ -10,7 +10,11 @@ import {
   nvidiaFreeEndpoints,
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
-  NVIDIA_RETRIEVAL_API_REFERENCE_URL
+  NVIDIA_RETRIEVAL_API_REFERENCE_URL,
+  NVIDIA_NEMOTRON_EMBED_1B_API_URL,
+  NVIDIA_NEMOTRON_EMBED_8B_API_URL,
+  NVIDIA_NEMOTRON_RERANK_8B_API_URL,
+  NVIDIA_NEMOTRON_PARSE_API_URL
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -158,17 +162,41 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
   );
 });
 
-test("NVIDIA specialist API references are verified separately from chat completions", () => {
+test("NVIDIA retrieval adapters are integrated against model-specific official API references", () => {
+  const integrated = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
+  assert.equal(integrated.length, 3);
+  assert.deepEqual(
+    integrated.map(model => model.apiModelId).sort(),
+    [
+      "nvidia/nemotron-3.5-embed-1b",
+      "nvidia/nemotron-3.5-embed-8b",
+      "nvidia/nemotron-3.5-rerank-8b"
+    ].sort()
+  );
+  assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_EMBED_1B_API_URL));
+  assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_EMBED_8B_API_URL));
+  assert.ok(integrated.some(model => model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_8B_API_URL));
+});
+
+test("remaining verified NVIDIA specialist APIs are distinct from integrated adapters", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
-  assert.equal(specialists.length, 11);
+  assert.equal(specialists.length, 7);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL));
+});
+
+test("self-hosted NVIDIA document parsing is not mislabeled as a hosted free API", () => {
+  const parse = nvidiaFreeEndpoints.find(model => model.id === "nemotron-3-5-parse");
+  assert.equal(parse?.integrationStatus, "specialist_api_pending");
+  assert.equal(parse?.access, "Self-hosted NIM");
+  assert.equal(parse?.apiOperation, "document_parsing");
+  assert.equal(parse?.apiReferenceUrl, NVIDIA_NEMOTRON_PARSE_API_URL);
+  assert.equal(parse?.apiModelId, undefined);
 });
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 15);
+  assert.equal(specialists.length, 16);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
-  assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
 });
