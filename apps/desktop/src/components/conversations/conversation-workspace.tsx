@@ -137,7 +137,7 @@ export function ConversationWorkspace({
 
         {conversations.length > 0 && (
           <nav className="sidon-conversation-history" aria-label="Recent conversations">
-            {conversations.slice(0, 8).map(conversation => (
+            {conversations.map(conversation => (
               <button key={conversation.id} type="button" onClick={() => onSelectConversation(conversation.id)} aria-current={activeConversationId === conversation.id ? "page" : undefined} className={activeConversationId === conversation.id ? "is-active" : ""}>
                 <span>{conversation.title}</span>
                 <time>{formatTime(conversation.updatedAt)}</time>
