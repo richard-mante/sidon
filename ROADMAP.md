@@ -25,7 +25,7 @@ Before broad agent execution, establish the operational control plane and the ca
 - Build as a modular monolith first. Keep registries as logical modules with explicit contracts; do not prematurely split into services.
 - No agent/model integration before the runtime and these enforcement boundaries are reliable.
 
-## Foundational work — Knowledge Universe
+## Foundational workstream — Knowledge Universe
 
 Knowledge Universe is an accepted first-class product capability. It combines an Obsidian-compatible Markdown source vault, canonical provenance-aware knowledge records, an explicit evidence-backed graph, replaceable semantic indexes and an interactive desktop/mobile exploration experience. The graph is a view of real authorized records, not decorative or fabricated data.
 
@@ -38,6 +38,22 @@ Knowledge Universe is an accepted first-class product capability. It combines an
 - Treat all ingested material as untrusted; preserve licensing and prevent cross-venture leakage.
 
 **Exit:** every visible graph relationship resolves to authorized persisted evidence; agents can retrieve scoped context with source references; indexes can be rebuilt; corrections and provenance remain auditable.
+
+## Foundational workstream — Operations Universe
+
+Operations Universe is an accepted first-class operational observability capability. It provides an event-derived graph and timeline showing how authorized work moves across SIDON's AI-agent departments, agents, workflows and ventures. It is a projection over canonical operational state, not a separate tracker or simulated activity feed.
+
+- Define functional departments, agent assignments, explicit handoffs, dependencies and versioned operational event contracts.
+- Extend the Operating Framework into durable workflow orchestration with parallel branches, leases, checkpoints, idempotency, retries, cancellation and recovery.
+- Add transactional outbox and replayable event cursors so operational state and its event history cannot silently diverge.
+- Derive department states (working, waiting, blocked, idle, error) from persisted assignments and workflow events; expose freshness and explain each status.
+- Build scope-safe graph, department summary, timeline, as-of-time replay, handoff, dependency, bottleneck and metric queries.
+- Build full desktop graph/timeline and focused mobile operational exploration over the same authorized APIs.
+- Link operations to Knowledge Universe sources, concepts, skills, SOPs and evidence using stable references; keep operational state distinct from knowledge claims.
+- Preserve organization/venture/project isolation; department routing and handoffs never grant permissions or widen scope.
+- Do not add a graph database, event broker or streaming infrastructure until measured requirements justify them.
+
+**Exit:** every visible node, edge, status and metric resolves to authorized canonical records/events; historical playback reconstructs state without re-running side effects; clients can resume event streams; parallel work, handoffs, blockers, approvals and recovery are accurately represented.
 
 ## Phase 1 — Private desktop and runtime foundation
 
