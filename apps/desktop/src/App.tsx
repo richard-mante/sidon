@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
+import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { useLocation, useNavigate } from "react-router";
@@ -37,6 +38,7 @@ import type {
   Task,
   OllamaStatus,
   OllamaModelSummary,
+  ConversationModelOption,
   NvidiaCredentialStatus,
   NvidiaConnectionTest,
   Conversation,
@@ -333,7 +335,8 @@ export default function App() {
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedScope || !activeConversationId || !selectedModelId || !conversationDraft.trim() || conversationSending) return;
+    const selectedModel = conversationModels.find(model => model.id === selectedModelId);
+    if (!selectedScope || !activeConversationId || !selectedModel || !conversationDraft.trim() || conversationSending) return;
     const content = conversationDraft.trim();
     setConversationSending(true);
     setConversationError("");
@@ -347,11 +350,17 @@ export default function App() {
       setConversationDraft("");
       let replyError = "";
       try {
-        const reply = await invoke<{ message: ConversationMessage; providerType: string; modelId: string }>("reply_to_conversation", {
-          conversationId: activeConversationId,
-          userMessageId: created.message.id,
-          modelId: selectedModelId
-        });
+        const reply = selectedModel.providerType === "nvidia-nim"
+          ? await invoke<{ message: ConversationMessage; replayed: boolean }>("reply_to_nvidia_conversation", {
+              conversationId: activeConversationId,
+              userMessageId: created.message.id,
+              modelId: selectedModel.model
+            })
+          : await invoke<{ message: ConversationMessage; replayed: boolean }>("reply_to_conversation", {
+              conversationId: activeConversationId,
+              userMessageId: created.message.id,
+              modelId: selectedModel.model
+            });
         setConversationMessages(previous => [...previous, reply.message]);
       } catch (error) {
         replyError = String(error);
@@ -365,15 +374,36 @@ export default function App() {
     }
   }
 
+
+  const conversationModels: ConversationModelOption[] = [
+    ...ollamaModels.map(model => ({
+      providerType: "ollama" as const,
+      id: model.id,
+      name: model.name,
+      model: model.model,
+      accessLabel: "Local"
+    })),
+    ...(nvidiaConfigured ? nvidiaFreeEndpoints
+      .filter(model => model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions" && model.apiModelId)
+      .map(model => ({
+        providerType: "nvidia-nim" as const,
+        id: `nvidia-nim/${model.id}`,
+        name: model.name,
+        model: model.apiModelId!,
+        accessLabel: "NVIDIA free endpoint",
+        bestFor: model.bestFor
+      })) : [])
+  ];
+
   useEffect(() => {
-    if (!ollamaModels.length) {
+    if (!conversationModels.length) {
       setSelectedModelId("");
       return;
     }
-    if (!ollamaModels.some(model => model.id === selectedModelId)) {
-      setSelectedModelId(ollamaModels[0]!.id);
+    if (!conversationModels.some(model => model.id === selectedModelId)) {
+      setSelectedModelId(conversationModels[0]!.id);
     }
-  }, [ollamaModels, selectedModelId]);
+  }, [conversationModels, selectedModelId]);
 
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
@@ -655,7 +685,7 @@ export default function App() {
     setConversationError("");
     setConversationLoading(true);
     void (async () => {
-      await refreshOllama();
+      await Promise.all([refreshOllama(), refreshNvidiaCredentialStatus()]);
       const result = await invoke<{ conversations: Conversation[] }>("list_conversations", {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
@@ -680,7 +710,7 @@ export default function App() {
       if (active) setConversationLoading(false);
     });
     return () => { active = false; };
-  }, [activePath, authStatus?.authenticated, selectedScope?.organizationId, selectedScope?.ventureId, refreshOllama]);
+  }, [activePath, authStatus?.authenticated, selectedScope?.organizationId, selectedScope?.ventureId, refreshOllama, refreshNvidiaCredentialStatus]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1240,7 +1270,7 @@ export default function App() {
             conversations={conversations}
             messages={conversationMessages}
             activeConversationId={activeConversationId}
-            models={ollamaModels}
+            models={conversationModels}
             selectedModelId={selectedModelId}
             loading={conversationLoading}
             sending={conversationSending}
