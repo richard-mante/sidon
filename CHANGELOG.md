@@ -1,3 +1,12 @@
+## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
+
+- Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
+- Replace the stale continuity snapshot with the inspected PR #90 state, current NVIDIA readiness counts, explicit implementation gaps and a dependency-aware next sequence.
+- Align the roadmap and implementation plan with delivered Portfolio/Venture, conversation, inference and specialist-model slices.
+- Record the latest failed push workflow without inferring whether its cause is runner allocation or a source/test failure.
+- Keep overlapping open PRs #84 and #85 for selective review; do not merge duplicate implementation.
+- Documentation-only change. No application tests, desktop build, Rust check or local Zorin visual verification were run.
+
 # Changelog
 
 ## 2026-12-07 — Nemotron 3.5 Rerank 1B
