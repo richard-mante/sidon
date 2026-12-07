@@ -11,6 +11,7 @@ import {
 
 const NVIDIA_GRPC_ENDPOINT = "https://grpc.nvcf.nvidia.com:443";
 const NVIDIA_BNR_RPC_PATH = "/nvidia.ai4m.bnr.v1.BNR/EnhanceAudio";
+// Wire fields mirror NVIDIA-Maxine/nim-clients bnr/protos/proto/nvidia/ai4m/bnr/v1/bnr.proto.
 const MAX_INPUT_BYTES = 35_000_000;
 const MAX_DURATION_SECONDS = 6 * 60;
 const MAX_GRPC_MESSAGE_BYTES = 1024 * 1024;
@@ -190,7 +191,7 @@ function isPathInside(root: string, candidate: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
-function makePcm16Wav(sampleRate: number, pcm16: Buffer): Buffer {
+export function makePcm16Wav(sampleRate: number, pcm16: Buffer): Buffer {
   const header = Buffer.alloc(44);
   header.write("RIFF", 0, "ascii");
   header.writeUInt32LE(36 + pcm16.length, 4);
@@ -208,7 +209,7 @@ function makePcm16Wav(sampleRate: number, pcm16: Buffer): Buffer {
   return Buffer.concat([header, pcm16]);
 }
 
-function float32ToPcm16(float32Audio: Buffer, expectedSampleCount: number): Buffer {
+export function float32ToPcm16(float32Audio: Buffer, expectedSampleCount: number): Buffer {
   if (float32Audio.length % 4 !== 0 || float32Audio.length / 4 < expectedSampleCount) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an incomplete enhanced audio stream.");
   }
