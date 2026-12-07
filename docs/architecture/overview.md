@@ -15,7 +15,7 @@ The founder experience is a first-class architectural concern. SIDON must connec
 3. **Execution and control plane:** durable operations/workflows, task state, event routing, agent harness, model gateway, scoped tool broker, identity, policies, approvals, budgets, emergency stop and audit.
 4. **Foundation plane:** supervised runtime, persistence, organization/venture isolation, artifacts, integrations, search/indexes, secrets, backups, recovery and observability.
 
-The planes communicate through versioned contracts. The renderer is an untrusted presentation client. Conversational interpretation is not authorization. All side effects execute through the governed runtime.
+The planes communicate through versioned contracts. The renderer is an untrusted presentation client. Conversational interpretation is not authorization. All side effects execute through the governed runtime. The Model Hub is the provider-neutral inference foundation shared by conversations, departments and agents; see [Model Hub Architecture](model-hub.md) and ADR 0018.
 
 ## Primary product hierarchy
 
