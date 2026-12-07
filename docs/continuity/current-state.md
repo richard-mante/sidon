@@ -79,7 +79,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Verification evidence
 
-The latest inspected push workflow for main commit bd5c0ae3e653c030cff7384c66fee1e5053de77f is run [#620](https://github.com/richard-mante/sidon/actions/runs/47816343385), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. The same missing-step/log condition was observed on runs #615, #616 and #618. No local Zorin verification of this commit has been confirmed.
+The latest inspected push workflow for main commit bd5c0ae3e653c030cff7384c66fee1e5053de77f is run [#620](https://github.com/richard-mante/sidon/actions/runs/47816343385), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. The same missing-step/log condition was observed on runs #615, #616 and #618. PR #94 workflow run [#624](https://github.com/richard-mante/sidon/actions/runs/47818127166) also reports completed/failure; its desktop and runtime jobs expose no steps and log downloads return BlobNotFound. No local Zorin verification of this commit or PR #94 has been confirmed.
 
 Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
 
