@@ -157,7 +157,8 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
   const evidence = db.prepare(\`
     SELECT e.id, e.document_id, e.chunk_id, e.start_offset, e.end_offset, e.excerpt, e.created_at,
       d.source_id, d.title AS document_title, d.media_type,
-      s.title AS source_title, s.source_type
+      s.title AS source_title, s.source_type, s.origin AS source_origin, s.owner AS source_owner,
+      s.license AS source_license, s.usage_constraints AS source_usage_constraints, s.original_uri AS source_original_uri
     FROM knowledge_evidence e
     JOIN knowledge_documents d ON d.id=e.document_id
     JOIN knowledge_sources s ON s.id=d.source_id
@@ -183,6 +184,11 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
       id: String(item.id), sourceId: String(item.source_id), documentId: String(item.document_id),
       chunkId: String(item.chunk_id), sourceTitle: String(item.source_title),
       documentTitle: String(item.document_title), sourceType: String(item.source_type),
+      sourceOrigin: String(item.source_origin),
+      ...(item.source_owner == null ? {} : { sourceOwner: String(item.source_owner) }),
+      sourceLicense: String(item.source_license),
+      sourceUsageConstraints: String(item.source_usage_constraints),
+      ...(item.source_original_uri == null ? {} : { sourceOriginalUri: String(item.source_original_uri) }),
       mediaType: String(item.media_type), startOffset: Number(item.start_offset),
       endOffset: Number(item.end_offset), excerpt: String(item.excerpt), createdAt: String(item.created_at)
     })),
