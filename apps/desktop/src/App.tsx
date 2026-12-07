@@ -496,8 +496,8 @@ export default function App() {
       applicableRiskClasses: procedureRiskClasses, recoveryPlan: procedureRecoveryPlan, evaluationSuiteRef: procedureEvaluationSuite
     });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the procedure details."); return; }
-    let parsedSteps: z.SafeParseReturnType<unknown, z.infer<typeof procedureStepsSchema>>;
-    let parsedCriteria: z.SafeParseReturnType<unknown, z.infer<typeof procedureCriteriaSchema>>;
+    let parsedSteps: ReturnType<typeof procedureStepsSchema.safeParse>;
+    let parsedCriteria: ReturnType<typeof procedureCriteriaSchema.safeParse>;
     try {
       parsedSteps = procedureStepsSchema.safeParse(JSON.parse(procedureStepsJson));
       parsedCriteria = procedureCriteriaSchema.safeParse(JSON.parse(procedureCriteriaJson));
