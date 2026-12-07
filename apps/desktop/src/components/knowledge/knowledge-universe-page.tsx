@@ -107,7 +107,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     return () => { active = false; };
   }, [scope?.organizationId, scope?.ventureId]);
 
-  const localEmbeddingModels = useMemo(() => ollamaModels.filter(model => /embed|nomic|bge-m3|mxbai|snowflake-arctic|gte-/i.test(`${model.name} ${model.family ?? ""}`)), [ollamaModels]);
+  const localEmbeddingModels = useMemo(() => ollamaModels.filter(model => /embed|nomic|bge-m3|mxbai|snowflake-arctic|gte-|minilm/i.test(`${model.name} ${model.family ?? ""}`)), [ollamaModels]);
 
   useEffect(() => {
     if (ollamaModelId || !localEmbeddingModels.length) return;
@@ -321,7 +321,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
           <Button type="submit" disabled={searching || !query.trim()}>{searching ? "Searching…" : "Search"}</Button>
         </form>
         <label className="mt-3 flex items-center gap-2 text-[10px] text-white/45"><input type="checkbox" checked={useNvidiaRerank} onChange={event => setUseNvidiaRerank(event.target.checked)} disabled={!nvidiaConfigured} className="accent-cyan-200" />Use NVIDIA Nemotron 3.5 Rerank 8B to reorder candidate passages by relevance</label>
-        {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}{providerMode === "ollama" && !localEmbeddingModels.length && <p className="mt-3 text-[10px] text-white/35">No local embedding model detected. Install an Ollama embedding model such as nomic-embed-text, mxbai-embed-large or bge-m3 to enable private semantic search.</p>}
+        {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}{providerMode === "nvidia-nim" && <p className="mt-1 text-[10px] text-white/35">{nvidiaEmbeddingModels.find(model => model.id === nvidiaModelId)?.bestFor}</p>}{providerMode === "ollama" && !localEmbeddingModels.length && <p className="mt-3 text-[10px] text-white/35">No local embedding model detected. Install an Ollama embedding model such as nomic-embed-text, mxbai-embed-large or bge-m3 to enable private semantic search.</p>}
         {(fullTextResults.length > 0 || semanticResults.length > 0 || rerankedResults.length > 0) && (
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Full-text matches</h4><span className="text-[10px] text-white/30">{fullTextResults.length}</span></div>{fullTextResults.map(result => <article key={result.chunkId} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] uppercase tracking-[0.14em] text-white/30">Source evidence</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
