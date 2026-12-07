@@ -31,7 +31,7 @@ fn validate_api_key(api_key: &str) -> Result<(), String> {
 fn run_secret_tool(args: &[&str], input: Option<&[u8]>) -> Result<std::process::Output, String> {
     let mut command = Command::new("secret-tool");
     command.args(args).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
-    command.stdout(Stdio::piped()).stderr(Stdio::null());
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| {
         "SIDON could not access the Linux Secret Service. Install libsecret-tools and make sure your desktop keyring is available.".to_string()
     })?;
@@ -71,7 +71,11 @@ fn read_nvidia_api_key() -> Result<String, String> {
     args.extend(secret_tool_attributes().iter().copied());
     let output = run_secret_tool(&args, None)?;
     if !output.status.success() {
-        return Err("No NVIDIA API key is stored, or the Linux Secret Service is unavailable.".to_string());
+        let diagnostic = String::from_utf8_lossy(&output.stderr).to_lowercase();
+        if diagnostic.is_empty() || diagnostic.contains("no such item") || diagnostic.contains("not found") {
+            return Err("No NVIDIA API key is stored.".to_string());
+        }
+        return Err("SIDON could not access the Linux Secret Service. Unlock your desktop keyring and try again.".to_string());
     }
     let secret = String::from_utf8(output.stdout)
         .map_err(|_| "The stored NVIDIA credential could not be read safely.".to_string())?
@@ -100,7 +104,10 @@ pub fn remove_nvidia_api_key() -> Result<bool, String> {
     let mut args = vec!["clear"];
     args.extend(secret_tool_attributes().iter().copied());
     let output = run_secret_tool(&args, None)?;
-    Ok(output.status.success())
+    if output.status.success() { return Ok(true); }
+    let diagnostic = String::from_utf8_lossy(&output.stderr).to_lowercase();
+    if diagnostic.is_empty() || diagnostic.contains("no such item") || diagnostic.contains("not found") { return Ok(false); }
+    Err("SIDON could not access the Linux Secret Service to remove the credential.".to_string())
 }
 
 #[cfg(not(target_os = "linux"))]
