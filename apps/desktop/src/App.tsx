@@ -18,6 +18,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+const loginInputSchema = z.object({ email: z.string().trim().email("Enter a valid email address.").max(254), password: z.string().min(12, "Password must contain at least 12 characters.").max(128) });
+const bootstrapInputSchema = z.object({
+  displayName: z.string().trim().min(2, "Display name must contain at least 2 characters.").max(120),
+  email: z.string().trim().email("Enter a valid email address.").max(254),
+  password: z.string().min(12, "Password must contain at least 12 characters.").max(128),
+  confirmPassword: z.string().min(12).max(128)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The passwords do not match." });
 const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
 const workspaceInputSchema = z.object({
   workspaceName: z.string().trim().min(2, "Workspace name must contain at least 2 characters.").max(120),
@@ -255,15 +262,19 @@ export default function App() {
   async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !authStatus) return;
-    if (authStatus.bootstrapRequired && authPassword !== authPasswordConfirm) {
-      setMessage("The passwords do not match.");
-      return;
-    }
+    const bootstrap = authStatus.bootstrapRequired
+      ? bootstrapInputSchema.safeParse({ displayName: authDisplayName, email: authEmail, password: authPassword, confirmPassword: authPasswordConfirm })
+      : null;
+    const login = !authStatus.bootstrapRequired
+      ? loginInputSchema.safeParse({ email: authEmail, password: authPassword })
+      : null;
+    if (bootstrap && !bootstrap.success) { setMessage(bootstrap.error.issues[0]?.message ?? "Check your founder account details."); return; }
+    if (login && !login.success) { setMessage(login.error.issues[0]?.message ?? "Check your sign-in details."); return; }
     setBusy(true);
     try {
-      const identity = authStatus.bootstrapRequired
-        ? await invoke<Identity>("auth_bootstrap", { displayName: authDisplayName.trim(), email: authEmail.trim(), password: authPassword })
-        : await invoke<Identity>("auth_login", { email: authEmail.trim(), password: authPassword });
+      const identity = bootstrap?.success
+        ? await invoke<Identity>("auth_bootstrap", { displayName: bootstrap.data.displayName, email: bootstrap.data.email, password: bootstrap.data.password })
+        : await invoke<Identity>("auth_login", { email: login!.data.email, password: login!.data.password });
       setAuthStatus({ authenticated: true, bootstrapRequired: false, identity });
       setAuthDisplayName("");
       setAuthEmail("");
