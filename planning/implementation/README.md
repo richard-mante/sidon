@@ -47,6 +47,41 @@ This plan prioritizes demonstrable end-to-end capabilities. Do not build broad f
 - Shared learning cannot leak venture-private data.
 - Improvement is measured against a baseline and reversible.
 
+## Foundational workstream C — Knowledge Universe
+
+Knowledge Universe is the provenance-aware knowledge system and interactive graph experience. It is distinct from both the agent harness and a vector database.
+
+### Deliverables
+- Obsidian-compatible Markdown source vault with stable IDs, source metadata and import/export.
+- Canonical source, document, chunk, entity, concept, relationship, claim, evidence and provenance contracts.
+- Explicit graph edges with supporting evidence, confidence, verification status, actor, timestamps, version and organization/venture/project scope.
+- Idempotent ingestion, parsing, normalization, deduplication, extraction, entity resolution, review and correction history.
+- Exact/full-text search and graph traversal; replaceable semantic/vector indexes selected after representative benchmarks.
+- Scope-safe retrieval APIs for exact, semantic and graph-neighborhood search.
+- Agent-harness context integration with source references persisted on each run.
+- Interactive desktop graph with filtering, neighborhood navigation, evidence inspection and source opening; responsive mobile exploration over the same APIs.
+- Learning activity views backed by actual ingestion, review, retrieval and evaluation events.
+
+### Acceptance
+- No production graph nodes or edges are fabricated for visual effect.
+- Every displayed node and relationship resolves to authorized canonical records and evidence.
+- Cross-venture search and graph traversal are denied by default and tested at the runtime/data layer.
+- Original source, license, provenance, corrections and superseded claims remain inspectable.
+- Embeddings are derived, versioned and rebuildable; vector storage is not the source of truth.
+- Ingested content is treated as untrusted and cannot change policy, invoke tools or grant permissions.
+- Agent runs record which scoped source references informed their outputs.
+- Desktop and mobile use the same underlying knowledge APIs and authorization model.
+
+### Implementation order
+1. Contracts, vault format and provenance.
+2. Canonical records, graph persistence, full-text search and traversal.
+3. Retrieval evaluation and vector-backend benchmark.
+4. Ingestion/review pipeline and experience capture.
+5. Knowledge Universe graph interface.
+6. Agent-harness integration and end-to-end evaluation.
+
+Do not introduce a dedicated graph database, Qdrant, Redis or other always-on service until measured requirements justify it. Obsidian is an optional compatible viewer/editor, not a runtime dependency.
+
 ## Workstream 0 — Product definition and governance
 
 ### Deliverables
