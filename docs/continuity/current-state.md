@@ -32,8 +32,9 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 - PR #78 added three verified multimodal chat models, Nemotron 3.5 Embed 1B/8B and Nemotron 3.5 Rerank 8B. The current conversation composer supports text turns; image/video input needs attachment support.
 - PR #79 adds Nemotron 3.5 Parse (one rendered page image per call), PaliGemma image question-answering, Nemotron 3.5 Content Safety classification, and Kumo Tabular/Relational structured prediction. These are task-specific adapters exposed through authenticated runtime and founder-only native commands with explicit cloud consent.
 - PR #81 added Nemotron 3.5 Rerank 1B as a second verified reranker.
-- PR #83 distinguishes integrated from merely verified catalogue entries. The current registry has 7 integrated chat models, 12 integrated specialist models, 14 specialist API references awaiting verification and 4 catalogue-only entries.
-- The 12 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety and two Kumo structured-prediction models.
+- PR #83 distinguishes integrated from merely verified catalogue entries. After the GLiNER2 PII adapter, the registry has 7 integrated chat models, 13 integrated specialist models, 13 specialist API references awaiting verification and 4 catalogue-only entries.
+- The 13 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection and two Kumo structured-prediction models.
+- PR #87 hardened specialist response reads with an 8 MiB streaming cap and exact native embedding dimension checks for Embed 1B/8B.
 - The 37-entry catalogue already records each model's strengths and API readiness. Do not present catalogue-only or pending entries as callable.
 - Hosted NVIDIA endpoints are for prototyping/research/development under NVIDIA's trial terms and account quotas; verify the terms for each model before production use. No silent local-to-cloud fallback is permitted.
 - No current model path has real agent tool execution, repository modification, department routing or autonomous operations merely because chat inference works.
