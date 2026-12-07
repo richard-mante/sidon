@@ -55,8 +55,8 @@ The founder confirmed that the goal is a Jarvis-like experience. SIDON must be e
 
 ## Follow-up: conversation scrolling containment
 
-- The conversation page had two competing scroll containers: the app-level content pane and the nested message thread. The conversation workspace also used minimum heights without a bounded available height, so the message region could push the composer/page beyond the viewport.
+- The conversations page had competing scroll containers: the app-level content pane and the nested message thread. The conversation workspace also used minimum heights without a bounded available height, so the message region could push the composer/page beyond the viewport.
 - Scoped the conversations route to a fixed viewport-height flex layout beneath the workspace header. The Jarvis stage and composer remain fixed; only the message thread scrolls vertically.
-- Removed reliance on `scrollIntoView`, which can scroll ancestor containers as well as the message list. New messages now scroll the thread element itself, and switching/loading conversations positions that thread deliberately.
-- Kept the app sidebar fixed to the screen height and its navigation independently scrollable.
+- Replaced scrollIntoView, which can scroll ancestor containers, with direct scrolling of the message thread when messages arrive or a conversation is loaded.
+- Preserved the fixed-height sidebar and its independently scrolling navigation.
 - Local Tauri verification remains pending.
