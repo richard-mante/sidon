@@ -234,7 +234,7 @@ Only after private product readiness and real venture proof:
 - **Founder experience:** build the portfolio, venture and conversational shell early, then connect it progressively to real runtime contracts; never fabricate live state.
 - **Conversational interaction:** intent → context resolution → clarification/contextual inputs → scoped operation → governed execution → evidence-backed response.
 
-**Critical dependency:** trusted identity and scope → policy/approval/budget/emergency controls → durable runtime/workflows → tool broker → bounded agent execution → founder command centre and observability → real pilot → measured learning/evolution.
+**Critical dependency:** trusted identity and scope → policy/approval/budget/emergency controls → durable runtime/workflows → founder experience foundation with safe operation intake → tool broker → bounded agent execution and department intelligence → evidence-backed Knowledge/Operations graphs → real pilot → measured learning/evolution.
 
 ## 7. Explicitly deferred or prohibited shortcuts
 
@@ -257,9 +257,9 @@ Only after private product readiness and real venture proof:
 5. Complete identity/session and governance gaps; expose approval, audit, budget and emergency controls, including transactional audit/outbox.
 6. Design and implement background runtime lifecycle and durable workflow engine.
 7. Implement the fail-closed tool broker and bounded side-effect boundary.
-8. Implement bounded agent harness/model gateway and specialist execution.
-9. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
-10. Implement the agent execution and department conversation layer, then connect canonical Knowledge and Operations graphs as their evidence/read models become real.
+8. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
+9. Implement bounded agent harness/model gateway and specialist execution.
+10. Add department intelligence and conversations, then connect canonical Knowledge and Operations graphs as their evidence/read models become real.
 11. Select the existing-venture pilot from an explicit venture/workflow inventory.
 12. Complete the first end-to-end venture workflow and establish outcome metrics.
 13. Build controlled learning/evolution, then Android/voice and private readiness.
