@@ -779,14 +779,20 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
+      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal
           ? await handle(db, request, requestPrincipal)
           : handleUnauthenticated(db, request);
-        if (!socket.destroyed) send(socket, response);
+        if (!socket.destroyed) {
+          send(socket, response);
+          socket.setTimeout(15_000);
+        }
       }).catch(() => {
         if (!socket.destroyed) {
           send(socket, { version: PROTOCOL_VERSION, requestId: request.requestId, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } });
+          socket.setTimeout(15_000);
         }
       });
     }
