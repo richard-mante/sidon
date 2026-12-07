@@ -512,14 +512,27 @@ async function handle(
       case "nvidia.embeddings.create": {
         const input = nvidiaEmbeddingCommandSchema.parse(request.payload);
         db.transaction(() => assertScopeAccess(db, principal.actor.id, input.scope))();
-        const result = await generateNvidiaEmbeddings(input.modelId, input.input, input.inputType, input.apiKey!);
+        const generated = await generateNvidiaEmbeddings(input.modelId, input.input, input.inputType, input.apiKey!);
+        const result = {
+          provider: "nvidia-nim" as const,
+          modelId: generated.model,
+          inputType: input.inputType,
+          embeddings: generated.embeddings.map((vector, index) => ({ index, vector })),
+          completedAt: generated.completedAt
+        };
         return { ...base, ok: true, result };
       }
 
       case "nvidia.rerank": {
         const input = nvidiaRerankCommandSchema.parse(request.payload);
         db.transaction(() => assertScopeAccess(db, principal.actor.id, input.scope))();
-        const result = await rerankNvidiaPassages(input.modelId, input.query, input.passages, input.apiKey!);
+        const generated = await rerankNvidiaPassages(input.modelId, input.query, input.passages, input.apiKey!);
+        const result = {
+          provider: "nvidia-nim" as const,
+          modelId: generated.model,
+          rankings: generated.rankings.map(item => ({ index: item.index, logit: item.logit ?? item.relevanceScore ?? 0 })),
+          completedAt: generated.completedAt
+        };
         return { ...base, ok: true, result };
       }
 
