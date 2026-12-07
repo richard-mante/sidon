@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { useLocation } from "react-router";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import {
@@ -38,6 +36,8 @@ import type {
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
+import { AppIcon } from "@/components/ui/app-icon";
+import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -51,18 +51,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
-function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
-  const icons = {
-    spark: SparklesIcon,
-    plus: Add01Icon,
-    refresh: Refresh01Icon,
-    arrow: ArrowRight01Icon,
-    layers: Layers01Icon,
-    activity: Activity01Icon,
-    shield: Shield01Icon
-  };
-  return <HugeiconsIcon icon={icons[name]} size={18} color="currentColor" strokeWidth={1.7} aria-hidden="true" />;
-}
 
 export default function App() {
   const location = useLocation();
@@ -795,8 +783,8 @@ export default function App() {
           <div className="section-heading">
             <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
             <div className="section-actions">
-              <Button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</Button>
-              <Button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</Button>
+              <Button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</Button>
+              <Button className="quiet-button" onClick={() => void refresh()} disabled={busy}><AppIcon name="refresh" /> Refresh</Button>
             </div>
           </div>
 
@@ -821,7 +809,7 @@ export default function App() {
               </div>
               <div className="form-footer">
                 <span>Workspace and first venture are created together.</span>
-                <Button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</Button>
+                <Button className="primary-button" type="submit" disabled={busy || !health}><AppIcon name="plus" /> Create workspace</Button>
               </div>
             </form>
                 </SheetBody>
@@ -831,80 +819,31 @@ export default function App() {
           )}
 
           {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
-            <article className="stat-card"><div className="stat-icon violet"><Icon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
-            <article className="stat-card"><div className="stat-icon blue"><Icon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
-            <article className="stat-card"><div className="stat-icon amber"><Icon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
+            <article className="stat-card"><div className="stat-icon violet"><AppIcon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
+            <article className="stat-card"><div className="stat-icon blue"><AppIcon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
+            <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
           </div>}
 
-          {["/dashboard", "/work"].includes(activePath) && <div className={activePath === "/work" ? "main-grid sidon-work-grid" : "main-grid"}>
-            <section className="panel task-panel">
-              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><Button type="button" onClick={() => setTaskFormOpen(true)} disabled={busy || !health || !selectedScope}><Icon name="plus" /> New task</Button></div></div>
-              <div className="active-scope-note">
-                <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
-                <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
-              </div>
-              <Sheet open={taskFormOpen} onOpenChange={setTaskFormOpen}>
-                <SheetContent side="right">
-                  <SheetHeader>
-                    <span className="section-kicker">NEW WORK ITEM</span>
-                    <SheetTitle>Create a task</SheetTitle>
-                    <SheetDescription>Define the outcome and context. SIDON will persist this task in the selected venture.</SheetDescription>
-                  </SheetHeader>
-                  <SheetBody>
-                    <form id="task-create-form" className="sidon-drawer-form" onSubmit={createTask}>
-                      <Label htmlFor="task-title">Task title</Label>
-                      <Input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to be accomplished?" maxLength={120} required autoFocus />
-                      <Label htmlFor="task-description">Context and expected outcome</Label>
-                      <Textarea id="task-description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Add relevant context, constraints or acceptance criteria…" rows={7} maxLength={2000} />
-                      <div className="sidon-form-context"><span>ACTIVE VENTURE</span><strong>{selectedScope?.ventureName ?? "No venture selected"}</strong><small>{selectedScope?.organizationName ?? "Select an accessible venture before creating work."}</small></div>
-                    </form>
-                  </SheetBody>
-                  <SheetFooter>
-                    <Button variant="outline" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</Button>
-                    <Button type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</Button>
-                  </SheetFooter>
-                </SheetContent>
-              </Sheet>
-              <div className="task-list">
-                {tasks.length === 0 ? (
-                  <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
-                ) : tasks.map(task => (
-                  <Button variant="ghost" className="task-row task-row-button h-auto w-full rounded-none px-0 py-3 text-left font-normal text-foreground hover:bg-transparent" type="button" key={task.id} onClick={() => setSelectedTask(task)}>
-                    <div className="task-status" /><div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span>
-                  </Button>
-                ))}
-              </div>
-              <Sheet open={Boolean(selectedTask)} onOpenChange={(open) => { if (!open) setSelectedTask(null); }}>
-                <SheetContent>
-                  <SheetHeader>
-                    <span className="section-kicker">TASK RECORD</span>
-                    <SheetTitle>{selectedTask?.title ?? "Task details"}</SheetTitle>
-                    <SheetDescription>Persisted work item in the selected venture.</SheetDescription>
-                  </SheetHeader>
-                  <SheetBody>
-                    <div className="sidon-task-detail">
-                      <div><span>STATUS</span><strong>{selectedTask?.status.toUpperCase() ?? "—"}</strong></div>
-                      <div><span>CREATED</span><strong>{selectedTask ? new Date(selectedTask.createdAt).toLocaleString() : "—"}</strong></div>
-                      <div><span>TASK ID</span><code>{selectedTask?.id ?? "—"}</code></div>
-                      <section><span>CONTEXT / DESCRIPTION</span><p>{selectedTask?.description || "No additional context was supplied."}</p></section>
-                      <p className="sidon-task-note">This task is currently stored in the local task queue. Execution, assignments and workflow dependencies will appear here when those runtime capabilities are connected.</p>
-                    </div>
-                  </SheetBody>
-                </SheetContent>
-              </Sheet>
-            </section>
-
-            <aside className={activePath === "/work" ? "side-column sidon-work-hidden" : "side-column"}>
-              <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
-              <section className="panel runtime-panel">
-                <div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health ? "status-dot good" : "status-dot bad"} /></div>
-                <p>Restart the isolated runtime to confirm your tasks survive a process restart.</p>
-                <Button variant="outline" className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></Button>
-                <Button variant="link" className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</Button>
-                {diagnostics && <Button variant="destructive" className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</Button>}
-              </section>
-            </aside>
-          </div>}
+          {["/dashboard", "/work"].includes(activePath) && <TaskWorkspace
+            activePath={activePath}
+            tasks={tasks}
+            busy={busy}
+            health={health}
+            selectedScope={selectedScope}
+            taskFormOpen={taskFormOpen}
+            title={title}
+            description={description}
+            selectedTask={selectedTask}
+            diagnostics={diagnostics}
+            onTaskFormOpenChange={setTaskFormOpen}
+            onTitleChange={setTitle}
+            onDescriptionChange={setDescription}
+            onCreateTask={createTask}
+            onSelectedTaskChange={setSelectedTask}
+            onRestartRuntime={() => void restart()}
+            onDiagnosticsToggle={() => setDiagnostics(value => !value)}
+            onCrashRuntime={() => void crash()}
+          />}
 
           {activePath === "/operations" && <section className="panel operations-panel">
             <div className="panel-heading">
@@ -921,7 +860,7 @@ export default function App() {
               <div className="operation-form-row">
                 <Label>Category<Input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
                 <Label>Priority<Select value={priority} onValueChange={value => setPriority(value as typeof priority)}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
-                <Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</Button>
+                <Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><AppIcon name="plus" /> Register operation</Button>
               </div>
             </form></SheetBody>
               </SheetContent>
@@ -953,7 +892,7 @@ export default function App() {
           {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
-              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
 <Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
@@ -990,7 +929,7 @@ export default function App() {
                   <Label>Recovery plan<Textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></Label>
                   <Label>Evaluation suite reference<Input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></Label>
                 </div>
-                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</Button></div>
+                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><AppIcon name="plus" /> Save SOP draft</Button></div>
               </form>
                 </SheetBody>
               </SheetContent>
@@ -1187,7 +1126,7 @@ export default function App() {
             <section className="panel identities-panel">
               <div className="panel-heading">
                 <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
-                <div className="section-actions"><span className="count-pill">{identities.length}</span><Button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</Button></div>
+                <div className="section-actions"><span className="count-pill">{identities.length}</span><Button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</Button></div>
               </div>
               <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
 <Sheet open={identityFormOpen} onOpenChange={setIdentityFormOpen}>
