@@ -517,7 +517,11 @@ async function handle(
           }
           const existing = getConversationReply(db, input.conversationId, input.userMessageId);
           if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }> };
-          const messages = listConversationMessages(db, input.conversationId, 50)
+          const history = listConversationMessages(db, input.conversationId, 50);
+          if (history[history.length - 1]?.id !== input.userMessageId) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_LATEST", "Only the latest founder message can request a model reply.");
+          }
+          const messages = history
             .filter(message => message.role === "user" || message.role === "assistant")
             .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
           return { existing: null, messages };
