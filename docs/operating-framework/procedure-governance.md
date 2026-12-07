@@ -25,4 +25,15 @@ Security: vulnerability triage, secret handling, access grant/revocation.
 Finance: budget request, purchase approval, cost reconciliation.
 Intelligence: research brief, evidence review, learning proposal.
 
-Git documents seed governance; runtime enforcement is a later implementation deliverable.
+## Trusted publication gate
+
+- The author may request publication only after independent review and lifecycle approval.
+- The runtime creates an immutable request bound to the stored procedure content digest, organization/venture scope, version, requester, reason and expiry.
+- Requests expire after 24 hours. Rejected or expired requests require a new request.
+- The approval queue displays the complete SOP payload and exact content/request digests.
+- The author/requester and independent reviewer cannot approve. A separate authenticated human or founder must decide.
+- Approval, the published lifecycle event and publication decision history are committed atomically. The publication event records the exact request digest and authenticated approver.
+- The ordinary lifecycle command cannot publish directly; renderer-supplied approval flags and actor claims are rejected.
+- Current authorization is venture-membership scoped. Fine-grained reviewer/approver permission grants remain outstanding.
+
+Runtime enforcement now covers immutable versions, independent reviews, approval separation, exact-payload publication requests, expiry and append-only decision history. Agent execution and external side effects remain disabled until the wider policy and tool-broker controls are integrated and verified.

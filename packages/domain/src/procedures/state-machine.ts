@@ -5,6 +5,8 @@ export type ProcedureGuards = {
   independentReviewApproved?: boolean;
   securityReviewPassed?: boolean;
   humanApproval?: boolean;
+  publicationRequestId?: string;
+  publicationPayloadDigest?: string;
 };
 
 export type ProcedureTransitionCheck = {
