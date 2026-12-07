@@ -271,9 +271,10 @@ export function settleBudgetReservation(
         SELECT MAX(latest.sequence) FROM budget_reservation_events latest WHERE latest.reservation_id = r.id
       )
     `).all(input.groupId) as Row[];
-    if (rows.length === 0) throw new ControlStoreError("RESERVATION_NOT_FOUND", "The budget reservation does not exist.");
+    const firstReservation = rows[0];
+    if (!firstReservation) throw new ControlStoreError("RESERVATION_NOT_FOUND", "The budget reservation does not exist.");
     if (rows.some(row => row.status !== "reserved")) throw new ControlStoreError("RESERVATION_NOT_ACTIVE", "Only active reservations can be settled.");
-    const reservedAmount = Number(rows[0].amount);
+    const reservedAmount = Number(firstReservation.amount);
     if (input.actualAmount > reservedAmount) {
       for (const row of rows) {
         const extra = input.actualAmount - reservedAmount;
