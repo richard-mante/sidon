@@ -37,6 +37,7 @@ import type {
   WorkspaceResponse
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { WorkspaceHeader } from "@/components/layout/workspace-header";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -764,27 +765,16 @@ export default function App() {
       <AppSidebar identityName={authStatus.identity?.displayName ?? "Authenticated identity"} />
 
       <section className="workspace">
-        <header className="topbar">
-          <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{getRouteTitle(activePath)}</strong></div>
-          <div className="topbar-right">
-            <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
-            <Label className="scope-control" htmlFor="active-venture">
-              <span>ACTIVE VENTURE</span>
-              <Select
-                value={scopeKey(selectedScope)}
-                disabled={!scopes.length || busy}
-                onValueChange={value => {
-                  const next = scopes.find(scope => scopeKey(scope) === value);
-                  if (next) setSelectedScope(next);
-                }}
-              >
-                <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
-                <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
-              </Select>
-            </Label>
-            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><Button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</Button>
-          </div>
-        </header>
+        <WorkspaceHeader
+          title={getRouteTitle(activePath)}
+          health={health}
+          scopes={scopes}
+          selectedScope={selectedScope}
+          identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+          busy={busy}
+          onScopeChange={setSelectedScope}
+          onSignOut={() => void logout()}
+        />
 
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
