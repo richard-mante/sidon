@@ -45,13 +45,14 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-The first Phase 0 implementation has been merged to `main`. It includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task queue, restart diagnostics and automated tests. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
+The first Phase 0 implementation and trusted exact-payload SOP publication workflow have been merged to `main`. The current implementation includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task and domain persistence, restart diagnostics and automated tests. Local development keeps the desktop and runtime native; optional Docker Compose services are documented separately. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
 
 ## Documentation
 
 - Product vision: [docs/vision/vision.md](docs/vision/vision.md)
 - Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
+- Local development infrastructure (Zorin OS and optional Docker Compose): [docs/architecture/local-development-infrastructure.md](docs/architecture/local-development-infrastructure.md)
 - Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
 - Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
 - Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
