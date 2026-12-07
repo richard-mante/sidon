@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ScrollArea as ScrollAreaPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const ScrollArea = ScrollAreaPrimitive.Root;
