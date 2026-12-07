@@ -344,6 +344,7 @@ export default function App() {
       });
       setConversationMessages(previous => [...previous, created.message]);
       setConversationDraft("");
+      let replyError = "";
       try {
         const reply = await invoke<{ message: ConversationMessage; providerType: string; modelId: string }>("reply_to_conversation", {
           conversationId: activeConversationId,
@@ -352,9 +353,10 @@ export default function App() {
         });
         setConversationMessages(previous => [...previous, reply.message]);
       } catch (error) {
-        setConversationError(String(error));
+        replyError = String(error);
       }
       await refreshConversations(selectedScope, activeConversationId);
+      if (replyError) setConversationError(replyError);
     } catch (error) {
       setConversationError(String(error));
     } finally {
