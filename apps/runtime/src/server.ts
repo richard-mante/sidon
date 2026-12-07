@@ -92,6 +92,18 @@ function assertOperationVisible(db: Database.Database, actorId: string, scope: P
   }
 }
 
+
+function assertConversationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
+  try {
+    assertScopeAccess(db, actorId, scope);
+  } catch (error) {
+    if (error instanceof OrganizationStoreError) {
+      throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
+    }
+    throw error;
+  }
+}
+
 function mapTask(row: Record<string, unknown>): Task {
   return {
     id: String(row.id),
@@ -185,7 +197,7 @@ async function handle(
         const input = operationIdCommandSchema.parse(request.payload);
         const operation = db.transaction(() => {
           const found = getOperation(db, input.operationId);
-          if (found) assertOperationVisible(db, principal.actor.id, found.scope);
+          if (found) assertConversationVisible(db, principal.actor.id, found.scope);
           return found;
         }).deferred();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
@@ -469,7 +481,7 @@ async function handle(
         const result = db.transaction(() => {
           const conversation = getConversation(db, input.conversationId);
           if (!conversation) return null;
-          assertOperationVisible(db, principal.actor.id, conversation.scope);
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
           return { conversation, messages: listConversationMessages(db, input.conversationId, input.limit) };
         }).deferred();
         if (!result) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
