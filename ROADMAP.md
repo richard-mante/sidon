@@ -60,37 +60,37 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 - Add conversational intake with context resolution, clarification and contextual inputs.
 - Connect at least one conversational request to a durable, scoped operation.
 
-### Phase 13 — Agent execution and department intelligence
+### Phase 6 — Agent execution and department intelligence
 - Implement model gateway, agent harness, secure tool broker, bounded execution, evidence and cost attribution.
 - Introduce SIDON Central, venture intelligence, department coordination and contextual conversations.
 - Preserve human approvals for consequential actions.
 
-### Phase 6 — Knowledge Universe
+### Phase 7 — Knowledge Universe
 - Build provenance-aware canonical records, source vault, exact/full-text search and graph traversal.
 - Integrate scoped retrieval with agents and conversations.
 - Build the interactive knowledge graph only after real records and scope-safe queries exist.
 
-### Phase 7 — Operations Universe
+### Phase 8 — Operations Universe
 - Build event-derived department/agent/work graphs, synchronized timeline, handoffs, dependencies, replay and bottleneck analysis.
 - Connect graph interactions to real operations, conversations, approvals and evidence.
 
-### Phase 8 — Existing-venture pilot
+### Phase 9 — Existing-venture pilot
 - Select a real venture and bounded workflow with an explicit founder acceptance test.
 - Deliver an end-to-end research → product → engineering → QA → review workflow.
 - Measure usefulness, quality, cost, time, rework and human intervention.
 
-### Phase 9 — Learning and Evolution Engine
+### Phase 10 — Learning and Evolution Engine
 - Capture real experience, detect capability gaps, evaluate improvements and promote versioned changes safely.
 - Preserve rollback and protected security/governance foundations.
 
-### Phase 10 — System Universe and technical operations
+### Phase 11 — System Universe and technical operations
 - Explore service/tool/infrastructure topology only after real integrations and telemetry exist.
 
-### Phase 11 — Android, voice and private-platform hardening
+### Phase 12 — Android, voice and private-platform hardening
 - Build Android as a companion to the same runtime; add push-to-talk and operational notifications.
 - Complete backup, recovery, packaging, security and usability readiness.
 
-### Phase 12 — Conditional SaaS readiness
+### Phase 13 — Conditional SaaS readiness
 - Consider tenant configuration, billing, onboarding, support and commercial pilots only after private-product readiness and explicit founder approval.
 
 ## Cross-cutting work
