@@ -269,7 +269,7 @@ async function callNvidiaBnr(
     };
 
     session.on("error", () => fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "SIDON could not establish a secure NVIDIA gRPC connection.")));
-    session.setTimeout(600_000, () => fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA BNR exceeded its six-minute request deadline.")));
+    session.setTimeout(360_000, () => fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA BNR exceeded its six-minute request deadline.")));
 
     try {
       stream = session.request({
