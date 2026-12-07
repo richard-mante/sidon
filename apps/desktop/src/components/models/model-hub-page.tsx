@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { NVIDIA_CATALOGUE_SOURCE_URL, nvidiaFreeEndpoints, type NvidiaModelCategory, type NvidiaIntegrationStatus } from "@sidon/contracts";
 
 type ModelHubPageProps = {
+  scope: { organizationId: string; ventureId: string } | null;
   ollamaStatus: OllamaStatus | null;
   ollamaModels: OllamaModelSummary[];
   loading: boolean;
@@ -17,8 +18,8 @@ type ModelHubPageProps = {
   onSaveNvidiaApiKey: (apiKey: string) => Promise<boolean>;
   onTestNvidiaConnection: () => Promise<void>;
   onRemoveNvidiaApiKey: () => Promise<void>;
-  onRunNvidiaEmbeddings: (modelId: string, inputs: string[], inputType: "passage" | "query") => Promise<{ model: string; embeddings: number[][]; completedAt: string }>;
-  onRunNvidiaReranking: (modelId: string, query: string, passages: string[]) => Promise<{ model: string; rankings: Array<{ index: number; relevanceScore?: number; logit?: number }>; completedAt: string }>;
+  onRunNvidiaEmbeddings: (scope: { organizationId: string; ventureId: string }, modelId: string, inputs: string[], inputType: "passage" | "query") => Promise<{ modelId: string; embeddings: Array<{ index: number; vector: number[] }>; completedAt: string }>;
+  onRunNvidiaReranking: (scope: { organizationId: string; ventureId: string }, modelId: string, query: string, passages: string[]) => Promise<{ modelId: string; rankings: Array<{ index: number; logit: number }>; completedAt: string }>;
   onRefresh: () => void;
 };
 
@@ -45,7 +46,7 @@ function formatBytes(bytes?: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRunNvidiaEmbeddings, onRunNvidiaReranking, onRefresh }: ModelHubPageProps) {
+export function ModelHubPage({ scope, ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRunNvidiaEmbeddings, onRunNvidiaReranking, onRefresh }: ModelHubPageProps) {
   const [activeProvider, setActiveProvider] = useState<"ollama" | "nvidia">("ollama");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
@@ -65,19 +66,19 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   >(null);
 
   async function runRetrieval() {
-    if (!nvidiaConfigured || !retrievalConsent || retrievalBusy) return;
+    if (!scope || !nvidiaConfigured || !retrievalConsent || retrievalBusy) return;
     setRetrievalBusy(true);
     setRetrievalError("");
     setRetrievalResult(null);
     try {
       if (retrievalMode === "embed") {
         const inputs = retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
-        const result = await onRunNvidiaEmbeddings(retrievalModel, inputs, embeddingInputType);
-        setRetrievalResult({ kind: "embeddings", model: result.model, vectors: result.embeddings });
+        const result = await onRunNvidiaEmbeddings(scope, retrievalModel, inputs, embeddingInputType);
+        setRetrievalResult({ kind: "embeddings", model: result.modelId, vectors: result.embeddings.map(item => item.vector) });
       } else {
         const passages = retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
-        const result = await onRunNvidiaReranking(retrievalModel, retrievalQuery, passages);
-        setRetrievalResult({ kind: "rerank", model: result.model, rankings: result.rankings, passages });
+        const result = await onRunNvidiaReranking(scope, retrievalModel, retrievalQuery, passages);
+        setRetrievalResult({ kind: "rerank", model: result.modelId, rankings: result.rankings, passages });
       }
     } catch (error) {
       setRetrievalError(String(error));
@@ -215,8 +216,8 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
                   <textarea value={retrievalInput} onChange={event => setRetrievalInput(event.target.value)} rows={6} placeholder={retrievalMode === "embed" ? (embeddingInputType === "query" ? "Enter one search query…" : "Paste knowledge notes, documentation or research…") : "Paste the passages to compare, one per line…"} className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 p-3 text-xs leading-5 text-white placeholder:text-white/25 outline-none focus:border-sky-200/30" />
                 </label>
                 <label className="flex items-start gap-2 text-[10px] leading-5 text-white/55"><input type="checkbox" checked={retrievalConsent} onChange={event => setRetrievalConsent(event.target.checked)} className="mt-1 accent-sky-200" />I approve sending this text and query to NVIDIA's hosted endpoint for this test. Do not include confidential or personal data.</label>
-                <Button className="quiet-button w-full" onClick={() => void runRetrieval()} disabled={!nvidiaConfigured || !retrievalConsent || retrievalBusy || !retrievalInput.trim() || (retrievalMode === "rerank" && !retrievalQuery.trim())}>{retrievalBusy ? "Running inference…" : retrievalMode === "embed" ? "Generate embeddings" : "Rank passages"}</Button>
-                {!nvidiaConfigured && <p className="text-[10px] text-amber-100/65">Connect NVIDIA NIM above to use this lab.</p>}
+                <Button className="quiet-button w-full" onClick={() => void runRetrieval()} disabled={!scope || !nvidiaConfigured || !retrievalConsent || retrievalBusy || !retrievalInput.trim() || (retrievalMode === "rerank" && !retrievalQuery.trim())}>{retrievalBusy ? "Running inference…" : retrievalMode === "embed" ? "Generate embeddings" : "Rank passages"}</Button>
+                {!scope && <p className="text-[10px] text-amber-100/65">Select a venture before testing models so the request is authorized in the correct scope.</p>}{!nvidiaConfigured && <p className="text-[10px] text-amber-100/65">Connect NVIDIA NIM above to use this lab.</p>}
                 {retrievalError && <p role="alert" className="rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{retrievalError}</p>}
               </div>
               <div className="min-h-48 rounded-xl border border-white/[0.07] bg-black/15 p-4">
