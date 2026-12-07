@@ -813,3 +813,25 @@ test("NVIDIA Kumo prediction runtime requires explicit consent and a verified mo
   assert.equal(unsupported.ok, false);
   assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
 });
+
+
+test("NVIDIA PII detection requires venture authorization before cloud processing", async () => {
+  const forbidden = await request("nvidia.pii.detect", {
+    scope: { organizationId: "not-owned", ventureId: "not-owned" },
+    text: "Contact jane@example.com",
+    labels: ["email"],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(forbidden.ok, false);
+  assert.equal(forbidden.error?.code, "SCOPE_FORBIDDEN");
+});
+
+test("NVIDIA PII detection rejects renderer requests without native credentials", async () => {
+  const result = await request("nvidia.pii.detect", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    text: "Contact jane@example.com",
+    labels: ["email"]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});
