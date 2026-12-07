@@ -367,6 +367,43 @@ fn reply_to_conversation(
     }))
 }
 
+
+#[tauri::command]
+fn reply_to_nvidia_conversation(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    user_message_id: String,
+    model_id: String,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let context = {
+        let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+        runtime.request("conversations.reply.context", json!({
+            "conversationId": conversation_id,
+            "userMessageId": user_message_id
+        }))?
+    };
+    if let Some(existing) = context.get("existing").filter(|value| !value.is_null()) {
+        return Ok(json!({
+            "message": existing,
+            "replayed": true,
+            "providerType": "nvidia-nim",
+            "modelId": model_id
+        }));
+    }
+    let messages = context.get("messages").and_then(Value::as_array)
+        .ok_or_else(|| "SIDON could not load the authorized conversation context.".to_string())?;
+    let content = provider_credentials::generate_nvidia_chat(&model_id, messages)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.reply.persist", json!({
+        "providerType": "nvidia-nim",
+        "conversationId": conversation_id,
+        "userMessageId": user_message_id,
+        "modelId": model_id,
+        "content": content
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
