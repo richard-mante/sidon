@@ -230,3 +230,27 @@ export const nvidiaRerankCommandSchema = z.object({
   apiKey: z.string().min(24).max(512),
   cloudConsent: z.literal(true)
 }).strict();
+
+
+export const nvidiaParseDocumentPageCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  imageDataUrl: z.string().min(32).max(16_777_216),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
+
+export const nvidiaImageAnalysisCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  prompt: z.string().trim().min(1).max(8000),
+  imageDataUrl: z.string().min(32).max(16_777_216),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
+
+export const nvidiaContentSafetyCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  input: z.string().trim().min(1).max(12000),
+  responseText: z.string().trim().min(1).max(12000).optional(),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
