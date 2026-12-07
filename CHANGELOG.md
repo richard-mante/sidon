@@ -1,3 +1,8 @@
+## 2026-12-07 — Knowledge source library
+
+- Connect the Knowledge workspace to the existing authenticated source-list command.
+- Show source provenance metadata and document counts for the active venture, with refresh after ingestion and scope-change isolation.
+
 ## 2026-12-07 — Knowledge source ingestion UI
 
 - Add a compact private-note editor and Markdown / text import action to the Knowledge workspace.
