@@ -13,7 +13,9 @@ import {
   NVIDIA_RETRIEVAL_API_REFERENCE_URL,
   NVIDIA_NEMOTRON_RERANK_1B_API_URL,
   NVIDIA_GLINER2_PII_API_REFERENCE_URL,
-  nvidiaPiiDetectionCommandSchema
+  NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL,
+  nvidiaPiiDetectionCommandSchema,
+  nvidiaIsingCalibrationCommandSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -163,9 +165,9 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
-  assert.equal(specialists.length, 13);
+  assert.equal(specialists.length, 14);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL));
 });
 
 test("all verified NVIDIA API entries have explicit integrated status", () => {
@@ -177,7 +179,7 @@ test("all verified NVIDIA API entries have explicit integrated status", () => {
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 13);
+  assert.equal(specialists.length, 14);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
@@ -231,5 +233,37 @@ test("GLiNER2 PII contract requires explicit cloud consent and supplies bounded 
     labels: ["email", "email"],
     apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
     cloudConsent: true
+  }).success, false);
+});
+
+
+test("Ising Calibration 1.5 is registered as a verified scientific-design specialist", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "ising-calibration-1-5-31b");
+  assert.equal(model?.integrationStatus, "specialist_api_integrated");
+  assert.equal(model?.apiOperation, "scientific_design");
+  assert.equal(model?.apiModelId, "nvidia/ising-calibration-1.5-31b");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL);
+});
+
+test("Ising Calibration contract requires consent and uses documented generation defaults", () => {
+  const result = nvidiaIsingCalibrationCommandSchema.safeParse({
+    modelId: "nvidia/ising-calibration-1.5-31b",
+    prompt: "Analyze the plot.",
+    imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.maxTokens, 8192);
+    assert.equal(result.data.temperature, 0.2);
+    assert.equal(result.data.topP, 1);
+  }
+  assert.equal(nvidiaIsingCalibrationCommandSchema.safeParse({
+    modelId: "nvidia/ising-calibration-1.5-31b",
+    prompt: "Analyze the plot.",
+    imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
   }).success, false);
 });
