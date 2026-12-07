@@ -726,6 +726,15 @@ export default function App() {
     }
   }
 
+  function handleAgentFormOpenChange(open: boolean) {
+    if (open) {
+      setAgentTemplateRef(null);
+      setAgentMission("");
+      setAgentResponsibilities([]);
+    }
+    setAgentFormOpen(open);
+  }
+
   function useAgentTemplate(template: AgentTemplate) {
     setAgentTemplateRef({ id: template.id, version: template.version });
     setAgentId(`sidon:${template.id}`);
@@ -919,7 +928,7 @@ export default function App() {
             budgetPolicyRef={agentBudgetPolicyRef}
             learningObjectives={agentLearningObjectives}
             onUseTemplate={useAgentTemplate}
-            onFormOpenChange={setAgentFormOpen}
+            onFormOpenChange={handleAgentFormOpenChange}
             onAgentIdChange={setAgentId}
             onNameChange={setAgentName}
             onRoleChange={setAgentRole}
