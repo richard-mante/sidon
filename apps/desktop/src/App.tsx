@@ -763,6 +763,7 @@ export default function App() {
   }
 
   function openVenture(scope: Scope) {
+    setVentureRequestText("");
     setSelectedScope(scope);
     void refresh(scope);
     navigate("/dashboard");
@@ -895,7 +896,7 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={scope => { setSelectedScope(scope); void refresh(scope); }}
+          onScopeChange={scope => { setVentureRequestText(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
           showScopeSelector={activePath !== "/ventures"}
         />
