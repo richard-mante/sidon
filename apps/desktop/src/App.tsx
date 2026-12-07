@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
@@ -1048,18 +1049,50 @@ export default function App() {
                   <SheetDescription>Create a separate authenticated governance identity. Credentials are local and are never emailed.</SheetDescription>
                 </SheetHeader>
                 <SheetBody>
-                  <form className="identity-form" onSubmit={createIdentity}>
-                  <div className="procedure-form-grid">
-                    <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
-                    <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
-                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                    <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                  </div>
-                  <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
-                </form>
+                  <form className="identity-form sidon-drawer-form" onSubmit={createIdentity}>
+                    <div className="procedure-form-grid">
+                      <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
+                      <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
+                      <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                      <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                    </div>
+                    <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
+                  </form>
                 </SheetBody>
               </SheetContent>
             </Sheet>
+            <div className="identity-list">
+              {identities.map(identity => (
+                <article className="identity-row" key={identity.id}>
+                  <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
+                  <div className="identity-meta">
+                    <span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span>
+                    <span>{identity.status}</span>
+                    {identity.actorType === "human" && <>
+                      <button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button>
+                      <button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(identity.id); }}>Reset password</button>
+                    </>}
+                  </div>
+                  <Dialog open={credentialResetIdentityId === identity.id} onOpenChange={(open) => { if (!open) setCredentialResetIdentityId(""); }}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Reset credentials</DialogTitle>
+                        <DialogDescription>Set a new password and record why this credential reset is required.</DialogDescription>
+                      </DialogHeader>
+                      <form className="sidon-drawer-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
+                        <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                        <label>Confirm new password<input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                        <label>Reason<input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></label>
+                        <div className="form-footer"><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </article>
+              ))}
+            </div>
+            <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
+          </section>
+          )}
 
           {message && <div className="notice" role="status">{message}</div>}
           {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
