@@ -102,9 +102,10 @@ function ParticleFormation({ state, compact }: { state: PresenceState; compact: 
 
       const projected = particles.map((particle, index) => {
         const drift = reducedMotion ? 0 : Math.sin(elapsed * 0.7 + particle.phase * Math.PI * 2) * 0.018;
-        const x = particle.x * (1 + drift);
-        const y = particle.y * (1 + drift);
-        const z = particle.z * (1 + drift);
+        const convergence = thinking ? 0.84 + Math.sin(elapsed * 1.45 + particle.phase * Math.PI * 2) * 0.035 : 1;
+        const x = particle.x * (1 + drift) * convergence;
+        const y = particle.y * (1 + drift) * convergence;
+        const z = particle.z * (1 + drift) * convergence;
         const rotatedX = x * cosine - z * sine;
         const rotatedZ = x * sine + z * cosine;
         const rotatedY = y * tilt - rotatedZ * tiltSine;
