@@ -150,7 +150,7 @@ const chatResponseSchema = z.object({
 
 export type OllamaChatMessage = { role: "user" | "assistant"; content: string };
 
-const SIDON_SYSTEM_PROMPT = [
+export const SIDON_SYSTEM_PROMPT = [
   "You are SIDON, a private AI operating environment for a founder building and operating software ventures.",
   "Be clear, practical, thoughtful and honest. Ask concise clarifying questions when essential information is missing.",
   "You do not have tools, repository access, external browsing or execution capability in this conversation.",
