@@ -5,10 +5,13 @@ import {
   knowledgeDocumentCreateCommandSchema,
   knowledgeDocumentDetailSchema,
   knowledgeDocumentRecordSchema,
+  knowledgeDocumentsListCommandSchema,
+  knowledgeDocumentSummarySchema,
   knowledgeSourceRecordSchema,
   type KnowledgeChunkRecord,
   type KnowledgeDocumentCreateCommand,
   type KnowledgeDocumentRecord,
+  type KnowledgeDocumentSummaryRecord,
   type KnowledgeSourceRecord
 } from "@sidon/contracts";
 
