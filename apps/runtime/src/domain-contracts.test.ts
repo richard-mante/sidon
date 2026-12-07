@@ -168,7 +168,7 @@ test("NVIDIA specialist API references are verified separately from chat complet
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 14);
+  assert.equal(specialists.length, 13);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
@@ -181,4 +181,58 @@ test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API referenc
   assert.equal(model?.apiOperation, "reranking");
   assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
   assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
+});
+
+
+test("GLiNER2 PII catalogue entry links the hosted extraction API and its 42 labels", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "gliner2-pii");
+  assert.equal(model?.integrationStatus, "specialist_api_verified");
+  assert.equal(model?.apiOperation, "pii_detection");
+  assert.equal(model?.apiModelId, "fastino/gliner2-pii");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_GLINER2_PII_API_URL);
+  assert.equal(nvidiaPiiLabels.length, 42);
+});
+
+test("GLiNER2 PII command requires hosted consent and unique supported labels", () => {
+  const valid = nvidiaPiiDetectionCommandSchema.safeParse({
+    text: "Synthetic email jane@example.test",
+    labels: ["email", "person"],
+    threshold: 0.3,
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  const noConsent = nvidiaPiiDetectionCommandSchema.safeParse({
+    text: "Synthetic email jane@example.test",
+    labels: ["email"],
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  const duplicateLabels = nvidiaPiiDetectionCommandSchema.safeParse({
+    text: "Synthetic email jane@example.test",
+    labels: ["email", "email"],
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  assert.equal(valid.success, true);
+  assert.equal(noConsent.success, false);
+  assert.equal(duplicateLabels.success, false);
+});
+
+test("GLiNER2 PII result schema validates exact entity spans and redacted text", () => {
+  const valid = nvidiaPiiDetectionResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "fastino/gliner2-pii",
+    entities: [{ label: "email", text: "jane@example.test", start: 8, end: 25, confidence: 0.99 }],
+    redactedText: "Contact [EMAIL]",
+    completedAt: timestamp
+  });
+  const invalid = nvidiaPiiDetectionResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "fastino/gliner2-pii",
+    entities: [{ label: "email", text: "jane@example.test", start: 8, end: 25, confidence: 1.2 }],
+    redactedText: "Contact [EMAIL]",
+    completedAt: timestamp
+  });
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
 });
