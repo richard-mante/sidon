@@ -160,6 +160,32 @@ fn remove_nvidia_api_key(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn nvidia_detect_pii(
+    state: State<'_, AppState>,
+    text: String,
+    labels: Vec<String>,
+    threshold: f64,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Explicitly approve sending this text to NVIDIA before running hosted PII detection.".to_string());
+    }
+    if text.trim().is_empty() || text.len() > 16_384 {
+        return Err("PII detection accepts 1 to 16,384 characters.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.pii-detection", json!({
+        "text": text,
+        "labels": labels,
+        "threshold": threshold,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
 fn get_ollama_status(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("models.ollama.status", json!({}))
