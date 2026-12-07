@@ -3,6 +3,11 @@ import { principalScopeSchema } from "./organization.js";
 
 export const MAX_KNOWLEDGE_DOCUMENT_CHARS = 8_000;
 
+const metadataText = (maximum: number) => z.string().trim().min(1).max(maximum)
+  .refine(value => !/[\\u0000-\\u001f\\u007f]/u.test(value), "Metadata must not contain control characters.");
+const documentText = z.string().min(1).max(MAX_KNOWLEDGE_DOCUMENT_CHARS)
+  .refine(value => !/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/u.test(value), "Document text contains unsupported control characters.");
+
 export const knowledgeSourceTypeSchema = z.enum([
   "book",
   "paper",
@@ -20,12 +25,12 @@ export const knowledgeSourceOriginSchema = z.enum(["external", "internal"]);
 export const knowledgeDocumentMediaTypeSchema = z.enum(["text/markdown", "text/plain"]);
 
 export const knowledgeSourceInputSchema = z.object({
-  title: z.string().trim().min(1).max(200),
+  title: metadataText(200),
   type: knowledgeSourceTypeSchema,
   origin: knowledgeSourceOriginSchema,
-  owner: z.string().trim().min(1).max(200).optional(),
-  license: z.string().trim().min(1).max(160),
-  usageConstraints: z.string().trim().min(1).max(2000),
+  owner: metadataText(200).optional(),
+  license: metadataText(160),
+  usageConstraints: metadataText(2000),
   originalUri: z.string().url().max(2048).optional(),
   acquiredAt: z.string().datetime()
 }).strict();
@@ -76,7 +81,7 @@ export const knowledgeDocumentCreateCommandSchema = z.object({
   scope: principalScopeSchema,
   source: knowledgeSourceInputSchema,
   document: knowledgeDocumentInputSchema,
-  content: z.string().min(1).max(MAX_KNOWLEDGE_DOCUMENT_CHARS),
+  content: documentText,
   idempotencyKey: z.string().uuid()
 }).strict();
 
