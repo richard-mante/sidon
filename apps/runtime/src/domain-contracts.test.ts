@@ -10,7 +10,8 @@ import {
   nvidiaFreeEndpoints,
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
-  NVIDIA_RETRIEVAL_API_REFERENCE_URL
+  NVIDIA_RETRIEVAL_API_REFERENCE_URL,
+  NVIDIA_NEMOTRON_RERANK_1B_API_URL
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -171,4 +172,13 @@ test("NVIDIA specialist models without verified endpoint references remain pendi
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
+});
+
+
+test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API reference", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "nemotron-3-5-rerank-1b");
+  assert.equal(model?.integrationStatus, "specialist_api_verified");
+  assert.equal(model?.apiOperation, "reranking");
+  assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
 });
