@@ -3,7 +3,7 @@ mod runtime;
 use runtime::RuntimeManager;
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 mod provider_credentials;
 
@@ -570,6 +570,56 @@ fn nvidia_detect_pii(
 }
 
 #[tauri::command]
+fn nvidia_bnr_enhance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    audio_data: Vec<u8>,
+    intensity_ratio: f32,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this audio may be sent to NVIDIA for background-noise removal.".to_string());
+    }
+    if audio_data.len() < 44
+        || audio_data.len() > 35_000_000
+        || !intensity_ratio.is_finite()
+        || !(0.0..=1.0).contains(&intensity_ratio)
+    {
+        return Err("The BNR audio upload or intensity setting is outside SIDON's supported limits.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let app_data_dir = app.path().app_data_dir().map_err(|_| "SIDON's application data directory is unavailable.".to_string())?;
+    let input_dir = app_data_dir.join("tmp").join("nvidia-bnr");
+    let output_dir = app_data_dir.join("artifacts").join("nvidia-bnr");
+    std::fs::create_dir_all(&input_dir).map_err(|_| "SIDON could not create its temporary audio directory.".to_string())?;
+    std::fs::create_dir_all(&output_dir).map_err(|_| "SIDON could not create its audio artifact directory.".to_string())?;
+
+    let artifact_id = uuid::Uuid::new_v4().to_string();
+    let input_path = input_dir.join(format!("{artifact_id}.input.wav"));
+    let output_path = output_dir.join(format!("{artifact_id}.wav"));
+    std::fs::write(&input_path, &audio_data).map_err(|_| "SIDON could not stage the audio for enhancement.".to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&input_path, std::fs::Permissions::from_mode(0o600));
+    }
+
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let result = runtime.request("models.nvidia.bnr.enhance", json!({
+        "modelId": "background-noise-removal",
+        "dataRoot": app_data_dir.to_string_lossy(),
+        "inputPath": input_path.to_string_lossy(),
+        "outputPath": output_path.to_string_lossy(),
+        "intensityRatio": intensity_ratio,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }));
+    let _ = std::fs::remove_file(&input_path);
+    result
+}
+
+#[tauri::command]
 fn nvidia_analyze_ising_plot(
     state: State<'_, AppState>,
     prompt: String,
@@ -1012,6 +1062,7 @@ pub fn run() {
             nvidia_classify_content_safety,
             nvidia_detect_pii,
             nvidia_analyze_ising_plot,
+            nvidia_bnr_enhance,
             nvidia_structured_prediction,
             list_tasks,
             create_task,
