@@ -142,7 +142,6 @@ export default function App() {
   const [diagnostics, setDiagnostics] = useState(false);
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
-  const [ventureSlug, setVentureSlug] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
 
@@ -738,10 +737,10 @@ export default function App() {
     }
   }
 
-  async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string) {
+  async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) {
     event.preventDefault();
     if (busy || !organizationId) return;
-    const parsed = ventureInputSchema.safeParse({ name: ventureName, slug: ventureSlug });
+    const parsed = ventureInputSchema.safeParse({ name: ventureName, slug });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the venture details."); return; }
     setBusy(true);
     try {
@@ -751,7 +750,6 @@ export default function App() {
         slug: parsed.data.slug
       });
       setVentureName("");
-      setVentureSlug("");
       setVentureFormOpen(false);
       await refresh({ organizationId, ventureId: result.venture.id });
       navigate("/dashboard");
@@ -930,10 +928,8 @@ export default function App() {
             canCreateVenture={authStatus.identity?.actorType === "founder"}
             formOpen={ventureFormOpen}
             ventureName={ventureName}
-            ventureSlug={ventureSlug}
             onFormOpenChange={setVentureFormOpen}
             onVentureNameChange={setVentureName}
-            onVentureSlugChange={setVentureSlug}
             onCreateVenture={createVenture}
             onScopeSelect={openVenture}
           />}
