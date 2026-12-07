@@ -838,6 +838,7 @@ pub fn run() {
             reply_to_conversation,
             nvidia_embed_texts,
             nvidia_rerank_passages,
+            nvidia_classify_content,
             list_tasks,
             create_task,
             create_workspace,
