@@ -43,6 +43,7 @@ Free Endpoint is a time-sensitive catalog label, not a promise of unlimited usag
 
 | Model | Publisher | Catalogue access | Best suited for |
 |---|---|---|---|
+| GLiNER2 PII | Fastino | Free Endpoint | Extract PII spans, labels and confidence scores across 42 types; it detects but does not redact. Requires explicit consent because the text is sent to NVIDIA. |
 | nemotron-3.5-content-safety | NVIDIA | Downloadable + Free Endpoint | Multilingual, multimodal detection of unsafe or toxic content; use as a safety-classification component with policy-owned decisions. |
 | llama-3.1-nemotron-safety-guard-8b-v3 | NVIDIA | Free Endpoint | Multilingual content-safety and moderation support; use to classify content, not to replace SIDON's deterministic authorization and policy engine. |
 | rfd4-proteina | IPD | Free Endpoint | Generative protein, enzyme, binder and antibody design; highly specialized scientific use, not a software-agent model. |
