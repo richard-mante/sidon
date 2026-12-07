@@ -407,6 +407,8 @@ export async function enhanceNvidiaBnrAudio(
   if (
     inputInfo.isSymbolicLink() ||
     !inputInfo.isFile() ||
+    inputInfo.size < 44 ||
+    inputInfo.size > MAX_INPUT_BYTES ||
     !isPathInside(rootReal, inputReal) ||
     !isPathInside(rootReal, outputDirReal)
   ) {
