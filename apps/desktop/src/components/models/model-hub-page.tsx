@@ -30,6 +30,7 @@ const categoryLabels: Record<NvidiaModelCategory, string> = {
 
 const integrationStatusLabels: Record<NvidiaIntegrationStatus, string> = {
   chat_api_verified: "Chat API verified",
+  specialist_api_verified: "Specialist API verified",
   specialist_api_pending: "Specialist API pending",
   catalogue_only: "Catalogue only"
 };
@@ -54,6 +55,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   }
 
   const verifiedChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified").length;
+  const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
   const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
 
@@ -131,7 +133,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are for prototyping, research and development; production use requires an NVIDIA AI Enterprise license. Access is subject to account eligibility, quotas, availability and model terms.</p>
-            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat API IDs verified · {specialistPendingCount} specialist adapters pending · {catalogueOnlyCount} entries need API verification</p>
+            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat API IDs verified · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist adapters pending · {catalogueOnlyCount} entries need API verification</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
