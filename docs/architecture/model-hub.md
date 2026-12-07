@@ -61,9 +61,15 @@ The runtime conversation foundation stores venture-scoped conversations and appe
 
 The native host exposes conversation create/list/get and message create/list commands. The runtime derives the author and user role from the authenticated principal; renderer payloads cannot impersonate assistant/agent/system messages. Message writes are idempotent, and inaccessible conversations are concealed as not found. Message history is append-only at the database layer.
 
-This is durable conversation storage only. It does not yet invoke an AI model, create assistant responses, stream tokens, call tools or route departments. Assistant/agent/system message insertion must be added behind trusted runtime services, never exposed as a renderer-controlled role field.
+The first inference path now uses the provider-neutral runtime gateway with local Ollama. A founder can send a persisted message and request a local response from an installed Ollama model; the runtime verifies message ownership and venture scope, calls only the loopback Ollama API, and stores the assistant reply with trusted model attribution. This first adapter is non-streaming, caps context to 32,000 characters and requests at most 1,024 output tokens. It does not yet call tools or route departments. NVIDIA credentials can be tested, but NVIDIA conversation inference is not connected yet. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
 
 ## Internal inference contract
+
+Current implementation status:
+- **Ollama chat:** local non-streaming inference is connected to persisted conversations through the runtime gateway. The selected model must already be installed; no pull is attempted automatically.
+- **NVIDIA NIM:** key storage and a one-token connectivity probe exist. Chat inference is not yet connected; specialist endpoints remain separately tracked in the catalogue.
+- **Other hosted providers:** not connected to conversation inference.
+- **Streaming:** not implemented yet. The native IPC response currently completes as a single response, so token streaming requires a deliberate event/stream transport design rather than simulated incremental text.
 
 The provider adapter boundary should support:
 - Model listing/metadata discovery where provider supports it.
