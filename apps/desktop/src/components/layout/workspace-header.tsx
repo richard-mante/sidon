@@ -12,6 +12,7 @@ type WorkspaceHeaderProps = {
   busy: boolean;
   onScopeChange: (scope: Scope) => void;
   onSignOut: () => void;
+  showScopeSelector?: boolean;
 };
 
 export function WorkspaceHeader({
@@ -22,14 +23,15 @@ export function WorkspaceHeader({
   identityName,
   busy,
   onScopeChange,
-  onSignOut
+  onSignOut,
+  showScopeSelector = true
 }: WorkspaceHeaderProps) {
   return (
     <header className="topbar">
       <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{title}</strong></div>
       <div className="topbar-right">
         <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
-        <Label className="scope-control" htmlFor="active-venture">
+        {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select
             value={scopeKey(selectedScope)}
@@ -42,7 +44,7 @@ export function WorkspaceHeader({
             <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
             <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
           </Select>
-        </Label>
+        </Label>}
         <div className="owner-chip"><span className="owner-dot" /> {identityName}</div>
         <Button className="quiet-button sign-out-button" onClick={onSignOut} disabled={busy}>Sign out</Button>
       </div>
