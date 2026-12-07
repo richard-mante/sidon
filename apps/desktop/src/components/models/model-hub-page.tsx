@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/app/contracts";
+import type { NvidiaContentSafetyResult } from "@sidon/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppIcon } from "@/components/ui/app-icon";
@@ -14,6 +15,7 @@ type ModelHubPageProps = {
   nvidiaBusy: boolean;
   nvidiaError: string;
   nvidiaTestResult: NvidiaConnectionTest | null;
+  onClassifyNvidiaContent: (prompt: string, response?: string) => Promise<NvidiaContentSafetyResult>;
   onSaveNvidiaApiKey: (apiKey: string) => Promise<boolean>;
   onTestNvidiaConnection: () => Promise<void>;
   onRemoveNvidiaApiKey: () => Promise<void>;
@@ -42,11 +44,32 @@ function formatBytes(bytes?: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
+export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onClassifyNvidiaContent, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
   const [activeProvider, setActiveProvider] = useState<"ollama" | "nvidia">("ollama");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
   const [nvidiaApiKey, setNvidiaApiKey] = useState("");
+  const [safetyPrompt, setSafetyPrompt] = useState("");
+  const [safetyResponse, setSafetyResponse] = useState("");
+  const [safetyConsent, setSafetyConsent] = useState(false);
+  const [safetyBusy, setSafetyBusy] = useState(false);
+  const [safetyError, setSafetyError] = useState("");
+  const [safetyResult, setSafetyResult] = useState<NvidiaContentSafetyResult | null>(null);
+
+  async function runContentSafety() {
+    if (!nvidiaConfigured || !safetyConsent || !safetyPrompt.trim() || safetyBusy) return;
+    setSafetyBusy(true);
+    setSafetyError("");
+    setSafetyResult(null);
+    try {
+      const result = await onClassifyNvidiaContent(safetyPrompt, safetyResponse.trim() || undefined);
+      setSafetyResult(result);
+    } catch (error) {
+      setSafetyError(String(error));
+    } finally {
+      setSafetyBusy(false);
+    }
+  }
 
   async function saveNvidiaKey() {
     if (!nvidiaApiKey.trim() || nvidiaBusy) return;
@@ -152,6 +175,35 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
             <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota and does not yet enable SIDON chat. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
           </div>
+          <section className="rounded-2xl border border-amber-200/15 bg-gradient-to-br from-amber-100/[0.045] to-white/[0.015] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100/60">SPECIALIST INFERENCE</span><h3 className="mt-1 text-lg font-semibold text-white">Content safety evaluation</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-white/45">Nemotron 3.5 Content Safety checks a prompt and, optionally, an AI response. It returns safety labels and categories as one moderation signal.</p></div>
+              <span className="rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-[10px] text-white/45">Not an authorization system</span>
+            </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              <label className="block text-[10px] text-white/45">Prompt / user input
+                <textarea value={safetyPrompt} onChange={event => setSafetyPrompt(event.target.value)} rows={5} placeholder="Paste the user prompt or content to evaluate…" className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 p-3 text-xs leading-5 text-white placeholder:text-white/25 outline-none focus:border-amber-100/30" />
+              </label>
+              <label className="block text-[10px] text-white/45">Optional model response
+                <textarea value={safetyResponse} onChange={event => setSafetyResponse(event.target.value)} rows={5} placeholder="Paste an assistant response to evaluate as well…" className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 p-3 text-xs leading-5 text-white placeholder:text-white/25 outline-none focus:border-amber-100/30" />
+              </label>
+            </div>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <label className="flex items-start gap-2 text-[10px] leading-5 text-white/55"><input type="checkbox" checked={safetyConsent} onChange={event => setSafetyConsent(event.target.checked)} className="mt-1 accent-amber-100" />I approve sending this prompt and optional response to NVIDIA's hosted safety endpoint for this test. Do not include confidential or personal data.</label>
+              <Button className="quiet-button shrink-0" onClick={() => void runContentSafety()} disabled={!nvidiaConfigured || !safetyConsent || !safetyPrompt.trim() || safetyBusy}>{safetyBusy ? "Evaluating…" : "Evaluate safety"}</Button>
+            </div>
+            {!nvidiaConfigured && <p className="mt-2 text-[10px] text-amber-100/65">Connect NVIDIA NIM above to use this classifier.</p>}
+            {safetyError && <p role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{safetyError}</p>}
+            {safetyResult && <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
+              <div className="flex flex-wrap gap-2">
+                <span className={safetyResult.userSafety === "unsafe" ? "rounded-full border border-rose-300/25 bg-rose-300/10 px-3 py-1.5 text-xs text-rose-100" : "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-1.5 text-xs text-emerald-100"}>User input: {safetyResult.userSafety}</span>
+                {safetyResult.responseSafety && <span className={safetyResult.responseSafety === "unsafe" ? "rounded-full border border-rose-300/25 bg-rose-300/10 px-3 py-1.5 text-xs text-rose-100" : "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-1.5 text-xs text-emerald-100"}>Model response: {safetyResult.responseSafety}</span>}
+              </div>
+              {safetyResult.safetyCategories.length > 0 && <p className="mt-3 text-xs text-white/65">Categories: {safetyResult.safetyCategories.join(", ")}</p>}
+              <details className="mt-3"><summary className="cursor-pointer text-[10px] text-white/40">View raw model classification</summary><pre className="mt-2 whitespace-pre-wrap text-[10px] leading-5 text-white/55">{safetyResult.rawText}</pre></details>
+              <p className="mt-3 text-[10px] leading-5 text-white/35">Model output is advisory. SIDON's deterministic authorization, policy and approval controls remain authoritative.</p>
+            </div>}
+          </section>
           <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />
             <div className="flex flex-wrap gap-2">
