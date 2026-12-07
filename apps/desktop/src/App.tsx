@@ -756,7 +756,6 @@ export default function App() {
       onPasswordChange={setAuthPassword}
       onPasswordConfirmChange={setAuthPasswordConfirm}
       onSubmit={submitAuthentication}
-      onRetry={() => void retryAuthenticationStatus()}
     />;
   }
 
