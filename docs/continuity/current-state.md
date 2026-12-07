@@ -133,6 +133,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 - PR #31 is merged as `7f25b52508d7d1047225ce1a3774100fc1243bea`; PR #30 as `49f02e5e4d61059f4eb5abcc8c52b55abc47828d`; PR #29 as `5af49d20169a0ef690245d2960e72d0b54433e59`; PR #28 as `4730ae8c0cbf90452d8a2e78914a7b19cfae871f`; PR #27 as `900b483d7254a35839ea5e1a11d31df57d0f1332`.
 - Main Actions run `47475693412` failed for both `desktop` and `runtime` before any steps were reported, including after a retry. PR #26 run `47475671040` failed the same way without executing steps. These results contain no source execution evidence and do not establish a source-code failure or a passing test suite.
 - Founder-reported Zorin OS startup: pnpm dependencies now install successfully from the side-effects cache; Vite starts at `http://127.0.0.1:1420/`; Tauri reaches Rust compilation but currently fails because `pkg-config` is missing and `glib-sys` cannot locate GLib. Install `pkg-config` and the required native GTK/WebKit development packages, then retry. This is a founder-reported local result, not a test run by the assistant.
+- GitHub Actions run `47533766168` for PR #33 failed before runner assignment/source steps; this is not source-code test evidence. CI remains unverified.
 - No Docker/Compose service, application build, typecheck or full test suite was executed by the assistant during the local-infrastructure documentation change.
 - Tests have been added for domain, SQLite, identity authentication, session revocation, rate limiting, scope isolation and independent procedure review/approval, but remain authored and unexecuted.
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
@@ -141,7 +142,7 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 ## Next implementation sequence
 
 1. **Verify the Zorin OS baseline:** install the missing `pkg-config` and GTK/WebKit development packages; rerun `pnpm run dev`, then Node/pnpm tests, typechecks and Rust checks. Re-check GitHub Actions runner availability; do not treat runner-allocation failures as source failures.
-2. **Complete identity lifecycle:** add credential reset/rotation, account suspension and session revocation administration; integrate fine-grained reviewer/approver permissions and audit their changes.
+2. **Complete remaining identity lifecycle:** add MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permissions; audit all authority changes. Credential reset, account suspension and session revocation are already implemented.
 3. **Verify trusted publication approval:** run the new exact-payload publication workflow tests and review the independent human decision path; never accept renderer-supplied approval flags or actor claims.
 4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
 5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
