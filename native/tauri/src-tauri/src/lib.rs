@@ -946,6 +946,7 @@ pub fn run() {
             nvidia_parse_document_page,
             nvidia_analyze_image,
             nvidia_classify_content_safety,
+            nvidia_detect_pii,
             nvidia_structured_prediction,
             list_tasks,
             create_task,
