@@ -6,6 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { useLocation } from "react-router";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -827,6 +828,7 @@ export default function App() {
         </header>
 
         <div className="content sidon-content">
+          <PageTransition routeKey={activePath}>
           <div className="sidon-page-heading">
             <div><span className="sidon-page-eyebrow">PRIVATE INSTANCE / WORKSPACE</span><h1>{getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
@@ -1304,6 +1306,7 @@ export default function App() {
 
           {message && <div className="notice" role="status">{message}</div>}
           {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
+          </PageTransition>
         </div>
       </section>
     </main>
