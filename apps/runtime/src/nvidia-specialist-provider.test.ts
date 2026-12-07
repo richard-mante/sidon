@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  detectNvidiaPii,
   generateNvidiaEmbeddings,
   NvidiaSpecialistProviderError,
   rerankNvidiaPassages
@@ -203,4 +204,89 @@ test("NVIDIA embedding adapter enforces each model's documented native vector di
     () => generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-8b", ["text"], "passage", apiKey, invalid8B),
     (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
   );
+});
+
+
+test("GLiNER2 PII uses its documented hosted chat endpoint and returns validated character spans", async () => {
+  const input = "Email jane@example.com.";
+  const entity = { text: "jane@example.com", label: "email", start: 6, end: 22, score: 0.98 };
+  let url = "";
+  let headers: Headers | undefined;
+  let body: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (requestUrl, init) => {
+    url = String(requestUrl);
+    headers = new Headers(init?.headers);
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return mockResponse({
+      id: "chatcmpl-test",
+      object: "chat.completion",
+      created: 1,
+      model: "fastino/gliner2-pii",
+      choices: [{
+        index: 0,
+        message: { role: "assistant", content: JSON.stringify({ entities: [entity] }) },
+        finish_reason: "stop"
+      }],
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+    });
+  };
+  const result = await detectNvidiaPii(
+    "fastino/gliner2-pii",
+    input,
+    ["email", "phone_number"],
+    { threshold: 0.3, chunkLength: 384, overlap: 128, flatNer: false, batchSize: 8 },
+    apiKey,
+    fetcher
+  );
+  assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+  assert.equal(headers?.get("authorization"), `Bearer ${apiKey}`);
+  assert.equal(body?.model, "fastino/gliner2-pii");
+  assert.deepEqual(body?.messages, [{ role: "user", content: input }]);
+  assert.deepEqual(body?.labels, ["email", "phone_number"]);
+  assert.equal(body?.threshold, 0.3);
+  assert.equal(body?.chunk_length, 384);
+  assert.equal(body?.overlap, 128);
+  assert.equal(body?.flat_ner, false);
+  assert.equal(body?.batch_size, 8);
+  assert.equal(body?.stream, false);
+  assert.equal(JSON.stringify(body).includes(apiKey), false);
+  assert.deepEqual(result.entities, [entity]);
+  assert.equal(result.redactionApplied, false);
+});
+
+test("GLiNER2 PII rejects invalid spans and labels rather than returning unsafe offsets", async () => {
+  const badSpan: typeof fetch = async () => mockResponse({
+    choices: [{
+      message: {
+        role: "assistant",
+        content: JSON.stringify({ entities: [{ text: "other", label: "email", start: 6, end: 22, score: 0.9 }] })
+      }
+    }]
+  });
+  await assert.rejects(
+    () => detectNvidiaPii(
+      "fastino/gliner2-pii",
+      "Email jane@example.com.",
+      ["email"],
+      { threshold: 0.3, chunkLength: 384, overlap: 128, flatNer: false, batchSize: 8 },
+      apiKey,
+      badSpan
+    ),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
+  );
+
+  let called = false;
+  const fetcher: typeof fetch = async () => { called = true; return mockResponse({}); };
+  await assert.rejects(
+    () => detectNvidiaPii(
+      "fastino/gliner2-pii",
+      "Email jane@example.com.",
+      ["not_a_supported_label"],
+      { threshold: 0.3, chunkLength: 384, overlap: 128, flatNer: false, batchSize: 8 },
+      apiKey,
+      fetcher
+    ),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_REQUEST_FAILED"
+  );
+  assert.equal(called, false);
 });
