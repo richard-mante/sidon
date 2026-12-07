@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `639f661233bf25e0ed8af1768b594077530bc3e1`  
+**Latest verified main commit:** `639f661233bf25e0ed8af1768b594077530bc3e1` (Knowledge Universe architecture update is on a separate PR branch until merged)  
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
@@ -107,6 +107,14 @@ PR #34 adds an optional PostgreSQL Docker Compose profile, Zorin OS infrastructu
 - Founder-owned runtime commands create organizations/ventures, list accessible scopes, and administer memberships. Task create/list requests resolve the default scope from the authenticated principal or validate an explicitly requested scope against current membership.
 - Task storage enforces a composite organization/venture foreign key and migrates the legacy task table transactionally while preserving existing rows.
 - The founder principal remains a local single-founder identity; multi-user login and OS account authentication are not implemented.
+
+## Knowledge Universe — accepted direction; implementation not started
+
+ADR 0012 accepts Knowledge Universe as a first-class SIDON capability. It combines an Obsidian-compatible Markdown source vault, canonical provenance-aware knowledge records, an explicit evidence-backed graph, replaceable semantic indexes and interactive desktop/mobile exploration. Obsidian is an optional viewer/editor, not a runtime dependency. A vector database is not the source of truth, and no specific vector or graph backend has been selected.
+
+The graph must display only real, authorized, persisted records and evidence. Each relationship carries provenance, supporting evidence, scope, confidence/review status and history. Ingestion must preserve licensing, treat source content as untrusted, and enforce organization/venture/project isolation at the runtime/data layer. Exact/full-text search and graph traversal precede vector selection; vector providers are benchmarked on representative workloads and Zorin OS hardware. The polished graph UI follows the canonical graph/query layer, with a focused mobile experience over the same APIs.
+
+See [Knowledge Universe architecture](../knowledge-universe/README.md), [ADR 0012](../decisions/0012-knowledge-universe.md), and the updated [roadmap](../../ROADMAP.md) and [implementation plan](../../planning/implementation/README.md). No Knowledge Universe code or UI is implemented yet.
 
 ## Important implementation boundary
 
