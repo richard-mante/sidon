@@ -184,7 +184,7 @@ test("NVIDIA specialist models without verified endpoint references remain pendi
 
 test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API reference", () => {
   const model = nvidiaFreeEndpoints.find(entry => entry.id === "nemotron-3-5-rerank-1b");
-  assert.equal(model?.integrationStatus, "specialist_api_verified");
+  assert.equal(model?.integrationStatus, "specialist_api_integrated");
   assert.equal(model?.apiOperation, "reranking");
   assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
   assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
