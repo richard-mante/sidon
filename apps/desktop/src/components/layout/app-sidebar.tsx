@@ -1,0 +1,51 @@
+import { NavLink } from "react-router";
+import { appRoutes } from "@/app/routes";
+
+type AppSidebarProps = {
+  identityName: string;
+};
+
+const groupOrder = ["Workspace", "Portfolio", "Governance"] as const;
+
+export function AppSidebar({ identityName }: AppSidebarProps) {
+  return (
+    <aside className="sidon-sidebar">
+      <div className="sidon-brand">
+        <div className="sidon-brand-mark" aria-hidden="true">S</div>
+        <div className="sidon-brand-copy">
+          <strong>SIDON</strong>
+          <span>PRIVATE WORKSPACE</span>
+        </div>
+      </div>
+
+      <nav className="sidon-navigation" aria-label="Main navigation">
+        {groupOrder.map((group) => (
+          <div className="sidon-nav-group" key={group}>
+            <span className="sidon-nav-label">{group}</span>
+            {appRoutes.filter((route) => route.group === group).map((route) => (
+              <NavLink
+                key={route.path}
+                to={route.path}
+                end
+                className={({ isActive }) => isActive ? "sidon-nav-link is-active" : "sidon-nav-link"}
+              >
+                <span className="sidon-nav-marker" aria-hidden="true" />
+                <span>{route.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      <div className="sidon-sidebar-footer">
+        <div className="sidon-identity-avatar" aria-hidden="true">
+          {identityName.trim().slice(0, 1).toUpperCase() || "S"}
+        </div>
+        <div className="sidon-identity-copy">
+          <strong>{identityName}</strong>
+          <span>Authenticated identity</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
