@@ -13,6 +13,7 @@ type VenturesPageProps = {
   selectedScope: Scope | null;
   busy: boolean;
   health: Health | null;
+  canCreateVenture: boolean;
   formOpen: boolean;
   ventureName: string;
   ventureSlug: string;
@@ -35,6 +36,7 @@ export function VenturesPage({
   selectedScope,
   busy,
   health,
+  canCreateVenture,
   formOpen,
   ventureName,
   ventureSlug,
@@ -95,7 +97,7 @@ export function VenturesPage({
                 <div className="mt-0.5 text-[10px] text-white/40">{health ? "Private instance ready" : "Reconnect to access venture data"}</div>
               </div>
             </div>
-            <Button className="h-11 rounded-xl bg-emerald-200 px-5 text-sm font-semibold text-[#10201b] shadow-[0_8px_32px_rgba(110,231,183,0.12)] hover:bg-emerald-100" onClick={() => onFormOpenChange(true)} disabled={busy || organizations.length === 0}>
+            <Button className="h-11 rounded-xl bg-emerald-200 px-5 text-sm font-semibold text-[#10201b] shadow-[0_8px_32px_rgba(110,231,183,0.12)] hover:bg-emerald-100" onClick={() => onFormOpenChange(true)} disabled={busy || !canCreateVenture || organizations.length === 0}>
               <AppIcon name="plus" /> Create venture
             </Button>
           </div>
@@ -130,7 +132,7 @@ export function VenturesPage({
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-emerald-200"><AppIcon name="layers" /></div>
             <h3 className="mt-5 text-lg font-medium text-white">Your portfolio is ready for its first venture</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/45">Create a venture to establish its own identity and operating environment.</p>
-            <Button className="mt-6 rounded-xl bg-emerald-200 px-5 text-[#10201b] hover:bg-emerald-100" onClick={() => onFormOpenChange(true)} disabled={busy || organizations.length === 0}>Create your first venture</Button>
+            <Button className="mt-6 rounded-xl bg-emerald-200 px-5 text-[#10201b] hover:bg-emerald-100" onClick={() => onFormOpenChange(true)} disabled={busy || !canCreateVenture || organizations.length === 0}>Create your first venture</Button>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
