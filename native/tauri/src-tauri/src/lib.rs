@@ -523,6 +523,53 @@ fn nvidia_classify_content_safety(
 
 
 #[tauri::command]
+fn nvidia_detect_pii(
+    state: State<'_, AppState>,
+    text: String,
+    labels: Vec<String>,
+    threshold: f64,
+    chunk_length: u32,
+    overlap: u32,
+    flat_ner: bool,
+    batch_size: u32,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this text may be sent to NVIDIA for PII detection.".to_string());
+    }
+    if text.trim().is_empty()
+        || text.chars().count() > 16_384
+        || text.len() > 262_144
+        || labels.is_empty()
+        || labels.len() > 42
+        || labels.iter().collect::<std::collections::HashSet<_>>().len() != labels.len()
+        || !threshold.is_finite()
+        || !(0.01..=1.0).contains(&threshold)
+        || !(64..=2048).contains(&chunk_length)
+        || overlap >= chunk_length
+        || overlap > 512
+        || !(1..=16).contains(&batch_size)
+    {
+        return Err("The PII detection request is outside SIDON's supported limits.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.pii.detect", json!({
+        "modelId": "fastino/gliner2-pii",
+        "text": text,
+        "labels": labels,
+        "threshold": threshold,
+        "chunkLength": chunk_length,
+        "overlap": overlap,
+        "flatNer": flat_ner,
+        "batchSize": batch_size,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
 fn nvidia_structured_prediction(
     state: State<'_, AppState>,
     model_id: String,
@@ -920,6 +967,7 @@ pub fn run() {
             nvidia_parse_document_page,
             nvidia_analyze_image,
             nvidia_classify_content_safety,
+            nvidia_detect_pii,
             nvidia_structured_prediction,
             list_tasks,
             create_task,
