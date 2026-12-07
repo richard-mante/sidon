@@ -944,3 +944,24 @@ test("Knowledge semantic indexing and search enforce local-only versus hosted co
   assert.equal(hostedSearchWithoutConsent.ok, false);
   assert.equal(hostedSearchWithoutConsent.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("Knowledge search requires explicit hosted consent before invoking the NVIDIA reranker", async () => {
+  const scope = { organizationId: "founder", ventureId: "sandbox" };
+  const missingConsent = await request("knowledge.search", {
+    scope,
+    query: "knowledge provenance",
+    rerankModelId: "nvidia/nemotron-3.5-rerank-8b",
+    rerankCloudConsent: false
+  });
+  assert.equal(missingConsent.ok, false);
+  assert.equal(missingConsent.error?.code, "VALIDATION_FAILED");
+
+  const consentWithoutModel = await request("knowledge.search", {
+    scope,
+    query: "knowledge provenance",
+    rerankCloudConsent: true
+  });
+  assert.equal(consentWithoutModel.ok, false);
+  assert.equal(consentWithoutModel.error?.code, "VALIDATION_FAILED");
+});
