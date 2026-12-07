@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Conversation, ConversationMessage, OllamaModelSummary, Scope } from "@/app/contracts";
 import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
@@ -258,10 +258,10 @@ export function ConversationWorkspace({
               <Textarea
                 value={draft}
                 onChange={event => onDraftChange(event.target.value)}
-                placeholder={models.length ? "Message SIDON Central…" : "Install a local model to begin…"}
+                placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON Central…" : "Install a local model to begin…") : "Message SIDON Central through NVIDIA…"}
                 rows={2}
                 maxLength={16000}
-                disabled={!activeConversation || !models.length || sending}
+                disabled={!activeConversation || (providerMode === "ollama" && !models.length) || (providerMode === "nvidia-nim" && (!nvidiaConfigured || !nvidiaModels.length || !cloudConsent)) || sending}
                 className="max-h-40 min-h-14 resize-y border-0 bg-transparent px-3 py-2 text-sm leading-6 text-white placeholder:text-white/30 focus-visible:ring-0"
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
