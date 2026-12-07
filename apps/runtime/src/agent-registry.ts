@@ -388,8 +388,7 @@ export function listAgentProfiles(
       WHERE latest.agent_id = profiles.agent_id
     )
     ORDER BY created_at DESC
-    LIMIT ?
-  `).all(limit) as Row[];
+  `).all() as Row[];
 
   return rows.flatMap((row) => {
     const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(row.profile_json)));
@@ -397,5 +396,5 @@ export function listAgentProfiles(
     const currentLifecycle = latestAgentLifecycle(db, profile.agentId, profile.profileVersion);
     if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
     return [{ profile, currentLifecycle }];
-  });
+  }).slice(0, limit);
 }
