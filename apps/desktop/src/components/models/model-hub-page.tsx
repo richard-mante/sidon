@@ -57,15 +57,16 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   }
 
   const chatIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_integrated").length;
-    const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
-    const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
+  const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
+  const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
+  const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
 
   const visibleNvidiaModels = useMemo(() => {
     const query = search.trim().toLowerCase();
     return nvidiaFreeEndpoints.filter(model => {
       const matchesCategory = category === "all" || model.category === category;
-      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor, model.apiModelId ?? ""].some(value => value.toLowerCase().includes(query));
+      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor, model.apiModelId ?? "", model.apiFunctionId ?? "", model.apiTransport ?? "", model.apiEndpointUrl ?? ""].some(value => value.toLowerCase().includes(query));
       return matchesCategory && matchesSearch;
     });
   }, [category, search]);
@@ -135,7 +136,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are intended for prototyping, research and development. Access depends on account eligibility, endpoint quotas, availability and model-specific terms; verify current terms before relying on an endpoint for production. Downloadable NIM deployments have separate licensing requirements.</p>
-            <p className="mt-2 text-[11px] text-white/40">{chatIntegratedCount} standard chat models connected · {specialistIntegratedCount} specialist models connected · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only entries</p>
+            <p className="mt-2 text-[11px] text-white/40">{chatIntegratedCount} chat models integrated · {specialistIntegratedCount} specialist models integrated · {specialistVerifiedCount} APIs verified, not integrated · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -164,10 +165,12 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {visibleNvidiaModels.map(model => (
               <article key={model.id} className="flex min-h-52 flex-col rounded-xl border border-white/10 bg-white/[0.025] p-4">
                 <div className="flex items-start justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{categoryLabels[model.category]}</span><span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200">{model.access}</span></div>
-                <div className="mt-2"><span className={model.integrationStatus === "chat_api_integrated" || model.integrationStatus === "specialist_api_integrated" || model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
+                <div className="mt-2"><span className={model.integrationStatus === "chat_api_integrated" || model.integrationStatus === "specialist_api_integrated" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-blue-300/20 bg-blue-300/[0.06] px-2 py-1 text-[9px] text-blue-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
                 <h4 className="mt-3 text-sm font-semibold text-white">{model.name}</h4>
                 <p className="mt-1 text-[11px] text-white/35">{model.publisher}</p>
                 {model.apiModelId && <p className="mt-1 break-all font-mono text-[10px] text-white/35">{model.apiModelId}</p>}
+                {model.apiTransport && <p className="mt-1 text-[10px] text-white/40">{model.apiTransport === "grpc" ? "gRPC transport" : model.apiTransport === "rest_json" ? "REST · JSON" : model.apiTransport === "rest_binary" ? "REST · binary/redirect" : "Chat completions"}{model.apiFunctionId ? ` · NVCF function ${model.apiFunctionId}` : ""}</p>}
+                {model.apiEndpointUrl && <p className="mt-1 break-all font-mono text-[9px] text-white/25">{model.apiEndpointUrl}</p>}
                 {model.apiReferenceUrl && <a href={model.apiReferenceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] text-sky-200/70 hover:text-sky-100">API reference ↗</a> }
                 <p className="mt-3 text-xs leading-5 text-white/55">{model.description}</p>
                 <div className="mt-auto border-t border-white/[0.07] pt-3"><div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-sky-200/60">Best for</div><p className="mt-1 text-xs leading-5 text-white/65">{model.bestFor}</p></div>
