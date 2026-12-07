@@ -53,7 +53,7 @@ export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddi
   }
 }
 
-async function postJson(
+export async function postNvidiaSpecialistJson(
   url: string,
   apiKey: string,
   body: Record<string, unknown>,
@@ -125,7 +125,7 @@ export async function generateNvidiaEmbeddings(
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide between 1 and 64 non-empty text inputs within the 120,000-character batch limit.");
   }
 
-  const body = await postJson(EMBEDDING_URL, apiKey, {
+  const body = await postNvidiaSpecialistJson(EMBEDDING_URL, apiKey, {
     model: modelId,
     input: inputs,
     input_type: inputType,
@@ -170,7 +170,7 @@ export async function rerankNvidiaPassages(
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide a query and between 1 and 128 non-empty passages within the 160,000-character batch limit.");
   }
 
-  const body = await postJson(RERANK_URL, apiKey, {
+  const body = await postNvidiaSpecialistJson(RERANK_URL, apiKey, {
     model: modelId,
     query: { text: query },
     passages: passages.map(text => ({ text })),
