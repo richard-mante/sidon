@@ -67,11 +67,10 @@ import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeSource, getApprovedKnowledgeChunks, getKnowledgeSourceContent, KnowledgeStoreError, listKnowledgeSources, reviewKnowledgeSource, saveKnowledgeEmbeddings, searchKnowledgeFullText, searchKnowledgeSemantic } from "./knowledge-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { generateOllamaEmbeddings } from "./ollama-provider.js";
 import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
-import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
+import { generateOllamaEmbeddings, getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
