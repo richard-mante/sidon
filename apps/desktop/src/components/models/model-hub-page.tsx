@@ -57,8 +57,9 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   }
 
   const chatIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_integrated").length;
-    const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
-    const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
+  const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
+  const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
+  const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
 
   const visibleNvidiaModels = useMemo(() => {
@@ -135,7 +136,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are intended for prototyping, research and development. Access depends on account eligibility, endpoint quotas, availability and model-specific terms; verify current terms before relying on an endpoint for production. Downloadable NIM deployments have separate licensing requirements.</p>
-            <p className="mt-2 text-[11px] text-white/40">{chatIntegratedCount} standard chat models connected · {specialistIntegratedCount} specialist models connected · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only entries</p>
+            <p className="mt-2 text-[11px] text-white/40">{chatIntegratedCount} chat models integrated · {specialistIntegratedCount} specialist models integrated · {specialistVerifiedCount} APIs verified, not integrated · {specialistPendingCount} API references pending · {catalogueOnlyCount} catalogue-only</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
