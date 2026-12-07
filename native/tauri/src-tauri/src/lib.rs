@@ -588,7 +588,12 @@ fn nvidia_bnr_enhance(
         return Err("The BNR audio upload or intensity setting is outside SIDON's supported limits.".to_string());
     }
     require_founder(&state)?;
+    require_founder(&state)?;
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let request_context = {
+        let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+        runtime.request_context("models.nvidia.bnr.enhance")?
+    };
     let app_data_dir = app.path().app_data_dir().map_err(|_| "SIDON's application data directory is unavailable.".to_string())?;
     let input_dir = app_data_dir.join("tmp").join("nvidia-bnr");
     let output_dir = app_data_dir.join("artifacts").join("nvidia-bnr");
@@ -605,8 +610,7 @@ fn nvidia_bnr_enhance(
         let _ = std::fs::set_permissions(&input_path, std::fs::Permissions::from_mode(0o600));
     }
 
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let result = runtime.request("models.nvidia.bnr.enhance", json!({
+    let result = request_context.request("models.nvidia.bnr.enhance", json!({
         "modelId": "background-noise-removal",
         "dataRoot": app_data_dir.to_string_lossy(),
         "inputPath": input_path.to_string_lossy(),
@@ -614,7 +618,7 @@ fn nvidia_bnr_enhance(
         "intensityRatio": intensity_ratio,
         "apiKey": api_key,
         "cloudConsent": true
-    }));
+    }), std::time::Duration::from_secs(360));
     let _ = std::fs::remove_file(&input_path);
     result
 }
