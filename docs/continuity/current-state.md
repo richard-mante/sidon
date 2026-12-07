@@ -4,55 +4,86 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** feb44a9ad21d3789aa88eef038de6b9eef7d026d  
-**Latest merged PR:** [#89 — Integrate NVIDIA Ising Calibration 1.5 vision analysis](https://github.com/richard-mante/sidon/pull/89)  
-**Current work:** `docs/nvidia-endpoint-transport-verification` records exact endpoint URLs, NVCF function IDs and REST/gRPC transports for eight specialist APIs that are verified but not yet integrated. PR #89 integrated Ising Calibration 1.5 as a task-specific vision capability; PR #88 integrated GLiNER2 PII; PR #87 hardened shared specialist response reads and embedding dimensions.
+**Latest inspected main commit:** 0e55886e2c13652fbe9478bad6485fd96e07adc8  
+**Latest merged implementation PR:** [#90 — Verify remaining NVIDIA specialist endpoint transports](https://github.com/richard-mante/sidon/pull/90)  
+**Open overlapping PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85). Both overlap with merged GLiNER2/Ising work; do not merge wholesale. Review only for unique, still-needed changes.
 
 ## Product direction
 
-SIDON is a private, founder-first, AI-powered operating environment for building and operating a portfolio of software ventures. It is not a conventional dashboard/CRUD application with AI features attached.
+SIDON is a private, founder-first, AI-powered operating environment for a portfolio of independent software ventures. Its primary experience is immersive, graph-driven and conversational—not a conventional dashboard/CRUD application.
 
-The accepted direction, recorded in ADR 0017 and specified in `docs/product/experience-architecture.md`, is:
-- Opening SIDON presents an immersive, graph-driven portfolio of ventures.
-- Selecting a venture enters its coherent Venture Environment, connecting intelligence/analytics, Operations Universe, Knowledge Universe, departments, projects and conversations.
-- The founder communicates naturally with SIDON Central, venture intelligence, departments and agents.
-- Conversation is the default interaction. Contextual typed inputs appear when structured information is needed; full forms remain for dense configuration and structured tasks.
-- The visual direction is dark-first, premium, futuristic and accessible; usability and truthful data take priority over decorative spectacle.
-- SIDON manages AI agents and software systems, not human employees. Founder authority, least privilege, scope isolation, explicit permissions, budgets, approvals, emergency stop and audit remain foundational.
-- Linux desktop (Tauri 2) is first; Android companion follows later. Hybrid/local-first/private is the architectural foundation.
+- Open into an interactive Portfolio; select a venture to enter its coherent Venture Environment.
+- Connect intelligence, Operations Universe, Knowledge Universe, departments, projects, conversations and agents.
+- Use conversation as the default interaction; reveal contextual typed inputs only when structured information is needed. Forms remain for genuinely dense configuration.
+- Visualize actual canonical records and execution state. Never fabricate graph edges, activity or agent progress for visual effect.
+- SIDON manages AI agents, workflows and software systems, not human employees.
+- Keep venture data, memory, credentials, budgets and records isolated by default.
+- Preserve founder authority, least privilege, explicit permissions, budgets, approvals, emergency stop and audit.
+- Linux desktop first; Android is a future companion to the same durable runtime. SaaS remains conditional on real-world proof.
 
-## Current implementation
+Authoritative product references: [ADR 0017](../decisions/0017-founder-experience-and-conversational-interaction.md), [Founder Experience Architecture](../product/experience-architecture.md), [ADR 0018](../decisions/0018-provider-neutral-model-hub.md), and [Model Hub Architecture](../architecture/model-hub.md).
 
-- PR #61 established the founder-first experience and conversational architecture.
-- PRs #62–#65 delivered the portfolio entry, venture environment, conversational venture setup and operation history inspector.
-- PRs #66–#71 established the Model Hub, provider/model/task contracts, Ollama discovery, secure NVIDIA key storage and a curated 37-entry NVIDIA free-endpoint catalogue with per-model `bestFor` notes.
-- PR #72 added persistent, venture-scoped conversations, append-only history, authenticated runtime APIs and native Tauri commands.
-- PR #73 connected local Ollama inference to the existing Conversations workspace.
-- PR #75 connected NVIDIA hosted chat inference with explicit per-message cloud consent, founder authorization and native keyring-backed credential handling.
-- PR #78 added three verified multimodal chat models, Nemotron 3.5 Embed 1B/8B and Nemotron 3.5 Rerank 8B. The current conversation composer supports text turns; image/video input needs attachment support.
-- PR #79 adds Nemotron 3.5 Parse (one rendered page image per call), PaliGemma image question-answering, Nemotron 3.5 Content Safety classification, and Kumo Tabular/Relational structured prediction. These are task-specific adapters exposed through authenticated runtime and founder-only native commands with explicit cloud consent.
-- PR #81 added Nemotron 3.5 Rerank 1B as a second verified reranker.
-- PR #83 distinguishes integrated from merely verified catalogue entries. After the Ising Calibration adapter, the registry has 7 integrated chat models, 14 integrated specialist models, 8 specialist APIs verified but not yet adapted, 4 specialist API references awaiting verification and 4 catalogue-only entries.
-- The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models.
-- Eight further specialist endpoints have verified REST/gRPC invocation metadata but are not callable in SIDON yet; see the Model Hub architecture for transport, file and artifact constraints.
-- PR #87 hardened specialist response reads with an 8 MiB streaming cap and exact native embedding dimension checks for Embed 1B/8B.
-- PR #88 added GLiNER2 PII detection; original text is sent to NVIDIA only with explicit consent, and returned character spans are validated before being converted to JavaScript offsets.
-- The 37-entry catalogue already records each model's strengths and API readiness. Do not present catalogue-only or pending entries as callable.
-- Hosted NVIDIA endpoints are for prototyping/research/development under NVIDIA's trial terms and account quotas; verify the terms for each model before production use. No silent local-to-cloud fallback is permitted.
-- No current model path has real agent tool execution, repository modification, department routing or autonomous operations merely because chat inference works.
+## Verified implementation state
+
+### Portfolio, venture and operations foundation
+
+- PR #61 established the founder-first immersive and conversational product direction.
+- PRs #62–#65 delivered the data-backed Portfolio entry, first Venture Environment, conversational venture setup and persisted operation-history inspection.
+- The runtime has SQLite persistence, authenticated native/runtime communication, scoped organization/venture records, append-only operation and conversation history, and founder-facing desktop surfaces.
+- Conversations support persistent venture-scoped threads and message history. Conversation targets include Central, venture, department and agent labels, but current authorization still requires an explicit organization and venture scope; portfolio-wide Central authorization is not enabled.
+- Assistant inference is connected to the conversation path, but agent tool execution, department routing and autonomous operations are not implied by chat generation.
+
+### Model Hub and inference
+
+- PRs #66–#71 established provider-neutral contracts, capability profiles, privacy-aware routing foundations, Ollama discovery, secure NVIDIA key storage and a curated 37-entry NVIDIA Free Endpoint catalogue with individual suitability notes.
+- PR #73 connected local Ollama non-streaming inference to persisted conversations. It uses installed models and loopback only; model downloads and streaming are not included.
+- PR #75 connected NVIDIA hosted chat inference with founder authorization, native keyring-backed credentials and explicit per-message cloud consent. No silent local/cloud fallback.
+- PR #78 added three multimodal-capable NVIDIA chat models (the current composer still sends text only), Nemotron 3.5 Embed 1B/8B and Rerank 8B.
+- PR #79 added Nemotron Parse (one rendered page image per call), PaliGemma image question-answering, advisory Content Safety classification, and Kumo Tabular/Relational structured prediction.
+- PR #81 added Nemotron 3.5 Rerank 1B.
+- PR #87 bounded specialist response reads to 8 MiB and enforced exact embedding dimensions.
+- PR #88 integrated GLiNER2 PII detection. It sends submitted text to NVIDIA only with explicit cloud consent, validates returned spans, and is detector-only—not automatic redaction or a compliance guarantee.
+- PR #89 integrated Ising Calibration 1.5 as a task-specific vision capability. It accepts one PNG/JPEG within the documented 180 kB inline limit, requires explicit cloud consent and uses bounded asynchronous polling. It is not a general chat model.
+- PR #90 records exact endpoint URLs, NVCF function IDs and REST/gRPC transport metadata for eight additional specialist APIs. They are verified but not callable through SIDON.
+- Current 37-entry NVIDIA snapshot readiness: **7 chat models integrated; 14 specialist models integrated; 8 specialist APIs verified but not integrated; 4 specialist APIs awaiting endpoint verification; 4 catalogue-only entries.** These states are mutually exclusive. Do not imply all 37 entries are callable through one chat endpoint.
+- NVIDIA Free Endpoint access is subject to account eligibility, quotas, availability and model-specific terms. Verify current terms before production use.
+
+### Not yet implemented or not yet connected end-to-end
+
+- Streaming generation, cancellation, inference usage records and robust task-based model routing/fallback.
+- OpenAI, Anthropic, Gemini and generic OpenAI-compatible inference adapters.
+- Ollama model pull/download management.
+- Image/video attachment UX in Conversations; existing multimodal adapters are task-specific and do not make the composer multimodal.
+- PDF rendering, multi-page ingestion, artifact management and document review UX.
+- Embedding/reranking connected to a complete Knowledge Universe indexing and retrieval pipeline.
+- Canonical provenance-aware Knowledge Universe records, ingestion/review workflow and evidence-backed graph experience.
+- Durable workflow orchestrator, leases, checkpoints, retries, cancellation and recovery.
+- A secure tool broker and bounded agent execution. Agent templates/profiles are not proof of executing agents.
+- Department routing, real-time Operations Universe graph and autonomous venture operations.
+- Full identity hardening, founder MFA/recovery and device/session administration.
+- Background runtime lifecycle, unattended operation, Android companion and voice.
 
 ## Next implementation sequence
 
-1. Review the Ising Calibration adapter and its 180 KiB inline-image limit, then verify PRs #66–#89 locally on Zorin OS (runtime tests, desktop typecheck/build, Rust check and native visual review), preserving uncommitted changes.
-2. Wire embeddings and reranking into the Knowledge Universe retrieval/indexing pipeline with provenance, scope isolation and per-operation cloud consent.
-3. Build PDF-to-page rendering, attachment UX and document ingestion/review using Nemotron Parse.
-4. Add image attachments to multimodal chat and integrate PaliGemma into visual analysis workflows.
-5. Use Content Safety as an advisory signal within an explicit policy pipeline; it must not silently replace policy decisions or auto-block work. GLiNER2 PII is detector-only and sends text to NVIDIA; it must never be called as an automatic preflight without explicit consent.
-6. Connect Kumo Tabular/Relational to actual structured business datasets with explicit schema mapping, data validation and user review.
-7. Verify the remaining 4 pending catalogue API references before implementing or marking them callable; keep the 8 verified-but-not-adapted models clearly distinguished from the 14 integrated specialists.
-8. Add streaming/cancellation, inference usage records, evaluation harnesses, task routing and explicit fallback policies.
-9. Continue the Knowledge Universe and Operations Universe UI only when canonical records and event/query contracts support truthful visualizations.
+1. **Verification gate:** inspect the latest Actions run and diagnose its failure; run frozen install, workspace typecheck/tests, desktop typecheck/build and Rust checks on the founder's Zorin machine. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run.
+2. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
+3. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
+4. **Knowledge Universe vertical slice:** build canonical source/document/chunk/entity/concept/claim/evidence/provenance records, Markdown-compatible source vault, idempotent ingestion and review, exact/full-text search and scope-safe retrieval. Then connect the already-integrated embedding/reranking adapters with explicit per-task cloud consent and evaluation.
+5. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output; add side effects only behind explicit grants and approval.
+6. **Operations Universe:** derive visualizations from canonical operations, workflow events, agent runs, dependencies and evidence. No synthetic graph activity.
+7. **Multimodal and provider expansion:** add document attachments/PDF rendering, image input, streaming/cancellation, usage accounting and additional provider adapters as separately verified vertical slices.
+8. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
 
-## Verification status
+## Verification evidence
 
-The founder previously reported successful local typecheck, tests, desktop build and Rust check on an earlier baseline. That does not verify the current main commit or this branch. GitHub Actions jobs have recently failed before any runner steps were allocated; no successful current CI run or local Zorin verification has been confirmed for this branch. Run workspace typecheck/tests, desktop build, Rust check and native visual smoke tests before treating this milestone as complete. Preserve uncommitted local work during synchronization and verification.
+The latest inspected push workflow for commit 0e55886e2c13652fbe9478bad6485fd96e07adc8 is reported as **completed / failure**. The available summary does not establish whether this is a runner-allocation issue or a source/test failure; inspect the run details rather than assuming either. No local Zorin verification of this commit has been confirmed.
+
+Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
+
+## Continuity rules
+
+- Repository source, ADRs, specifications, PRs and test evidence are canonical—not chat summaries.
+- Inspect current main, open PRs, commits and CI before each implementation slice.
+- Keep changes focused on a branch and PR; review actual diffs and safety boundaries before merging.
+- Update this snapshot, the dated session log and changelog after meaningful work.
+- Preserve the founder-approved graph-driven, conversation-first, software-first and agent-only product identity.
