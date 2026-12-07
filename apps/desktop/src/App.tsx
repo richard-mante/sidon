@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { useLocation } from "react-router";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { getRouteTitle } from "@/app/routes";
@@ -31,16 +33,16 @@ type AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity
 const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
 
 function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
-  const paths: Record<string, ReactNode> = {
-    spark: <><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></>,
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    refresh: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
-    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
-    layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
-    activity: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
-    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>
+  const icons = {
+    spark: SparklesIcon,
+    plus: Add01Icon,
+    refresh: Refresh01Icon,
+    arrow: ArrowRight01Icon,
+    layers: Layers01Icon,
+    activity: Activity01Icon,
+    shield: Shield01Icon
   };
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+  return <HugeiconsIcon icon={icons[name]} size={18} color="currentColor" strokeWidth={1.7} aria-hidden="true" />;
 }
 
 export default function App() {
