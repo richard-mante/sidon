@@ -63,7 +63,10 @@ export const knowledgeIndexCommandSchema = z.object({
   providerType: z.enum(["ollama", "nvidia-nim"]),
   modelId: z.string().trim().min(1).max(256),
   apiKey: z.string().min(24).max(512).optional(),
-  cloudConsent: z.boolean().default(false)
+  cloudConsent: z.boolean().default(false),
+  rerankModelId: z.string().trim().min(1).max(256).optional(),
+  rerankApiKey: z.string().min(24).max(512).optional(),
+  rerankCloudConsent: z.boolean().default(false)
 }).strict().superRefine((value, ctx) => {
   if (value.providerType === "nvidia-nim" && (!value.cloudConsent || !value.apiKey)) {
     ctx.addIssue({ code: "custom", path: ["cloudConsent"], message: "NVIDIA indexing requires explicit cloud consent and a configured API key." });
@@ -93,6 +96,12 @@ export const knowledgeSearchCommandSchema = z.object({
   }
   if (!value.providerType && (value.modelId || value.apiKey || value.cloudConsent)) {
     ctx.addIssue({ code: "custom", path: ["providerType"], message: "Choose an embedding provider when semantic search is requested." });
+  }
+  if (value.rerankModelId && (!value.rerankCloudConsent || !value.rerankApiKey)) {
+    ctx.addIssue({ code: "custom", path: ["rerankCloudConsent"], message: "NVIDIA reranking requires explicit cloud consent and a configured API key." });
+  }
+  if (!value.rerankModelId && (value.rerankCloudConsent || value.rerankApiKey)) {
+    ctx.addIssue({ code: "custom", path: ["rerankModelId"], message: "Choose a reranking model when requesting hosted reranking." });
   }
 });
 
