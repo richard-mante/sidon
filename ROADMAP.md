@@ -4,7 +4,7 @@
 
 ## Accepted product decisions
 
-- SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
+- SIDON opens into a conversation-first assistant home with an explicit active-venture context; Portfolio and venture selection remain accessible through minimal navigation, and each venture retains its own coherent environment.
 - The venture environment connects intelligence/analytics, Operations Universe, Knowledge Universe, departments, projects and conversations.
 - Operations and Knowledge are separate but connected, evidence-backed graph experiences.
 - Conversation is the default way to express intent, with a persistent Jarvis-like SIDON presence across portfolio and venture contexts. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.

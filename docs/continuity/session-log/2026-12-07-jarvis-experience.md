@@ -24,7 +24,7 @@ The founder confirmed that the goal is a Jarvis-like experience. SIDON must be e
 - Provision the first venture-scoped central conversation when a selected venture has no prior conversation history; preserve the explicit venture selector and NVIDIA cloud consent.
 - Migrated the desktop's interaction wrappers to Animate UI's Base UI-backed primitives and removed the direct `radix-ui` dependency. Scroll areas and separators use Base UI directly.
 - Expanded the founder experience architecture and roadmap with the Jarvis-like interaction doctrine.
-- Reconciled current-state documentation with merged PRs #95 and #96, including outstanding Base UI migration, provisional NVIDIA catalogue reference aliases and missing verification.
+- Reconciled current-state documentation with merged PRs #95 and #96, the Base UI + Animate UI migration now committed on open PR #97 (pending verification), provisional NVIDIA catalogue reference aliases and missing verification.
 
 ## Validation
 

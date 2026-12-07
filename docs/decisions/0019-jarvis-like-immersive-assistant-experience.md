@@ -4,7 +4,8 @@
 - **Date:** 2026-12-07
 - **Decision owners:** Founder
 - **Context:** SIDON's founder confirmed the defining interaction direction: an immersive visual personality, minimal navigation and equal voice/text interaction. The existing dashboard and module-first layout must not become the primary identity of the product.
-- **Decision:** SIDON will present one persistent, coherent intelligence through an immersive, particle-based presence and a unified conversation surface. Voice and text are equal first-class inputs; responses may be delivered as text, audio or both. Navigation is a compact, icon-led rail that provides access to contextual workspaces without competing with the assistant.
+- **Decision:** SIDON will present one persistent, coherent intelligence through an immersive, particle-based presence and a unified conversation surface. Voice and text are equal first-class inputs; responses may be delivered as text, audio or both. Navigation is a compact, icon-led rail that provides access to contextual workspaces without competing with the assistant. The default landing route is the conversation home with an explicit active-venture context; Portfolio remains accessible but is no longer the initial authenticated screen.
+- **Relationship to ADR 0017:** This decision supersedes only ADR 0017's Portfolio-first landing arrangement. The portfolio/venture hierarchy, distinct venture environments, evidence-backed Knowledge and Operations Universes, and scope boundaries remain in force. Portfolio-wide Central access is not enabled by this UI change.
 - **Interaction principles:**
   - Text remains available as a complete interaction path, including keyboard-only use.
   - Voice begins with explicit push-to-talk and clear microphone permission, listening, transcription, speaking and stop/interruption states. Wake-word activation is deferred until privacy and lifecycle controls are proven.

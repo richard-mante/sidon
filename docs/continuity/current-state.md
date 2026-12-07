@@ -14,7 +14,7 @@
 
 SIDON is a private, founder-first, AI-powered operating environment for a portfolio of independent software ventures. Its primary experience is immersive, graph-driven and conversational—not a conventional dashboard/CRUD application.
 
-- Open into an interactive Portfolio; select a venture to enter its coherent Venture Environment.
+- Open into the conversation-first SIDON home within an explicit active-venture context; use the minimal rail and venture selector to open or switch to the Portfolio and other ventures.
 - Connect intelligence, Operations Universe, Knowledge Universe, departments, projects, conversations and agents.
 - Use conversation as the default interaction; reveal contextual typed inputs only when structured information is needed. Forms remain for genuinely dense configuration.
 - Visualize actual canonical records and execution state. Never fabricate graph edges, activity or agent progress for visual effect.
@@ -45,7 +45,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 ### Recently merged desktop foundation
 
 - PR #95 added the desktop workspace contract dependency and corrected several runtime/desktop issues reported during the founder's local verification attempt. The PR's NVIDIA catalogue documentation aliases were explicitly marked provisional and still require individual verification or correction; do not treat those aliases as verified model-specific references.
-- PR #96 made the portfolio the initial authenticated landing surface, simplified the venture workspace shell and constrained side drawers to a 30rem maximum width.
+- PR #96 made the portfolio the initial authenticated landing surface, simplified the venture workspace shell and constrained side drawers to a 30rem maximum width. PR #97 changes the proposed landing route to the conversation-first assistant home while keeping Portfolio and venture selection accessible.
 - On `main`, PR #96 still uses the previous Radix-based wrappers. The open PR #97 branch replaces the desktop's direct Radix dependency with Base UI + Animate UI and migrates the interaction wrappers. This branch work is not merged or build-verified yet.
 - Neither merge is evidence of a passing workspace test suite or successful Zorin native visual review. Founder-machine verification after these merges remains unconfirmed.
 

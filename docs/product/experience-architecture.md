@@ -21,15 +21,15 @@ SIDON's value is turning founder intent into authorized, completed and independe
 
 ## Primary experience hierarchy
 
-### 1. SIDON Portfolio — the entry environment
+### 1. Portfolio and venture navigation — the context layer
 
-Opening SIDON presents the founder's portfolio, not a generic task dashboard.
+SIDON's default landing experience is the immersive conversation home with an explicit active-venture context, not a conventional dashboard. The Portfolio remains an explorable environment for selecting, creating and reviewing ventures, accessible through the minimal navigation rail.
 
 It provides:
 - A visual, explorable collection of ventures with clear identity and status.
 - Portfolio-level activity, milestones, risks, opportunities and financial/operational signals where real data exists.
 - A way to enter any venture and return to the portfolio without losing context.
-- A conversational entry point to SIDON Central for portfolio-wide questions and authorized coordination.
+- A path to authorized portfolio summaries and cross-venture coordination when portfolio-level Central authorization is implemented; this must not imply that the current venture-scoped assistant has cross-venture access.
 - A clear way to create a venture through conversation, with contextual inputs only when needed.
 - Shared platform health and runtime status, visually distinct from venture performance.
 
@@ -194,9 +194,10 @@ Future customers may need different workflows, terminology, capabilities, access
 
 ## Acceptance criteria
 
-- Opening SIDON presents a useful, beautiful portfolio with venture selection and creation.
+- Opening SIDON presents the immersive conversation home with a visible active-venture context and immediate access to portfolio/venture selection.
+- The Portfolio remains accessible for venture selection, creation and authorized portfolio-level oversight.
 - Entering a venture reveals a coherent environment with overview, operations, knowledge, departments, projects and conversations.
-- The founder can communicate naturally at portfolio, venture, department and agent levels.
+- The product architecture supports portfolio, venture, department and agent conversation contexts; current authorization still requires explicit organization and venture scope, and does not grant portfolio-wide Central access.
 - Missing structured information is collected contextually rather than through unnecessary forms.
 - Conversational requests create durable, scoped and inspectable operations rather than untraceable chat-only actions.
 - Operations and knowledge graphs are evidence-backed, scope-safe and truthful about live state.
