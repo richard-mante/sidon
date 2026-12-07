@@ -626,20 +626,76 @@ fn review_knowledge_source(
 }
 
 #[tauri::command]
+fn index_knowledge_source(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    source_id: String,
+    provider_type: String,
+    model_id: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    if provider_type == "nvidia-nim" && !cloud_consent {
+        return Err("Confirm that this approved source may be sent to NVIDIA for embedding.".to_string());
+    }
+    if provider_type == "ollama" && cloud_consent {
+        return Err("Local Ollama indexing must remain local and does not require cloud consent.".to_string());
+    }
+    if provider_type != "ollama" && provider_type != "nvidia-nim" {
+        return Err("Choose a supported embedding provider.".to_string());
+    }
+    let mut payload = json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "sourceId": source_id,
+        "providerType": provider_type,
+        "modelId": model_id,
+        "cloudConsent": cloud_consent
+    });
+    if provider_type == "nvidia-nim" {
+        payload["apiKey"] = json!(provider_credentials::nvidia_api_key_for_runtime()?);
+    }
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.index", payload)
+}
+
+#[tauri::command]
 fn search_knowledge(
     state: State<'_, AppState>,
     organization_id: String,
     venture_id: String,
     query: String,
     limit: Option<u32>,
+    provider_type: Option<String>,
+    model_id: Option<String>,
+    cloud_consent: Option<bool>,
 ) -> Result<Value, String> {
     require_founder(&state)?;
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("knowledge.search", json!({
+    let provider = provider_type.as_deref().unwrap_or("");
+    let consent = cloud_consent.unwrap_or(false);
+    if provider == "nvidia-nim" && !consent {
+        return Err("Confirm that this query may be sent to NVIDIA for semantic search.".to_string());
+    }
+    if provider == "ollama" && consent {
+        return Err("Local Ollama semantic search must remain local and does not require cloud consent.".to_string());
+    }
+    let mut payload = json!({
         "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "query": query,
-        "limit": limit.unwrap_or(10)
-    }))
+        "limit": limit.unwrap_or(10),
+        "cloudConsent": consent
+    });
+    if let Some(provider_type) = provider_type {
+        payload["providerType"] = json!(provider_type);
+    }
+    if let Some(model_id) = model_id {
+        payload["modelId"] = json!(model_id);
+    }
+    if provider == "nvidia-nim" {
+        payload["apiKey"] = json!(provider_credentials::nvidia_api_key_for_runtime()?);
+    }
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.search", payload)
 }
 
 #[tauri::command]
@@ -1018,6 +1074,7 @@ pub fn run() {
             nvidia_structured_prediction,
             create_knowledge_source,
             list_knowledge_sources,
+            index_knowledge_source,
             get_knowledge_source,
             review_knowledge_source,
             search_knowledge,
