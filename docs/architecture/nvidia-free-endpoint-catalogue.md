@@ -6,7 +6,7 @@
 
 This catalogue includes every Free Endpoint entry shown in the four-page NVIDIA model directory at the time of review. It includes third-party publishers hosted through the NVIDIA catalog as well as NVIDIA-published models. A publisher is not necessarily NVIDIA. Entries marked **Downloadable + Free Endpoint** support both catalog download availability and a hosted free endpoint; download availability does not mean the hosted endpoint and local deployment share the same limits or setup.
 
-Free Endpoint is a time-sensitive catalog label, not a promise of unlimited usage, permanent availability, production SLA, or zero-cost use under every circumstance. NVIDIA account eligibility, rate limits, endpoint policies, model-specific terms and availability apply. Recheck the live catalog before enabling or recommending a model. This file is a curated snapshot, not a replacement for live provider discovery.
+Free Endpoint is a time-sensitive catalog label, not a promise of unlimited usage, permanent availability, production SLA, or zero-cost use under every circumstance. NVIDIA Developer Program access is for prototyping, research, development and testing; NVIDIA states that production use requires an NVIDIA AI Enterprise license. Account eligibility, rate limits, endpoint policies, model-specific terms and availability apply. Recheck the live catalog before enabling or recommending a model. This file is a curated snapshot, not a replacement for live provider discovery.
 
 ## General reasoning, chat, coding and agentic work
 
