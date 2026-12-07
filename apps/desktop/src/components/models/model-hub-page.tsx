@@ -48,7 +48,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, onRef
         <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.015] p-6">
           <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">SIDON INTELLIGENCE</span>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Model Hub</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Connect the models that power SIDON. Keep local inference private, compare hosted providers, and assign models by the work they are actually good at.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Inspect and connect the models that power SIDON. Keep local inference private, compare hosted providers, and assign models by the work they are actually good at.</p>
           <div className="mt-5 flex flex-wrap gap-2">
             <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/70">Provider-neutral</span>
             <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/70">Founder-controlled</span>
@@ -79,7 +79,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, onRef
         <section className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">LOCAL PROVIDER</span><h3 className="mt-1 text-lg font-semibold text-white">Installed Ollama models</h3></div>
-            <span className="text-xs text-white/40">Local loopback only · no API key required</span>
+            <span className="text-xs text-white/40">Discovery only · generation is the next integration slice</span>
           </div>
           {error ? <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100">{error}</div> : null}
           {!ollamaStatus ? (
