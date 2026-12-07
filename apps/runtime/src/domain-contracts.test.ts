@@ -175,8 +175,8 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
   assert.equal(specialists.length, 15);
-  assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL));
+  assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId || model.apiFunctionId)));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
 });
 
 test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and invocation metadata", () => {
