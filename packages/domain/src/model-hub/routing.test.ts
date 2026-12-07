@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   modelProviderConnectionSchema,
+  modelProviderConnectionCreateSchema,
   modelRecordSchema,
   modelRoutePolicySchema
 } from "@sidon/contracts";
@@ -89,4 +90,37 @@ test("cloud-allowed policy may still use a local model", () => {
   const candidate = { model: model(), connection: connection() };
   const policy = modelRoutePolicySchema.parse({ taskType: "conversation", requiredCapabilities: ["general_chat"], dataPolicy: "cloud_allowed" });
   assert.equal(isRouteCandidateEligible(candidate, policy), true);
+});
+
+test("provider connection setup rejects secrets in renderer payloads", () => {
+  const result = modelProviderConnectionCreateSchema.safeParse({
+    providerType: "nvidia-nim",
+    displayName: "NVIDIA NIM",
+    connectionClass: "hosted",
+    credentialMode: "api_key",
+    dataPolicy: "cloud_allowed",
+    apiKey: "must-not-be-accepted"
+  });
+  assert.equal(result.success, false);
+});
+
+test("Ollama connection setup is local-only and requires an endpoint", () => {
+  const valid = modelProviderConnectionCreateSchema.safeParse({
+    providerType: "ollama",
+    displayName: "Local Ollama",
+    connectionClass: "local",
+    baseUrl: "http://127.0.0.1:11434",
+    credentialMode: "none",
+    dataPolicy: "local_only"
+  });
+  assert.equal(valid.success, true);
+  const invalid = modelProviderConnectionCreateSchema.safeParse({
+    providerType: "ollama",
+    displayName: "Remote Ollama",
+    connectionClass: "hosted",
+    baseUrl: "https://models.example.com",
+    credentialMode: "none",
+    dataPolicy: "cloud_allowed"
+  });
+  assert.equal(invalid.success, false);
 });
