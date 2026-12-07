@@ -13,7 +13,8 @@ Begin the first real Knowledge Universe vertical slice from the accepted ADR 001
 
 ## Implemented on this branch
 
-Branch: feat/knowledge-source-ingestion-foundation
+Branch: feat/knowledge-source-ingestion-foundation  
+Pull request: [#94](https://github.com/richard-mante/sidon/pull/94) (open, not merged)
 
 - Add knowledge contracts for source type/origin, license and usage constraints, Markdown/plain-text documents, SHA-256 digests, source scope, document records and addressable chunks.
 - Add SQLite migration 3 for knowledge_sources, knowledge_documents and knowledge_chunks, with venture-scope foreign keys/triggers, immutable record guards and lookup indexes.
