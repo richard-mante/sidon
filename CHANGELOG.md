@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 — Portfolio and Venture Environment vertical slice
+
+- Make SIDON Portfolio the authenticated entry route.
+- Replace the old workspace listing with a venture portfolio built from real accessible scope records.
+- Add founder-only venture creation within an existing organization using the existing runtime command and scope checks.
+- Add a venture environment overview with truthful counts for registered operations, agent profiles and persisted tasks.
+- Add a natural-language request intake that registers a scoped operation and explicitly reports that agent execution is not yet enabled.
+- Reorganize navigation around Portfolio, Venture and Governance.
+- Use Tailwind utilities and existing Hugeicons/shadcn components without new dependencies.
+- Native visual verification and local tests remain pending; GitHub Actions jobs failed before execution steps were allocated.
+
 ## 2026-12-07 — Founder experience and conversational product reset
 
 - Accepted ADR 0017: SIDON is an immersive, graph-driven and conversational operating environment, beginning with a portfolio of ventures and coherent venture environments.

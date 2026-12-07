@@ -4,10 +4,11 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit:** 80ec34c62e5a8049a1ead84917a2cd4b64de8ea4  
-**Latest merged PR:** [#61 — Define SIDON's immersive founder experience and conversational architecture](https://github.com/richard-mante/sidon/pull/61) (squash-merged; includes the product-experience reset)  
-**Current work:** founder-experience product and architecture reset merged to main in PR #61.  
-**Verification:** this branch changes documentation only. No local source build or application tests have been run for it.
+**Feature branch base commit:** e37ef78e22d020c63f8ee8f1a8f5d3813251fc15 (PR #62 merge)
+**Latest main commit during this work:** d16f6eabe4b1c89576e55a643ff7eee030618813  
+**Latest merged PR:** [#62 — Build SIDON's immersive venture portfolio entry](https://github.com/richard-mante/sidon/pull/62) (squash-merged; PR #61 established the product direction)  
+**Current work:** Portfolio and Venture Environment vertical slice on branch feat/venture-environment-v1.  
+**Verification:** this branch changes desktop experience code and continuity documentation. No local typecheck, tests, build or native visual verification have been run.
 
 ## Product direction
 
@@ -28,7 +29,7 @@ The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT
 
 ## Verified repository baseline on main
 
-Latest main commit before this branch: 5a608975d46c1d1ae773658579d7f320fa653966 (PR #60).
+The feature branch is based on PR #62 merge commit e37ef78. During this work, an unconnected VentureOverviewPage component was accidentally committed directly to main as d16f6eabe4b1c89576e55a643ff7eee030618813 while creating the file without an explicit branch. It does not change the running application by itself. The feature branch carries the matching component and wires it into the authenticated venture route. All subsequent changes are being made through reviewable PRs.
 
 Merged work includes:
 - Desktop UI foundation, navigation and design-system work through PRs #43–#54.
@@ -38,6 +39,7 @@ Merged work includes:
 - Desktop Agents registry page (PR #58).
 - Animation primitive/provider cleanup (PR #59).
 - Curated Agent Library with 18 specialist templates and persisted template provenance (PR #60).
+- Immersive Portfolio entry route, accessible venture cards, founder-only venture creation and Portfolio/Venture/Governance navigation (PR #62).
 
 The current desktop is Tauri 2 with React 19, Vite and TypeScript. The runtime is a separately supervised Node/TypeScript process with authenticated local Unix-socket IPC and a per-launch private capability channel. SQLite is the local persistence baseline; Docker Compose remains optional supporting infrastructure.
 
@@ -65,12 +67,15 @@ The founder previously reported successful local typecheck, tests, desktop build
 
 PR #59's animation simplification requires visual verification in the native app. Do not claim the earlier animation glitch is resolved until that has been checked.
 
-## Current documentation work
+## Current implementation work
 
-PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan. It was documentation-only; GitHub Actions jobs failed before any steps were allocated, and no application tests/builds were run.
+PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan.
+PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation.
+The current feature branch adds a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. It explicitly does not claim model responses or agent execution. It also adds continuity and changelog updates.
+PR #62 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. This feature branch has not yet received local typecheck, tests, build or native visual verification.
 
 Before further implementation:
-1. Review and merge the documentation PR.
-2. Reconcile remaining stale continuity/session history and ADR 0015/0016 status.
-3. Verify the current main branch on the founder's Zorin OS without discarding local changes.
-4. Start the first vertical slice: real portfolio/venture experience plus contextual conversational operation intake, integrated with trusted runtime contracts.
+1. Merge the current Venture Environment vertical slice after review; Actions runners have been failing before steps start.
+2. Complete one comprehensive local verification pass on the founder's Zorin OS after this first experience phase, without discarding local changes.
+3. Continue with the real conversational interface/model gateway and department routing; keep the current request intake explicitly identified as operation registration, not agent execution.
+4. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.

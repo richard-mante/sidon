@@ -41,6 +41,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { OperationsPage } from "@/components/operations/operations-page";
 import { VenturesPage } from "@/components/ventures/ventures-page";
+import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -142,6 +143,7 @@ export default function App() {
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
   const [ventureSlug, setVentureSlug] = useState("");
+  const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
@@ -265,6 +267,7 @@ export default function App() {
       setOperationFormOpen(false);
       setAgentFormOpen(false);
       setVentureFormOpen(false);
+      setVentureRequestText("");
       setProcedureFormOpen(false);
       setIdentityFormOpen(false);
       setIdentityStatusTarget(null);
@@ -464,6 +467,38 @@ export default function App() {
       setObjective("");
       setOperationFormOpen(false);
       await refresh(selectedScope);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitVentureRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !selectedScope) return;
+    const parsed = operationInputSchema.safeParse({
+      objective: ventureRequestText,
+      category: "founder-request",
+      priority: "normal"
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Describe the outcome you want.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke("create_operation", {
+        objective: parsed.data.objective,
+        category: parsed.data.category,
+        priority: parsed.data.priority,
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setVentureRequestText("");
+      await refresh(selectedScope);
+      setMessage("Your request has been recorded in this venture's operation registry. It is awaiting governed classification; agent execution is not enabled yet.");
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -728,6 +763,7 @@ export default function App() {
   }
 
   function openVenture(scope: Scope) {
+    setVentureRequestText("");
     setSelectedScope(scope);
     void refresh(scope);
     navigate("/dashboard");
@@ -860,7 +896,7 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={scope => { setSelectedScope(scope); void refresh(scope); }}
+          onScopeChange={scope => { setVentureRequestText(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
           showScopeSelector={activePath !== "/ventures"}
         />
@@ -871,12 +907,20 @@ export default function App() {
             <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
-          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> VENTURE INTELLIGENCE / LOCAL INSTANCE</div>}
-          {activePath === "/dashboard" && (
-            <section className="hero">
-              <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>{selectedScope ? `Your ${selectedScope.ventureName} environment. Explore its work, agent capabilities and governed operations.` : "Select a venture from your portfolio to enter its environment."}</p></div>
-            </section>
-          )}
+          {activePath === "/dashboard" && <VentureOverviewPage
+            scope={selectedScope}
+            health={health}
+            tasks={tasks}
+            operations={operations}
+            agents={agents}
+            busy={busy}
+            requestText={ventureRequestText}
+            onRequestTextChange={setVentureRequestText}
+            onSubmitRequest={submitVentureRequest}
+            onOpenOperations={() => navigate("/operations")}
+            onOpenAgents={() => navigate("/agents")}
+            onOpenWork={() => navigate("/work")}
+          />}
 
           {activePath === "/ventures" && <VenturesPage
             scopes={scopes}
@@ -894,13 +938,7 @@ export default function App() {
             onScopeSelect={openVenture}
           />}
 
-          {activePath === "/dashboard" && <div className="stat-grid">
-            <article className="stat-card"><div className="stat-icon violet"><AppIcon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
-            <article className="stat-card"><div className="stat-icon blue"><AppIcon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
-            <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
-          </div>}
-
-          {["/dashboard", "/work"].includes(activePath) && <TaskWorkspace
+          {activePath === "/work" && <TaskWorkspace
             activePath={activePath}
             tasks={tasks}
             busy={busy}
