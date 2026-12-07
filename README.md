@@ -53,7 +53,7 @@ The first Portfolio/Venture experience and operation-history surfaces are implem
 
 Specialist adapters include embeddings, reranking, document parsing, image question-answering, advisory content-safety classification, structured prediction, PII detection and Ising Calibration vision analysis. These adapters are not yet a complete Knowledge Universe workflow. Chat inference is not agent execution: durable workflow orchestration, a secure tool broker, bounded agent execution, department routing and autonomous venture operations remain outstanding. Streaming, cancellation, model downloads, inference usage records, multimodal composer attachments and additional provider adapters are also incomplete.
 
-The latest inspected GitHub Actions run for the current main commit is reported as failed, and local founder-machine verification has not been confirmed. See [current project state](docs/continuity/current-state.md) for exact commit, PRs, limitations, verification evidence and next steps. Do not treat merged code or authored tests as proof of a passing build.
+The latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 (run #618) is reported as failed; its runtime and desktop jobs expose no steps or downloadable logs, so the cause is unknown. Local founder-machine verification has not been confirmed. See [current project state](docs/continuity/current-state.md) for exact commit, PRs, limitations, verification evidence and next steps. Do not treat merged code or authored tests as proof of a passing build.
 
 ## Documentation
 
