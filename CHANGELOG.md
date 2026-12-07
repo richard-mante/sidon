@@ -1,3 +1,5 @@
+# Changelog
+
 ## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
 
 - Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
@@ -7,7 +9,6 @@
 - Keep overlapping open PRs #84 and #85 for selective review; do not merge duplicate implementation.
 - Documentation-only change. No application tests, desktop build, Rust check or local Zorin visual verification were run.
 
-# Changelog
 
 ## 2026-12-07 — Nemotron 3.5 Rerank 1B
 
