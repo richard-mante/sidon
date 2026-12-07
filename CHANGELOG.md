@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA credential storage and hosted connection probe
+
+- Add founder-only NVIDIA API-key management through the Linux desktop Secret Service using libsecret-tools; keys are not stored in SQLite or returned to the renderer.
+- Add secure credential presence, replace and remove commands.
+- Add an explicit one-token NVIDIA NIM probe against the documented chat-completions endpoint using a small known model; this verifies one model's access and consumes a small amount of endpoint quota.
+- Add Model Hub controls for saving, testing and removing the NVIDIA key, with keyring status and clear setup guidance.
+- Clarify NVIDIA Developer Program endpoints are for prototyping/research/development/testing; production use requires an NVIDIA AI Enterprise license.
+- Windows/macOS keychain adapters, actual NVIDIA conversation inference, specialist endpoint adapters, Ollama generation/pulling and durable provider connection records remain future work.
+- No local Rust check, runtime tests, desktop build or native visual verification were run in this environment.
+
 ## 2026-12-07 — Model Hub entry and local Ollama discovery
 
 - Add the Model Hub navigation and a searchable NVIDIA catalogue view containing all 37 Free Endpoint entries with publisher, access label and workload guidance.

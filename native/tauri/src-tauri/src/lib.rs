@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
+mod provider_credentials;
+
 struct AppState {
     runtime: Mutex<RuntimeManager>,
 }
@@ -114,6 +116,47 @@ fn reset_identity_credential(
 fn runtime_health(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("health.get", Value::Null)
+}
+
+fn require_founder(state: &State<'_, AppState>) -> Result<(), String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let session = runtime.request("auth.me", Value::Null)?;
+    let actor_type = session
+        .get("identity")
+        .and_then(|identity| identity.get("actorType"))
+        .and_then(Value::as_str);
+    if actor_type != Some("founder") {
+        return Err("Only the authenticated founder can manage AI provider credentials.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_nvidia_api_key(state: State<'_, AppState>, api_key: String) -> Result<Value, String> {
+    require_founder(&state)?;
+    provider_credentials::save_nvidia_api_key(&api_key)?;
+    Ok(json!({ "configured": true }))
+}
+
+#[tauri::command]
+fn nvidia_api_key_status(state: State<'_, AppState>) -> Result<Value, String> {
+    require_founder(&state)?;
+    let configured = provider_credentials::nvidia_api_key_status()?;
+    Ok(json!({ "configured": configured }))
+}
+
+#[tauri::command]
+fn test_nvidia_api_connection(state: State<'_, AppState>) -> Result<Value, String> {
+    require_founder(&state)?;
+    let result = provider_credentials::test_nvidia_connection()?;
+    serde_json::to_value(result).map_err(|_| "SIDON could not format the NVIDIA connection result.".to_string())
+}
+
+#[tauri::command]
+fn remove_nvidia_api_key(state: State<'_, AppState>) -> Result<Value, String> {
+    require_founder(&state)?;
+    let removed = provider_credentials::remove_nvidia_api_key()?;
+    Ok(json!({ "removed": removed }))
 }
 
 #[tauri::command]
@@ -590,6 +633,10 @@ pub fn run() {
             set_identity_status,
             reset_identity_credential,
             runtime_health,
+            save_nvidia_api_key,
+            nvidia_api_key_status,
+            test_nvidia_api_connection,
+            remove_nvidia_api_key,
             get_ollama_status,
             list_ollama_models,
             list_scopes,

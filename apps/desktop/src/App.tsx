@@ -36,7 +36,9 @@ import type {
   ScopeResponse,
   Task,
   OllamaStatus,
-  OllamaModelSummary
+  OllamaModelSummary,
+  NvidiaCredentialStatus,
+  NvidiaConnectionTest
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -103,6 +105,10 @@ export default function App() {
   const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
   const [ollamaLoading, setOllamaLoading] = useState(false);
   const [ollamaError, setOllamaError] = useState("");
+  const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
+  const [nvidiaBusy, setNvidiaBusy] = useState(false);
+  const [nvidiaError, setNvidiaError] = useState("");
+  const [nvidiaTestResult, setNvidiaTestResult] = useState<NvidiaConnectionTest | null>(null);
   const [agentFormOpen, setAgentFormOpen] = useState(false);
   const [agentId, setAgentId] = useState("");
   const [agentName, setAgentName] = useState("");
@@ -246,6 +252,66 @@ export default function App() {
     if (failures.length) setOllamaError("Ollama could not be reached. Start the local service and retry.");
     setOllamaLoading(false);
   }, []);
+
+  const refreshNvidiaCredentialStatus = useCallback(async () => {
+    try {
+      const status = await invoke<NvidiaCredentialStatus>("nvidia_api_key_status");
+      setNvidiaConfigured(status.configured);
+      setNvidiaError("");
+    } catch {
+      setNvidiaConfigured(false);
+      setNvidiaError("SIDON could not access the Linux desktop keyring. Install libsecret-tools and make sure your keyring is unlocked.");
+    }
+  }, []);
+
+  const saveNvidiaApiKey = useCallback(async (apiKey: string): Promise<boolean> => {
+    if (nvidiaBusy) return false;
+    setNvidiaBusy(true);
+    setNvidiaError("");
+    setNvidiaTestResult(null);
+    try {
+      await invoke("save_nvidia_api_key", { apiKey });
+      setNvidiaConfigured(true);
+      setMessage("NVIDIA API key saved securely in the desktop keyring.");
+      return true;
+    } catch (error) {
+      setNvidiaError(String(error));
+      return false;
+    } finally {
+      setNvidiaBusy(false);
+    }
+  }, [nvidiaBusy]);
+
+  const testNvidiaConnection = useCallback(async () => {
+    if (nvidiaBusy || !nvidiaConfigured) return;
+    setNvidiaBusy(true);
+    setNvidiaError("");
+    setNvidiaTestResult(null);
+    try {
+      const result = await invoke<NvidiaConnectionTest>("test_nvidia_api_connection");
+      setNvidiaTestResult(result);
+    } catch (error) {
+      setNvidiaError(String(error));
+    } finally {
+      setNvidiaBusy(false);
+    }
+  }, [nvidiaBusy, nvidiaConfigured]);
+
+  const removeNvidiaApiKey = useCallback(async () => {
+    if (nvidiaBusy || !nvidiaConfigured) return;
+    setNvidiaBusy(true);
+    setNvidiaError("");
+    try {
+      await invoke("remove_nvidia_api_key");
+      setNvidiaConfigured(false);
+      setNvidiaTestResult(null);
+      setMessage("NVIDIA API key removed from the desktop keyring.");
+    } catch (error) {
+      setNvidiaError(String(error));
+    } finally {
+      setNvidiaBusy(false);
+    }
+  }, [nvidiaBusy, nvidiaConfigured]);
 
   async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -452,8 +518,11 @@ export default function App() {
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   useEffect(() => {
-    if (activePath === "/models" && authStatus?.authenticated) void refreshOllama();
-  }, [activePath, authStatus?.authenticated, refreshOllama]);
+    if (activePath === "/models" && authStatus?.authenticated) {
+      void refreshOllama();
+      void refreshNvidiaCredentialStatus();
+    }
+  }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1010,6 +1079,13 @@ export default function App() {
             ollamaModels={ollamaModels}
             loading={ollamaLoading}
             error={ollamaError}
+            nvidiaConfigured={nvidiaConfigured}
+            nvidiaBusy={nvidiaBusy}
+            nvidiaError={nvidiaError}
+            nvidiaTestResult={nvidiaTestResult}
+            onSaveNvidiaApiKey={saveNvidiaApiKey}
+            onTestNvidiaConnection={testNvidiaConnection}
+            onRemoveNvidiaApiKey={removeNvidiaApiKey}
             onRefresh={() => void refreshOllama()}
           />}
 

@@ -35,15 +35,15 @@ A provider may expose more than one protocol. Do not force incompatible APIs int
 
 ## Trust and security boundaries
 
-- The desktop renderer never receives provider secrets and never calls model APIs directly.
-- Provider credentials are stored through the native host's OS-backed secure storage and are only made available to the trusted runtime for the specific provider connection.
+- The desktop renderer never reads back stored provider secrets and never calls model APIs directly. A one-time credential input may pass through the UI when the founder saves or replaces a key; it must remain only in the active password input until save succeeds, then be cleared immediately; it must never be written to persistent browser storage or logs.
+- Provider credentials are stored through the native host's OS-backed secure storage. Linux is the first implementation target and uses the desktop Secret Service; Windows and macOS stores are future adapters. Stored secrets are never returned to the renderer.
 - Local endpoints are treated as untrusted network services. Validate endpoint schemes/hosts, prevent SSRF and unsafe redirects, and make remote-host access an explicit configuration.
 - The runtime authenticates and authorizes every request, validates scope and task policy, and records model/provider identity for each inference.
 - Model output is untrusted data. It cannot grant permissions, change scope, approve actions, bypass policy or call tools directly.
 - Provider/model choice does not change organization or venture isolation.
 - Do not send venture data to a cloud provider unless that provider is explicitly selected/allowed by the founder's data policy.
 - Do not silently fail over from local to cloud or from a free endpoint to a paid endpoint.
-- API keys must never appear in logs, diagnostics, exported traces, renderer state or model prompts.
+- API keys must never appear in logs, diagnostics, exported traces or model prompts; the only UI exception is the transient one-time password input before secure storage.
 - Usage limits, rate limits, provider terms, retention and data handling must be visible where known and revalidated when connections are tested.
 
 ## NVIDIA catalogue policy
@@ -68,7 +68,7 @@ The initial 37-entry catalogue snapshot, with individual workload notes, is reco
 - The router selects only from founder-approved, policy-eligible models that satisfy required capabilities.
 - Recommendations may use task fit, measured quality, latency, cost, availability and privacy policy. Recommendations must be explainable.
 - Automatic routing and fallback are opt-in and inspectable. The exact model used is always visible.
-- Never treat a provider's free tier as a guaranteed zero-cost or unlimited resource.
+- Never treat a provider's free tier as a guaranteed zero-cost or unlimited resource. NVIDIA Developer Program hosted endpoints are for prototyping, research, development and testing; production use requires an NVIDIA AI Enterprise license.
 
 ## Implementation sequence
 

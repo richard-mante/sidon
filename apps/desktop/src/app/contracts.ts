@@ -160,3 +160,12 @@ export type OllamaModelSummary = {
   quantizationLevel?: string;
   capabilities: "not-probed";
 };
+
+export type NvidiaCredentialStatus = { configured: boolean };
+export type NvidiaConnectionTest = {
+  connected: boolean;
+  provider: "nvidia-nim";
+  model: string;
+  testedAtUnixSeconds: number;
+  probeTokens: number;
+};

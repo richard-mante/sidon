@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { OllamaModelSummary, OllamaStatus } from "@/app/contracts";
+import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppIcon } from "@/components/ui/app-icon";
@@ -10,6 +10,13 @@ type ModelHubPageProps = {
   ollamaModels: OllamaModelSummary[];
   loading: boolean;
   error: string;
+  nvidiaConfigured: boolean;
+  nvidiaBusy: boolean;
+  nvidiaError: string;
+  nvidiaTestResult: NvidiaConnectionTest | null;
+  onSaveNvidiaApiKey: (apiKey: string) => Promise<boolean>;
+  onTestNvidiaConnection: () => Promise<void>;
+  onRemoveNvidiaApiKey: () => Promise<void>;
   onRefresh: () => void;
 };
 
@@ -28,10 +35,17 @@ function formatBytes(bytes?: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, onRefresh }: ModelHubPageProps) {
+export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
   const [activeProvider, setActiveProvider] = useState<"ollama" | "nvidia">("ollama");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
+  const [nvidiaApiKey, setNvidiaApiKey] = useState("");
+
+  async function saveNvidiaKey() {
+    if (!nvidiaApiKey.trim() || nvidiaBusy) return;
+    const saved = await onSaveNvidiaApiKey(nvidiaApiKey);
+    if (saved) setNvidiaApiKey("");
+  }
 
   const visibleNvidiaModels = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -106,7 +120,22 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, onRef
         <section className="space-y-4">
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
-            <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. This is model discovery and guidance only: NVIDIA API credentials and live inference are not connected yet. Free endpoint access is subject to NVIDIA's eligibility, quotas, availability and model terms; it is not unlimited.</p>
+            <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are for prototyping, research and development; production use requires an NVIDIA AI Enterprise license. Access is subject to account eligibility, quotas, availability and model terms.</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><div className="text-sm font-medium text-white">NVIDIA NIM connection</div><p className="mt-1 text-xs text-white/45">Save your NVIDIA API key in the Linux desktop keyring. SIDON never reads it back into the interface.</p></div>
+              <span className={nvidiaConfigured ? "rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200" : "rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/45"}>{nvidiaTestResult?.connected ? "Connected" : nvidiaConfigured ? "Key saved" : "Not connected"}</span>
+            </div>
+            <div className="mt-4 flex flex-col gap-2 md:flex-row">
+              <Input type="password" value={nvidiaApiKey} onChange={event => setNvidiaApiKey(event.target.value)} autoComplete="off" spellCheck={false} placeholder={nvidiaConfigured ? "Enter a new key to replace the saved key" : "Paste your NVIDIA nvapi- key"} className="md:max-w-md" />
+              <Button className="quiet-button" onClick={() => void saveNvidiaKey()} disabled={nvidiaBusy || !nvidiaApiKey.trim()}>{nvidiaBusy ? "Saving…" : nvidiaConfigured ? "Replace key" : "Save key"}</Button>
+              <Button className="quiet-button" onClick={() => void onTestNvidiaConnection()} disabled={nvidiaBusy || !nvidiaConfigured}>{nvidiaBusy ? "Working…" : "Test connection"}</Button>
+              {nvidiaConfigured && <Button variant="ghost" className="text-white/45" onClick={() => void onRemoveNvidiaApiKey()} disabled={nvidiaBusy}>Remove</Button>}
+            </div>
+            {nvidiaError && <p role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{nvidiaError}</p>}
+            {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
+            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota and does not yet enable SIDON chat. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
           </div>
           <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />
