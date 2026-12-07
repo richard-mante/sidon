@@ -61,7 +61,7 @@ The runtime conversation foundation stores venture-scoped conversations and appe
 
 The native host exposes conversation create/list/get and message create/list commands. The runtime derives the author and user role from the authenticated principal; renderer payloads cannot impersonate assistant/agent/system messages. Message writes are idempotent, and inaccessible conversations are concealed as not found. Message history is append-only at the database layer.
 
-The provider-neutral runtime gateway now supports local Ollama and hosted NVIDIA NIM conversation replies. The Ollama adapter calls only the loopback API; the NVIDIA adapter uses the official chat-completions endpoint and is restricted to the seven catalogue entries with verified chat model IDs. NVIDIA requests require an explicit per-message cloud-consent acknowledgement. The native host retrieves the key from Linux Secret Service and passes it to the local runtime for one request; the key is not returned to the renderer, persisted, logged or included in model prompts. Both adapters are non-streaming, cap context to 32,000 characters and request at most 1,024 output tokens. They do not yet call tools or route departments. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
+The provider-neutral runtime gateway supports local Ollama and hosted NVIDIA NIM conversations. NVIDIA chat includes seven standard chat-completion models and three verified multimodal chat models (currently text-only in the conversation composer; image/video input awaits attachment support). NVIDIA specialist adapters now also support Nemotron 3.5 Embed 1B/8B and Nemotron 3.5 Rerank 8B for knowledge retrieval tasks. Each hosted operation requires explicit cloud consent, founder authorization and an API key retrieved by the native host from Linux Secret Service; the key is passed ephemerally to the authenticated runtime and never returned to renderer code, persisted, logged or included in model prompts. Embedding and reranking operations use bounded input batches and provider-specific response validation. The chat adapters remain non-streaming, cap context to 32,000 characters and request at most 1,024 output tokens. No provider fallback is automatic. They do not yet call tools or route departments. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
 
 ## Internal inference contract
 
@@ -139,8 +139,8 @@ The NVIDIA connection check currently uses a one-token probe against the documen
 
 1. Domain contracts and schema, secure credential references, provider health.
 2. Ollama connection/discovery and local generation.
-3. NVIDIA NIM connection and curated free-endpoint registry.
-4. OpenAI-compatible adapter.
-5. Native OpenAI, Anthropic and Gemini adapters.
-6. Conversation integration and streaming.
-7. Task routing, explicit fallback, usage records and evaluation.
+3. NVIDIA NIM chat, embeddings and reranking adapters with explicit consent and model-specific use notes.
+4. NVIDIA document parsing, safety classification, PaliGemma vision and Kumo structured-data adapters.
+5. OpenAI-compatible adapter and native OpenAI, Anthropic and Gemini adapters.
+6. Streaming, cancellation, usage records and explicit task routing/fallback.
+7. Evaluation harnesses and per-task model recommendations.

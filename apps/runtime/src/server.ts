@@ -32,6 +32,8 @@ import {
   conversationMessagesListCommandSchema,
   conversationMessageCreateCommandSchema,
   conversationReplyCommandSchema,
+  nvidiaEmbeddingsCommandSchema,
+  nvidiaRerankCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -60,6 +62,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
+import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
@@ -556,6 +559,29 @@ async function handle(
         return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
       }
 
+
+      case "models.nvidia.embeddings": {
+        const input = nvidiaEmbeddingsCommandSchema.parse(request.payload);
+        const result = await generateNvidiaEmbeddings(
+          input.modelId,
+          input.inputs,
+          input.inputType,
+          input.apiKey
+        );
+        return { ...base, ok: true, result };
+      }
+
+      case "models.nvidia.rerank": {
+        const input = nvidiaRerankCommandSchema.parse(request.payload);
+        const result = await rerankNvidiaPassages(
+          input.modelId,
+          input.query,
+          input.passages,
+          input.apiKey
+        );
+        return { ...base, ok: true, result };
+      }
+
       case "models.ollama.status": {
         z.object({}).strict().parse(request.payload ?? {});
         const status = await getOllamaStatus();
@@ -655,6 +681,9 @@ async function handle(
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof NvidiaSpecialistProviderError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof NvidiaProviderError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };

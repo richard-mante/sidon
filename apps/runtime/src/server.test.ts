@@ -709,3 +709,36 @@ test("conversation reply rejects an older founder message after a newer message 
   assert.equal(reply.ok, false);
   assert.equal(reply.error?.code, "CONVERSATION_MESSAGE_NOT_LATEST");
 });
+
+
+test("NVIDIA retrieval operations require explicit cloud consent and verified specialist models", async () => {
+  const missingConsent = await request("models.nvidia.embeddings", {
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    inputs: ["SIDON knowledge"],
+    inputType: "passage",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  assert.equal(missingConsent.ok, false);
+  assert.equal(missingConsent.error?.code, "VALIDATION_FAILED");
+
+  const unsupported = await request("models.nvidia.embeddings", {
+    modelId: "nvidia/unverified-embed",
+    inputs: ["SIDON knowledge"],
+    inputType: "passage",
+    apiKey: "invalid",
+    cloudConsent: true
+  });
+  assert.equal(unsupported.ok, false);
+  assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+
+  const invalidKey = await request("models.nvidia.rerank", {
+    modelId: "nvidia/nemotron-3.5-rerank-8b",
+    query: "What is SIDON?",
+    passages: ["A founder-first operating environment."],
+    apiKey: "invalid",
+    cloudConsent: true
+  });
+  assert.equal(invalidKey.ok, false);
+  assert.equal(invalidKey.error?.code, "NVIDIA_SPECIALIST_CREDENTIAL_INVALID");
+});

@@ -87,3 +87,18 @@ test("NVIDIA adapter rejects incomplete or non-JSON responses", async () => {
     (error: unknown) => error instanceof NvidiaProviderError && error.code === "NVIDIA_INVALID_RESPONSE"
   );
 });
+
+
+test("NVIDIA chat adapter accepts the three catalogue-verified multimodal chat models", async () => {
+  for (const modelId of [
+    "moonshotai/kimi-k3.1-pro",
+    "mistralai/mistral-large-4-1t-a52b",
+    "minimaxai/minimax-m3.1-flash"
+  ]) {
+    const fetcher: typeof fetch = async () => mockResponse({
+      choices: [{ message: { role: "assistant", content: "Verified multimodal chat model." } }]
+    });
+    const result = await generateNvidiaChat(modelId, [{ role: "user", content: "Hello" }], apiKey, fetcher);
+    assert.equal(result.model, modelId);
+  }
+});
