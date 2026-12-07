@@ -84,3 +84,9 @@ test("model catalogue schema requires verified source time and declared capabili
   assert.equal(valid.providerModelId, "qwen3:8b");
   assert.equal(modelRecordSchema.safeParse({ ...valid, lastVerifiedAt: "not-a-date" }).success, false);
 });
+
+test("cloud-allowed policy may still use a local model", () => {
+  const candidate = { model: model(), connection: connection() };
+  const policy = modelRoutePolicySchema.parse({ taskType: "conversation", requiredCapabilities: ["general_chat"], dataPolicy: "cloud_allowed" });
+  assert.equal(isRouteCandidateEligible(candidate, policy), true);
+});
