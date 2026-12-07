@@ -160,6 +160,50 @@ fn remove_nvidia_api_key(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn nvidia_embed_texts(
+    state: State<'_, AppState>,
+    model_id: String,
+    inputs: Vec<String>,
+    input_type: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that these knowledge passages may be sent to NVIDIA before generating embeddings.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("nvidia.embeddings", json!({
+        "modelId": model_id,
+        "inputs": inputs,
+        "inputType": input_type,
+        "apiKey": api_key
+    }))
+}
+
+#[tauri::command]
+fn nvidia_rerank_passages(
+    state: State<'_, AppState>,
+    model_id: String,
+    query: String,
+    passages: Vec<String>,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that these knowledge passages and query may be sent to NVIDIA before reranking.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("nvidia.rerank", json!({
+        "modelId": model_id,
+        "query": query,
+        "passages": passages,
+        "apiKey": api_key
+    }))
+}
+
+#[tauri::command]
 fn get_ollama_status(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("models.ollama.status", json!({}))
@@ -746,6 +790,8 @@ pub fn run() {
             save_nvidia_api_key,
             nvidia_api_key_status,
             test_nvidia_api_connection,
+            nvidia_embed_texts,
+            nvidia_rerank_passages,
             remove_nvidia_api_key,
             get_ollama_status,
             list_ollama_models,
