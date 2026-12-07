@@ -87,6 +87,15 @@ export const modelProviderConnectionSchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 }).strict().superRefine((value, ctx) => {
+  if (value.providerType === "ollama" && value.connectionClass !== "local") {
+    ctx.addIssue({ code: "custom", path: ["connectionClass"], message: "Ollama daemon connections must be classified as local." });
+  }
+  if (value.providerType === "nvidia-nim" && value.connectionClass !== "hosted") {
+    ctx.addIssue({ code: "custom", path: ["connectionClass"], message: "NVIDIA NIM connections must be classified as hosted." });
+  }
+  if (["openai", "anthropic", "google-gemini"].includes(value.providerType) && !["hosted", "gateway"].includes(value.connectionClass)) {
+    ctx.addIssue({ code: "custom", path: ["connectionClass"], message: "This provider must use a hosted or gateway connection." });
+  }
   if (value.providerType === "ollama" && value.credentialMode !== "none") {
     ctx.addIssue({ code: "custom", path: ["credentialMode"], message: "Local Ollama connections do not use provider API credentials." });
   }
@@ -108,6 +117,12 @@ export const modelProviderConnectionCreateSchema = z.object({
   dataPolicy: modelDataPolicySchema,
   allowRemoteLocalEndpoint: z.boolean().default(false)
 }).strict().superRefine((value, ctx) => {
+  if (value.providerType === "nvidia-nim" && value.connectionClass !== "hosted") {
+    ctx.addIssue({ code: "custom", message: "NVIDIA NIM must be configured as a hosted connection.", path: ["connectionClass"] });
+  }
+  if (["openai", "anthropic", "google-gemini"].includes(value.providerType) && !["hosted", "gateway"].includes(value.connectionClass)) {
+    ctx.addIssue({ code: "custom", message: "This provider must use a hosted or gateway connection.", path: ["connectionClass"] });
+  }
   if (value.providerType === "ollama") {
     if (value.connectionClass !== "local" || value.credentialMode !== "none" || value.dataPolicy !== "local_only" || !value.baseUrl) {
       ctx.addIssue({ code: "custom", message: "Ollama must be configured as a local, credential-free, local-only endpoint.", path: ["providerType"] });
