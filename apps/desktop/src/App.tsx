@@ -1176,7 +1176,7 @@ export default function App() {
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
           <div className="sidon-page-heading">
-            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
+            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : activePath === "/conversations" ? "SIDON / CONVERSATIONS" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
           {activePath === "/dashboard" && <VentureOverviewPage
@@ -1227,6 +1227,26 @@ export default function App() {
             onRestartRuntime={() => void restart()}
             onDiagnosticsToggle={() => setDiagnostics(value => !value)}
             onCrashRuntime={() => void crash()}
+          />}
+
+
+          {activePath === "/conversations" && <ConversationWorkspace
+            scope={selectedScope}
+            conversations={conversations}
+            messages={conversationMessages}
+            activeConversationId={activeConversationId}
+            models={ollamaModels}
+            selectedModelId={selectedModelId}
+            loading={conversationLoading}
+            sending={conversationSending}
+            error={conversationError}
+            draft={conversationDraft}
+            onDraftChange={setConversationDraft}
+            onCreateConversation={() => void createConversationThread()}
+            onSelectConversation={conversationId => void openConversation(conversationId)}
+            onModelChange={setSelectedModelId}
+            onSend={sendConversationMessage}
+            onOpenModelHub={() => navigate("/models")}
           />}
 
           {activePath === "/models" && <ModelHubPage
