@@ -6,6 +6,7 @@
 **Default branch:** main  
 **Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
 **Latest merged PR:** [#73 — Connect SIDON conversations to local Ollama inference](https://github.com/richard-mante/sidon/pull/73)  
+**Additional main commit:** `nvidia-provider.ts` was added directly to main while updating its shared system-prompt import. Until PR #75 merges, the file references the not-yet-exported prompt symbol; PR #75 adds the matching export and completes the provider implementation.  
 **Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
 **Current work:** NVIDIA NIM conversation inference, explicit cloud consent and provider switching are being implemented on feat/nvidia-conversation-inference.  
 **Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
