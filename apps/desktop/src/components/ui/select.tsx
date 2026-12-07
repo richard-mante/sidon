@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Select as SelectPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowDown01Icon, Tick01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 
 const Select = SelectPrimitive.Root;
@@ -7,7 +9,7 @@ const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
-  return <SelectPrimitive.Trigger className={cn("flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background/70 px-3 py-2 text-sm text-foreground shadow-sm outline-none focus:ring-2 focus:ring-ring/20 data-[placeholder]:text-muted-foreground [&>span]:truncate", className)} {...props}>{children}<SelectPrimitive.Icon aria-hidden="true"><span className="text-muted-foreground">⌄</span></SelectPrimitive.Icon></SelectPrimitive.Trigger>;
+  return <SelectPrimitive.Trigger className={cn("flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background/70 px-3 py-2 text-sm text-foreground shadow-sm outline-none focus:ring-2 focus:ring-ring/20 data-[placeholder]:text-muted-foreground [&>span]:truncate", className)} {...props}>{children}<SelectPrimitive.Icon aria-hidden="true"><HugeiconsIcon icon={ArrowDown01Icon} size={15} strokeWidth={1.7} /></SelectPrimitive.Icon></SelectPrimitive.Trigger>;
 }
 
 function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
@@ -15,7 +17,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
 }
 
 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
-  return <SelectPrimitive.Item className={cn("relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-xs outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-40", className)} {...props}><SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText><SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center">✓</SelectPrimitive.ItemIndicator></SelectPrimitive.Item>;
+  return <SelectPrimitive.Item className={cn("relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-xs outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-40", className)} {...props}><SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText><SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center"><HugeiconsIcon icon={Tick01Icon} size={14} strokeWidth={1.8} /></SelectPrimitive.ItemIndicator></SelectPrimitive.Item>;
 }
 
 function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
