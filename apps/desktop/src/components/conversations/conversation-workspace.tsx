@@ -261,7 +261,7 @@ export function ConversationWorkspace({
                 placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON Central…" : "Install a local model to begin…") : "Message SIDON Central through NVIDIA…"}
                 rows={2}
                 maxLength={16000}
-                disabled={!activeConversation || (providerMode === "ollama" && !models.length) || (providerMode === "nvidia-nim" && (!nvidiaConfigured || !nvidiaModels.length || !cloudConsent)) || sending}
+                disabled={!activeConversation || (providerMode === "ollama" && !models.length) || (providerMode === "nvidia-nim" && (!nvidiaConfigured || !nvidiaModels.length)) || sending}
                 className="max-h-40 min-h-14 resize-y border-0 bg-transparent px-3 py-2 text-sm leading-6 text-white placeholder:text-white/30 focus-visible:ring-0"
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
