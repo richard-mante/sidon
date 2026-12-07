@@ -1,6 +1,6 @@
 import { NavLink } from "react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, Task01Icon, User01Icon } from "@hugeicons/core-free-icons";
+import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, Task01Icon, User02Icon } from "@hugeicons/core-free-icons";
 import { appRoutes } from "@/app/routes";
 
 type AppSidebarProps = {
@@ -16,7 +16,7 @@ const navigationIcons = {
   "/ventures": Layers01Icon,
   "/procedures": BookOpen01Icon,
   "/approvals": Shield01Icon,
-  "/identity": User01Icon
+  "/identity": User02Icon
 } as const;
 
 export function AppSidebar({ identityName }: AppSidebarProps) {

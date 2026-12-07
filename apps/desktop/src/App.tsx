@@ -549,8 +549,12 @@ export default function App() {
       setMessage("Procedure steps and acceptance criteria must contain valid JSON.");
       return;
     }
-    if (!parsedSteps.success || !parsedCriteria.success) {
-      setMessage(!parsedSteps.success ? (parsedSteps.error.issues[0]?.message ?? "Check the procedure steps.") : (parsedCriteria.error.issues[0]?.message ?? "Check the acceptance criteria."));
+    if (!parsedSteps.success) {
+      setMessage(parsedSteps.error.issues[0]?.message ?? "Check the procedure steps.");
+      return;
+    }
+    if (!parsedCriteria.success) {
+      setMessage(parsedCriteria.error.issues[0]?.message ?? "Check the acceptance criteria.");
       return;
     }
     setBusy(true);
