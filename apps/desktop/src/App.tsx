@@ -1260,7 +1260,7 @@ export default function App() {
             activeConversationId={activeConversationId}
             models={ollamaModels}
             selectedModelId={selectedModelId}
-            nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat"))}
+            nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_integrated" && model.apiOperation === "multimodal_chat"))}
             nvidiaConfigured={nvidiaConfigured}
             nvidiaError={nvidiaError}
             providerMode={providerMode}
