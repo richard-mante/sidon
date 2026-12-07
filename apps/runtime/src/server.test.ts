@@ -742,3 +742,24 @@ test("NVIDIA retrieval operations require explicit cloud consent and verified sp
   assert.equal(invalidKey.ok, false);
   assert.equal(invalidKey.error?.code, "NVIDIA_SPECIALIST_CREDENTIAL_INVALID");
 });
+
+
+test("NVIDIA content-safety classification requires explicit hosted consent", async () => {
+  const result = await request("models.nvidia.content-safety", {
+    prompt: "Classify this prompt.",
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});
+
+test("NVIDIA content-safety classification rejects malformed native credentials", async () => {
+  const result = await request("models.nvidia.content-safety", {
+    prompt: "Classify this prompt.",
+    apiKey: "invalid",
+    cloudConsent: true
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});
