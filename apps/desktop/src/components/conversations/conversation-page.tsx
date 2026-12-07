@@ -171,7 +171,7 @@ export function ConversationPage({ scope, models, modelsLoading }: ConversationP
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-7 sm:px-8">
-          {!activeConversation && <div className="mx-auto flex min-h-[360px] max-w-lg flex-col items-center justify-center text-center"><div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-100/15 bg-cyan-100/[0.05] text-cyan-100"><AppIcon name="sparkles" /></div><h2 className="text-2xl font-medium tracking-tight text-white">What are we building?</h2><p className="mt-3 text-sm leading-7 text-white/45">Start a conversation to think through an idea, plan work or explore a problem with a local model.</p><Button className="mt-6" onClick={() => void startConversation()} disabled={loading}>Start a conversation</Button></div>}
+          {!activeConversation && <div className="mx-auto flex min-h-[360px] max-w-lg flex-col items-center justify-center text-center"><div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-100/15 bg-cyan-100/[0.05] text-cyan-100"><AppIcon name="spark" /></div><h2 className="text-2xl font-medium tracking-tight text-white">What are we building?</h2><p className="mt-3 text-sm leading-7 text-white/45">Start a conversation to think through an idea, plan work or explore a problem with a local model.</p><Button className="mt-6" onClick={() => void startConversation()} disabled={loading}>Start a conversation</Button></div>}
           {activeConversation && messages.length === 0 && <div className="mx-auto flex min-h-[300px] max-w-lg flex-col items-center justify-center text-center"><h2 className="text-xl font-medium text-white">A fresh space to think</h2><p className="mt-2 text-sm leading-7 text-white/45">Tell SIDON what you want to work through. Your messages and local model replies are saved in this venture.</p></div>}
           {messages.map(message => (
             <article key={message.id} className={message.role === "user" ? "ml-auto max-w-[min(780px,92%)]" : "mr-auto max-w-[min(780px,92%)]"}>
@@ -189,7 +189,7 @@ export function ConversationPage({ scope, models, modelsLoading }: ConversationP
           {models.length === 0 && <p className="mb-3 text-xs text-amber-100/65">Install a model in Model Hub before starting local inference.</p>}
           <form onSubmit={event => void sendMessage(event)} className="mx-auto flex max-w-5xl items-end gap-3 rounded-2xl border border-white/[0.1] bg-[#151e24] p-2 focus-within:border-cyan-100/25">
             <Textarea value={draft} onChange={event => setDraft(event.target.value)} placeholder={activeConversation ? "Message SIDON…" : "Start a conversation first…"} rows={2} maxLength={16000} disabled={!activeConversation || sending || models.length === 0} className="max-h-40 min-h-[52px] resize-y border-0 bg-transparent text-sm text-white shadow-none focus-visible:ring-0" />
-            <Button type="submit" size="icon" aria-label="Send message" disabled={!activeConversation || !draft.trim() || !modelId || sending}><AppIcon name="arrow-up" /></Button>
+            <Button type="submit" size="icon" aria-label="Send message" disabled={!activeConversation || !draft.trim() || !modelId || sending}><AppIcon name="arrow" /></Button>
           </form>
           <p className="mx-auto mt-2 max-w-5xl text-[10px] text-white/30">Local model responses are generated on your device. SIDON does not yet execute tools or delegate work from this chat.</p>
         </div>
