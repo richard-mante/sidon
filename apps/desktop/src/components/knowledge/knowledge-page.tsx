@@ -238,11 +238,14 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium text-white/80">{searched ? "Search results" : "Your knowledge"}</h2>
-          {searched && <span className="text-[10px] text-white/35">{results.length} {results.length === 1 ? "match" : "matches"}</span>}
+          {searched ? <div className="flex items-center gap-3">
+            <span className="text-[10px] text-white/35">{results.length} {results.length === 1 ? "match" : "matches"}</span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setSearched(false); setResults([]); setError(""); setQuery(""); }} className="h-7 px-2 text-[10px] text-white/50">Show sources</Button>
+          </div> : <span className="text-[10px] text-white/35">{sources.length} {sources.length === 1 ? "source" : "sources"}</span>}
         </div>
         {!searched && sourcesError && <p role="alert" className="rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{sourcesError}</p>}
         {!searched && sourcesLoading && <p className="rounded-2xl border border-white/10 px-5 py-8 text-center text-xs text-white/35">Loading this venture's sources…</p>}
-        {!searched && !sourcesLoading && sources.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+        {!searched && !sourcesLoading && !sourcesError && sources.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
           <p className="text-sm text-white/55">No sources added yet.</p>
           <p className="mt-2 text-xs text-white/30">Add a private note or import a Markdown / text file to begin building this venture's knowledge.</p>
         </div>}
