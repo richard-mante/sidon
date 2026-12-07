@@ -165,6 +165,8 @@ fn nvidia_embed_texts(
     model_id: String,
     inputs: Vec<String>,
     input_type: String,
+    organization_id: String,
+    venture_id: String,
     cloud_consent: bool,
 ) -> Result<Value, String> {
     if !cloud_consent {
@@ -173,9 +175,10 @@ fn nvidia_embed_texts(
     require_founder(&state)?;
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("nvidia.embeddings", json!({
+    runtime.request("nvidia.embeddings.create", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "modelId": model_id,
-        "inputs": inputs,
+        "input": inputs,
         "inputType": input_type,
         "apiKey": api_key
     }))
@@ -187,6 +190,8 @@ fn nvidia_rerank_passages(
     model_id: String,
     query: String,
     passages: Vec<String>,
+    organization_id: String,
+    venture_id: String,
     cloud_consent: bool,
 ) -> Result<Value, String> {
     if !cloud_consent {
@@ -196,6 +201,7 @@ fn nvidia_rerank_passages(
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("nvidia.rerank", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "modelId": model_id,
         "query": query,
         "passages": passages,
