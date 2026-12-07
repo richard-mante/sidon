@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@sidon/contracts": "workspace:*",
+    "@sidon/domain": "workspace:*",
     "better-sqlite3": "^12.2.0",
     "zod": "^4.0.5"
   },
