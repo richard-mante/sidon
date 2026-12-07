@@ -172,3 +172,5 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
  .sidon-portfolio-intro h1{font-size:clamp(40px,12vw,58px)}
  .sidon-sidebar{flex-basis:220px;width:220px;padding:18px 10px 12px}
 }
+
+.sidon-shell .workspace>.topbar{flex:none}
