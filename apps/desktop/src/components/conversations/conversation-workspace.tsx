@@ -47,6 +47,7 @@ export function ConversationWorkspace({
 }: ConversationWorkspaceProps) {
   const endRef = useRef<HTMLDivElement>(null);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
+  const selectedModel = models.find(model => model.id === selectedModelId);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -122,14 +123,14 @@ export function ConversationWorkspace({
               disabled={!models.length || sending}
               className="h-9 max-w-[210px] rounded-xl border border-white/10 bg-[#111b20] px-3 text-[11px] text-white/75 outline-none focus:border-emerald-100/30 disabled:opacity-40"
             >
-              {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name} · {model.accessLabel}</option>) : <option value="">No local models</option>}
+              {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name} · {model.accessLabel}</option>) : <option value="">No connected models</option>}
             </select>
             <Button type="button" size="sm" variant="outline" onClick={onCreateConversation} className="h-9 rounded-xl border-white/10 bg-white/[0.03] text-xs text-white/70 hover:bg-white/[0.07]">
               <AppIcon name="plus" /> <span className="hidden sm:inline">New</span>
             </Button>
           </div>
         </header>
-
+        {selectedModel?.bestFor && <div className="border-b border-white/[0.06] px-5 py-2.5 text-[10px] leading-5 text-white/40 sm:px-7"><span className="mr-2 uppercase tracking-[0.14em] text-emerald-100/45">Good for</span>{selectedModel.bestFor}</div>}
 
         {conversations.length > 0 && (
           <div className="flex gap-2 overflow-x-auto border-b border-white/[0.06] px-4 py-2 md:hidden">
