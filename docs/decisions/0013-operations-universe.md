@@ -1,0 +1,26 @@
+# ADR 0013 — Operations Universe and event-derived operational visibility
+
+- **Status:** Accepted direction; implementation sequencing and transport choices remain open.
+- **Date:** 2026-12-07
+- **Decision owners:** Founder
+- **Context:** SIDON needs a founder-facing way to understand how work moves across its AI-agent departments, which agents and departments are active, where handoffs and dependencies occur, what is waiting or blocked, and how operations evolved over time. The founder wants a high-information interactive graph rather than a conventional static task list.
+- **Options considered:**
+  - Add department status labels to a task list only.
+  - Build a separate live tracking system for the graph.
+  - Use a simulated animated graph with client-side activity.
+  - Derive an interactive operational graph and timeline from canonical workflow records and durable append-only events.
+- **Decision:** Adopt the fourth option, named **Operations Universe**, as a first-class SIDON capability. It is an event-derived operational observability and exploration experience over canonical operations, workflows, assignments, handoffs, dependencies, approvals and evidence. The graph is a projection, never a second source of truth.
+- **Product boundary:** SIDON manages AI agents and software operations, not human employees. Departments represent functional divisions of the agent organization. This decision does not authorize HR, attendance, employee performance management or human workforce tracking.
+- **Rationale:** Durable events and canonical workflow state make current status, history, handoffs, replay and bottleneck analysis consistent and auditable. A separate tracking store or simulated activity would create conflicting truth and misleading visibility.
+- **Consequences:**
+  - Define versioned event contracts with trusted actor/time attribution, scope, correlation and causation identifiers.
+  - Department status is derived from real assignments and workflow states; online agents alone do not mean a department is working.
+  - Support parallel work, dependencies, explicit handoffs, approval waits, rework loops, retries and recovery; workflows are not assumed to be linear.
+  - Add a transactional outbox and durable replay/cursor semantics before promising reliable live updates.
+  - Reuse the Operating Framework, policy/approval and append-only history foundations; implement durable workflow orchestration before the polished live graph.
+  - Enforce organization/venture/project authorization in runtime queries, not merely in the UI.
+  - Handoffs and department assignment never grant permissions or widen scope; tool execution remains policy/budget/emergency-stop governed.
+  - The desktop receives the full graph and timeline; mobile receives focused operational exploration over the same authorized APIs.
+  - Link Operations Universe to Knowledge Universe by stable references while keeping operational state separate from knowledge claims. System/service topology belongs to a later System Universe.
+  - Do not introduce a dedicated graph database, event broker or always-on infrastructure service until measured needs justify it.
+- **Revisit triggers:** durable workflow/event requirements, operational graph query scale, event throughput, replay latency, offline behavior, measured visualization/accessibility constraints or evidence that dedicated infrastructure materially improves reliability.
