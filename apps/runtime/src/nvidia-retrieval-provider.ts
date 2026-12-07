@@ -13,14 +13,14 @@ const embeddingResponseSchema = z.object({
   data: z.array(z.object({
     index: z.number().int().nonnegative(),
     embedding: z.array(z.number().finite()).min(128).max(4096)
-  }).passthrough()).min(1).max(64)
+  }).passthrough()).min(1).max(8)
 }).passthrough();
 
 const rerankResponseSchema = z.object({
   rankings: z.array(z.object({
     index: z.number().int().nonnegative(),
     logit: z.number().finite()
-  }).strict()).min(1).max(64)
+  }).strict()).min(1).max(48)
 }).passthrough();
 
 export class NvidiaRetrievalProviderError extends Error {
@@ -115,7 +115,7 @@ export async function generateNvidiaEmbeddings(
 ): Promise<NvidiaEmbeddingResult> {
   assertIntegratedModel(modelId, "embeddings");
   assertNvidiaKey(apiKey);
-  if (input.length < 1 || input.length > 64 || input.some(value => !value.trim() || value.length > 10000)) {
+  if (input.length < 1 || input.length > 8 || input.some(value => !value.trim() || value.length > 10000)) {
     throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_REQUEST_FAILED", "Embedding input is outside the supported size limits.");
   }
   if (inputType === "query" && input.length !== 1) {
@@ -164,7 +164,7 @@ export async function rerankNvidiaPassages(
 ): Promise<NvidiaRerankResult> {
   assertIntegratedModel(modelId, "reranking");
   assertNvidiaKey(apiKey);
-  if (!query.trim() || query.length > 4000 || passages.length < 1 || passages.length > 64 || passages.some(value => !value.trim() || value.length > 12000)) {
+  if (!query.trim() || query.length > 2000 || passages.length < 1 || passages.length > 48 || passages.some(value => !value.trim() || value.length > 4000)) {
     throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_REQUEST_FAILED", "Reranking input is outside the supported size limits.");
   }
 
