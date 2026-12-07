@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import Database from "better-sqlite3";
+import { z } from "zod";
 import {
   MAX_FRAME_BYTES,
   agentCreateCommandSchema,
@@ -51,6 +52,7 @@ import {
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
+import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -97,11 +99,11 @@ function mapTask(row: Record<string, unknown>): Task {
   };
 }
 
-function handle(
+async function handle(
   db: Database.Database,
   request: RuntimeRequest,
   principal: RuntimePrincipal
-): RuntimeResponse {
+): Promise<RuntimeResponse> {
   const base = { version: PROTOCOL_VERSION, requestId: request.requestId };
   try {
     if (request.version !== PROTOCOL_VERSION) {
@@ -425,6 +427,18 @@ function handle(
         return { ...base, ok: true, result: { procedure } };
       }
 
+      case "models.ollama.status": {
+        z.object({}).strict().parse(request.payload ?? {});
+        const status = await getOllamaStatus();
+        return { ...base, ok: true, result: status };
+      }
+
+      case "models.ollama.list": {
+        z.object({}).strict().parse(request.payload ?? {});
+        const inventory = await listOllamaModels();
+        return { ...base, ok: true, result: inventory };
+      }
+
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
@@ -513,6 +527,9 @@ function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
+    if (error instanceof OllamaProviderError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof IdentityStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
@@ -567,6 +584,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
   let buffer = "";
   let authenticated = false;
   let principal: RuntimePrincipal | undefined;
+  let requestQueue: Promise<void> = Promise.resolve();
 
   socket.on("timeout", () => socket.destroy());
   socket.on("error", () => undefined);
@@ -631,7 +649,17 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         socket.destroy();
         return;
       }
-      send(socket, principal ? handle(db, request, principal) : handleUnauthenticated(db, request));
+      const requestPrincipal = principal;
+      requestQueue = requestQueue.then(async () => {
+        const response = requestPrincipal
+          ? await handle(db, request, requestPrincipal)
+          : handleUnauthenticated(db, request);
+        if (!socket.destroyed) send(socket, response);
+      }).catch(() => {
+        if (!socket.destroyed) {
+          send(socket, { version: PROTOCOL_VERSION, requestId: request.requestId, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } });
+        }
+      });
     }
   });
 }
