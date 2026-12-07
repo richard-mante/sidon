@@ -160,6 +160,30 @@ fn remove_nvidia_api_key(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn nvidia_classify_content(
+    state: State<'_, AppState>,
+    prompt: String,
+    response: Option<String>,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that the prompt and optional response may be sent to NVIDIA for content-safety classification.".to_string());
+    }
+    if prompt.trim().is_empty() || prompt.len() > 16_000 || response.as_ref().is_some_and(|value| value.trim().is_empty() || value.len() > 16_000) {
+        return Err("Provide a non-empty prompt and an optional response within the 16,000-character limit.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.content-safety", json!({
+        "prompt": prompt,
+        "response": response,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
 fn get_ollama_status(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("models.ollama.status", json!({}))
