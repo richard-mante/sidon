@@ -167,7 +167,7 @@ test("NVIDIA specialist API references are verified separately from chat complet
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
-  assert.equal(specialists.length, 15);
+  assert.equal(specialists.length, 14);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.ok(specialists.every(model => !model.apiModelId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
