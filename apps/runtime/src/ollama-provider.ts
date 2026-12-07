@@ -18,7 +18,7 @@ const tagsResponseSchema = z.object({
     details: z.object({
       format: z.string().optional(),
       family: z.string().optional(),
-      families: z.array(z.string()).optional(),
+      families: z.array(z.string()).nullable().optional(),
       parameter_size: z.string().optional(),
       quantization_level: z.string().optional()
     }).passthrough().optional()
