@@ -204,5 +204,5 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .sidon-presence-compact .sidon-presence-copy p{display:none}
 @keyframes sidon-presence-breathe{0%,100%{transform:scale(.96);filter:saturate(.88)}50%{transform:scale(1.05);filter:saturate(1.2)}}
 @keyframes sidon-presence-orbit{from{rotate:0deg}to{rotate:360deg}}
-@media(prefers-reduced-motion:reduce){.sidon-presence-orb-core,.sidon-presence-orbit-one,.sidon-presence-orbit-two{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.sidon-presence-orb-core,.sidon-presence-orbit-one,.sidon-presence-orbit-two{animation:none}}
 @media(max-width:640px){.sidon-presence-orb{width:124px;height:124px}.sidon-presence-copy h3{font-size:23px}}
