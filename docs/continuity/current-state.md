@@ -6,7 +6,7 @@
 **Default branch:** main  
 **Latest verified main commit at this handoff:** e7dd81d392aea62a4b1415e6aca8b90e9b0d1467  
 **Latest merged PR:** [#81 — Connect NVIDIA Nemotron 3.5 Rerank 1B](https://github.com/richard-mante/sidon/pull/81)  
-**Current work:** `feat/model-hub-integration-readiness-v2` distinguishes integrated APIs from verified or pending catalogue entries in the shared registry, runtime allowlists, tests and Model Hub status badges.
+**Current work:** `feat/nvidia-pii-detector` adds Fastino GLiNER2 PII detection as a manual synthetic-only hosted evaluation. All 13 verified specialist API entries now have task adapters; 13 specialist endpoints remain pending verification and four are catalogue-only.
 
 ## Product direction
 
