@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 import test from "node:test";
 import {
   getAgentProfile,
+  listAgentProfiles,
   getSkillVersion,
   initializeAgentRegistry,
   recordSkillEvaluation,
@@ -298,6 +299,45 @@ test("agent activation requires evaluation and explicit authorization", () => {
     registerAgentProfile(db, { ...firstProfile, profileVersion: 2, lifecycle: "proposed" });
     assert.equal(getAgentProfile(db, "agent:engineering", 1)?.currentLifecycle, "active");
     assert.equal(getAgentProfile(db, "agent:engineering", 2)?.currentLifecycle, "proposed");
+  } finally {
+    db.close();
+  }
+});
+
+
+test("agent listing returns only the latest profile version within the selected venture", () => {
+  const db = setup();
+  try {
+    const makeProfile = (agentId: string, profileVersion: number, ventureIds: string[]) => ({
+      agentId,
+      profileVersion,
+      name: agentId,
+      role: "research-specialist",
+      lifecycle: "proposed" as const,
+      scope: { organizationId: "org-1", ventureIds, projectIds: [] },
+      skills: [],
+      knowledgeCollectionRefs: [],
+      procedureRefs: [],
+      toolRefs: [],
+      permissionGrantRefs: [],
+      learningObjectives: ["Produce evidence-backed research"],
+      budgetPolicyRef: "budget:default",
+      createdBy: "founder",
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+
+    registerAgentProfile(db, makeProfile("agent:research", 1, ["venture-a"]));
+    registerAgentProfile(db, makeProfile("agent:research", 2, ["venture-a"]));
+    registerAgentProfile(db, makeProfile("agent:marketing", 1, ["venture-b"]));
+
+    const agents = listAgentProfiles(db, "org-1", "venture-a");
+    assert.equal(agents.length, 1);
+    assert.equal(agents[0]?.profile.agentId, "agent:research");
+    assert.equal(agents[0]?.profile.profileVersion, 2);
+    assert.equal(agents[0]?.currentLifecycle, "proposed");
+    assert.deepEqual(listAgentProfiles(db, "org-1", "venture-b").map(({ profile }) => profile.agentId), ["agent:marketing"]);
+    assert.deepEqual(listAgentProfiles(db, "org-other", "venture-a"), []);
   } finally {
     db.close();
   }
