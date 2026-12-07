@@ -125,9 +125,26 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
-The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. At this snapshot, 7 entries have exact chat-completions model identifiers verified against NVIDIA's [LLM API reference](https://docs.api.nvidia.com/nim/reference/llm-apis), 11 additional entries have model identifiers verified against the [Multimodal API reference](https://docs.api.nvidia.com/nim/reference/multimodal-apis) or [Retrieval API reference](https://docs.api.nvidia.com/nim/reference/retrieval-apis), 15 specialist entries have a typed intended operation but still need endpoint schemas verified, and 4 entries remain catalogue-only until their model API references are verified. The UI must show these readiness states and never imply all 37 are already callable through one chat endpoint.
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat-completions models with verified API identifiers; 6 specialist adapters integrated (three multimodal chat models, two embedding models and one reranker); 4 additional specialist API entries with verified identifiers but no SIDON adapter yet; 16 specialist entries awaiting endpoint verification; and 4 catalogue-only entries. These are mutually exclusive readiness states in the registry. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
 
 The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
+
+
+## Current NVIDIA inference coverage
+
+The first hosted retrieval adapters are available through typed runtime operations:
+
+| Model | Capability | SIDON use |
+|---|---|---|
+| Nemotron 3.5 Embed 1B | Text/document-image embeddings, 2048 dimensions | Lower-cost semantic indexing and query vectors |
+| Nemotron 3.5 Embed 8B | Text/document-image embeddings, 4096 dimensions | Higher-capacity retrieval experiments |
+| Nemotron 3.5 Rerank 8B | Query-to-passage relevance ranking | Reorder a bounded candidate set after vector retrieval |
+
+The embedding adapters preserve the required `query` versus `passage` mode. Embedding and reranking calls require a founder-authorized native command, explicit cloud-data consent, a credential retrieved from the operating-system secret store, and runtime authorization for the selected venture. The key is not supplied by renderer code or placed in the JSON request body. There is no automatic cloud fallback.
+
+The current adapter limits are intentionally conservative: at most 8 embedding inputs per request and 48 reranking passages. Vectors are checked against each model's native dimension and returned indexes are validated before the result is exposed.
+
+These are inference adapters, not yet an end-to-end Knowledge Universe retrieval system. Embedding persistence, vector indexing, ingestion orchestration, retrieval evaluation and a complete local embedding/reranking path remain separate implementation work. Nemotron 3.5 Parse is catalogued as self-hosted NIM: its published `/v1/parse` route is a local service route, not a hosted free API endpoint.
 
 ## Usage, privacy and audit
 
