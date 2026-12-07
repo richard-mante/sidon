@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { KnowledgeGraphPanel } from "@/components/knowledge/knowledge-graph-panel";
 import { invoke } from "@tauri-apps/api/core";
 import type { KnowledgeSearchResult, KnowledgeSourceRecord } from "@sidon/contracts";
 import type { Scope } from "@/app/contracts";
@@ -30,6 +31,7 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
   const [saving, setSaving] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [notice, setNotice] = useState("");
+  const [activeView, setActiveView] = useState<"sources" | "graph">("sources");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scopeKey = `${scope?.organizationId ?? ""}:${scope?.ventureId ?? ""}`;
   const activeScopeKey = useRef(scopeKey);
@@ -178,6 +180,11 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
 
   return (
     <section className="mx-auto w-full max-w-[1100px] space-y-6">
+      <div className="flex items-center gap-2">
+        <Button type="button" size="sm" variant={activeView === "sources" ? "default" : "ghost"} onClick={() => setActiveView("sources")} className="h-8 px-3 text-xs">Sources</Button>
+        <Button type="button" size="sm" variant={activeView === "graph" ? "default" : "ghost"} onClick={() => setActiveView("graph")} className="h-8 px-3 text-xs">Knowledge graph</Button>
+      </div>
+      {activeView === "sources" && <>
       <div className="rounded-3xl border border-white/[0.08] bg-[#0e1519] p-5 sm:p-7">
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
@@ -277,6 +284,8 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
           </article>
         ))}
       </div>
+      </>}
+      {activeView === "graph" && <KnowledgeGraphPanel scope={scope} />}
     </section>
   );
 }
