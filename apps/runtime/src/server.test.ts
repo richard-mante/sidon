@@ -616,3 +616,24 @@ test("conversation target schema requires identifiers only for department and ag
   assert.equal(invalidCentralTarget.ok, false);
   assert.equal(department.ok, true);
 });
+
+
+test("conversation history survives runtime server restarts", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "venture" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  await request("conversations.messages.create", {
+    conversationId,
+    content: "This should survive a runtime restart.",
+    idempotencyKey: randomUUID()
+  });
+  await new Promise<void>(resolve => server!.close(() => resolve()));
+  server = undefined;
+  await start();
+  const history = await request("conversations.messages.list", { conversationId, limit: 10 });
+  assert.equal(history.ok, true);
+  assert.equal((history.result as { messages: Array<{ content: string }> }).messages[0]?.content, "This should survive a runtime restart.");
+});
