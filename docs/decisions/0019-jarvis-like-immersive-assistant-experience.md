@@ -13,7 +13,9 @@
   - Audio generation is a replaceable capability independent of the selected reasoning model/provider.
   - Users can interrupt speech, replay responses and change text/audio delivery without losing conversation context.
 - **Visual principles:**
-  - The particle formation is SIDON's core visual identity, not an orb with decorative orbital rings.
+  - The particle formation is SIDON's core visual identity: a large, immersive, volumetric field that is the focal point of the assistant home, not a small decorative orb.
+  - Render dense particle populations on the GPU with a shader-driven renderer; keep the visual engine separate from AI/provider logic and adapt quality to device capability.
+  - Use particle formations, depth, soft light, and organic movement rather than connecting every particle with decorative lines.
   - Particle behavior reflects observable application/runtime states only. No fabricated listening, thinking, speaking, executing or monitoring.
   - Idle presence is calm; thinking reorganizes/converges; listening and speaking will respond to real audio activity; execution and approval states will be connected to real operation events.
   - Reduced-motion and low-performance modes are mandatory.
