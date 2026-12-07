@@ -1,7 +1,88 @@
-import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
+import { toast } from "sonner";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { useLocation } from "react-router";
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { PageTransition } from "@/components/layout/page-transition";
+import { getRouteTitle } from "@/app/routes";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+const loginInputSchema = z.object({ email: z.string().trim().email("Enter a valid email address.").max(254), password: z.string().min(12, "Password must contain at least 12 characters.").max(128) });
+const bootstrapInputSchema = z.object({
+  displayName: z.string().trim().min(2, "Display name must contain at least 2 characters.").max(120),
+  email: z.string().trim().email("Enter a valid email address.").max(254),
+  password: z.string().min(12, "Password must contain at least 12 characters.").max(128),
+  confirmPassword: z.string().min(12).max(128)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The passwords do not match." });
+const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
+const workspaceInputSchema = z.object({
+  workspaceName: z.string().trim().min(2, "Workspace name must contain at least 2 characters.").max(120),
+  workspaceSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated workspace slug.").max(64),
+  ventureName: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
+  ventureSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
+});
+const operationInputSchema = z.object({
+  objective: z.string().trim().min(1, "Describe the intended outcome.").max(4000),
+  category: z.string().trim().min(1, "Enter an operation category.").max(120),
+  priority: z.enum(["low", "normal", "high", "urgent"])
+});
+const identityInputSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(12).max(128),
+  confirmPassword: z.string().min(12).max(128)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The identity passwords do not match." });
+const publicationDecisionSchema = z.object({ reason: z.string().trim().min(3, "Provide a decision reason.").max(500) });
+const publicationRequestSchema = z.object({ reason: z.string().trim().min(3, "Explain why this procedure is ready for publication.").max(500) });
+const credentialResetInputSchema = z.object({
+  password: z.string().min(12).max(128),
+  confirmPassword: z.string().min(12).max(128),
+  reason: z.string().trim().min(3).max(500)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The new passwords do not match." });
+const procedureDraftInputSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  title: z.string().trim().min(1).max(200),
+  domain: z.string().trim().min(1).max(120),
+  ownerRole: z.string().trim().min(1).max(128),
+  trigger: z.string().trim().min(1).max(1000),
+  purpose: z.string().trim().min(1).max(2000),
+  scope: z.string().trim().min(1).max(2000),
+  applicableRiskClasses: z.array(z.enum(["low", "moderate", "high", "critical"])).min(1),
+  recoveryPlan: z.string().trim().min(1).max(4000),
+  evaluationSuiteRef: z.string().trim().min(1).max(256)
+});
+const procedureStepsSchema = z.array(z.object({
+  id: z.string().min(1),
+  order: z.number().int().positive(),
+  title: z.string().min(1),
+  instructions: z.string().min(1),
+  responsibleRole: z.string().min(1),
+  requiredSkillRefs: z.array(z.object({ id: z.string().min(1), version: z.string().min(1) })),
+  toolRefs: z.array(z.string()),
+  permissionRefs: z.array(z.string()),
+  outputContracts: z.array(z.string()),
+  evidenceRequired: z.array(z.string())
+})).min(1);
+const procedureCriteriaSchema = z.array(z.object({
+  id: z.string().min(1),
+  description: z.string().min(1),
+  mandatory: z.boolean(),
+  verificationMethod: z.string().min(1),
+  evidenceType: z.string().min(1)
+})).min(1);
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; createdAt: string; contentDigest: string; trigger: string; purpose: string; scope: string; exclusions: string[]; preconditions: string[]; applicableRiskClasses: string[]; requiredInputContracts: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string; requiredSkillRefs: Array<{ id: string; version: string }>; toolRefs: string[]; permissionRefs: string[]; outputContracts: string[]; evidenceRequired: string[] }>; acceptanceCriteria: Array<{ id: string; description: string; mandatory: boolean; verificationMethod: string; evidenceType: string }>; exceptionRules: string[]; recoveryPlan: string; evaluationSuiteRef: string }; currentLifecycle: string };
 type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
@@ -22,19 +103,21 @@ type AuthStatus = { authenticated: boolean; bootstrapRequired: boolean; identity
 const scopeKey = (scope: ScopeRef | null | undefined) => scope ? `${scope.organizationId}:${scope.ventureId}` : "";
 
 function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" }) {
-  const paths: Record<string, ReactNode> = {
-    spark: <><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></>,
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    refresh: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
-    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
-    layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
-    activity: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
-    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>
+  const icons = {
+    spark: SparklesIcon,
+    plus: Add01Icon,
+    refresh: Refresh01Icon,
+    arrow: ArrowRight01Icon,
+    layers: Layers01Icon,
+    activity: Activity01Icon,
+    shield: Shield01Icon
   };
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+  return <HugeiconsIcon icon={icons[name]} size={18} color="currentColor" strokeWidth={1.7} aria-hidden="true" />;
 }
 
 export default function App() {
+  const location = useLocation();
+  const activePath = location.pathname === "/" ? "/dashboard" : location.pathname;
   const [health, setHealth] = useState<Health | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authDisplayName, setAuthDisplayName] = useState("");
@@ -48,11 +131,22 @@ export default function App() {
   const [identityPasswordConfirm, setIdentityPasswordConfirm] = useState("");
   const [identities, setIdentities] = useState<Identity[]>([]);
   const [credentialResetIdentityId, setCredentialResetIdentityId] = useState("");
+  const [identityStatusTarget, setIdentityStatusTarget] = useState<Identity | null>(null);
+  const [publicationDecisionTarget, setPublicationDecisionTarget] = useState<{ request: PublicationRequest; decision: "approved" | "rejected" } | null>(null);
+  const [publicationDecisionReason, setPublicationDecisionReason] = useState("");
+  const [publicationRequestTarget, setPublicationRequestTarget] = useState<Procedure | null>(null);
+  const [publicationRequestReason, setPublicationRequestReason] = useState("");
+  const [operationCancelTarget, setOperationCancelTarget] = useState<Operation | null>(null);
+  const [procedureApprovalTarget, setProcedureApprovalTarget] = useState<Procedure | null>(null);
+  const [procedureRejectTarget, setProcedureRejectTarget] = useState<Procedure | null>(null);
   const [credentialResetPassword, setCredentialResetPassword] = useState("");
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
+  const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
@@ -90,6 +184,7 @@ export default function App() {
   const [procedureEvaluationSuite, setProcedureEvaluationSuite] = useState("evals.engineering.general-work.v1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => { if (message) toast(message); }, [message]);
   const [diagnostics, setDiagnostics] = useState(false);
   const [workspaceFormOpen, setWorkspaceFormOpen] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("");
@@ -168,15 +263,24 @@ export default function App() {
   async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !authStatus) return;
-    if (authStatus.bootstrapRequired && authPassword !== authPasswordConfirm) {
-      setMessage("The passwords do not match.");
-      return;
-    }
     setBusy(true);
     try {
-      const identity = authStatus.bootstrapRequired
-        ? await invoke<Identity>("auth_bootstrap", { displayName: authDisplayName.trim(), email: authEmail.trim(), password: authPassword })
-        : await invoke<Identity>("auth_login", { email: authEmail.trim(), password: authPassword });
+      let identity: Identity;
+      if (authStatus.bootstrapRequired) {
+        const parsed = bootstrapInputSchema.safeParse({ displayName: authDisplayName, email: authEmail, password: authPassword, confirmPassword: authPasswordConfirm });
+        if (!parsed.success) {
+          setMessage(parsed.error.issues[0]?.message ?? "Check your founder account details.");
+          return;
+        }
+        identity = await invoke<Identity>("auth_bootstrap", { displayName: parsed.data.displayName, email: parsed.data.email, password: parsed.data.password });
+      } else {
+        const parsed = loginInputSchema.safeParse({ email: authEmail, password: authPassword });
+        if (!parsed.success) {
+          setMessage(parsed.error.issues[0]?.message ?? "Check your sign-in details.");
+          return;
+        }
+        identity = await invoke<Identity>("auth_login", { email: parsed.data.email, password: parsed.data.password });
+      }
       setAuthStatus({ authenticated: true, bootstrapRequired: false, identity });
       setAuthDisplayName("");
       setAuthEmail("");
@@ -198,6 +302,20 @@ export default function App() {
       await invoke("auth_logout");
       setAuthStatus({ authenticated: false, bootstrapRequired: false });
       setTasks([]);
+      setSelectedTask(null);
+      setTaskFormOpen(false);
+      setOperationFormOpen(false);
+      setWorkspaceFormOpen(false);
+      setProcedureFormOpen(false);
+      setIdentityFormOpen(false);
+      setIdentityStatusTarget(null);
+      setOperationCancelTarget(null);
+      setProcedureApprovalTarget(null);
+      setProcedureRejectTarget(null);
+      setPublicationRequestTarget(null);
+      setPublicationDecisionTarget(null);
+      setPublicationRequestReason("");
+      setPublicationDecisionReason("");
       setOperations([]);
       setProcedures([]);
       setPublicationRequests([]);
@@ -226,20 +344,22 @@ export default function App() {
 
   async function createIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;
-    if (identityPassword !== identityPasswordConfirm) { setMessage("The identity passwords do not match."); return; }
+    if (busy || !selectedScope) return;
+    const parsed = identityInputSchema.safeParse({ displayName: identityName, email: identityEmail, password: identityPassword, confirmPassword: identityPasswordConfirm });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the identity details."); return; }
     setBusy(true);
     try {
       await invoke("create_identity", {
-        displayName: identityName.trim(),
-        email: identityEmail.trim(),
-        password: identityPassword,
+        displayName: parsed.data.displayName,
+        email: parsed.data.email,
+        password: parsed.data.password,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId
       });
       setIdentityName("");
       setIdentityEmail("");
       setIdentityPassword("");
+      setIdentityPasswordConfirm("");
       setIdentityFormOpen(false);
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
@@ -257,12 +377,12 @@ export default function App() {
     const reason = nextStatus === "suspended"
       ? "Access suspended by the local founder"
       : "Access reactivated by the local founder";
-    if (!window.confirm(`${nextStatus === "suspended" ? "Suspend" : "Reactivate"} ${identity.displayName}? ${nextStatus === "suspended" ? "All active sessions will be revoked." : "The user will need to sign in again."}`)) return;
     setBusy(true);
     try {
       await invoke("set_identity_status", { identityId: identity.id, status: nextStatus, reason });
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
+      setIdentityStatusTarget(null);
       setMessage(nextStatus === "suspended"
         ? "Identity suspended. All active sessions have been revoked."
         : "Identity reactivated. Previous sessions remain revoked; a fresh sign-in is required.");
@@ -275,21 +395,15 @@ export default function App() {
 
   async function resetIdentityCredential(event: FormEvent<HTMLFormElement>, identity: Identity) {
     event.preventDefault();
-    if (busy || identity.actorType !== "human" || credentialResetPassword.length < 12) return;
-    if (credentialResetPassword !== credentialResetPasswordConfirm) {
-      setMessage("The new passwords do not match.");
-      return;
-    }
-    if (credentialResetReason.trim().length < 3) {
-      setMessage("Provide a reason for this credential reset.");
-      return;
-    }
+    if (busy || identity.actorType !== "human") return;
+    const parsed = credentialResetInputSchema.safeParse({ password: credentialResetPassword, confirmPassword: credentialResetPasswordConfirm, reason: credentialResetReason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the credential reset details."); return; }
     setBusy(true);
     try {
       await invoke("reset_identity_credential", {
         identityId: identity.id,
-        newPassword: credentialResetPassword,
-        reason: credentialResetReason.trim()
+        newPassword: parsed.data.password,
+        reason: parsed.data.reason
       });
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
@@ -347,17 +461,23 @@ export default function App() {
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || busy || !selectedScope) return;
+    const parsed = taskInputSchema.safeParse({ title, description });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details and try again.");
+      return;
+    }
     setBusy(true);
     try {
       await invoke("create_task", {
-        title: title.trim(),
-        description: description.trim(),
+        title: parsed.data.title,
+        description: parsed.data.description.trim(),
         idempotencyKey: crypto.randomUUID(),
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId
       });
       setTitle("");
       setDescription("");
+      setTaskFormOpen(false);
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -368,18 +488,21 @@ export default function App() {
 
   async function createOperation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!objective.trim() || !category.trim() || busy || !selectedScope) return;
+    if (busy || !selectedScope) return;
+    const parsed = operationInputSchema.safeParse({ objective, category, priority });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the operation details."); return; }
     setBusy(true);
     try {
       await invoke("create_operation", {
-        objective: objective.trim(),
-        category: category.trim(),
-        priority,
+        objective: parsed.data.objective,
+        category: parsed.data.category,
+        priority: parsed.data.priority,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
         idempotencyKey: crypto.randomUUID()
       });
       setObjective("");
+      setOperationFormOpen(false);
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -400,6 +523,7 @@ export default function App() {
         reason: "Cancelled by the founder"
       });
       await refresh(selectedScope ?? undefined);
+      setOperationCancelTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -409,28 +533,37 @@ export default function App() {
 
   async function createProcedure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope || !procedureId.trim() || !procedureVersion.trim() || procedureRiskClasses.length === 0) return;
+    if (busy || !selectedScope) return;
+    const parsed = procedureDraftInputSchema.safeParse({
+      id: procedureId, version: procedureVersion, title: procedureTitle, domain: procedureDomain,
+      ownerRole: procedureOwnerRole, trigger: procedureTrigger, purpose: procedurePurpose, scope: procedureScope,
+      applicableRiskClasses: procedureRiskClasses, recoveryPlan: procedureRecoveryPlan, evaluationSuiteRef: procedureEvaluationSuite
+    });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the procedure details."); return; }
+    let parsedSteps: ReturnType<typeof procedureStepsSchema.safeParse>;
+    let parsedCriteria: ReturnType<typeof procedureCriteriaSchema.safeParse>;
+    try {
+      parsedSteps = procedureStepsSchema.safeParse(JSON.parse(procedureStepsJson));
+      parsedCriteria = procedureCriteriaSchema.safeParse(JSON.parse(procedureCriteriaJson));
+    } catch {
+      setMessage("Procedure steps and acceptance criteria must contain valid JSON.");
+      return;
+    }
+    if (!parsedSteps.success || !parsedCriteria.success) {
+      setMessage(!parsedSteps.success ? (parsedSteps.error.issues[0]?.message ?? "Check the procedure steps.") : (parsedCriteria.error.issues[0]?.message ?? "Check the acceptance criteria."));
+      return;
+    }
     setBusy(true);
     try {
       const splitLines = (value: string) => value.split("\n").map(line => line.trim()).filter(Boolean);
       const definition = {
-        id: procedureId.trim(),
-        version: procedureVersion.trim(),
-        title: procedureTitle.trim(),
-        domain: procedureDomain.trim(),
-        ownerRole: procedureOwnerRole.trim(),
-        trigger: procedureTrigger.trim(),
-        purpose: procedurePurpose.trim(),
-        scope: procedureScope.trim(),
+        ...parsed.data,
         exclusions: splitLines(procedureExclusions),
-        applicableRiskClasses: procedureRiskClasses,
         requiredInputContracts: splitLines(procedureInputs),
         preconditions: splitLines(procedurePreconditions),
-        steps: JSON.parse(procedureStepsJson),
-        acceptanceCriteria: JSON.parse(procedureCriteriaJson),
-        exceptionRules: splitLines(procedureExceptions),
-        recoveryPlan: procedureRecoveryPlan.trim(),
-        evaluationSuiteRef: procedureEvaluationSuite.trim()
+        steps: parsedSteps.data,
+        acceptanceCriteria: parsedCriteria.data,
+        exceptionRules: splitLines(procedureExceptions)
       };
       await invoke("create_procedure", {
         organizationId: selectedScope.organizationId,
@@ -529,6 +662,7 @@ export default function App() {
         reason: "Independent approver accepted the reviewed procedure"
       });
       await refresh(selectedScope);
+      setProcedureApprovalTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -536,10 +670,10 @@ export default function App() {
     }
   }
 
-  async function requestProcedurePublication(procedure: Procedure) {
+  async function requestProcedurePublication(procedure: Procedure, reason: string) {
     if (busy || !selectedScope || procedure.definition.createdBy !== authStatus?.identity?.id) return;
-    const reason = window.prompt("Why is this approved procedure ready for publication?");
-    if (!reason || reason.trim().length < 3) return;
+    const parsed = publicationRequestSchema.safeParse({ reason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a publication reason."); return; }
     setBusy(true);
     try {
       await invoke("request_procedure_publication", {
@@ -547,9 +681,11 @@ export default function App() {
         ventureId: selectedScope.ventureId,
         procedureId: procedure.definition.id,
         version: procedure.definition.version,
-        reason: reason.trim()
+        reason: parsed.data.reason
       });
       await refresh(selectedScope);
+      setPublicationRequestTarget(null);
+      setPublicationRequestReason("");
       setMessage("Publication request submitted. A different human must inspect and approve the exact procedure payload.");
     } catch (error) {
       setMessage(String(error));
@@ -558,11 +694,10 @@ export default function App() {
     }
   }
 
-  async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected") {
+  async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected", reason: string) {
     if (busy || !selectedScope) return;
-    if (decision === "approved" && !window.confirm(`Publish ${request.definition.title} v${request.version}? Verify the complete SOP and exact SHA-256 request digest first: ${request.requestDigest}`)) return;
-    const reason = window.prompt(`Reason for ${decision === "approved" ? "approving and publishing" : "rejecting"} this exact procedure payload:`);
-    if (!reason || reason.trim().length < 3) return;
+    const parsed = publicationDecisionSchema.safeParse({ reason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a decision reason."); return; }
     setBusy(true);
     try {
       await invoke("decide_procedure_publication", {
@@ -570,9 +705,11 @@ export default function App() {
         ventureId: selectedScope.ventureId,
         requestId: request.id,
         decision,
-        reason: reason.trim()
+        reason: parsed.data.reason
       });
       await refresh(selectedScope);
+      setPublicationDecisionTarget(null);
+      setPublicationDecisionReason("");
       setMessage(decision === "approved" ? "The exact requested procedure version has been approved and published." : "Publication request rejected. The author may submit a new request after addressing the findings.");
     } catch (error) {
       setMessage(String(error));
@@ -594,6 +731,7 @@ export default function App() {
         reason: "Rejected by the founder"
       });
       await refresh(selectedScope);
+      setProcedureRejectTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -603,15 +741,12 @@ export default function App() {
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
+    if (busy) return;
+    const parsed = workspaceInputSchema.safeParse({ workspaceName, workspaceSlug, ventureName, ventureSlug });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the workspace details."); return; }
     setBusy(true);
     try {
-      const result = await invoke<WorkspaceResponse>("create_workspace", {
-        workspaceName: workspaceName.trim(),
-        workspaceSlug: workspaceSlug.trim(),
-        ventureName: ventureName.trim(),
-        ventureSlug: ventureSlug.trim()
-      });
+      const result = await invoke<WorkspaceResponse>("create_workspace", parsed.data);
       setWorkspaceName("");
       setWorkspaceSlug("");
       setVentureName("");
@@ -651,7 +786,7 @@ export default function App() {
   }
 
   if (!authStatus) {
-    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<button className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</button></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><div className="auth-brand">SIDON <span>PRIVATE INSTANCE</span></div><span className="section-kicker">LOCAL RUNTIME</span><h1>Starting your workspace</h1><p>Checking the local identity and session state.</p>{message && <div className="notice" role="status">{message}</div>}<Button variant="ghost" className="quiet-button" onClick={() => void retryAuthenticationStatus()} disabled={busy}>Retry connection</Button></section></main>;
   }
 
   if (!authStatus.authenticated) {
@@ -663,13 +798,17 @@ export default function App() {
           <h1>{authStatus.bootstrapRequired ? "Create your founder account" : "Welcome back"}</h1>
           <p>{authStatus.bootstrapRequired ? "Set up the owner identity for this private SIDON installation. This account controls workspaces and provisions additional governance identities." : "Sign in with an authenticated SIDON identity to access its assigned ventures and operating records."}</p>
           <form className="auth-form" onSubmit={submitAuthentication}>
-            {authStatus.bootstrapRequired && <label>Display name<input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></label>}
-            <label>Email<input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></label>
-            <label>Password<input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></label>
-            {authStatus.bootstrapRequired && <label>Confirm password<input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>}
-            <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
+            {authStatus.bootstrapRequired && <Label>Display name<Input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></Label>}
+            <Label>Email<Input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></Label>
+            <Label>Password<Input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></Label>
+            {authStatus.bootstrapRequired && <Label>Confirm password<Input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>}
+            <Button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</Button>
           </form>
           <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
+          {activePath === "/identity" && authStatus.identity?.id !== "founder:local" && (
+            <section className="panel"><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Founder access required</h2><p className="procedure-intro">Identity provisioning is restricted to the local founder identity. Your current session does not have access to this control.</p></section>
+          )}
+
           {message && <div className="notice" role="status">{message}</div>}
         </section>
       </main>
@@ -677,134 +816,180 @@ export default function App() {
   }
 
   return (
-    <main className="shell">
-      <aside className="rail">
-        <div className="brand-mark"><Icon name="spark" /></div>
-        <div className="rail-divider" />
-        <button className="rail-button active" aria-label="Workspace"><Icon name="layers" /></button>
-        <button className="rail-button" aria-label="Diagnostics" onClick={() => setDiagnostics(value => !value)}><Icon name="activity" /></button>
-        <div className="rail-spacer" />
-        <div className="rail-avatar">S</div>
-      </aside>
+    <main className="sidon-shell">
+      <AppSidebar identityName={authStatus.identity?.displayName ?? "Authenticated identity"} />
 
       <section className="workspace">
         <header className="topbar">
-          <div className="wordmark">SIDON <span>PRIVATE INSTANCE</span></div>
+          <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{getRouteTitle(activePath)}</strong></div>
           <div className="topbar-right">
             <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
-            <label className="scope-control" htmlFor="active-venture">
+            <Label className="scope-control" htmlFor="active-venture">
               <span>ACTIVE VENTURE</span>
-              <select
-                id="active-venture"
+              <Select
                 value={scopeKey(selectedScope)}
                 disabled={!scopes.length || busy}
-                onChange={event => {
-                  const next = scopes.find(scope => scopeKey(scope) === event.target.value);
+                onValueChange={value => {
+                  const next = scopes.find(scope => scopeKey(scope) === value);
                   if (next) setSelectedScope(next);
                 }}
               >
-                {scopes.map(scope => <option key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</option>)}
-              </select>
-            </label>
-            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</button>
+                <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
+                <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
+              </Select>
+            </Label>
+            <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><Button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</Button>
           </div>
         </header>
 
-        <div className="content">
-          <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>
-          <section className="hero">
-            <div><h1>Good to have<br /><em>you back.</em></h1><p>One workspace for building, operating and improving your software ventures.</p></div>
-            <div className="hero-orbit" aria-hidden="true">
-              <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
-              <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
-            </div>
-          </section>
+        <div className="content sidon-content">
+          <PageTransition routeKey={activePath}>
+          <div className="sidon-page-heading">
+            <div><span className="sidon-page-eyebrow">PRIVATE INSTANCE / WORKSPACE</span><h1>{getRouteTitle(activePath)}</h1></div>
+            <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
+          </div>
+          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>}
+          {activePath === "/dashboard" && (
+            <section className="hero">
+              <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
 
+            </section>
+          )}
+
+          {activePath === "/ventures" && (
           <div className="section-heading">
             <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
             <div className="section-actions">
-              <button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</button>
-              <button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</button>
+              <Button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</Button>
+              <Button className="quiet-button" onClick={() => void refresh()} disabled={busy}><Icon name="refresh" /> Refresh</Button>
             </div>
           </div>
 
-          {workspaceFormOpen && (
-            <form className="panel workspace-form" onSubmit={createWorkspace}>
+<Sheet open={workspaceFormOpen} onOpenChange={setWorkspaceFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">PORTFOLIO</span>
+                  <SheetTitle>Create a workspace</SheetTitle>
+                  <SheetDescription>Set up the workspace and its first venture. Each venture remains isolated by scope and membership checks.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="sidon-drawer-form" onSubmit={createWorkspace}>
               <div className="workspace-form-heading">
                 <div><span className="section-kicker">PORTFOLIO</span><h3>Create a workspace and its first venture</h3></div>
                 <p>Each venture gets its own task scope and membership checks.</p>
               </div>
               <div className="workspace-form-grid">
-                <label>Workspace name<input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></label>
-                <label>Workspace slug<input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
-                <label>First venture name<input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></label>
-                <label>First venture slug<input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
+                <Label>Workspace name<Input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></Label>
+                <Label>Workspace slug<Input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
+                <Label>First venture name<Input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></Label>
+                <Label>First venture slug<Input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
               </div>
               <div className="form-footer">
                 <span>Workspace and first venture are created together.</span>
-                <button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</button>
+                <Button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</Button>
               </div>
             </form>
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
           )}
 
-          <div className="stat-grid">
+          {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
             <article className="stat-card"><div className="stat-icon violet"><Icon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
             <article className="stat-card"><div className="stat-icon blue"><Icon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
             <article className="stat-card"><div className="stat-icon amber"><Icon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
-          </div>
+          </div>}
 
-          <div className="main-grid">
+          {["/dashboard", "/work"].includes(activePath) && <div className={activePath === "/work" ? "main-grid sidon-work-grid" : "main-grid"}>
             <section className="panel task-panel">
-              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><span className="count-pill">{tasks.length}</span></div>
+              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><Button type="button" onClick={() => setTaskFormOpen(true)} disabled={busy || !health || !selectedScope}><Icon name="plus" /> New task</Button></div></div>
               <div className="active-scope-note">
                 <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
                 <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
               </div>
-              <form className="task-form" onSubmit={createTask}>
-                <label htmlFor="task-title">Create a foundation task</label>
-                <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should SIDON work on?" maxLength={120} />
-                <textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Add context (optional)" rows={2} maxLength={2000} />
-                <div className="form-footer"><span>Saved to the selected venture</span><button className="primary-button" type="submit" disabled={!title.trim() || busy || !health || !selectedScope}><Icon name="plus" /> Add task</button></div>
-              </form>
+              <Sheet open={taskFormOpen} onOpenChange={setTaskFormOpen}>
+                <SheetContent side="right">
+                  <SheetHeader>
+                    <span className="section-kicker">NEW WORK ITEM</span>
+                    <SheetTitle>Create a task</SheetTitle>
+                    <SheetDescription>Define the outcome and context. SIDON will persist this task in the selected venture.</SheetDescription>
+                  </SheetHeader>
+                  <SheetBody>
+                    <form id="task-create-form" className="sidon-drawer-form" onSubmit={createTask}>
+                      <Label htmlFor="task-title">Task title</Label>
+                      <Input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to be accomplished?" maxLength={120} required autoFocus />
+                      <Label htmlFor="task-description">Context and expected outcome</Label>
+                      <Textarea id="task-description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Add relevant context, constraints or acceptance criteria…" rows={7} maxLength={2000} />
+                      <div className="sidon-form-context"><span>ACTIVE VENTURE</span><strong>{selectedScope?.ventureName ?? "No venture selected"}</strong><small>{selectedScope?.organizationName ?? "Select an accessible venture before creating work."}</small></div>
+                    </form>
+                  </SheetBody>
+                  <SheetFooter>
+                    <Button variant="outline" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</Button>
+                    <Button type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</Button>
+                  </SheetFooter>
+                </SheetContent>
+              </Sheet>
               <div className="task-list">
                 {tasks.length === 0 ? (
                   <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
                 ) : tasks.map(task => (
-                  <article className="task-row" key={task.id}>
+                  <Button variant="ghost" className="task-row task-row-button h-auto w-full rounded-none px-0 py-3 text-left font-normal text-foreground hover:bg-transparent" type="button" key={task.id} onClick={() => setSelectedTask(task)}>
                     <div className="task-status" /><div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span>
-                  </article>
+                  </Button>
                 ))}
               </div>
+              <Sheet open={Boolean(selectedTask)} onOpenChange={(open) => { if (!open) setSelectedTask(null); }}>
+                <SheetContent>
+                  <SheetHeader>
+                    <span className="section-kicker">TASK RECORD</span>
+                    <SheetTitle>{selectedTask?.title ?? "Task details"}</SheetTitle>
+                    <SheetDescription>Persisted work item in the selected venture.</SheetDescription>
+                  </SheetHeader>
+                  <SheetBody>
+                    <div className="sidon-task-detail">
+                      <div><span>STATUS</span><strong>{selectedTask?.status.toUpperCase() ?? "—"}</strong></div>
+                      <div><span>CREATED</span><strong>{selectedTask ? new Date(selectedTask.createdAt).toLocaleString() : "—"}</strong></div>
+                      <div><span>TASK ID</span><code>{selectedTask?.id ?? "—"}</code></div>
+                      <section><span>CONTEXT / DESCRIPTION</span><p>{selectedTask?.description || "No additional context was supplied."}</p></section>
+                      <p className="sidon-task-note">This task is currently stored in the local task queue. Execution, assignments and workflow dependencies will appear here when those runtime capabilities are connected.</p>
+                    </div>
+                  </SheetBody>
+                </SheetContent>
+              </Sheet>
             </section>
 
-            <aside className="side-column">
+            <aside className={activePath === "/work" ? "side-column sidon-work-hidden" : "side-column"}>
               <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
               <section className="panel runtime-panel">
                 <div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health ? "status-dot good" : "status-dot bad"} /></div>
                 <p>Restart the isolated runtime to confirm your tasks survive a process restart.</p>
-                <button className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></button>
-                <button className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</button>
-                {diagnostics && <button className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</button>}
+                <Button variant="outline" className="secondary-button" onClick={() => void restart()} disabled={busy}><Icon name="refresh" /> Restart runtime <Icon name="arrow" /></Button>
+                <Button variant="link" className="text-button" onClick={() => setDiagnostics(value => !value)}>{diagnostics ? "Hide" : "Show"} diagnostics</Button>
+                {diagnostics && <Button variant="destructive" className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</Button>}
               </section>
             </aside>
-          </div>
+          </div>}
 
-
-          <section className="panel operations-panel">
+          {activePath === "/operations" && <section className="panel operations-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
-              <span className="count-pill">{operations.length}</span>
+              <div className="section-actions"><span className="count-pill">{operations.length}</span><Button className="primary-button" type="button" onClick={() => setOperationFormOpen(true)} disabled={busy || !health || !selectedScope}>New operation</Button></div>
             </div>
             <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
-            <form className="operation-form" onSubmit={createOperation}>
-              <label htmlFor="operation-objective">Register an operation</label>
-              <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
+            <Sheet open={operationFormOpen} onOpenChange={setOperationFormOpen}>
+              <SheetContent>
+                <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
+                <SheetBody>            <form className="sidon-drawer-form" onSubmit={createOperation}>
+              <Label htmlFor="operation-objective">Register an operation</Label>
+              <Textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
               <div className="operation-form-row">
-                <label>Category<input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></label>
-                <label>Priority<select value={priority} onChange={event => setPriority(event.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
-                <button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</button>
+                <Label>Category<Input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
+                <Label>Priority<Select value={priority} onValueChange={value => setPriority(value as typeof priority)}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
+                <Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</Button>
               </div>
-            </form>
+            </form></SheetBody>
+              </SheetContent>
+            </Sheet>
             <div className="operation-list">
               {operations.length === 0 ? (
                 <div className="empty-state compact-empty"><strong>No operations registered</strong><p>New requests will appear here with their lifecycle status and version history.</p></div>
@@ -814,49 +999,66 @@ export default function App() {
                     <strong>{operation.objective}</strong>
                     <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
                   </div>
-                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <button className="operation-cancel" onClick={() => void cancelOperation(operation)} disabled={busy}>Cancel</button>}</div>
+                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <Button variant="destructive" className="operation-cancel" onClick={() => setOperationCancelTarget(operation)} disabled={busy}>Cancel</Button>}</div>
                 </article>
               ))}
             </div>
-          </section>
+            <AlertDialog open={Boolean(operationCancelTarget)} onOpenChange={open => { if (!open) setOperationCancelTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Cancel this operation?</AlertDialogTitle><AlertDialogDescription>{operationCancelTarget?.objective} will be transitioned to cancelled. This is recorded in the operation history.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Keep operation</AlertDialogCancel>
+                  <Button variant="destructive" onClick={() => { if (operationCancelTarget) void cancelOperation(operationCancelTarget); }} disabled={busy}>Cancel operation</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </section>}
 
-
-          <section className="panel procedures-panel">
+          {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
-              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
-              <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
+              <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
-            {procedureFormOpen && (
-              <form className="procedure-form" onSubmit={createProcedure}>
+<Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">PROCEDURE REGISTRY</span>
+                  <SheetTitle>Create an SOP draft</SheetTitle>
+                  <SheetDescription>Define a versioned procedure. Drafts require independent review and publication approval before operations can use them.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
-                  <label>Procedure ID<input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></label>
-                  <label>Version<input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></label>
-                  <label>Title<input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></label>
-                  <label>Domain<input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></label>
-                  <label>Owner role<input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></label>
-                  <label>Trigger<input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></label>
+                  <Label>Procedure ID<Input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></Label>
+                  <Label>Version<Input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></Label>
+                  <Label>Title<Input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></Label>
+                  <Label>Domain<Input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></Label>
+                  <Label>Owner role<Input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></Label>
+                  <Label>Trigger<Input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></Label>
                 </div>
-                <label>Purpose<textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></label>
-                <label>Scope<textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <Label>Purpose<Textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></Label>
+                <Label>Scope<Textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></Label>
                 <div className="procedure-form-grid">
-                  <label>Exclusions (one per line)<textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></label>
-                  <label>Required input contracts (one per line)<textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></label>
-                  <label>Preconditions (one per line)<textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></label>
-                  <label>Exception rules (one per line)<textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></label>
+                  <Label>Exclusions (one per line)<Textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></Label>
+                  <Label>Required input contracts (one per line)<Textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></Label>
+                  <Label>Preconditions (one per line)<Textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></Label>
+                  <Label>Exception rules (one per line)<Textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></Label>
                 </div>
-                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <label key={risk}><input type="checkbox" checked={procedureRiskClasses.includes(risk)} onChange={event => setProcedureRiskClasses(current => event.target.checked ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</label>)}</div>
+                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <Label key={risk}><Checkbox checked={procedureRiskClasses.includes(risk)} onCheckedChange={checked => setProcedureRiskClasses(current => checked === true ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</Label>)}</div>
                 <div className="procedure-json-grid">
-                  <label>Procedure steps (JSON)<textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></label>
-                  <label>Acceptance criteria (JSON)<textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                  <Label>Procedure steps (JSON)<Textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></Label>
+                  <Label>Acceptance criteria (JSON)<Textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></Label>
                 </div>
                 <div className="procedure-form-grid">
-                  <label>Recovery plan<textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></label>
-                  <label>Evaluation suite reference<input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></label>
+                  <Label>Recovery plan<Textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></Label>
+                  <Label>Evaluation suite reference<Input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></Label>
                 </div>
-                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
+                <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><Button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</Button></div>
               </form>
-            )}
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
             <div className="procedure-list">
               {procedures.length === 0 ? <div className="empty-state compact-empty"><strong>No procedures registered</strong><p>Create a draft SOP. It cannot be used by operations until independent review and publication are complete.</p></div> : procedures.map(procedure => (
                 <article className="procedure-row" key={procedure.definition.id + ":" + procedure.definition.version}>
@@ -865,35 +1067,56 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
                       ? <small>Independent reviewer required</small>
-                      : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
+                      : <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => void approveProcedure(procedure)} disabled={busy}>Approve</button>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
-                        : <button className="operation-review" onClick={() => void requestProcedurePublication(procedure)} disabled={busy}>Request publication</button>
+                        : <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
-                    <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
-                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
+                    <Button variant="ghost" className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</Button>
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
                   </div>
-                  {reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}` && (
-                    <form className="procedure-review-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
+<Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
+                    <SheetContent>
+                      <SheetHeader><span className="section-kicker">INDEPENDENT REVIEW</span><SheetTitle>Review procedure</SheetTitle><SheetDescription>Record evidence and an independent review decision for this immutable SOP version.</SheetDescription></SheetHeader>
+                      <SheetBody><form className="sidon-drawer-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
                       <div className="procedure-form-grid">
-                        <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
-                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></label>
+                        <Label>Review decision<Select value={reviewDecision} onValueChange={value => setReviewDecision(value as "approved" | "changes_requested" | "rejected")}><SelectTrigger><SelectValue placeholder="Choose a decision" /></SelectTrigger><SelectContent><SelectItem value="approved">Approve review</SelectItem><SelectItem value="changes_requested">Request changes</SelectItem><SelectItem value="rejected">Reject procedure</SelectItem></SelectContent></Select></Label>
+                        <Label>Evidence report reference<Input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></Label>
                       </div>
                       <div className="procedure-review-checks">
-                        <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
-                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed (when required)</label>
+                        <Label><Checkbox checked={reviewChecklistPassed} onCheckedChange={checked => setReviewChecklistPassed(checked === true)} /> Required checklist passed</Label>
+                        <Label><Checkbox checked={reviewSecurityReviewPassed} onCheckedChange={checked => setReviewSecurityReviewPassed(checked === true)} /> Security review passed (when required)</Label>
                       </div>
-                      <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
-                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
-                    </form>
-                  )}
+                      <Label>Findings (one per line)<Textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></Label>
+                      <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><Button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</Button> <Button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</Button></div></div>
+                    </form></SheetBody>
+                    </SheetContent>
+                  </Sheet>
                 </article>
               ))}
             </div>
+            <AlertDialog open={Boolean(procedureApprovalTarget)} onOpenChange={open => { if (!open) setProcedureApprovalTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Approve this reviewed SOP?</AlertDialogTitle><AlertDialogDescription>Confirm that the independent review is complete for {procedureApprovalTarget?.definition.title} v{procedureApprovalTarget?.definition.version}. The runtime will record this approval under your authenticated identity.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Cancel</AlertDialogCancel>
+                  <Button onClick={() => { if (procedureApprovalTarget) void approveProcedure(procedureApprovalTarget); }} disabled={busy}>Approve SOP</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={Boolean(procedureRejectTarget)} onOpenChange={open => { if (!open) setProcedureRejectTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Reject this SOP version?</AlertDialogTitle><AlertDialogDescription>{procedureRejectTarget?.definition.title} v{procedureRejectTarget?.definition.version} will be marked rejected in its immutable lifecycle history.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Keep draft</AlertDialogCancel>
+                  <Button variant="destructive" onClick={() => { if (procedureRejectTarget) void rejectProcedure(procedureRejectTarget); }} disabled={busy}>Reject SOP</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <section className="publication-queue">
               <div className="procedure-history-heading"><strong>Publication approval queue</strong><span>{publicationRequests.length} pending</span></div>
               {publicationRequests.length === 0 ? <p className="publication-empty">No pending publication requests in this venture.</p> : publicationRequests.map(request => {
@@ -935,15 +1158,57 @@ export default function App() {
                       <p><strong>Evaluation suite:</strong> {request.definition.evaluationSuiteRef}</p>
                     </details>
                     {canDecide
-                      ? <div className="publication-actions"><button className="primary-button" disabled={busy} onClick={() => void decideProcedurePublication(request, "approved")}>Approve and publish</button><button className="operation-cancel" disabled={busy} onClick={() => void decideProcedurePublication(request, "rejected")}>Reject request</button></div>
+                      ? <div className="publication-actions"><Button className="primary-button" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "approved" }); }}>Approve and publish</Button><Button className="operation-cancel" disabled={busy} onClick={() => { setPublicationDecisionReason(""); setPublicationDecisionTarget({ request, decision: "rejected" }); }}>Reject request</Button></div>
                       : <small className="publication-separation-note">The author, requester and reviewer cannot approve this request. Sign in with a separate human identity.</small>}
                   </article>
                 );
               })}
             </section>
+            <Dialog open={Boolean(publicationDecisionTarget)} onOpenChange={open => { if (!open) { setPublicationDecisionTarget(null); setPublicationDecisionReason(""); } }}>
+              <DialogContent>
+                <DialogHeader>
+                  <span className="section-kicker">EXACT-PAYLOAD DECISION</span>
+                  <DialogTitle>{publicationDecisionTarget?.decision === "approved" ? "Approve and publish SOP" : "Reject publication request"}</DialogTitle>
+                  <DialogDescription>
+                    {publicationDecisionTarget?.decision === "approved"
+                      ? "You are authorizing publication of this exact reviewed procedure version. Verify its full contents and request digest before proceeding."
+                      : "Record why this publication request is being rejected. The author can submit a corrected request later."}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="sidon-decision-payload"><span>REQUEST DIGEST · SHA-256</span><code>{publicationDecisionTarget?.request.requestDigest ?? "—"}</code><strong>{publicationDecisionTarget?.request.definition.title} · v{publicationDecisionTarget?.request.version}</strong></div>
+                <form id="publication-decision-form" className="sidon-drawer-form" onSubmit={event => { event.preventDefault(); if (publicationDecisionTarget) void decideProcedurePublication(publicationDecisionTarget.request, publicationDecisionTarget.decision, publicationDecisionReason); }}>
+                  <Label htmlFor="publication-decision-reason">Decision reason</Label>
+                  <Textarea id="publication-decision-reason" value={publicationDecisionReason} onChange={event => setPublicationDecisionReason(event.target.value)} minLength={3} maxLength={500} rows={4} placeholder="Explain the basis for this decision…" required />
+                </form>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setPublicationDecisionTarget(null); setPublicationDecisionReason(""); }}>Cancel</Button>
+                  <Button type="submit" form="publication-decision-form" disabled={busy || publicationDecisionReason.trim().length < 3}>{busy ? "Recording…" : publicationDecisionTarget?.decision === "approved" ? "Confirm publication" : "Confirm rejection"}</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog open={Boolean(publicationRequestTarget)} onOpenChange={open => { if (!open) { setPublicationRequestTarget(null); setPublicationRequestReason(""); } }}>
+              <DialogContent>
+                <DialogHeader>
+                  <span className="section-kicker">PUBLICATION REQUEST</span>
+                  <DialogTitle>Request SOP publication</DialogTitle>
+                  <DialogDescription>Submit this approved immutable SOP version for an independent human to inspect and publish.</DialogDescription>
+                </DialogHeader>
+                <div className="sidon-decision-payload"><span>APPROVED VERSION</span><strong>{publicationRequestTarget?.definition.title} · v{publicationRequestTarget?.definition.version}</strong><code>SHA-256 · {publicationRequestTarget?.definition.contentDigest}</code></div>
+                <form id="publication-request-form" className="sidon-drawer-form" onSubmit={event => { event.preventDefault(); if (publicationRequestTarget) void requestProcedurePublication(publicationRequestTarget, publicationRequestReason); }}>
+                  <Label htmlFor="publication-request-reason">Why is this version ready?</Label>
+                  <Textarea id="publication-request-reason" value={publicationRequestReason} onChange={event => setPublicationRequestReason(event.target.value)} minLength={3} maxLength={500} rows={4} placeholder="Summarize the final verification and readiness evidence…" required />
+                </form>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setPublicationRequestTarget(null); setPublicationRequestReason(""); }}>Cancel</Button>
+                  <Button type="submit" form="publication-request-form" disabled={busy || publicationRequestReason.trim().length < 3}>{busy ? "Submitting…" : "Submit request"}</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
             {procedureHistory && (
               <div className="procedure-history">
-                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</button></div>
+                <div className="procedure-history-heading"><strong>Version history · {procedureHistoryKey}</strong><Button className="operation-history" onClick={() => { setProcedureHistory(null); setProcedureHistoryKey(""); }}>Close</Button></div>
                 <div className="procedure-history-events">
                   {procedureHistory.lifecycleEvents.map((event, index) => (
                     <article className="procedure-history-event" key={`${event.occurredAt}:${index}`}>
@@ -980,48 +1245,83 @@ export default function App() {
                 )}
               </div>
             )}
-          </section>
+          </section>}
 
-          {authStatus.identity?.id === "founder:local" && (
+          {activePath === "/identity" && authStatus.identity?.id === "founder:local" && (
             <section className="panel identities-panel">
               <div className="panel-heading">
                 <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
-                <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
+                <div className="section-actions"><span className="count-pill">{identities.length}</span><Button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</Button></div>
               </div>
               <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
-              {identityFormOpen && (
-                <form className="identity-form" onSubmit={createIdentity}>
-                  <div className="procedure-form-grid">
-                    <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
-                    <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
-                    <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                    <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+<Sheet open={identityFormOpen} onOpenChange={setIdentityFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">GOVERNANCE ACCESS</span>
+                  <SheetTitle>Provision an identity</SheetTitle>
+                  <SheetDescription>Create a separate authenticated governance identity. Credentials are local and are never emailed.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="identity-form sidon-drawer-form" onSubmit={createIdentity}>
+                    <div className="procedure-form-grid">
+                      <Label>Display name<Input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></Label>
+                      <Label>Login email<Input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></Label>
+                      <Label>Initial password<Input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                      <Label>Confirm initial password<Input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                    </div>
+                    <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><Button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</Button></div>
+                  </form>
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
+            <div className="identity-list">
+              {identities.map(identity => (
+                <article className="identity-row" key={identity.id}>
+                  <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
+                  <div className="identity-meta">
+                    <span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span>
+                    <span>{identity.status}</span>
+                    {identity.actorType === "human" && <>
+                      <Button className="secondary-button" type="button" disabled={busy} onClick={() => setIdentityStatusTarget(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</Button>
+                      <Button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(identity.id); }}>Reset password</Button>
+                    </>}
                   </div>
-                  <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
-                </form>
-              )}
-              <div className="identity-list">
-                {identities.map(identity => (
-                  <article className="identity-row" key={identity.id}>
-                    <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
-                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <><button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(current => current === identity.id ? "" : identity.id); }}>Reset password</button></>}</div>
-                    {credentialResetIdentityId === identity.id && (
-                      <form className="identity-reset-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
-                        <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Confirm new password<input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Reason<input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></label>
-                        <div><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
+                  <Dialog open={credentialResetIdentityId === identity.id} onOpenChange={(open) => { if (!open) setCredentialResetIdentityId(""); }}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Reset credentials</DialogTitle>
+                        <DialogDescription>Set a new password and record why this credential reset is required.</DialogDescription>
+                      </DialogHeader>
+                      <form className="sidon-drawer-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
+                        <Label>New password<Input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                        <Label>Confirm new password<Input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                        <Label>Reason<Input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></Label>
+                        <div className="form-footer"><Button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</Button></div>
                       </form>
-                    )}
-                  </article>
-                ))}
-              </div>
-              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
-            </section>
+                    </DialogContent>
+                  </Dialog>
+                  <AlertDialog open={identityStatusTarget?.id === identity.id} onOpenChange={open => { if (!open) setIdentityStatusTarget(null); }}>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{identity.status === "active" ? "Suspend this identity?" : "Reactivate this identity?"}</AlertDialogTitle>
+                        <AlertDialogDescription>{identity.status === "active" ? "All active sessions will be revoked immediately. The identity will no longer be able to sign in." : "The identity will be allowed to sign in again. Previous sessions remain revoked."}</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel className="quiet-button">Cancel</AlertDialogCancel>
+                        <Button onClick={() => void changeIdentityStatus(identity)} disabled={busy}>{identity.status === "active" ? "Suspend identity" : "Reactivate identity"}</Button>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </article>
+              ))}
+            </div>
+            <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
+          </section>
           )}
 
           {message && <div className="notice" role="status">{message}</div>}
-          <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
+          {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
+          </PageTransition>
         </div>
       </section>
     </main>
