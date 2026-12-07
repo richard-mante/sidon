@@ -1,3 +1,10 @@
+## 2026-12-07 — Free-model-only policy and local voice contracts
+
+- Accept ADR 0021: no paid model APIs, subscriptions, usage-based inference or paid fallback; hosted endpoints are eligible only while their exact access terms remain explicitly free.
+- Add provider-neutral local STT/TTS contracts with separate model/runtime license metadata, bounded mono 16 kHz WAV input, cancellation-aware provider interfaces and a registry that rejects hosted or paid providers.
+- Keep whisper.cpp and Kokoro 82M as unselected benchmark candidates. No speech engine, model weights or voice assets are downloaded or bundled by this change.
+- Record that the first voice pipeline is local-only and push-to-talk; no hosted audio processing, wake word or background capture.
+
 # Changelog
 
 ## 2026-12-07 — Local voice provider research snapshot
