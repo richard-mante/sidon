@@ -21,7 +21,7 @@ const rerankResponseSchema = z.object({
 
 export class NvidiaSpecialistProviderError extends Error {
   constructor(
-    readonly code: "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED" | "NVIDIA_SPECIALIST_CREDENTIAL_INVALID" | "NVIDIA_SPECIALIST_AUTHENTICATION_FAILED" | "NVIDIA_SPECIALIST_QUOTA_OR_ACCESS" | "NVIDIA_SPECIALIST_RATE_LIMITED" | "NVIDIA_SPECIALIST_REQUEST_FAILED" | "NVIDIA_SPECIALIST_REQUEST_TIMEOUT" | "NVIDIA_SPECIALIST_INVALID_RESPONSE",
+    readonly code: "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED" | "NVIDIA_SPECIALIST_CREDENTIAL_INVALID" | "NVIDIA_SPECIALIST_AUTHENTICATION_FAILED" | "NVIDIA_SPECIALIST_QUOTA_OR_ACCESS" | "NVIDIA_SPECIALIST_RATE_LIMITED" | "NVIDIA_SPECIALIST_REQUEST_FAILED" | "NVIDIA_SPECIALIST_REQUEST_TIMEOUT" | "NVIDIA_SPECIALIST_INVALID_RESPONSE" | "NVIDIA_SPECIALIST_INVALID_IMAGE" | "NVIDIA_SPECIALIST_PARSE_FAILED" | "NVIDIA_SPECIALIST_CLASSIFICATION_FAILED",
     message: string
   ) {
     super(message);
@@ -29,7 +29,7 @@ export class NvidiaSpecialistProviderError extends Error {
   }
 }
 
-function validateApiKey(apiKey: string): void {
+export function validateNvidiaApiKey(apiKey: string): void {
   if (
     apiKey.length < 24 ||
     apiKey.length > 512 ||
@@ -40,7 +40,7 @@ function validateApiKey(apiKey: string): void {
   }
 }
 
-function assertSpecialistModel(modelId: string, operation: "embeddings" | "reranking"): void {
+export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification"): void {
   const allowed = nvidiaFreeEndpoints
     .filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === operation)
     .map(model => model.apiModelId)
@@ -115,8 +115,8 @@ export async function generateNvidiaEmbeddings(
   apiKey: string,
   fetcher: typeof fetch = fetch
 ): Promise<{ provider: "nvidia-nim"; model: string; inputType: "query" | "passage"; dimensions: number; embeddings: number[][]; completedAt: string }> {
-  assertSpecialistModel(modelId, "embeddings");
-  validateApiKey(apiKey);
+  assertNvidiaSpecialistModel(modelId, "embeddings");
+  validateNvidiaApiKey(apiKey);
   if (
     inputs.length < 1 || inputs.length > 64 ||
     inputs.some(input => !input.trim() || input.length > 40_000) ||
