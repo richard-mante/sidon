@@ -16,6 +16,14 @@
 
 See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md) and [Founder Experience Architecture](docs/product/experience-architecture.md).
 
+## Accepted AI infrastructure direction
+
+- A first-class provider-neutral Model Hub is required before real assistant conversations and agent execution.
+- Initial provider support: Ollama local models, NVIDIA NIM/API Catalog (including all currently listed Free Endpoint entries), generic OpenAI-compatible servers, and native OpenAI, Anthropic and Gemini adapters.
+- Model metadata must describe each model's actual strengths, modalities, tool support, context, access class, privacy boundary and last-verified source.
+- Founder-controlled model selection and explicit fallback; never silently move data from local to cloud or from free to paid inference.
+- See [ADR 0018](docs/decisions/0018-provider-neutral-model-hub.md) and [Model Hub Architecture](docs/architecture/model-hub.md).
+
 ## Delivery sequence
 
 ### Phase 0 — Reconcile and verify the existing foundation
@@ -37,14 +45,22 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 - Ensure work can continue independently of the desktop when explicitly enabled.
 - Implement durable events and replay semantics needed by Operations Universe.
 
-### Phase 4 — Founder experience foundation
+### Phase 4 — Model Hub and conversational intelligence foundation
+- Define provider-neutral inference contracts, model registry, capability taxonomy and secure credential references.
+- Implement Ollama discovery/local inference and NVIDIA NIM connection/catalogue integration.
+- Include all currently published NVIDIA API Catalog Free Endpoint entries, including partner-published models, with individually documented use cases and verified metadata.
+- Add generic OpenAI-compatible support and native OpenAI, Anthropic and Gemini adapters.
+- Implement durable conversations, streaming, model selection and usage records on top of the trusted runtime.
+- Add explicit task routing, founder-controlled overrides and opt-in, privacy-safe fallbacks.
+
+### Phase 5 — Founder experience foundation
 - Build the SIDON Portfolio and venture selection/creation experience.
 - Build the Venture Environment shell and coherent navigation across intelligence, operations, knowledge, departments, projects, conversations and administration.
 - Establish design system, motion, accessibility and venture identity.
 - Add conversational intake with context resolution, clarification and contextual inputs.
 - Connect at least one conversational request to a durable, scoped operation.
 
-### Phase 5 — Agent execution and department intelligence
+### Phase 6 — Agent execution and department intelligence
 - Implement model gateway, agent harness, secure tool broker, bounded execution, evidence and cost attribution.
 - Introduce SIDON Central, venture intelligence, department coordination and contextual conversations.
 - Preserve human approvals for consequential actions.
