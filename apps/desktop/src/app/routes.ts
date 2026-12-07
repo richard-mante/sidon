@@ -1,6 +1,7 @@
 export const appRoutes = [
   { path: "/ventures", label: "Portfolio", group: "Portfolio" },
   { path: "/models", label: "Model Hub", group: "Platform" },
+  { path: "/chat", label: "Conversations", group: "Venture" },
   { path: "/dashboard", label: "Overview", group: "Venture" },
   { path: "/work", label: "My work", group: "Venture" },
   { path: "/operations", label: "Operations", group: "Venture" },
