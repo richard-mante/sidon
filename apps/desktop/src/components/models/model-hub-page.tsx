@@ -72,7 +72,7 @@ export function ModelHubPage({ scope, ollamaStatus, ollamaModels, loading, error
     setRetrievalResult(null);
     try {
       if (retrievalMode === "embed") {
-        const inputs = retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
+        const inputs = embeddingInputType === "query" ? [retrievalInput.trim()] : retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
         const result = await onRunNvidiaEmbeddings(scope, retrievalModel, inputs, embeddingInputType);
         setRetrievalResult({ kind: "embeddings", model: result.modelId, vectors: result.embeddings.map(item => item.vector) });
       } else {
