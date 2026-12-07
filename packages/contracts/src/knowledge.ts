@@ -144,3 +144,146 @@ export const knowledgeSearchResultListSchema = z.object({
 
 export type KnowledgeSearchCommand = z.infer<typeof knowledgeSearchCommandSchema>;
 export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchResultSchema>;
+
+
+export const knowledgeEntityTypeSchema = z.enum([
+  "person", "organization", "venture", "project", "concept", "technology", "agent", "skill", "document", "other"
+]);
+
+export const knowledgeEntityCreateCommandSchema = z.object({
+  scope: principalScopeSchema,
+  entityType: knowledgeEntityTypeSchema,
+  canonicalName: metadataText(200),
+  description: z.string().trim().max(1000).refine(value => !/[\u0000-\u001f\u007f]/u.test(value), "Description contains unsupported control characters.").default("")
+}).strict();
+
+export const knowledgeEntitiesListCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const knowledgeEntityRecordSchema = z.object({
+  id: z.string().uuid(),
+  scope: principalScopeSchema,
+  entityType: knowledgeEntityTypeSchema,
+  canonicalName: z.string().min(1).max(200),
+  normalizedName: z.string().min(1).max(200),
+  description: z.string().max(1000),
+  createdBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime()
+}).strict();
+
+const knowledgeEvidenceInputSchema = z.object({
+  documentId: z.string().uuid(),
+  chunkId: z.string().uuid(),
+  startOffset: z.number().int().nonnegative(),
+  endOffset: z.number().int().positive(),
+  excerpt: z.string().min(1).max(500)
+}).strict().superRefine((evidence, ctx) => {
+  if (evidence.endOffset <= evidence.startOffset) {
+    ctx.addIssue({ code: "custom", path: ["endOffset"], message: "Evidence end offset must be after its start offset." });
+  }
+  if (evidence.endOffset - evidence.startOffset !== evidence.excerpt.length) {
+    ctx.addIssue({ code: "custom", path: ["excerpt"], message: "Evidence excerpt length must match its source offsets." });
+  }
+});
+
+export const knowledgeClaimCreateCommandSchema = z.object({
+  scope: principalScopeSchema,
+  subjectEntityId: z.string().uuid(),
+  predicate: metadataText(120),
+  object: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("entity"), entityId: z.string().uuid() }).strict(),
+    z.object({ type: z.literal("text"), text: metadataText(500) }).strict()
+  ]),
+  evidence: z.array(knowledgeEvidenceInputSchema).min(1).max(20),
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export const knowledgeClaimReviewCommandSchema = z.object({
+  scope: principalScopeSchema,
+  claimId: z.string().uuid(),
+  decision: z.enum(["accepted", "rejected"]),
+  rationale: metadataText(1000)
+}).strict();
+
+export const knowledgeClaimsListCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const knowledgeEvidenceRecordSchema = z.object({
+  id: z.string().uuid(),
+  sourceId: z.string().uuid(),
+  documentId: z.string().uuid(),
+  chunkId: z.string().uuid(),
+  sourceTitle: z.string().min(1).max(200),
+  documentTitle: z.string().min(1).max(200),
+  sourceType: knowledgeSourceTypeSchema,
+  mediaType: knowledgeDocumentMediaTypeSchema,
+  startOffset: z.number().int().nonnegative(),
+  endOffset: z.number().int().positive(),
+  excerpt: z.string().min(1).max(500),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const knowledgeClaimReviewRecordSchema = z.object({
+  id: z.string().uuid(),
+  decision: z.enum(["accepted", "rejected"]),
+  rationale: z.string().min(1).max(1000),
+  reviewedBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const knowledgeClaimRecordSchema = z.object({
+  id: z.string().uuid(),
+  scope: principalScopeSchema,
+  subjectEntityId: z.string().uuid(),
+  predicate: z.string().min(1).max(120),
+  objectEntityId: z.string().uuid().optional(),
+  objectText: z.string().min(1).max(500).optional(),
+  status: z.enum(["proposed", "accepted", "rejected"]),
+  evidenceCount: z.number().int().positive(),
+  evidence: z.array(knowledgeEvidenceRecordSchema).min(1).max(20),
+  reviews: z.array(knowledgeClaimReviewRecordSchema).max(100),
+  createdBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime(),
+  reviewedBy: z.string().min(1).max(128).optional(),
+  reviewedAt: z.string().datetime().optional(),
+  reviewRationale: z.string().max(1000).optional()
+}).strict().superRefine((claim, ctx) => {
+  if (Boolean(claim.objectEntityId) === Boolean(claim.objectText)) {
+    ctx.addIssue({ code: "custom", path: ["objectEntityId"], message: "A claim must have exactly one entity or text object." });
+  }
+});
+
+export const knowledgeGraphQueryCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const knowledgeGraphNodeSchema = z.object({
+  id: z.string().uuid(),
+  entityType: knowledgeEntityTypeSchema,
+  canonicalName: z.string().min(1).max(200),
+  description: z.string().max(1000)
+}).strict();
+
+export const knowledgeGraphEdgeSchema = z.object({
+  id: z.string().uuid(),
+  sourceEntityId: z.string().uuid(),
+  targetEntityId: z.string().uuid(),
+  predicate: z.string().min(1).max(120),
+  evidenceCount: z.number().int().positive(),
+  reviewedAt: z.string().datetime()
+}).strict();
+
+export const knowledgeGraphResultSchema = z.object({
+  nodes: z.array(knowledgeGraphNodeSchema).max(200),
+  edges: z.array(knowledgeGraphEdgeSchema).max(100)
+}).strict();
+
+export type KnowledgeEntityRecord = z.infer<typeof knowledgeEntityRecordSchema>;
+export type KnowledgeClaimRecord = z.infer<typeof knowledgeClaimRecordSchema>;
+export type KnowledgeEvidenceRecord = z.infer<typeof knowledgeEvidenceRecordSchema>;
+export type KnowledgeGraphResult = z.infer<typeof knowledgeGraphResultSchema>;

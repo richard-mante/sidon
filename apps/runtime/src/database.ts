@@ -11,6 +11,7 @@ import { initializeTaskStore } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
+import { initializeKnowledgeGraph } from "./knowledge-graph.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -35,6 +36,9 @@ const migrations: Record<number, Migration> = {
   },
   4(db) {
     initializeKnowledgeSearch(db);
+  },
+  5(db) {
+    initializeKnowledgeGraph(db);
   }
 };
 

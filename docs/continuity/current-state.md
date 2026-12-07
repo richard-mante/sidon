@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this branch:** 9106281fba10358699c6f5cb2bdc81a0fe454c97  
+**Latest main commit before this branch:** 9b018c6f3c467c7635b9b96459704069d98f3de2  
 **Latest merged implementation PR:** [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100); [#101 — Knowledge search workspace](https://github.com/richard-mante/sidon/pull/101); [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102).  
@@ -135,7 +135,7 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 ## 2026-12-07 — Knowledge Universe lexical search and desktop entry
 
 - PR #100 merged SQLite FTS5 lexical search with BM25 ranking, literal tokenized queries, bounded snippets and runtime venture-scope enforcement. Migration 4 backfills the index from existing immutable chunks and keeps it synchronized on new chunk inserts.
-- PR #101 adds a dedicated Knowledge route and invokes the authenticated native search command. PR #102 adds private-note and Markdown/plain-text ingestion. The current increment adds a source library list. Semantic retrieval, the graph, source versioning and a file-backed Markdown vault remain future work.
+- PR #101 adds a dedicated Knowledge route and invokes the authenticated native search command. PR #102 adds private-note and Markdown/plain-text ingestion. PR #103 adds the source library list. The next increment adds the provenance-backed entity/claim/review model and accepted-edge graph query. Semantic retrieval, source versioning and a file-backed Markdown vault remain future work.
 - PR #99 established local/free STT and TTS contracts; no speech engine or model assets are yet installed.
 
 
@@ -150,3 +150,11 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 
 - The Knowledge workspace now lists the active venture's canonical sources through the authenticated source-list command.
 - The source library displays source type, origin, license metadata, document count and acquisition/creation context. It refreshes after a successful note or Markdown/text import and resets when the active venture changes.
+
+
+## 2026-12-07 — Knowledge graph provenance model
+
+- Added a scoped entity registry, immutable claims and evidence records, plus append-only human review events.
+- Claim evidence must exactly match offsets and excerpt text from a source-backed immutable document chunk. Entity and evidence references are constrained to the same venture.
+- Only the latest human-accepted entity-to-entity claims appear as graph edges. Proposed, rejected, text-valued and superseded claims do not become graph edges.
+- This is a data/API foundation; no graph visualization or automatic entity extraction is included.

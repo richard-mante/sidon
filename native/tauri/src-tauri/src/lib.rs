@@ -433,6 +433,120 @@ fn get_knowledge_document(
     runtime.request("knowledge.documents.get", json!({ "documentId": document_id }))
 }
 
+
+#[tauri::command]
+fn create_knowledge_entity(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    entity_type: String,
+    canonical_name: String,
+    description: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.entities.create", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "entityType": entity_type,
+        "canonicalName": canonical_name,
+        "description": description.unwrap_or_default()
+    }))
+}
+
+#[tauri::command]
+fn list_knowledge_entities(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.entities.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn create_knowledge_claim(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    subject_entity_id: String,
+    predicate: String,
+    object_type: String,
+    object_entity_id: Option<String>,
+    object_text: Option<String>,
+    evidence: Vec<Value>,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let object = match object_type.as_str() {
+        "entity" if object_entity_id.is_some() && object_text.is_none() => json!({
+            "type": "entity",
+            "entityId": object_entity_id.unwrap()
+        }),
+        "text" if object_text.is_some() && object_entity_id.is_none() => json!({
+            "type": "text",
+            "text": object_text.unwrap()
+        }),
+        _ => return Err("Choose exactly one claim object: an entity or a text value.".to_string()),
+    };
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.claims.create", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "subjectEntityId": subject_entity_id,
+        "predicate": predicate,
+        "object": object,
+        "evidence": evidence,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_knowledge_claims(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.claims.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn review_knowledge_claim(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    claim_id: String,
+    decision: String,
+    rationale: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.claims.review", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "claimId": claim_id,
+        "decision": decision,
+        "rationale": rationale
+    }))
+}
+
+#[tauri::command]
+fn get_knowledge_graph(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.graph.get", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
 #[tauri::command]
 fn reply_to_conversation(
     state: State<'_, AppState>,
@@ -1152,6 +1266,12 @@ pub fn run() {
             list_knowledge_sources,
             search_knowledge,
             get_knowledge_document,
+            create_knowledge_entity,
+            list_knowledge_entities,
+            create_knowledge_claim,
+            list_knowledge_claims,
+            review_knowledge_claim,
+            get_knowledge_graph,
             reply_to_conversation,
             nvidia_embed_texts,
             nvidia_rerank_passages,

@@ -1,3 +1,10 @@
+## 2026-12-07 — Knowledge graph provenance foundation
+
+- Add migration 5 for scoped entities, immutable claims, source-chunk evidence and append-only human review history.
+- Require exact evidence excerpts and offsets from same-venture documents before a claim can be created.
+- Expose entity/claim create/list, human review and accepted-edge graph query operations through authenticated runtime and native Tauri commands.
+- Graph edges are derived only from the latest human-accepted entity-to-entity claims; no AI-generated claims are auto-promoted.
+
 ## 2026-12-07 — Knowledge source library
 
 - Connect the Knowledge workspace to the existing authenticated source-list command.
