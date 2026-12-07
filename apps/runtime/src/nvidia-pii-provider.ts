@@ -21,8 +21,13 @@ const extractionSchema = z.object({
     text: z.string().min(1),
     start: z.number().int().nonnegative(),
     end: z.number().int().positive(),
-    confidence: z.number().min(0).max(1)
-  }).passthrough()))
+    confidence: z.number().min(0).max(1).optional(),
+    score: z.number().min(0).max(1).optional()
+  }).passthrough().superRefine((value, ctx) => {
+    if (value.confidence === undefined && value.score === undefined) {
+      ctx.addIssue({ code: "custom", path: ["confidence"], message: "A PII confidence score is required." });
+    }
+  }))
 }).passthrough();
 
 export class NvidiaPiiProviderError extends Error {
@@ -161,7 +166,7 @@ export async function detectNvidiaPii(
       if (match.end <= match.start || match.end > codePoints.length || codePoints.slice(match.start, match.end).join("") !== match.text) {
         throw new NvidiaPiiProviderError("NVIDIA_PII_INVALID_RESPONSE", "NVIDIA returned an invalid PII character span.");
       }
-      entities.push({ label: label as NvidiaPiiDetectionResult["entities"][number]["label"], text: match.text, start: match.start, end: match.end, confidence: match.confidence });
+      entities.push({ label: label as NvidiaPiiDetectionResult["entities"][number]["label"], text: match.text, start: match.start, end: match.end, confidence: match.confidence ?? match.score! });
     }
   }
   entities.sort((a, b) => a.start - b.start || a.end - b.end || a.label.localeCompare(b.label));
