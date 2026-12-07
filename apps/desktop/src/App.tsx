@@ -60,6 +60,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [operations, setOperations] = useState<Operation[]>([]);
+  const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
   const [procedureHistory, setProcedureHistory] = useState<ProcedureHistory | null>(null);
@@ -388,6 +389,7 @@ export default function App() {
         idempotencyKey: crypto.randomUUID()
       });
       setObjective("");
+      setOperationFormOpen(false);
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -734,8 +736,15 @@ export default function App() {
             </div>
           </div>
 
-          {workspaceFormOpen && (
-            <form className="panel workspace-form" onSubmit={createWorkspace}>
+<Sheet open={workspaceFormOpen} onOpenChange={setWorkspaceFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">PORTFOLIO</span>
+                  <SheetTitle>Create a workspace</SheetTitle>
+                  <SheetDescription>Set up the workspace and its first venture. Each venture remains isolated by scope and membership checks.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="sidon-drawer-form" onSubmit={createWorkspace}>
               <div className="workspace-form-heading">
                 <div><span className="section-kicker">PORTFOLIO</span><h3>Create a workspace and its first venture</h3></div>
                 <p>Each venture gets its own task scope and membership checks.</p>
@@ -751,7 +760,9 @@ export default function App() {
                 <button className="primary-button" type="submit" disabled={busy || !health}><Icon name="plus" /> Create workspace</button>
               </div>
             </form>
-          )}
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
           )}
 
           {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
@@ -815,10 +826,13 @@ export default function App() {
           {activePath === "/operations" && <section className="panel operations-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
-              <span className="count-pill">{operations.length}</span>
+              <div className="section-actions"><span className="count-pill">{operations.length}</span><button className="primary-button" type="button" onClick={() => setOperationFormOpen(true)} disabled={busy || !health || !selectedScope}>New operation</button></div>
             </div>
             <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
-            <form className="operation-form" onSubmit={createOperation}>
+            <Sheet open={operationFormOpen} onOpenChange={setOperationFormOpen}>
+              <SheetContent>
+                <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
+                <SheetBody>            <form className="sidon-drawer-form" onSubmit={createOperation}>
               <label htmlFor="operation-objective">Register an operation</label>
               <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
               <div className="operation-form-row">
@@ -826,7 +840,9 @@ export default function App() {
                 <label>Priority<select value={priority} onChange={event => setPriority(event.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
                 <button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</button>
               </div>
-            </form>
+            </form></SheetBody>
+              </SheetContent>
+            </Sheet>
             <div className="operation-list">
               {operations.length === 0 ? (
                 <div className="empty-state compact-empty"><strong>No operations registered</strong><p>New requests will appear here with their lifecycle status and version history.</p></div>
@@ -848,8 +864,15 @@ export default function App() {
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
-            {procedureFormOpen && (
-              <form className="procedure-form" onSubmit={createProcedure}>
+<Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">PROCEDURE REGISTRY</span>
+                  <SheetTitle>Create an SOP draft</SheetTitle>
+                  <SheetDescription>Define a versioned procedure. Drafts require independent review and publication approval before operations can use them.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
                   <label>Procedure ID<input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></label>
                   <label>Version<input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></label>
@@ -877,7 +900,9 @@ export default function App() {
                 </div>
                 <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
               </form>
-            )}
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
             <div className="procedure-list">
               {procedures.length === 0 ? <div className="empty-state compact-empty"><strong>No procedures registered</strong><p>Create a draft SOP. It cannot be used by operations until independent review and publication are complete.</p></div> : procedures.map(procedure => (
                 <article className="procedure-row" key={procedure.definition.id + ":" + procedure.definition.version}>
@@ -898,8 +923,10 @@ export default function App() {
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
                     {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
                   </div>
-                  {reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}` && (
-                    <form className="procedure-review-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
+<Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
+                    <SheetContent>
+                      <SheetHeader><span className="section-kicker">INDEPENDENT REVIEW</span><SheetTitle>Review procedure</SheetTitle><SheetDescription>Record evidence and an independent review decision for this immutable SOP version.</SheetDescription></SheetHeader>
+                      <SheetBody><form className="sidon-drawer-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
                       <div className="procedure-form-grid">
                         <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
                         <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></label>
@@ -910,8 +937,9 @@ export default function App() {
                       </div>
                       <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
                       <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
-                    </form>
-                  )}
+                    </form></SheetBody>
+                    </SheetContent>
+                  </Sheet>
                 </article>
               ))}
             </div>
@@ -1010,8 +1038,15 @@ export default function App() {
                 <div className="section-actions"><span className="count-pill">{identities.length}</span><button className="quiet-button" onClick={() => setIdentityFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {identityFormOpen ? "Close form" : "Provision identity"}</button></div>
               </div>
               <p className="procedure-intro">These are secure audit identities, not personnel records. New identities receive access only to the currently selected venture by default. Sign out and sign in as another identity to perform independent review or approval. Credentials are not emailed.</p>
-              {identityFormOpen && (
-                <form className="identity-form" onSubmit={createIdentity}>
+<Sheet open={identityFormOpen} onOpenChange={setIdentityFormOpen}>
+              <SheetContent>
+                <SheetHeader>
+                  <span className="section-kicker">GOVERNANCE ACCESS</span>
+                  <SheetTitle>Provision an identity</SheetTitle>
+                  <SheetDescription>Create a separate authenticated governance identity. Credentials are local and are never emailed.</SheetDescription>
+                </SheetHeader>
+                <SheetBody>
+                  <form className="identity-form" onSubmit={createIdentity}>
                   <div className="procedure-form-grid">
                     <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
                     <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
@@ -1020,26 +1055,9 @@ export default function App() {
                   </div>
                   <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
                 </form>
-              )}
-              <div className="identity-list">
-                {identities.map(identity => (
-                  <article className="identity-row" key={identity.id}>
-                    <div><strong>{identity.displayName}</strong><span>{identity.email}</span><small>{identity.id}</small></div>
-                    <div className="identity-meta"><span className={`identity-type identity-${identity.actorType}`}>{identity.actorType}</span><span>{identity.status}</span>{identity.actorType === "human" && <><button className="secondary-button" type="button" disabled={busy} onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend" : "Reactivate"}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => { setCredentialResetPassword(""); setCredentialResetPasswordConfirm(""); setCredentialResetReason(""); setCredentialResetIdentityId(current => current === identity.id ? "" : identity.id); }}>Reset password</button></>}</div>
-                    {credentialResetIdentityId === identity.id && (
-                      <form className="identity-reset-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
-                        <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Confirm new password<input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Reason<input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></label>
-                        <div><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
-                      </form>
-                    )}
-                  </article>
-                ))}
-              </div>
-              <p className="identity-note">To switch reviewers, sign out and sign in with the other account. Membership grants are venture-scoped; fine-grained reviewer/approver permission grants are a follow-up control-plane step.</p>
-            </section>
-          )}
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
 
           {message && <div className="notice" role="status">{message}</div>}
           {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
