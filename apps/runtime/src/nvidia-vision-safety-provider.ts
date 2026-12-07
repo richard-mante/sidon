@@ -12,7 +12,7 @@ const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
 const chatResponseSchema = z.object({
   choices: z.array(z.object({
-    message: z.object({ content: z.string().min(1).max(32_000) }).passthrough()
+    message: z.object({ content: z.string().min(1).max(120_000) }).passthrough()
   }).passthrough()).min(1)
 }).passthrough();
 
