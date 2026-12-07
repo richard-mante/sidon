@@ -254,3 +254,11 @@ export const nvidiaContentSafetyCommandSchema = z.object({
   apiKey: z.string().min(24).max(512),
   cloudConsent: z.literal(true)
 }).strict();
+
+
+export const nvidiaStructuredPredictionCommandSchema = z.object({
+  modelId: z.string().trim().min(1).max(256),
+  payload: z.record(z.string(), z.unknown()),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
