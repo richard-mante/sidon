@@ -4,10 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `39ec6c1e92e41d8bc31a1dcbc0a8524fbb83107b`  
-**Latest merged PR:** [#39 — Align Phase 0 toolchain and verification guidance](https://github.com/richard-mante/sidon/pull/39) (squash-merged)
+**Latest verified main commit:** `fc341f47c763faf2756dc9ff998615f80ca171c8`  
+**Latest merged PR:** [#45 — Fix desktop TypeScript errors](https://github.com/richard-mante/sidon/pull/45) (merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
-**Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
+**Project phase:** desktop design-system foundation and primary route shell are implemented; local typecheck, tests, desktop production build and Rust check are now reported passing by the founder. Manual native-app/runtime acceptance and remaining foundation work are still outstanding.
 
 ## Product direction
 
@@ -241,3 +241,22 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - The Phase 0 spike is marked implemented, with acceptance verification still outstanding.
 - Actions run 47737293868 failed both jobs without reporting steps or logs. CI is still unverified; this is not evidence of a source-code failure.
 - No application tests, builds, Rust checks or local Zorin OS commands were run during this correction.
+
+## Desktop foundation verification update — 2026-12-07
+
+- PR #43 established the task-oriented desktop shell, route navigation, shared shadcn-style UI primitives, Animate UI/Motion integration, and drawer/dialog interaction patterns.
+- PR #44 fixed the ventures JSX compilation issue.
+- PR #45 fixed the remaining desktop TypeScript errors.
+- The founder reports the following local checks now pass on the Zorin OS development machine:
+  - `pnpm typecheck`
+  - `pnpm test` — 139 tests
+  - `pnpm --filter @sidon/desktop build`
+  - `cargo check --manifest-path native/tauri/src-tauri/Cargo.toml`
+- These are founder-reported local results. They are not represented as GitHub Actions results.
+- The automated command suite is green. Native desktop launch, authenticated runtime connection, task persistence across restart, runtime crash/restart recovery, and desktop close/reopen behavior still require explicit end-to-end acceptance unless separately confirmed by the founder.
+- The next engineering work remains foundation-focused: extract feature ownership from the large desktop application module without changing behavior, then modularize runtime boundaries and complete persistence/recovery/configuration/observability contracts.
+- Do not begin autonomous agent side effects, vector infrastructure, or Knowledge/Operations Universe implementation during this foundation-completion work.
+
+## Foundation exit criteria
+
+See [Foundation Exit Criteria](../implementation/foundation-exit-criteria.md) for the required automated, native-runtime, persistence/recovery, architecture and security gates before Phase 2 begins.
