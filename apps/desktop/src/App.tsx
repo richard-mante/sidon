@@ -38,7 +38,9 @@ import type {
   OllamaStatus,
   OllamaModelSummary,
   NvidiaCredentialStatus,
-  NvidiaConnectionTest
+  NvidiaConnectionTest,
+  Conversation,
+  ConversationMessage
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -49,6 +51,7 @@ import { VenturesPage } from "@/components/ventures/ventures-page";
 import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
+import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
@@ -105,6 +108,14 @@ export default function App() {
   const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
   const [ollamaLoading, setOllamaLoading] = useState(false);
   const [ollamaError, setOllamaError] = useState("");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState("");
+  const [conversationMessages, setConversationMessages] = useState<ConversationMessage[]>([]);
+  const [conversationLoading, setConversationLoading] = useState(false);
+  const [conversationSending, setConversationSending] = useState(false);
+  const [conversationError, setConversationError] = useState("");
+  const [conversationDraft, setConversationDraft] = useState("");
+  const [selectedModelId, setSelectedModelId] = useState("");
   const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
   const [nvidiaBusy, setNvidiaBusy] = useState(false);
   const [nvidiaError, setNvidiaError] = useState("");
