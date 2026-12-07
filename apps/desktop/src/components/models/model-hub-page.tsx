@@ -29,6 +29,8 @@ const categoryLabels: Record<NvidiaModelCategory, string> = {
 };
 
 const integrationStatusLabels: Record<NvidiaIntegrationStatus, string> = {
+  chat_api_integrated: "Chat API integrated",
+  specialist_api_integrated: "Specialist API integrated",
   chat_api_verified: "Chat API verified",
   specialist_api_verified: "Specialist API verified",
   specialist_api_pending: "Specialist API pending",
@@ -54,9 +56,9 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
     if (saved) setNvidiaApiKey("");
   }
 
-  const verifiedChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified").length;
+  const chatIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_integrated").length;
   const multimodalChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat").length;
-  const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
+  const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
   const integratedSpecialistCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && ["multimodal_chat", "embeddings", "reranking", "document_parsing", "vision", "safety_classification", "structured_prediction"].includes(model.apiOperation ?? "")).length;
   const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
@@ -164,7 +166,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {visibleNvidiaModels.map(model => (
               <article key={model.id} className="flex min-h-52 flex-col rounded-xl border border-white/10 bg-white/[0.025] p-4">
                 <div className="flex items-start justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{categoryLabels[model.category]}</span><span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200">{model.access}</span></div>
-                <div className="mt-2"><span className={model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
+                <div className="mt-2"><span className={model.integrationStatus === "chat_api_integrated" || model.integrationStatus === "specialist_api_integrated" || model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
                 <h4 className="mt-3 text-sm font-semibold text-white">{model.name}</h4>
                 <p className="mt-1 text-[11px] text-white/35">{model.publisher}</p>
                 {model.apiModelId && <p className="mt-1 break-all font-mono text-[10px] text-white/35">{model.apiModelId}</p>}
