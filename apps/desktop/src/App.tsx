@@ -51,7 +51,6 @@ import { VenturesPage } from "@/components/ventures/ventures-page";
 import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
-import { ConversationPage } from "@/components/conversations/conversation-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
@@ -1237,7 +1236,6 @@ export default function App() {
             onOpenAssistant={() => navigate("/conversations")}
           />}
 
-          {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}
 
           {activePath === "/work" && <TaskWorkspace
             activePath={activePath}
