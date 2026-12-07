@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA NIM conversation inference
+
+- Add hosted NVIDIA chat inference for the seven curated catalogue entries marked `chat_api_verified`.
+- Retrieve NVIDIA credentials only in the native Linux host from the desktop keyring; send authorized conversation context directly to NVIDIA, then persist the response through a trusted runtime operation without exposing the API key to the renderer, runtime or prompt.
+- Enforce a Rust-side allowlist of verified chat model IDs, bounded text context/output, 120-second request timeout and safe handling for authentication, model availability, rate-limit and provider errors.
+- Add a unified conversation model picker that exposes installed Ollama models and NVIDIA free endpoints when a key is configured, with per-model strengths and provider labels.
+- Keep specialist NVIDIA models separate from chat completions; embeddings, reranking, parsing, safety/PII and multimodal task adapters remain follow-up work.
+
 ## 2026-12-07 — Local Ollama conversation inference
 
 - Add a provider-neutral runtime model gateway with a first Ollama adapter.
