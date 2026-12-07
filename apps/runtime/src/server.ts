@@ -729,6 +729,9 @@ async function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
+    if (error instanceof NvidiaPiiProviderError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof NvidiaSpecialistProviderError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
@@ -864,7 +867,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      const requestTimeout = ["conversations.reply", "nvidia.pii.detect"].includes(request.operation) ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal
