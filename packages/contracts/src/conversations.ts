@@ -33,7 +33,7 @@ export const conversationMessageSchema = z.object({
   conversationId: z.string().uuid(),
   role: z.enum(["user", "assistant", "agent", "system"]),
   content: z.string().min(1).max(16000),
-  authorId: z.string().trim().min(1).max(128),
+  authorId: z.string().trim().min(1).max(384),
   createdAt: z.string().datetime()
 }).strict();
 
