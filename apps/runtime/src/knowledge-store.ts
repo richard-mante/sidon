@@ -147,7 +147,7 @@ export function initializeKnowledgeStore(db: Database.Database): void {
       media_type TEXT NOT NULL CHECK(media_type IN ('text/markdown','text/plain')),
       content TEXT NOT NULL,
       content_digest TEXT NOT NULL CHECK(length(content_digest) = 64),
-      character_count INTEGER NOT NULL CHECK(character_count BETWEEN 1 AND 12000),
+      character_count INTEGER NOT NULL CHECK(character_count BETWEEN 1 AND 8000),
       chunk_count INTEGER NOT NULL CHECK(chunk_count > 0),
       created_by TEXT NOT NULL,
       created_at TEXT NOT NULL,
