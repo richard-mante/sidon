@@ -4,9 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest inspected main commit:** 0e55886e2c13652fbe9478bad6485fd96e07adc8  
+**Latest main commit after documentation reconciliation:** 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2  
 **Latest merged implementation PR:** [#90 — Verify remaining NVIDIA specialist endpoint transports](https://github.com/richard-mante/sidon/pull/90)  
-**Open overlapping PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85). Both overlap with merged GLiNER2/Ising work; do not merge wholesale. Review only for unique, still-needed changes.
+**Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
+**Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
 
@@ -76,7 +77,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Verification evidence
 
-The latest inspected push workflow for commit 0e55886e2c13652fbe9478bad6485fd96e07adc8 is reported as **completed / failure**. The available summary does not establish whether this is a runner-allocation issue or a source/test failure; inspect the run details rather than assuming either. No local Zorin verification of this commit has been confirmed.
+The latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 is run [#618](https://github.com/richard-mante/sidon/actions/runs/47815767626), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. PR #91's pull-request workflow #616 had the same missing-step/log condition. No local Zorin verification of this commit has been confirmed.
 
 Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
 
