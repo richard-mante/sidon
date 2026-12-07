@@ -718,14 +718,16 @@ export default function App() {
             <div><span className="sidon-page-eyebrow">PRIVATE INSTANCE / WORKSPACE</span><h1>{getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
-          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>
-          <section className="hero">
-            <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
-            <div className="hero-orbit" aria-hidden="true">
-              <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
-              <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
-            </div>
-          </section>}
+          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>}
+          {activePath === "/dashboard" && (
+            <section className="hero">
+              <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
+              <div className="hero-orbit" aria-hidden="true">
+                <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
+                <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
+              </div>
+            </section>
+          )}
 
           {activePath === "/ventures" && (
           <div className="section-heading">
