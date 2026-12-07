@@ -4,6 +4,8 @@
 
 This plan prioritizes demonstrable end-to-end capabilities. Do not build broad feature surfaces before the runtime, agent boundaries, data model and first real workflow are reliable.
 
+**Project-wide sequencing and founder decisions:** [Project-Wide Implementation Blueprint](PROJECT-BLUEPRINT.md). This blueprint governs phase ordering; the workstream specifications below remain the detailed requirements for each capability.
+
 **Immediate execution:** [Phase 0 — Desktop and Runtime Foundation Spike](phase-0-desktop-runtime-spike.md). This is the first implementation proof; the technology candidates remain provisional until its acceptance gates pass.
 
 **Implementation status:** the first Phase 0 vertical slice is merged to `main`. See [Phase 0 local test guide](../../docs/implementation/phase-0-test-guide.md) for the code scope and founder verification steps. CI runner execution and target-machine testing remain unverified; Phase 0 is not accepted until its gates pass.

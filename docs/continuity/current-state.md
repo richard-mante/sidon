@@ -4,8 +4,8 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `00d3eaacd5354d8c1570b8bada58268993de79da`  
-**Latest merged PR:** [#35 — Knowledge Universe architecture](https://github.com/richard-mante/sidon/pull/35) (squash-merged)
+**Latest verified main commit:** `4783999289181f4a65bb625c47c837851da91787`  
+**Latest merged PR:** [#37 — Fix missing Tauri desktop icon](https://github.com/richard-mante/sidon/pull/37) (merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
@@ -17,7 +17,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31, and #33–#35 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #35 records the accepted Knowledge Universe architecture and delivery plan.
+PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -55,8 +55,10 @@ PRs #1–#16, #18–#31, and #33–#35 are merged. PR #17 was closed without mer
 | #33 | Trusted exact-payload SOP publication approval and append-only publication decisions | `62daa89698c305541ba7796de42e767844b2a613` |
 | #34 | Optional Docker Compose PostgreSQL development profile and local infrastructure documentation | `639f661233bf25e0ed8af1768b594077530bc3e1` |
 | #35 | Knowledge Universe architecture, ADR 0012, roadmap and implementation plan | `f13e38624d9b17b6ec937414acfd2f28b039604a` |
+| #36 | Operations Universe architecture and implementation plan | `e8465153d0ac6c0dedc1773906777a0e12cb5bbc` |
+| #37 | Fix missing Tauri desktop icon | `8d7ca0387eceec21a926b5a5d7cdaf5668bcf249` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33) · [#34](https://github.com/richard-mante/sidon/pull/34) · [#35](https://github.com/richard-mante/sidon/pull/35)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33) · [#34](https://github.com/richard-mante/sidon/pull/34) · [#35](https://github.com/richard-mante/sidon/pull/35) · [#36](https://github.com/richard-mante/sidon/pull/36) · [#37](https://github.com/richard-mante/sidon/pull/37)
 
 ## Local development infrastructure update — merged in PR #34
 
@@ -118,6 +120,21 @@ The graph must display only real, authorized, persisted records and evidence. Ea
 
 See [Knowledge Universe architecture](../knowledge-universe/README.md), [ADR 0012](../decisions/0012-knowledge-universe.md), and the updated [roadmap](../../ROADMAP.md) and [implementation plan](../../planning/implementation/README.md). No Knowledge Universe code or UI is implemented yet.
 
+## Recently merged architecture and desktop asset work
+
+- PR #36 (merge commit `e8465153d0ac6c0dedc1773906777a0e12cb5bbc`) records Operations Universe as an accepted event-derived operational graph/timeline architecture. It is architecture/documentation work; the full live graph and durable workflow/event infrastructure are not implemented by that PR.
+- PR #37 (merge commit `8d7ca0387eceec21a926b5a5d7cdaf5668bcf249`) adds the missing SIDON-branded Tauri icon assets. The founder still needs to pull and verify the build on Zorin OS; a merged icon fix is not evidence of a successful local build.
+
+## Founder-approved project-wide planning decisions
+
+See [ADR 0014](../decisions/0014-background-runtime-and-controlled-autonomy.md) and the [Project-Wide Implementation Blueprint](../../planning/implementation/PROJECT-BLUEPRINT.md).
+
+- First pilot will use an existing venture. The exact venture/workflow remains open until the portfolio is inventoried.
+- Runtime must be background-capable and independently supervised.
+- Initial autonomy is approval-based: permitted low-risk work may run automatically; consequential actions require founder approval.
+- Closing the desktop detaches the UI; explicitly enabled background work may continue.
+- Start-on-login/reboot behavior and final Linux service manager remain open and are not implied by this decision.
+
 ## Important implementation boundary
 
 Most domain and persistence foundations remain internal modules; the desktop is not yet a complete end-to-end operating application.
@@ -154,19 +171,20 @@ No agent/model side-effect execution should be enabled until trusted agent ident
 - The Phase 0 runtime launch cleanup and IPC framing changes have not yet been compiled/exercised locally.
 - CI remains **unverified**. Re-check Actions availability before attributing failures to code.
 
-## Next implementation sequence
+## Current project-wide implementation priority
 
-0. **Knowledge Universe foundation (accepted direction, not yet implemented):** define source/provenance/graph contracts and a Markdown-compatible vault; implement scope-safe canonical graph records, full-text search and traversal; benchmark local/remote vector options before selecting one; then build ingestion/review, graph UI and harness retrieval in the documented order. Do not add speculative services or mock production graph data.
+The founder-approved [Project-Wide Implementation Blueprint](../../planning/implementation/PROJECT-BLUEPRINT.md) supersedes the older numbered next-step sequence below. Current priority is:
 
-1. **Verify the Zorin OS baseline:** install the missing `pkg-config` and GTK/WebKit development packages; rerun `pnpm run dev`, then Node/pnpm tests, typechecks and Rust checks. Re-check GitHub Actions runner availability; do not treat runner-allocation failures as source failures.
-2. **Complete remaining identity lifecycle:** add MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permissions; audit all authority changes. Credential reset, account suspension and session revocation are already implemented.
-3. **Verify trusted publication approval:** run the new exact-payload publication workflow tests and review the independent human decision path; never accept renderer-supplied approval flags or actor claims.
-4. **Expose remaining registries and approvals:** skill/agent administration, permission grants, approval inbox and policy decisions through narrow runtime/Tauri commands and founder screens.
-5. **Add transactional assurance:** append-only audit/outbox integration across identity, operations, procedures, permissions, approvals and budget changes.
-6. **Integrate policy controls:** reserve budgets atomically and check persistent emergency stop immediately before every future side effect; settle/release reservations afterward and fail closed when providers are unavailable.
-7. **Workflow orchestration:** versioned workflow definitions, dependency graph, execution leases, checkpoints, retries, idempotent side-effect intents, exception/recovery paths and independent QA evidence.
-8. **Only after these gates:** tool broker, sandboxed agent harness, model gateway, experience capture and controlled learning.
-9. Select the first pilot venture/workflow when the foundation is reliable; do not assume which venture it will be.
+1. Refresh and verify repository continuity, including PR #36 (Operations Universe) and PR #37 (Tauri desktop icon).
+2. Complete founder Zorin OS pull/build/test verification while preserving all local changes.
+3. Establish a truthful baseline report; then modularize desktop/runtime boundaries.
+4. Complete identity, policy, approvals, budgets, emergency-stop, audit and tool-broker enforcement before enabling agent side effects.
+5. Implement the background-capable runtime lifecycle and durable workflow engine; closing the window detaches the UI, not the runtime.
+6. Implement bounded agent execution, founder controls, Knowledge Universe and Operations Universe in dependency order.
+7. Select the pilot from an inventory of existing ventures and deliver one complete real workflow.
+8. Measure outcomes before evolution, Android/voice, private readiness and any conditional SaaS work.
+
+The founder has confirmed: **existing venture pilot; background-capable runtime; approval-based initial autonomy; explicitly enabled background work may continue after desktop close.** The exact pilot venture/workflow, numeric budgets, final service manager and start-on-login/reboot behavior remain open.
 
 ## Identity and session implementation merged in PR #25
 
@@ -199,3 +217,8 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - Dependency build scripts for `better-sqlite3` and both `esbuild` versions are now installed successfully according to the founder's pnpm output.
 - PR #34, optional Docker Compose infrastructure, was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`. Its YAML passed static parsing, but Docker Compose configuration validation and PostgreSQL startup have not been run. No application test/build result is claimed.
 - PR #35, Knowledge Universe architecture and ADR 0012, was squash-merged to `main` as `f13e38624d9b17b6ec937414acfd2f28b039604a`. It is documentation/roadmap work only; no application code, builds, tests, graph/vector benchmarks or local Zorin OS commands were run. Its Actions workflow failed within seconds with no job steps or logs, consistent with the previously observed runner-allocation issue; it is not source-code test evidence.
+
+
+## Current documentation PR
+
+- [PR #38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) is open against `main`. It is documentation-only and is not yet merged.

@@ -1,6 +1,8 @@
 # SIDON Roadmap
 
-This roadmap reflects the accepted founder-first, software-first direction. Dates and technology selections remain provisional. The first release is a private Linux desktop product; SaaS is a later, conditional stage.
+This roadmap reflects the accepted founder-first, software-first direction. Dates and technology selections remain provisional. The first release is a private Linux desktop product with a background-capable runtime; closing the desktop detaches the UI and does not stop explicitly enabled work. SaaS is a later, conditional stage.
+
+See the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md) for the founder-confirmed pilot, runtime lifecycle, autonomy model, dependency order and phased delivery plan.
 
 ## Phase 0 — Product definition and governance
 
