@@ -49,7 +49,11 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-The first Phase 0 implementation and trusted exact-payload SOP publication workflow have been merged to `main`. The current implementation includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task and domain persistence, restart diagnostics and automated tests. Local development keeps the desktop and runtime native; optional Docker Compose services are documented separately. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
+The first Portfolio/Venture experience and operation-history surfaces are implemented. Persistent venture-scoped conversations are connected to non-streaming local Ollama inference and consent-gated NVIDIA hosted chat. The Model Hub contains a curated 37-entry NVIDIA catalogue with individual suitability notes; the latest inspected readiness is 7 integrated chat models, 14 integrated specialist models, 8 verified-but-not-integrated specialist APIs, 4 awaiting endpoint verification and 4 catalogue-only entries.
+
+Specialist adapters include embeddings, reranking, document parsing, image question-answering, advisory content-safety classification, structured prediction, PII detection and Ising Calibration vision analysis. These adapters are not yet a complete Knowledge Universe workflow. Chat inference is not agent execution: durable workflow orchestration, a secure tool broker, bounded agent execution, department routing and autonomous venture operations remain outstanding. Streaming, cancellation, model downloads, inference usage records, multimodal composer attachments and additional provider adapters are also incomplete.
+
+The latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 (run #618) is reported as failed; its runtime and desktop jobs expose no steps or downloadable logs, so the cause is unknown. Local founder-machine verification has not been confirmed. See [current project state](docs/continuity/current-state.md) for exact commit, PRs, limitations, verification evidence and next steps. Do not treat merged code or authored tests as proof of a passing build.
 
 ## Documentation
 
@@ -58,15 +62,11 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 - Founder experience decision: [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md)
 - Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
+- Model Hub architecture: [docs/architecture/model-hub.md](docs/architecture/model-hub.md)
 - Local development infrastructure (Zorin OS and optional Docker Compose): [docs/architecture/local-development-infrastructure.md](docs/architecture/local-development-infrastructure.md)
 - Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
-- Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
 - Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
-- Phase 0 desktop/runtime spike: [planning/implementation/phase-0-desktop-runtime-spike.md](planning/implementation/phase-0-desktop-runtime-spike.md)
-- Phase 0 local test guide: [docs/implementation/phase-0-test-guide.md](docs/implementation/phase-0-test-guide.md)
 - Multi-venture and organization model: [docs/architecture/multi-venture-portfolio.md](docs/architecture/multi-venture-portfolio.md)
-- Future SaaS transition: [docs/product/saas-transition.md](docs/product/saas-transition.md)
-- SaaS readiness standard: [docs/product/readiness-standard.md](docs/product/readiness-standard.md)
 - Agent workforce: [docs/agent-system/agent-workforce.md](docs/agent-system/agent-workforce.md)
 - Agent harness: [docs/agent-system/agent-harness.md](docs/agent-system/agent-harness.md)
 - Intelligence and learning: [docs/intelligence-and-learning/learning-system.md](docs/intelligence-and-learning/learning-system.md)
@@ -82,9 +82,6 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 - Roadmap: [ROADMAP.md](ROADMAP.md)
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
-- Knowledge Universe architecture decision: [ADR 0012](docs/decisions/0012-knowledge-universe.md)
-
-
 - Operating Framework: [docs/operating-framework/README.md](docs/operating-framework/README.md)
 - Agent Skills and Continuous Learning: [docs/agent-skills/README.md](docs/agent-skills/README.md)
 - Procedure library: [docs/procedures/README.md](docs/procedures/README.md)
