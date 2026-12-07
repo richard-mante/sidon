@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { principalScopeSchema } from "./organization.js";
 
-export const MAX_KNOWLEDGE_DOCUMENT_CHARS = 12_000;
+export const MAX_KNOWLEDGE_DOCUMENT_CHARS = 8_000;
 
 export const knowledgeSourceTypeSchema = z.enum([
   "book",
