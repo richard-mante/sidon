@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — Local Ollama conversation inference
+
+- Add a provider-neutral runtime model gateway with a first Ollama adapter.
+- Verify that the requested model is installed locally before inference; only call the loopback Ollama `/api/chat` endpoint and never silently fall back to a cloud provider.
+- Add bounded, non-streaming local generation with a 32,000-character conversation context, a 1,024-token output cap, response validation and safe timeout/error diagnostics.
+- Add trusted conversation reply persistence: only the authenticated author of a founder message can request its reply, and the runtime—not the renderer—creates the assistant message attribution.
+- Add a dedicated Conversations workspace with persistent threads, installed local model selection, message history and a local-only status indicator.
+- Streaming, model downloads/pull progress, NVIDIA chat inference and department/agent execution remain future work.
+
 ## 2026-12-07 — Persistent scoped conversation foundation
 
 - Add versioned SQLite migration for venture-scoped conversations and append-only message history.
