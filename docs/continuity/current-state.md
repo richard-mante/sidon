@@ -4,10 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this branch:** 9b018c6f3c467c7635b9b96459704069d98f3de2  
-**Latest merged implementation PR:** [#103 — Knowledge source library](https://github.com/richard-mante/sidon/pull/103)  
+**Latest main commit before this branch:** 78a18bcc2e7579b6ab75e425b9abd7fe08849750  
+**Latest merged implementation PR:** [#104 — Evidence-backed Knowledge graph foundation](https://github.com/richard-mante/sidon/pull/104)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
-**Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100); [#101 — Knowledge search workspace](https://github.com/richard-mante/sidon/pull/101); [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102); [#103 — Knowledge source library](https://github.com/richard-mante/sidon/pull/103).  
+**Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100); [#101 — Knowledge search workspace](https://github.com/richard-mante/sidon/pull/101); [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102); [#103 — Knowledge source library](https://github.com/richard-mante/sidon/pull/103); [#104 — Evidence-backed Knowledge graph foundation](https://github.com/richard-mante/sidon/pull/104).  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
@@ -158,3 +158,11 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Claim evidence must exactly match offsets and excerpt text from a source-backed immutable document chunk. Entity and evidence references are constrained to the same venture.
 - Only the latest human-accepted entity-to-entity claims appear as graph edges. Proposed, rejected, text-valued and superseded claims do not become graph edges.
 - This is a data/API foundation; no graph visualization or automatic entity extraction is included.
+
+
+## 2026-12-07 — Knowledge graph workspace
+
+- Added an initial graph exploration panel over real venture entities and accepted relationship queries.
+- The graph uses a responsive, scrollable SVG layout with keyboard-accessible entity/edge selection and an accessible claims list.
+- The panel surfaces source excerpts, licensing/usage constraints and review history, and supports explicit human accept/reject review for proposed claims.
+- This is an initial graph explorer, not yet a force-directed Obsidian-style canvas. Entity/claim authoring UI and automatic local-model extraction remain future increments.

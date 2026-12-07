@@ -1,3 +1,9 @@
+## 2026-12-07 — Knowledge graph workspace
+
+- Add a graph view to the Knowledge workspace using persisted venture entities and only human-accepted graph edges.
+- Add keyboard-accessible entity/edge selection, claims list, evidence inspection and human review actions.
+- Keep the graph grounded in source-backed records; no mock nodes, inferred edges or paid model calls.
+
 ## 2026-12-07 — Knowledge graph provenance foundation
 
 - Add migration 5 for scoped entities, immutable claims, source-chunk evidence and append-only human review history.
