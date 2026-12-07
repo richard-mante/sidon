@@ -197,6 +197,7 @@ export function ConversationWorkspace({
                 <div className="text-xs font-medium text-sky-50/90">Hosted inference · NVIDIA NIM</div>
                 <p className="mt-1 text-[10px] leading-5 text-white/45">The recent conversation history and your new message will be sent to NVIDIA for this response. SIDON will not silently switch providers.</p>
                 {selectedNvidiaModel && <p className="mt-2 text-[10px] text-white/55">Selected for: {selectedNvidiaModel.bestFor}</p>}
+                {selectedNvidiaModel?.apiOperation === "multimodal_chat" && <p className="mt-1 text-[10px] text-white/35">Text chat is connected; image inputs are not yet supported in this conversation interface.</p>}
                 {!nvidiaConfigured ? (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <span className="text-[10px] text-amber-100/75">{nvidiaError || "Connect your NVIDIA key in Model Hub first."}</span>
