@@ -36,6 +36,12 @@ import {
   knowledgeSourcesListCommandSchema,
   knowledgeDocumentIdCommandSchema,
   knowledgeSearchCommandSchema,
+  knowledgeEntityCreateCommandSchema,
+  knowledgeEntitiesListCommandSchema,
+  knowledgeClaimCreateCommandSchema,
+  knowledgeClaimReviewCommandSchema,
+  knowledgeClaimsListCommandSchema,
+  knowledgeGraphQueryCommandSchema,
   nvidiaEmbeddingsCommandSchema,
   nvidiaRerankCommandSchema,
   nvidiaParseDocumentPageCommandSchema,
@@ -74,6 +80,7 @@ import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
+import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { enhanceNvidiaBnrAudio } from "./nvidia-bnr-grpc-provider.js";
@@ -553,6 +560,69 @@ async function handle(
         return { ...base, ok: true, result: { results } };
       }
 
+      case "knowledge.entities.create": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeGraphError("KNOWLEDGE_HUMAN_WRITE_REQUIRED", "Only an authenticated human may create canonical knowledge entities.");
+        }
+        const input = knowledgeEntityCreateCommandSchema.parse(request.payload);
+        const entity = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createKnowledgeEntity(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: { entity } };
+      }
+
+      case "knowledge.entities.list": {
+        const input = knowledgeEntitiesListCommandSchema.parse(request.payload);
+        const entities = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listKnowledgeEntities(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { entities } };
+      }
+
+      case "knowledge.claims.create": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeGraphError("KNOWLEDGE_HUMAN_WRITE_REQUIRED", "Only an authenticated human may add canonical claims.");
+        }
+        const input = knowledgeClaimCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createKnowledgeClaim(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: outcome };
+      }
+
+      case "knowledge.claims.list": {
+        const input = knowledgeClaimsListCommandSchema.parse(request.payload);
+        const claims = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listKnowledgeClaims(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { claims } };
+      }
+
+      case "knowledge.claims.review": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeGraphError("KNOWLEDGE_HUMAN_REVIEW_REQUIRED", "Only an authenticated human may review a knowledge claim.");
+        }
+        const input = knowledgeClaimReviewCommandSchema.parse(request.payload);
+        const claim = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return reviewKnowledgeClaim(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: { claim } };
+      }
+
+      case "knowledge.graph.get": {
+        const input = knowledgeGraphQueryCommandSchema.parse(request.payload);
+        const graph = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return getKnowledgeGraph(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: graph };
+      }
+
       case "knowledge.documents.get": {
         const input = knowledgeDocumentIdCommandSchema.parse(request.payload);
         const detail = db.transaction(() => {
@@ -827,6 +897,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ModelGatewayError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof KnowledgeGraphError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof KnowledgeStoreError) {

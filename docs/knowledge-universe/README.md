@@ -126,3 +126,6 @@ These choices should be recorded in follow-up ADRs after small, representative b
 ## Local full-text search
 
 SQLite FTS5 indexes immutable knowledge chunks. Queries are tokenized and quoted before they reach the FTS parser, results are ranked by BM25, and every query is constrained by the authenticated organization/venture scope. Snippets use visible text markers rather than HTML. This is exact lexical retrieval; it does not claim semantic understanding or use paid inference.
+
+
+Every claim response carries its exact evidence excerpts, document/chunk offsets, source identity, license and usage constraints, plus the append-only human review history. A graph edge is traceable back to its claim and cited evidence; the graph query never exposes proposed or rejected relationships.
