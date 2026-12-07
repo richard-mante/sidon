@@ -50,6 +50,8 @@ export const agentCapabilityProfileSchema = z.object({
   role: z.string().trim().min(1).max(120),
   lifecycle: agentLifecycleSchema,
   templateRef: z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict().optional(),
+  mission: z.string().trim().min(1).max(2000).optional(),
+  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).optional(),
   scope: z.object({
     organizationId: z.string().trim().min(1).max(128),
     ventureIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
@@ -115,5 +117,7 @@ export const agentCreateCommandSchema = z.object({
   permissionGrantRefs: z.array(z.string().trim().min(1).max(128)).max(200).default([]),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100).default([]),
   budgetPolicyRef: z.string().trim().min(1).max(128).nullish(),
-  templateRef: z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict().nullish()
+  templateRef: z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict().nullish(),
+  mission: z.string().trim().min(1).max(2000).nullish(),
+  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish()
 }).strict();
