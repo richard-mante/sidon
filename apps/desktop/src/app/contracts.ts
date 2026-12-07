@@ -70,6 +70,25 @@ export const procedureCriteriaSchema = z.array(z.object({
   evidenceType: z.string().min(1)
 })).min(1);
 export type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
+export type OperationHistory = {
+  events: Array<{
+    id: string;
+    eventType: string;
+    actorId: string;
+    payload: unknown;
+    occurredAt: string;
+  }>;
+  transitions: Array<{
+    id: string;
+    from: string;
+    to: string;
+    actorId: string;
+    reason: string;
+    occurredAt: string;
+    versionBefore: number;
+    versionAfter: number;
+  }>;
+};
 export type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; createdAt: string; contentDigest: string; trigger: string; purpose: string; scope: string; exclusions: string[]; preconditions: string[]; applicableRiskClasses: string[]; requiredInputContracts: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string; requiredSkillRefs: Array<{ id: string; version: string }>; toolRefs: string[]; permissionRefs: string[]; outputContracts: string[]; evidenceRequired: string[] }>; acceptanceCriteria: Array<{ id: string; description: string; mandatory: boolean; verificationMethod: string; evidenceType: string }>; exceptionRules: string[]; recoveryPlan: string; evaluationSuiteRef: string }; currentLifecycle: string };
 export type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
 export type ProcedureHistory = {

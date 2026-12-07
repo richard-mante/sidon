@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Operation history inspector
+
+- Add a venture-scoped operation inspector to the Operations view.
+- Load the operation's append-only event and transition history from the authenticated runtime.
+- Show persisted status changes, reasons, actor attribution and timestamps; do not imply that registered work has executed.
+- Reuse the existing operations.history runtime contract and scope enforcement.
+- No local typecheck, tests, desktop build or native visual verification were run.
+
 ## 2026-12-07 — Conversational venture setup
 
 - Replace the multi-field venture creation form with a short guided conversation and contextual name input.
