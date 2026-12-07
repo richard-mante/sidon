@@ -86,6 +86,18 @@ fn read_nvidia_api_key() -> Result<String, String> {
 }
 
 #[cfg(target_os = "linux")]
+pub fn nvidia_api_key_for_runtime() -> Result<String, String> {
+    // The secret is passed only from the native host to the authenticated local
+    // runtime for one inference request. It is never returned to the renderer.
+    read_nvidia_api_key()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn nvidia_api_key_for_runtime() -> Result<String, String> {
+    Err("Secure NVIDIA credential storage is currently implemented for Linux desktop only.".to_string())
+}
+
+#[cfg(target_os = "linux")]
 pub fn nvidia_api_key_status() -> Result<bool, String> {
     match read_nvidia_api_key() {
         Ok(_) => Ok(true),

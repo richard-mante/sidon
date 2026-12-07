@@ -1,5 +1,6 @@
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Conversation, ConversationMessage, OllamaModelSummary, Scope } from "@/app/contracts";
+import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +12,11 @@ type ConversationWorkspaceProps = {
   activeConversationId: string;
   models: OllamaModelSummary[];
   selectedModelId: string;
+  nvidiaModels: NvidiaFreeEndpoint[];
+  nvidiaConfigured: boolean;
+  nvidiaError: string;
+  providerMode: "ollama" | "nvidia-nim";
+  selectedNvidiaModelId: string;
   loading: boolean;
   sending: boolean;
   error: string;
@@ -19,7 +25,9 @@ type ConversationWorkspaceProps = {
   onCreateConversation: () => void;
   onSelectConversation: (conversationId: string) => void;
   onModelChange: (modelId: string) => void;
-  onSend: (event: FormEvent<HTMLFormElement>) => void;
+  onProviderModeChange: (provider: "ollama" | "nvidia-nim") => void;
+  onNvidiaModelChange: (modelId: string) => void;
+  onSend: (event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string, cloudConsent: boolean) => void;
   onOpenModelHub: () => void;
 };
 
@@ -34,6 +42,11 @@ export function ConversationWorkspace({
   activeConversationId,
   models,
   selectedModelId,
+  nvidiaModels,
+  nvidiaConfigured,
+  nvidiaError,
+  providerMode,
+  selectedNvidiaModelId,
   loading,
   sending,
   error,
@@ -42,11 +55,20 @@ export function ConversationWorkspace({
   onCreateConversation,
   onSelectConversation,
   onModelChange,
+  onProviderModeChange,
+  onNvidiaModelChange,
   onSend,
   onOpenModelHub
 }: ConversationWorkspaceProps) {
   const endRef = useRef<HTMLDivElement>(null);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
+  const selectedNvidiaModel = nvidiaModels.find(model => model.apiModelId === selectedNvidiaModelId);
+  const [cloudConsent, setCloudConsent] = useState(false);
+
+  function handleSend(event: FormEvent<HTMLFormElement>) {
+    onSend(event, providerMode, providerMode === "ollama" ? selectedModelId : selectedNvidiaModelId, cloudConsent);
+    if (providerMode === "nvidia-nim") setCloudConsent(false);
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -114,16 +136,25 @@ export function ConversationWorkspace({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <label htmlFor="conversation-model" className="sr-only">Local model</label>
-            <select
-              id="conversation-model"
-              value={selectedModelId}
-              onChange={event => onModelChange(event.target.value)}
-              disabled={!models.length || sending}
-              className="h-9 max-w-[210px] rounded-xl border border-white/10 bg-[#111b20] px-3 text-[11px] text-white/75 outline-none focus:border-emerald-100/30 disabled:opacity-40"
-            >
-              {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name}</option>) : <option value="">No local models</option>}
-            </select>
+            <div className="flex rounded-xl border border-white/10 bg-black/20 p-0.5">
+              <button type="button" onClick={() => { onProviderModeChange("ollama"); setCloudConsent(false); }} className={providerMode === "ollama" ? "rounded-lg bg-emerald-100/[0.12] px-2.5 py-1.5 text-[10px] text-emerald-50" : "rounded-lg px-2.5 py-1.5 text-[10px] text-white/45"}>Local</button>
+              <button type="button" onClick={() => { onProviderModeChange("nvidia-nim"); setCloudConsent(false); }} className={providerMode === "nvidia-nim" ? "rounded-lg bg-sky-100/[0.12] px-2.5 py-1.5 text-[10px] text-sky-50" : "rounded-lg px-2.5 py-1.5 text-[10px] text-white/45"}>NVIDIA</button>
+            </div>
+            {providerMode === "ollama" ? (
+              <>
+                <label htmlFor="conversation-model" className="sr-only">Local model</label>
+                <select id="conversation-model" value={selectedModelId} onChange={event => onModelChange(event.target.value)} disabled={!models.length || sending} className="h-9 max-w-[180px] rounded-xl border border-white/10 bg-[#111b20] px-3 text-[11px] text-white/75 outline-none focus:border-emerald-100/30 disabled:opacity-40">
+                  {models.length ? models.map(model => <option key={model.id} value={model.id}>{model.name}</option>) : <option value="">No local models</option>}
+                </select>
+              </>
+            ) : (
+              <>
+                <label htmlFor="conversation-nvidia-model" className="sr-only">NVIDIA model</label>
+                <select id="conversation-nvidia-model" value={selectedNvidiaModelId} onChange={event => onNvidiaModelChange(event.target.value)} disabled={!nvidiaModels.length || sending} className="h-9 max-w-[190px] rounded-xl border border-white/10 bg-[#111b20] px-3 text-[11px] text-white/75 outline-none focus:border-sky-100/30 disabled:opacity-40">
+                  {nvidiaModels.map(model => <option key={model.id} value={model.apiModelId}>{model.name}</option>)}
+                </select>
+              </>
+            )}
             <Button type="button" size="sm" variant="outline" onClick={onCreateConversation} className="h-9 rounded-xl border-white/10 bg-white/[0.03] text-xs text-white/70 hover:bg-white/[0.07]">
               <AppIcon name="plus" /> <span className="hidden sm:inline">New</span>
             </Button>
@@ -148,13 +179,37 @@ export function ConversationWorkspace({
           </div>
         )}
 
-        {!models.length && (
+        {providerMode === "ollama" && !models.length && (
           <div className="mx-5 mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200/15 bg-amber-100/[0.04] p-4 sm:mx-7 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="text-xs font-medium text-amber-100/85">No installed Ollama models found</div>
               <p className="mt-1 text-[10px] leading-5 text-white/40">Connect Ollama and install a local model before starting AI conversations.</p>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={onOpenModelHub} className="rounded-xl border-white/10 text-xs text-white/75">Open Model Hub</Button>
+          </div>
+        )}
+
+        {providerMode === "nvidia-nim" && (
+          <div className="mx-5 mt-5 rounded-2xl border border-sky-200/15 bg-sky-100/[0.045] p-4 sm:mx-7">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 text-sky-100/70"><AppIcon name="shield" /></div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium text-sky-50/90">Hosted inference · NVIDIA NIM</div>
+                <p className="mt-1 text-[10px] leading-5 text-white/45">The recent conversation history and your new message will be sent to NVIDIA for this response. SIDON will not silently switch providers.</p>
+                {selectedNvidiaModel && <p className="mt-2 text-[10px] text-white/55">Selected for: {selectedNvidiaModel.bestFor}</p>}
+                {!nvidiaConfigured ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <span className="text-[10px] text-amber-100/75">{nvidiaError || "Connect your NVIDIA key in Model Hub first."}</span>
+                    <Button type="button" size="sm" variant="outline" onClick={onOpenModelHub} className="h-8 rounded-lg border-white/10 text-[10px] text-white/75">Open Model Hub</Button>
+                  </div>
+                ) : (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2 text-[10px] leading-5 text-sky-50/75">
+                    <input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} className="mt-1 accent-sky-200" />
+                    I explicitly allow this conversation's recent history and my next message to be sent to NVIDIA for this request.
+                  </label>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -200,20 +255,20 @@ export function ConversationWorkspace({
 
         <div className="border-t border-white/[0.07] bg-[#0a1014]/80 px-4 py-4 sm:px-7">
           {error && <div role="alert" className="mx-auto mb-3 max-w-3xl rounded-xl border border-rose-200/15 bg-rose-200/[0.05] px-3 py-2 text-xs leading-5 text-rose-100/80">{error}</div>}
-          <form onSubmit={onSend} className="mx-auto max-w-3xl">
+          <form onSubmit={handleSend} className="mx-auto max-w-3xl">
             <div className="rounded-2xl border border-white/10 bg-[#121c21] p-2 transition focus-within:border-emerald-100/25">
               <Textarea
                 value={draft}
                 onChange={event => onDraftChange(event.target.value)}
-                placeholder={models.length ? "Message SIDON Central…" : "Install a local model to begin…"}
+                placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON Central…" : "Install a local model to begin…") : "Message SIDON Central through NVIDIA…"}
                 rows={2}
                 maxLength={16000}
-                disabled={!activeConversation || !models.length || sending}
+                disabled={!activeConversation || (providerMode === "ollama" && !models.length) || (providerMode === "nvidia-nim" && (!nvidiaConfigured || !nvidiaModels.length)) || sending}
                 className="max-h-40 min-h-14 resize-y border-0 bg-transparent px-3 py-2 text-sm leading-6 text-white placeholder:text-white/30 focus-visible:ring-0"
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                <span className="text-[9px] text-white/25">Local Ollama · No cloud fallback</span>
-                <Button type="submit" size="sm" disabled={!activeConversation || !models.length || sending || !draft.trim()} className="h-9 rounded-xl bg-emerald-200 px-4 text-xs font-semibold text-[#10201b] hover:bg-emerald-100">
+                <span className="text-[9px] text-white/25">{providerMode === "ollama" ? "Local Ollama · No cloud fallback" : "NVIDIA hosted API · Explicit consent required"}</span>
+                <Button type="submit" size="sm" disabled={!activeConversation || (providerMode === "ollama" ? !models.length : !nvidiaConfigured || !nvidiaModels.length || !cloudConsent) || sending || !draft.trim()} className="h-9 rounded-xl bg-emerald-200 px-4 text-xs font-semibold text-[#10201b] hover:bg-emerald-100">
                   {sending ? "Sending…" : "Send"} <AppIcon name="arrow" />
                 </Button>
               </div>

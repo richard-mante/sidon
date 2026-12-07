@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateOllamaChat, getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
+import { generateOllamaChat, getOllamaStatus, listOllamaModels, normalizeOllamaChatMessages, OllamaProviderError } from "./ollama-provider.js";
 
 const mockResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -154,4 +154,18 @@ test("Ollama chat maps local model timeouts to a safe diagnostic", async () => {
       && error.code === "OLLAMA_GENERATION_TIMEOUT"
       && !error.message.includes("internal timeout detail")
   );
+});
+
+test("chat context merges consecutive messages into valid alternating turns", () => {
+  const normalized = normalizeOllamaChatMessages([
+    { role: "user", content: "First thought" },
+    { role: "user", content: "Second thought" },
+    { role: "assistant", content: "Response" },
+    { role: "user", content: "Follow-up" }
+  ]);
+  assert.deepEqual(normalized, [
+    { role: "user", content: "First thought\n\nSecond thought" },
+    { role: "assistant", content: "Response" },
+    { role: "user", content: "Follow-up" }
+  ]);
 });
