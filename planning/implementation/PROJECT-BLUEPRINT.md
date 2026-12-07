@@ -124,7 +124,18 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** work survives desktop closure and runtime restart without losing committed state or duplicating side effects. Founder can inspect/control work after reconnect. Approval waits, pause/stop, emergency stop and recovery are verified. No unattended start-on-login/reboot without a separate explicit decision.
 
-### Phase 4 — Founder experience foundation
+### Phase 4 — Model Hub and conversational intelligence foundation
+
+- Define provider-neutral inference contracts, model registry, capability taxonomy and secure credential references.
+- Implement Ollama discovery/local inference and NVIDIA NIM connection/catalogue integration.
+- Include all current NVIDIA API Catalog Free Endpoint entries, including partner-published models, with individually documented use cases and verified metadata.
+- Add generic OpenAI-compatible support and native OpenAI, Anthropic and Gemini adapters.
+- Implement durable conversations, streaming, model selection and usage records on top of the trusted runtime.
+- Add explicit task routing, founder-controlled overrides and opt-in, privacy-safe fallbacks.
+
+**Exit:** the founder can connect and test local/hosted providers, inspect a verified model catalogue and select a model for a real conversation. Provider secrets remain outside the renderer; model choice and fallback obey explicit privacy/cost policy.
+
+### Phase 5 — Founder experience foundation
 
 - Define the shared design system, navigation model, venture identity treatment, accessibility and motion rules from the accepted Founder Experience Architecture.
 - Build the SIDON Portfolio entry experience using real organization/venture records: venture selection, creation, portfolio context and clear shared-platform status.
@@ -137,7 +148,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** the founder can open SIDON, explore real ventures, enter a venture environment and start a scoped conversational request that becomes a durable operation. The experience is coherent and accessible, but does not claim that agent execution or live graph telemetry exists before it does.
 
-### Phase 5 — Agent execution platform
+### Phase 13 — Agent execution platform
 
 - Implement the agent harness, typed run contracts, context assembly and model gateway.
 - Add local/remote model adapters with data-policy-aware routing, cost limits and traceability.
@@ -234,7 +245,7 @@ Only after private product readiness and real venture proof:
 - **Founder experience:** build the portfolio, venture and conversational shell early, then connect it progressively to real runtime contracts; never fabricate live state.
 - **Conversational interaction:** intent → context resolution → clarification/contextual inputs → scoped operation → governed execution → evidence-backed response.
 
-**Critical dependency:** trusted identity and scope → policy/approval/budget/emergency controls → durable runtime/workflows → founder experience foundation with safe operation intake → tool broker → bounded agent execution and department intelligence → evidence-backed Knowledge/Operations graphs → real pilot → measured learning/evolution.
+**Critical dependency:** trusted identity and scope → policy/approval/budget/emergency controls → durable runtime/workflows → Model Hub and conversations → founder experience integration → tool broker → bounded agent execution and department intelligence → evidence-backed Knowledge/Operations graphs → real pilot → measured learning/evolution.
 
 ## 7. Explicitly deferred or prohibited shortcuts
 
@@ -259,11 +270,11 @@ Only after private product readiness and real venture proof:
 7. Implement the fail-closed tool broker and bounded side-effect boundary.
 8. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
 9. Implement bounded agent harness/model gateway and specialist execution.
-10. Add department intelligence and conversations, then connect canonical Knowledge and Operations graphs as their evidence/read models become real.
-11. Select the existing-venture pilot from an explicit venture/workflow inventory.
-12. Complete the first end-to-end venture workflow and establish outcome metrics.
-13. Build controlled learning/evolution, then Android/voice and private readiness.
-14. Consider SaaS only after readiness evidence and explicit approval.
+11. Add department intelligence and connect canonical Knowledge and Operations graphs as their evidence/read models become real.
+12. Select the existing-venture pilot from an explicit venture/workflow inventory.
+13. Complete the first end-to-end venture workflow and establish outcome metrics.
+14. Build controlled learning/evolution, then Android/voice and private readiness.
+15. Consider SaaS only after readiness evidence and explicit approval.
 
 ## 9. Planning and change control
 
@@ -271,7 +282,7 @@ This blueprint governs phase ordering but does not replace detailed domain speci
 
 Open items intentionally left for later evidence/decision:
 - Which existing venture and exact pilot workflow.
-- Numeric budgets, concurrency limits, model/provider choices and approval thresholds.
+- Numeric budgets, concurrency limits, model-specific assignments, routing thresholds and approval thresholds.
 - Final background service manager and startup/reboot behavior.
 - Final model gateway, sandbox, graph/vector index and notification transport.
 - Final packaging/update mechanism and Android connectivity.
