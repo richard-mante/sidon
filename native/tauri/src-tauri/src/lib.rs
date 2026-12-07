@@ -561,16 +561,19 @@ fn create_knowledge_source(
     idempotency_key: String,
 ) -> Result<Value, String> {
     require_founder(&state)?;
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("knowledge.sources.create", json!({
+    let mut payload = json!({
         "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "sourceType": source_type,
         "title": title,
         "content": content,
-        "uri": uri,
         "license": license.unwrap_or_else(|| "unknown".to_string()),
         "idempotencyKey": idempotency_key
-    }))
+    });
+    if let Some(uri) = uri {
+        payload["uri"] = json!(uri);
+    }
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.sources.create", payload)
 }
 
 #[tauri::command]
