@@ -4,6 +4,8 @@ import { createServer, type Server, type Socket } from "node:net";
 import Database from "better-sqlite3";
 import {
   MAX_FRAME_BYTES,
+  agentGetCommandSchema,
+  agentListCommandSchema,
   operationCreateCommandSchema,
   operationListCommandSchema,
   operationIdCommandSchema,
@@ -46,6 +48,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
+import { getAgentProfile, listAgentProfiles } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
@@ -227,6 +230,28 @@ function handle(
           }, {});
         })();
         return { ...base, ok: true, result: { operation: transitioned } };
+      }
+
+      case "agents.list": {
+        const input = agentListCommandSchema.parse(request.payload);
+        const agents = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listAgentProfiles(db, input.scope.organizationId, input.scope.ventureId, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { agents } };
+      }
+
+      case "agents.get": {
+        const input = agentGetCommandSchema.parse(request.payload);
+        const agent = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const registered = getAgentProfile(db, input.agentId, input.profileVersion);
+          if (!registered || registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) return null;
+          return registered;
+        }).deferred();
+        if (!agent) return { ...base, ok: false, error: { code: "AGENT_NOT_FOUND", message: "The agent does not exist in this venture." } };
+        return { ...base, ok: true, result: { agent } };
       }
 
       case "procedures.create": {
