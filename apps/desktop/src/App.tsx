@@ -862,6 +862,7 @@ export default function App() {
           busy={busy}
           onScopeChange={setSelectedScope}
           onSignOut={() => void logout()}
+          showScopeSelector={activePath !== "/ventures"}
         />
 
         <div className="content sidon-content">
