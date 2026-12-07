@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import {
   bootstrapInputSchema,
@@ -18,7 +18,7 @@ import {
   publicationRequestSchema,
   scopeKey,
   taskInputSchema,
-  workspaceInputSchema,
+  ventureInputSchema,
   agentInputSchema
 } from "@/app/contracts";
 import type {
@@ -34,7 +34,6 @@ import type {
   ScopeRef,
   ScopeResponse,
   Task,
-  WorkspaceResponse
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -60,7 +59,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export default function App() {
   const location = useLocation();
-  const activePath = location.pathname === "/" ? "/dashboard" : location.pathname;
+  const navigate = useNavigate();
+  const activePath = location.pathname === "/" ? "/ventures" : location.pathname;
   const [health, setHealth] = useState<Health | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authDisplayName, setAuthDisplayName] = useState("");
@@ -139,9 +139,7 @@ export default function App() {
   const [message, setMessage] = useState("");
   useEffect(() => { if (message) toast(message); }, [message]);
   const [diagnostics, setDiagnostics] = useState(false);
-  const [workspaceFormOpen, setWorkspaceFormOpen] = useState(false);
-  const [workspaceName, setWorkspaceName] = useState("");
-  const [workspaceSlug, setWorkspaceSlug] = useState("");
+  const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
   const [ventureSlug, setVentureSlug] = useState("");
   const refreshGeneration = useRef(0);
@@ -266,7 +264,7 @@ export default function App() {
       setTaskFormOpen(false);
       setOperationFormOpen(false);
       setAgentFormOpen(false);
-      setWorkspaceFormOpen(false);
+      setVentureFormOpen(false);
       setProcedureFormOpen(false);
       setIdentityFormOpen(false);
       setIdentityStatusTarget(null);
@@ -705,25 +703,34 @@ export default function App() {
     }
   }
 
-  async function createWorkspace(event: FormEvent<HTMLFormElement>) {
+  async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string) {
     event.preventDefault();
-    if (busy) return;
-    const parsed = workspaceInputSchema.safeParse({ workspaceName, workspaceSlug, ventureName, ventureSlug });
-    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the workspace details."); return; }
+    if (busy || !organizationId) return;
+    const parsed = ventureInputSchema.safeParse({ name: ventureName, slug: ventureSlug });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the venture details."); return; }
     setBusy(true);
     try {
-      const result = await invoke<WorkspaceResponse>("create_workspace", parsed.data);
-      setWorkspaceName("");
-      setWorkspaceSlug("");
+      const result = await invoke<{ venture: { id: string } }>("create_venture", {
+        organizationId,
+        name: parsed.data.name,
+        slug: parsed.data.slug
+      });
       setVentureName("");
       setVentureSlug("");
-      setWorkspaceFormOpen(false);
-      await refresh({ organizationId: result.organization.id, ventureId: result.venture.id });
+      setVentureFormOpen(false);
+      await refresh({ organizationId, ventureId: result.venture.id });
+      navigate("/dashboard");
     } catch (error) {
       setMessage(String(error));
     } finally {
       setBusy(false);
     }
+  }
+
+  function openVenture(scope: Scope) {
+    setSelectedScope(scope);
+    void refresh(scope);
+    navigate("/dashboard");
   }
 
   function handleAgentFormOpenChange(open: boolean) {
@@ -860,35 +867,34 @@ export default function App() {
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
           <div className="sidon-page-heading">
-            <div><span className="sidon-page-eyebrow">PRIVATE INSTANCE / WORKSPACE</span><h1>{getRouteTitle(activePath)}</h1></div>
+            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
-          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>}
+          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> VENTURE INTELLIGENCE / LOCAL INSTANCE</div>}
           {activePath === "/dashboard" && (
             <section className="hero">
-              <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
-
+              <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>{selectedScope ? `Your ${selectedScope.ventureName} environment. Explore its work, agent capabilities and governed operations.` : "Select a venture from your portfolio to enter its environment."}</p></div>
             </section>
           )}
 
           {activePath === "/ventures" && <VenturesPage
             busy={busy}
             health={health}
-            formOpen={workspaceFormOpen}
-            workspaceName={workspaceName}
-            workspaceSlug={workspaceSlug}
+              scopes={scopes}
+            selectedScope={selectedScope}
+            busy={busy}
+            health={health}
+            formOpen={ventureFormOpen}
             ventureName={ventureName}
             ventureSlug={ventureSlug}
-            onFormOpenChange={setWorkspaceFormOpen}
-            onWorkspaceNameChange={setWorkspaceName}
-            onWorkspaceSlugChange={setWorkspaceSlug}
+            onFormOpenChange={setVentureFormOpen}
             onVentureNameChange={setVentureName}
             onVentureSlugChange={setVentureSlug}
-            onCreateWorkspace={createWorkspace}
-            onRefresh={() => void refresh()}
+            onCreateVenture={createVenture}
+            onScopeSelect={openVenture}
           />}
 
-          {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
+          {activePath === "/dashboard" && <div className="stat-grid">
             <article className="stat-card"><div className="stat-icon violet"><AppIcon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
             <article className="stat-card"><div className="stat-icon blue"><AppIcon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
             <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
