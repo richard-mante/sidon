@@ -20,7 +20,7 @@ const rerankResponseSchema = z.object({
   rankings: z.array(z.object({
     index: z.number().int().nonnegative(),
     logit: z.number().finite()
-  }).strict()).min(1).max(128)
+  }).strict()).min(1).max(64)
 }).passthrough();
 
 export class NvidiaRetrievalProviderError extends Error {
