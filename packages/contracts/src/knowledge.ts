@@ -4,9 +4,9 @@ import { principalScopeSchema } from "./organization.js";
 export const MAX_KNOWLEDGE_DOCUMENT_CHARS = 8_000;
 
 const metadataText = (maximum: number) => z.string().trim().min(1).max(maximum)
-  .refine(value => !/[\\u0000-\\u001f\\u007f]/u.test(value), "Metadata must not contain control characters.");
+  .refine(value => !/[\u0000-\u001f\u007f]/u.test(value), "Metadata must not contain control characters.");
 const documentText = z.string().min(1).max(MAX_KNOWLEDGE_DOCUMENT_CHARS)
-  .refine(value => !/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/u.test(value), "Document text contains unsupported control characters.");
+  .refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value), "Document text contains unsupported control characters.");
 
 export const knowledgeSourceTypeSchema = z.enum([
   "book",
@@ -36,7 +36,7 @@ export const knowledgeSourceInputSchema = z.object({
 }).strict();
 
 export const knowledgeDocumentInputSchema = z.object({
-  title: z.string().trim().min(1).max(200),
+  title: metadataText(200),
   mediaType: knowledgeDocumentMediaTypeSchema
 }).strict();
 
