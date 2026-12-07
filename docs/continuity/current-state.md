@@ -4,9 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit after documentation reconciliation:** 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2  
+**Latest main commit after documentation reconciliation:** bd5c0ae3e653c030cff7384c66fee1e5053de77f  
 **Latest merged implementation PR:** [#90 — Verify remaining NVIDIA specialist endpoint transports](https://github.com/richard-mante/sidon/pull/90)  
-**Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
+**Latest merged documentation PR:** [#93 — Refresh SIDON continuity after PR #91](https://github.com/richard-mante/sidon/pull/93)  
+**Current implementation PR under review:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
@@ -51,6 +52,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ### Not yet implemented or not yet connected end-to-end
 
+- A first bounded source/document/chunk ingestion vertical slice is under review in PR #94; it is not yet part of main. The complete file-backed vault, entity/claim/evidence/relationship model, review workflow, search and retrieval remain outstanding.
 - Streaming generation, cancellation, inference usage records and robust task-based model routing/fallback.
 - OpenAI, Anthropic, Gemini and generic OpenAI-compatible inference adapters.
 - Ollama model pull/download management.
@@ -77,7 +79,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Verification evidence
 
-The latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 is run [#618](https://github.com/richard-mante/sidon/actions/runs/47815767626), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. PR #91's pull-request workflow #616 had the same missing-step/log condition. No local Zorin verification of this commit has been confirmed.
+The latest inspected push workflow for main commit bd5c0ae3e653c030cff7384c66fee1e5053de77f is run [#620](https://github.com/richard-mante/sidon/actions/runs/47816343385), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. The same missing-step/log condition was observed on runs #615, #616 and #618. No local Zorin verification of this commit has been confirmed.
 
 Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
 
