@@ -735,6 +735,7 @@ pub fn run() {
             list_conversation_messages,
             create_conversation_message,
             reply_to_conversation,
+            reply_to_nvidia_conversation,
             list_tasks,
             create_task,
             create_workspace,
