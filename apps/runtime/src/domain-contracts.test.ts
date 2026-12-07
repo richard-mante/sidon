@@ -11,7 +11,11 @@ import {
   NVIDIA_LLM_API_REFERENCE_URL,
   NVIDIA_MULTIMODAL_API_REFERENCE_URL,
   NVIDIA_RETRIEVAL_API_REFERENCE_URL,
-  NVIDIA_NEMOTRON_RERANK_1B_API_URL
+  NVIDIA_NEMOTRON_RERANK_1B_API_URL,
+  NVIDIA_GLINER2_PII_API_URL,
+  nvidiaPiiLabels,
+  nvidiaPiiDetectionCommandSchema,
+  nvidiaPiiDetectionResultSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
