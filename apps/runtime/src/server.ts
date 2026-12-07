@@ -493,7 +493,7 @@ async function handle(
         const outcome = db.transaction(() => {
           const conversation = getConversation(db, input.conversationId);
           if (!conversation) return null;
-          assertOperationVisible(db, principal.actor.id, conversation.scope);
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
           return appendUserConversationMessage(db, input, principal.actor.id);
         })();
         if (!outcome) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
