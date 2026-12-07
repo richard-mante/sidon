@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA retrieval specialist adapters
+
+- Add NVIDIA Nemotron 3.5 Embed 1B and 8B adapters for text query and passage embeddings.
+- Add NVIDIA Nemotron 3.5 Rerank 8B adapter for passage relevance scoring and ordered ranking.
+- Add scoped runtime operations and native-host commands that require founder authorization and explicit cloud consent before transmitting venture text.
+- Keep the API key in Linux Secret Service and pass it ephemerally from the native host to the authenticated runtime; never persist or log it.
+- Validate model allowlists, vector dimensions, ranking indexes, response sizes, quotas and provider errors.
+- Reclassify Nemotron 3.5 Parse as self-hosted NIM, not a hosted free API; keep its hosted integration pending.
+- Embeddings are returned to the caller but are not yet persisted or indexed by Knowledge Universe.
+
 ## 2026-12-07 — NVIDIA NIM conversation inference
 
 - Add a NVIDIA chat-completions adapter restricted to the seven model IDs with verified LLM API references in the shared catalogue.
