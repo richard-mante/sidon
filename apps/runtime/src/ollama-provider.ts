@@ -26,7 +26,7 @@ const tagsResponseSchema = z.object({
 }).passthrough();
 
 export class OllamaProviderError extends Error {
-  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED" | "OLLAMA_MODEL_NOT_INSTALLED" | "OLLAMA_GENERATION_FAILED" | "OLLAMA_GENERATION_TIMEOUT", message: string) {
+  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED" | "OLLAMA_MODEL_NOT_INSTALLED" | "OLLAMA_GENERATION_FAILED" | "OLLAMA_GENERATION_TIMEOUT" | "OLLAMA_EMBEDDING_FAILED", message: string) {
     super(message);
     this.name = "OllamaProviderError";
   }
@@ -249,6 +249,81 @@ export async function generateOllamaChat(
     provider: "ollama",
     model: installed.model,
     content: parsed.data.message.content.trim(),
+    completedAt: new Date().toISOString()
+  };
+}
+
+
+const embeddingResponseSchema = z.object({
+  model: z.string().trim().min(1).max(256),
+  embeddings: z.array(z.array(z.number().finite()).min(1)).min(1).max(64)
+}).passthrough();
+
+export async function generateOllamaEmbeddings(
+  modelId: string,
+  inputs: string[],
+  fetcher: Fetcher = fetch
+): Promise<{ provider: "ollama"; model: string; dimensions: number; embeddings: number[][]; completedAt: string }> {
+  const normalizedModel = modelId.startsWith("ollama/") ? modelId.slice("ollama/".length) : modelId;
+  if (!normalizedModel || normalizedModel.length > 256) {
+    throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "Select an installed Ollama embedding model.");
+  }
+  if (inputs.length < 1 || inputs.length > 64 ||
+      inputs.some(input => !input.trim() || input.length > 40_000) ||
+      inputs.reduce((total, input) => total + input.length, 0) > 120_000) {
+    throw new OllamaProviderError("OLLAMA_EMBEDDING_FAILED", "Provide 1 to 64 non-empty text inputs within the 120,000-character batch limit.");
+  }
+  const inventory = await listOllamaModels(fetcher);
+  const installed = inventory.models.find(model => model.model === normalizedModel || model.name === normalizedModel);
+  if (!installed) {
+    throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "The selected embedding model is not installed in the local Ollama library. Pull it before indexing.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetcher(`${OLLAMA_BASE_URL}/api/embed`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ model: installed.model, input: inputs, truncate: true }),
+      signal: AbortSignal.timeout(120_000),
+      redirect: "error"
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new OllamaProviderError("OLLAMA_GENERATION_TIMEOUT", "Local embedding generation timed out. Try smaller batches or a smaller model.");
+    }
+    throw new OllamaProviderError("OLLAMA_UNAVAILABLE", "SIDON could not reach the local Ollama embedding endpoint.");
+  }
+  if (!response.ok) {
+    throw new OllamaProviderError("OLLAMA_EMBEDDING_FAILED", `Ollama could not generate embeddings (HTTP ${response.status}). Confirm that the selected model supports embeddings.`);
+  }
+  if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an unexpected embedding response type.");
+  }
+  let body: unknown;
+  try {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > 8 * 1024 * 1024) {
+      throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama's embedding response exceeded the allowed size.");
+    }
+    body = JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof OllamaProviderError) throw error;
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an invalid embedding response.");
+  }
+  const parsed = embeddingResponseSchema.safeParse(body);
+  if (!parsed.success || parsed.data.embeddings.length !== inputs.length) {
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an incomplete embedding response.");
+  }
+  const dimensions = parsed.data.embeddings[0]?.length ?? 0;
+  if (!dimensions || parsed.data.embeddings.some(vector => vector.length !== dimensions)) {
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned embeddings with inconsistent dimensions.");
+  }
+  return {
+    provider: "ollama",
+    model: installed.model,
+    dimensions,
+    embeddings: parsed.data.embeddings,
     completedAt: new Date().toISOString()
   };
 }
