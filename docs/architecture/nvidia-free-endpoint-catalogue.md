@@ -100,9 +100,14 @@ These endpoints have an official invocation reference and are recorded in the Mo
 | 3D Body Pose | gRPC | `grpc.nvcf.nvidia.com:443`, function `254b3621-bb66-4b7b-9c89-621c352b4d91` | H.264 MP4 video, up to 100 MiB |
 | Synthetic Video Detector | gRPC | `grpc.nvcf.nvidia.com:443`, function `847b6e53-0133-452d-ab85-d7acf3ace723` | H.264 MP4; variable-frame-rate videos unsupported; compression can reduce accuracy |
 | Active Speaker Detection | gRPC | `grpc.nvcf.nvidia.com:443`, function `f286f937-05c4-454b-8312-fba67a2a6fa7` | Video, audio and diarization JSON; optional isolated speech track |
-| Background Noise Removal | gRPC | `grpc.nvcf.nvidia.com:443`, function `c95bfe76-c553-4975-bc18-8ef9d6e2666b` | 16-bit mono WAV, 16 or 48 kHz; up to 35 MB and six minutes |
 | Studio Voice | gRPC | `grpc.nvcf.nvidia.com:443`, function `3f0aeba3-6d91-4465-b8cc-2aef355186` | 16-bit mono WAV; up to 32 MB and six minutes; transactional and streaming modes |
 | StreamPETR | REST binary/redirect | `https://ai.api.nvidia.com/v1/av/nvidia/streampetr` | Returns a 302 redirect to a temporary pre-signed S3 ZIP; requires safe redirect and artifact-download handling |
 
 Four entries still need an exact supported invocation reference: Cosmos 3 Nano Reasoner, Ising Calibration 1 35B A3B, SparseDrive and BEVFormer. Do not use placeholder/example.com endpoints as production invocation URLs.
+
+
+
+### Integrated gRPC adapter
+
+**Background Noise Removal (BNR)** is now integrated through the NVCF gRPC endpoint `grpc.nvcf.nvidia.com:443`, function `c95bfe76-c553-4975-bc18-8ef9d6e2666b`, service method `/nvidia.ai4m.bnr.v1.BNR/EnhanceAudio`. SIDON supports 16-bit PCM mono WAV at 16 kHz or 48 kHz, up to 35 MB and six minutes. The native command requires founder authorization and explicit cloud consent, stages the input under app data, removes it after processing and writes the enhanced WAV to the managed artifact directory.
 
