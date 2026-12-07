@@ -262,19 +262,24 @@ export default function App() {
   async function submitAuthentication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !authStatus) return;
-    const bootstrap = authStatus.bootstrapRequired
-      ? bootstrapInputSchema.safeParse({ displayName: authDisplayName, email: authEmail, password: authPassword, confirmPassword: authPasswordConfirm })
-      : null;
-    const login = !authStatus.bootstrapRequired
-      ? loginInputSchema.safeParse({ email: authEmail, password: authPassword })
-      : null;
-    if (bootstrap && !bootstrap.success) { setMessage(bootstrap.error.issues[0]?.message ?? "Check your founder account details."); return; }
-    if (login && !login.success) { setMessage(login.error.issues[0]?.message ?? "Check your sign-in details."); return; }
     setBusy(true);
     try {
-      const identity = bootstrap?.success
-        ? await invoke<Identity>("auth_bootstrap", { displayName: bootstrap.data.displayName, email: bootstrap.data.email, password: bootstrap.data.password })
-        : await invoke<Identity>("auth_login", { email: login!.data.email, password: login!.data.password });
+      let identity: Identity;
+      if (authStatus.bootstrapRequired) {
+        const parsed = bootstrapInputSchema.safeParse({ displayName: authDisplayName, email: authEmail, password: authPassword, confirmPassword: authPasswordConfirm });
+        if (!parsed.success) {
+          setMessage(parsed.error.issues[0]?.message ?? "Check your founder account details.");
+          return;
+        }
+        identity = await invoke<Identity>("auth_bootstrap", { displayName: parsed.data.displayName, email: parsed.data.email, password: parsed.data.password });
+      } else {
+        const parsed = loginInputSchema.safeParse({ email: authEmail, password: authPassword });
+        if (!parsed.success) {
+          setMessage(parsed.error.issues[0]?.message ?? "Check your sign-in details.");
+          return;
+        }
+        identity = await invoke<Identity>("auth_login", { email: parsed.data.email, password: parsed.data.password });
+      }
       setAuthStatus({ authenticated: true, bootstrapRequired: false, identity });
       setAuthDisplayName("");
       setAuthEmail("");
