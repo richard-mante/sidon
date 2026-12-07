@@ -51,7 +51,6 @@ import { VenturesPage } from "@/components/ventures/ventures-page";
 import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
-import { ConversationPage } from "@/components/conversations/conversation-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -640,9 +639,9 @@ export default function App() {
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   useEffect(() => {
-    if (authStatus?.authenticated && (activePath === "/models" || activePath === "/chat")) {
+    if (activePath === "/models" && authStatus?.authenticated) {
       void refreshOllama();
-      if (activePath === "/models") void refreshNvidiaCredentialStatus();
+      void refreshNvidiaCredentialStatus();
     }
   }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
 
@@ -1210,8 +1209,6 @@ export default function App() {
             onCreateVenture={createVenture}
             onScopeSelect={openVenture}
           />}
-
-          {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}
 
           {activePath === "/work" && <TaskWorkspace
             activePath={activePath}
