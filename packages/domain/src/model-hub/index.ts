@@ -3,6 +3,7 @@ import type {
   ModelDataPolicy,
   ModelProviderConnection,
   ModelRecord,
+  ModelTask,
   ModelRoutePolicy
 } from "@sidon/contracts";
 
@@ -15,7 +16,7 @@ export type ModelRouteDecision =
   | { selected: ModelRouteCandidate; reason: string; fallbackCandidates: ModelRouteCandidate[] }
   | { selected: null; reason: string; fallbackCandidates: [] };
 
-const taskCapabilities: Record<string, ModelCapability[]> = {
+const taskCapabilities: Record<ModelTask, ModelCapability[]> = {
   conversation: ["general_chat"],
   planning: ["reasoning"],
   coding: ["coding"],
@@ -48,7 +49,7 @@ export function modelMatchesDataPolicy(
   policy: ModelDataPolicy
 ): boolean {
   if (policy === "local_only") return connection.connectionClass === "local" && connection.dataPolicy === "local_only";
-  return connection.status === "connected" && connection.dataPolicy === "cloud_allowed";
+  return connection.status === "connected" && (connection.connectionClass === "local" || connection.dataPolicy === "cloud_allowed");
 }
 
 export function isRouteCandidateEligible(
