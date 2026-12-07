@@ -191,3 +191,37 @@ export function appendUserConversationMessage(
   const row = db.prepare("SELECT * FROM conversation_messages WHERE id=?").get(id) as Row;
   return { message: mapMessage(row), replayed: false };
 }
+
+
+export function getConversationMessage(db: Database.Database, messageId: string): ConversationMessage | null {
+  const row = db.prepare("SELECT * FROM conversation_messages WHERE id=?").get(messageId) as Row | undefined;
+  return row ? mapMessage(row) : null;
+}
+
+export function getConversationReply(
+  db: Database.Database,
+  conversationId: string,
+  userMessageId: string
+): ConversationMessage | null {
+  const row = db.prepare("SELECT * FROM conversation_messages WHERE conversation_id=? AND role='assistant' AND idempotency_key=?")
+    .get(conversationId, userMessageId) as Row | undefined;
+  return row ? mapMessage(row) : null;
+}
+
+export function appendTrustedConversationReply(
+  db: Database.Database,
+  input: { conversationId: string; userMessageId: string; content: string; modelId: string }
+): { message: ConversationMessage; replayed: boolean } {
+  const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+  if (existing) return { message: existing, replayed: true };
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  const authorId = `model:ollama:${input.modelId}`;
+  db.prepare(`
+    INSERT INTO conversation_messages(id, conversation_id, role, content, author_id, idempotency_key, created_at)
+    VALUES(?,?,'assistant',?,?,?,?)
+  `).run(id, input.conversationId, input.content, authorId, input.userMessageId, now);
+  db.prepare("UPDATE conversations SET updated_at=? WHERE id=?").run(now, input.conversationId);
+  const row = db.prepare("SELECT * FROM conversation_messages WHERE id=?").get(id) as Row;
+  return { message: mapMessage(row), replayed: false };
+}
