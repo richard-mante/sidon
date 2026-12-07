@@ -293,7 +293,13 @@ test("persists validated transitions and increments optimistic version", () => {
     const planning = transition(db, created.id, 3, "assessing", "planning");
     assert.equal(planning.status, "planning");
     assert.equal(planning.version, 4);
-    assert.equal(listOperationTransitions(db, created.id).length, 2);
+    const transitions = listOperationTransitions(db, created.id);
+    assert.equal(transitions.length, 3);
+    assert.deepEqual(transitions.map(({ from, to, versionBefore, versionAfter }) => ({ from, to, versionBefore, versionAfter })), [
+      { from: "received", to: "classified", versionBefore: 1, versionAfter: 2 },
+      { from: "classified", to: "assessing", versionBefore: 2, versionAfter: 3 },
+      { from: "assessing", to: "planning", versionBefore: 3, versionAfter: 4 }
+    ]);
     assert.equal(getOperation(db, created.id)?.status, "planning");
   } finally {
     db.close();
