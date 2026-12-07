@@ -64,6 +64,7 @@ import { appendTrustedConversationReply, appendUserConversationMessage, Conversa
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
+import { generateNvidiaEmbeddings, NvidiaRetrievalProviderError, rerankNvidiaPassages } from "./nvidia-retrieval-provider.js";
 import { generateNvidiaEmbeddings, NvidiaRetrievalError, rerankNvidiaPassages } from "./nvidia-retrieval.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
@@ -506,6 +507,21 @@ async function handle(
         return { ...base, ok: true, result: outcome };
       }
 
+
+
+      case "nvidia.embeddings.create": {
+        const input = nvidiaEmbeddingCommandSchema.parse(request.payload);
+        db.transaction(() => assertScopeAccess(db, principal.actor.id, input.scope))();
+        const result = await generateNvidiaEmbeddings(input.modelId, input.input, input.inputType, input.apiKey!);
+        return { ...base, ok: true, result };
+      }
+
+      case "nvidia.rerank": {
+        const input = nvidiaRerankCommandSchema.parse(request.payload);
+        db.transaction(() => assertScopeAccess(db, principal.actor.id, input.scope))();
+        const result = await rerankNvidiaPassages(input.modelId, input.query, input.passages, input.apiKey!);
+        return { ...base, ok: true, result };
+      }
 
       case "conversations.reply": {
         const input = conversationReplyCommandSchema.parse(request.payload);
