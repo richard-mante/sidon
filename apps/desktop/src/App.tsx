@@ -81,6 +81,10 @@ export default function App() {
   const [publicationRequestTarget, setPublicationRequestTarget] = useState<Procedure | null>(null);
   const [publicationRequestReason, setPublicationRequestReason] = useState("");
   const [operationCancelTarget, setOperationCancelTarget] = useState<Operation | null>(null);
+  const [operationDetailTarget, setOperationDetailTarget] = useState<Operation | null>(null);
+  const [operationHistory, setOperationHistory] = useState<OperationHistory | null>(null);
+  const [operationHistoryLoading, setOperationHistoryLoading] = useState(false);
+  const [operationHistoryError, setOperationHistoryError] = useState("");
   const [procedureApprovalTarget, setProcedureApprovalTarget] = useState<Procedure | null>(null);
   const [procedureRejectTarget, setProcedureRejectTarget] = useState<Procedure | null>(null);
   const [credentialResetPassword, setCredentialResetPassword] = useState("");
@@ -271,6 +275,9 @@ export default function App() {
       setIdentityFormOpen(false);
       setIdentityStatusTarget(null);
       setOperationCancelTarget(null);
+      setOperationDetailTarget(null);
+      setOperationHistory(null);
+      setOperationHistoryError("");
       setProcedureApprovalTarget(null);
       setProcedureRejectTarget(null);
       setPublicationRequestTarget(null);
@@ -502,6 +509,21 @@ export default function App() {
       setMessage(String(error));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function inspectOperation(operation: Operation) {
+    setOperationDetailTarget(operation);
+    setOperationHistory(null);
+    setOperationHistoryError("");
+    setOperationHistoryLoading(true);
+    try {
+      const history = await invoke<OperationHistory>("list_operation_history", { operationId: operation.id });
+      setOperationHistory(history);
+    } catch (error) {
+      setOperationHistoryError(String(error));
+    } finally {
+      setOperationHistoryLoading(false);
     }
   }
 
@@ -894,7 +916,7 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={scope => { setVentureRequestText(""); setSelectedScope(scope); void refresh(scope); }}
+          onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
           showScopeSelector={activePath !== "/ventures"}
         />
@@ -988,6 +1010,12 @@ export default function App() {
             category={category}
             priority={priority}
             cancelTarget={operationCancelTarget}
+            detailTarget={operationDetailTarget}
+            history={operationHistory}
+            historyLoading={operationHistoryLoading}
+            historyError={operationHistoryError}
+            onInspectOperation={operation => void inspectOperation(operation)}
+            onCloseOperationDetail={() => { setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); }}
             onFormOpenChange={setOperationFormOpen}
             onObjectiveChange={setObjective}
             onCategoryChange={setCategory}
