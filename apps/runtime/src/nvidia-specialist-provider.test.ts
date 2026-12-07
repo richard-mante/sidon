@@ -256,6 +256,7 @@ test("GLiNER2 PII uses its documented hosted chat endpoint and returns validated
 
 test("GLiNER2 PII rejects invalid spans and labels rather than returning unsafe offsets", async () => {
   const badSpan: typeof fetch = async () => mockResponse({
+    model: "fastino/gliner2-pii",
     choices: [{
       message: {
         role: "assistant",
@@ -295,6 +296,7 @@ test("GLiNER2 PII rejects invalid spans and labels rather than returning unsafe 
 test("GLiNER2 PII converts Unicode code-point spans to JavaScript UTF-16 offsets", async () => {
   const input = "😀 Email jane@example.com.";
   const fetcher: typeof fetch = async () => mockResponse({
+    model: "fastino/gliner2-pii",
     choices: [{
       message: {
         role: "assistant",
