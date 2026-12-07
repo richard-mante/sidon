@@ -1,6 +1,6 @@
 # SIDON Roadmap
 
-**Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017, the blueprint and accepted ADR govern.
+**Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017/0018, the blueprint and accepted ADRs govern.
 
 ## Accepted product decisions
 
@@ -14,7 +14,15 @@
 - The private founder product comes first; SaaS is conditional on real-world proof.
 - Conversation and visual UI never bypass runtime authorization, scope, policy, budgets, approvals, emergency stop or audit.
 
-See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md) and [Founder Experience Architecture](docs/product/experience-architecture.md).
+See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md), [ADR 0018](docs/decisions/0018-provider-neutral-model-hub.md), [Founder Experience Architecture](docs/product/experience-architecture.md) and [Model Hub Architecture](docs/architecture/model-hub.md).
+
+## Accepted AI infrastructure direction
+
+- A first-class provider-neutral Model Hub is required before real assistant conversations and agent execution.
+- Initial provider support: Ollama local models, NVIDIA NIM/API Catalog (including all currently listed Free Endpoint entries), generic OpenAI-compatible servers, and native OpenAI, Anthropic and Gemini adapters.
+- Model metadata must describe each model's actual strengths, modalities, tool support, context, access class, privacy boundary and last-verified source.
+- Founder-controlled model selection and explicit fallback; never silently move data from local to cloud or from free to paid inference.
+- See [ADR 0018](docs/decisions/0018-provider-neutral-model-hub.md) and [Model Hub Architecture](docs/architecture/model-hub.md).
 
 ## Delivery sequence
 
@@ -37,44 +45,52 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 - Ensure work can continue independently of the desktop when explicitly enabled.
 - Implement durable events and replay semantics needed by Operations Universe.
 
-### Phase 4 — Founder experience foundation
+### Phase 4 — Model Hub and conversational intelligence foundation
+- Define provider-neutral inference contracts, model registry, capability taxonomy and secure credential references.
+- Implement Ollama discovery/local inference and NVIDIA NIM connection/catalogue integration.
+- Include all currently published NVIDIA API Catalog Free Endpoint entries, including partner-published models, with individually documented use cases and verified metadata.
+- Add generic OpenAI-compatible support and native OpenAI, Anthropic and Gemini adapters.
+- Implement durable conversations, streaming, model selection and usage records on top of the trusted runtime.
+- Add explicit task routing, founder-controlled overrides and opt-in, privacy-safe fallbacks.
+
+### Phase 5 — Founder experience foundation
 - Build the SIDON Portfolio and venture selection/creation experience.
 - Build the Venture Environment shell and coherent navigation across intelligence, operations, knowledge, departments, projects, conversations and administration.
 - Establish design system, motion, accessibility and venture identity.
 - Add conversational intake with context resolution, clarification and contextual inputs.
 - Connect at least one conversational request to a durable, scoped operation.
 
-### Phase 5 — Agent execution and department intelligence
+### Phase 6 — Agent execution and department intelligence
 - Implement model gateway, agent harness, secure tool broker, bounded execution, evidence and cost attribution.
 - Introduce SIDON Central, venture intelligence, department coordination and contextual conversations.
 - Preserve human approvals for consequential actions.
 
-### Phase 6 — Knowledge Universe
+### Phase 7 — Knowledge Universe
 - Build provenance-aware canonical records, source vault, exact/full-text search and graph traversal.
 - Integrate scoped retrieval with agents and conversations.
 - Build the interactive knowledge graph only after real records and scope-safe queries exist.
 
-### Phase 7 — Operations Universe
+### Phase 8 — Operations Universe
 - Build event-derived department/agent/work graphs, synchronized timeline, handoffs, dependencies, replay and bottleneck analysis.
 - Connect graph interactions to real operations, conversations, approvals and evidence.
 
-### Phase 8 — Existing-venture pilot
+### Phase 9 — Existing-venture pilot
 - Select a real venture and bounded workflow with an explicit founder acceptance test.
 - Deliver an end-to-end research → product → engineering → QA → review workflow.
 - Measure usefulness, quality, cost, time, rework and human intervention.
 
-### Phase 9 — Learning and Evolution Engine
+### Phase 10 — Learning and Evolution Engine
 - Capture real experience, detect capability gaps, evaluate improvements and promote versioned changes safely.
 - Preserve rollback and protected security/governance foundations.
 
-### Phase 10 — System Universe and technical operations
+### Phase 11 — System Universe and technical operations
 - Explore service/tool/infrastructure topology only after real integrations and telemetry exist.
 
-### Phase 11 — Android, voice and private-platform hardening
+### Phase 12 — Android, voice and private-platform hardening
 - Build Android as a companion to the same runtime; add push-to-talk and operational notifications.
 - Complete backup, recovery, packaging, security and usability readiness.
 
-### Phase 12 — Conditional SaaS readiness
+### Phase 13 — Conditional SaaS readiness
 - Consider tenant configuration, billing, onboarding, support and commercial pilots only after private-product readiness and explicit founder approval.
 
 ## Cross-cutting work

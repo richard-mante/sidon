@@ -4,11 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Feature branch base commit:** e37ef78e22d020c63f8ee8f1a8f5d3813251fc15 (PR #62 merge)
-**Latest main commit before this feature branch:** d04f19821a06dc43af01df8ecfb4def6e69274e2  
-**Latest merged PR:** [#64 — Make venture setup conversational and contextual](https://github.com/richard-mante/sidon/pull/64) (squash-merged; PRs #61–#63 established the experience foundation)  
-**Current work:** persisted operation history inspector on branch feat/operation-history-inspector.  
-**Verification:** this branch changes desktop experience code and continuity documentation. No local typecheck, tests, build or native visual verification have been run.
+**Latest verified main commit at this handoff:** fb51da537f77c3e6c1d897d05ee67e11e636a187  
+**Latest merged PR:** [#65 — Inspect persisted operation history in SIDON](https://github.com/richard-mante/sidon/pull/65) (PRs #61–#65 establish the immersive founder experience and operation history foundation)  
+**Current work:** provider-neutral Model Hub foundation on branch feat/model-hub-provider-foundation.  
+**Verification:** documentation-only changes in this branch; no local typecheck, tests, desktop build or native visual verification have been run.
 
 ## Product direction
 
@@ -24,6 +23,7 @@ The accepted direction, recorded in ADR 0017 and specified in docs/product/exper
 - Knowledge Universe and Operations Universe are distinct, connected graphs backed by canonical evidence and operational records. No simulated activity or fabricated relationships.
 - Conversation does not grant authority or bypass scope, policy, budgets, approvals, emergency stop or audit.
 - The product is private and founder-first now. SaaS remains conditional on real-world proof.
+- The provider-neutral Model Hub is a first-class foundation: local Ollama, NVIDIA NIM/API Catalog, OpenAI-compatible endpoints and native cloud providers, with explicit model capabilities, cost/privacy boundaries and founder-controlled routing (ADR 0018).
 
 The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT.md. ROADMAP.md points to that sequence. PR #61 also reconciled ADR 0015/0016, refreshed the continuity handoff and session log, and recorded the documentation-only verification boundary. The founder experience must be built progressively alongside the trusted runtime, not postponed until all backend systems are complete and not represented by a disconnected mock dashboard.
 
@@ -75,11 +75,12 @@ PR #61 formalized the founder's clarified experience in ADR 0017 and docs/produc
 PR #62 made Portfolio the application entry route, added a data-backed venture selection grid and founder-only venture creation, and reorganized navigation.
 PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
 PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
+PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
+PR #66 establishes the provider-neutral Model Hub architecture and sequencing in ADR 0018, including a 37-entry NVIDIA Free Endpoint catalogue with individual workload notes. It is documentation only: no provider adapters, API-key storage, local model discovery, NVIDIA API integration or real model inference have been implemented yet.
 PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
-PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. The current operation-inspector branch has not yet received local typecheck, tests, build or native visual verification.
+PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 is documentation-only and has not received local build/test verification.
 
 Before further implementation:
-1. Review and merge the current operation history inspector after checking the UI diff.
-2. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
-3. Implement durable conversations and model/provider routing before presenting a real assistant chat; keep operation registration distinct from execution.
-4. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
+1. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
+2. Implement the Model Hub provider/registry/credential foundation (ADR 0018), then durable conversations and model routing before presenting a real assistant chat; keep operation registration distinct from execution.
+3. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
