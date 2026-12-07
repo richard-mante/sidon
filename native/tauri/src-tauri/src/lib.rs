@@ -357,14 +357,35 @@ fn reply_to_conversation(
     conversation_id: String,
     user_message_id: String,
     model_id: String,
+    provider_type: String,
+    cloud_consent: bool,
 ) -> Result<Value, String> {
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("conversations.reply", json!({
-        "providerType": "ollama",
+    let mut payload = json!({
+        "providerType": provider_type,
         "conversationId": conversation_id,
         "userMessageId": user_message_id,
         "modelId": model_id
-    }))
+    });
+
+    match provider_type.as_str() {
+        "ollama" => {
+            if cloud_consent {
+                return Err("Cloud consent must not be enabled for a local Ollama request.".to_string());
+            }
+        }
+        "nvidia-nim" => {
+            if !cloud_consent {
+                return Err("Confirm that this conversation may be sent to NVIDIA before using a hosted model.".to_string());
+            }
+            require_founder(&state)?;
+            let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+            payload["apiKey"] = json!(api_key);
+        }
+        _ => return Err("SIDON does not support this conversation provider.".to_string()),
+    }
+
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.reply", payload)
 }
 
 #[tauri::command]
