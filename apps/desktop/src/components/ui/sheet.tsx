@@ -14,6 +14,7 @@ function SheetContent({ className, children, side = "right", ...props }: React.C
       <Primitive.Backdrop className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm     " />
       <Primitive.Viewport className={cn("fixed inset-0 z-50 flex overflow-hidden", side === "right" ? "justify-end" : "justify-start")}>
         <Primitive.Popup
+          data-side={side}
           className={cn(
             "pointer-events-auto relative flex h-dvh w-[min(30rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] flex-col border border-border bg-card text-card-foreground shadow-2xl outline-none     ",
             side === "right"
