@@ -180,3 +180,12 @@
 - Approval, publication lifecycle transition and append-only decision events are atomic. Direct lifecycle publication is blocked at the runtime boundary.
 - Added full-SOP review details, request/decision UI, Tauri/runtime commands and tests for digest binding, separation of duties, expiry and audit history.
 - Runtime tests and desktop/Rust builds remain unexecuted in this environment; CI runner execution remains unavailable.
+
+
+## 2026-12-07 — Local development infrastructure
+
+- Added an optional Docker Compose PostgreSQL profile for explicit server-database development and integration experiments; it binds to loopback, persists data in a named volume and includes a readiness health check.
+- Kept SQLite as the active local application database. PostgreSQL is not connected to the current runtime and Docker is not required for the native desktop application.
+- Added Zorin OS setup guidance, safe lifecycle commands, local credential override guidance and criteria for introducing future supporting services.
+- Added ADR 0011, root package scripts for the optional PostgreSQL profile, and ignored local `.env` configuration.
+- No Docker/Compose runtime, application build or test suite was executed as part of this documentation/infrastructure change.
