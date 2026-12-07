@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
-import type { OllamaChatMessage } from "./ollama-provider.js";
+import { SIDON_SYSTEM_PROMPT, type OllamaChatMessage } from "./ollama-provider.js";
 
 const NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
