@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nvidiaFreeEndpoints } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, nvidiaPiiLabels, type NvidiaPiiDetectionResult } from "@sidon/contracts";
 
 const EMBEDDING_URL = "https://integrate.api.nvidia.com/v1/embeddings";
 const RERANK_1B_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking";
@@ -41,9 +41,9 @@ export function validateNvidiaApiKey(apiKey: string): void {
   }
 }
 
-export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "structured_prediction"): void {
+export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification" | "pii_detection"): void {
   const allowed = nvidiaFreeEndpoints
-    .filter(model => model.integrationStatus === "specialist_api_integrated" && model.apiOperation === operation)
+    .filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === operation)
     .map(model => model.apiModelId)
     .filter((value): value is string => Boolean(value));
   if (!allowed.includes(modelId)) {
@@ -187,6 +187,103 @@ export async function rerankNvidiaPassages(
     provider: "nvidia-nim",
     model: modelId,
     rankings: [...parsed.data.rankings].sort((a, b) => b.logit - a.logit),
+    completedAt: new Date().toISOString()
+  };
+}
+
+
+const GLINER2_PII_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const glinerChatResponseSchema = z.object({
+  choices: z.array(z.object({
+    message: z.object({ content: z.string().min(1).max(200_000) }).passthrough()
+  }).passthrough()).min(1).max(1)
+}).passthrough();
+const glinerExtractionSchema = z.object({
+  entities: z.record(z.string(), z.array(z.object({
+    text: z.string().min(1).max(16_384),
+    start: z.number().int().min(0),
+    end: z.number().int().min(1),
+    confidence: z.number().finite().min(0).max(1)
+  }).passthrough()))
+}).passthrough();
+
+export async function detectNvidiaPii(
+  text: string,
+  labels: readonly (typeof nvidiaPiiLabels)[number][],
+  threshold: number,
+  apiKey: string,
+  fetcher: typeof fetch = fetch
+): Promise<NvidiaPiiDetectionResult> {
+  const modelId = "fastino/gliner2-pii";
+  assertNvidiaSpecialistModel(modelId, "pii_detection");
+  validateNvidiaApiKey(apiKey);
+  if (!text.trim() || text.length > 16_384 || labels.length < 1 || labels.length > 42 ||
+      new Set(labels).size !== labels.length || !Number.isFinite(threshold) || threshold < 0.01 || threshold > 1 ||
+      labels.some(label => !nvidiaPiiLabels.includes(label))) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "The PII text, labels or confidence threshold is outside the supported limits.");
+  }
+
+  const response = await postNvidiaSpecialistJson(GLINER2_PII_URL, apiKey, {
+    model: modelId,
+    messages: [{ role: "user", content: text }],
+    labels,
+    threshold,
+    chunk_length: 384,
+    overlap: 128,
+    flat_ner: true,
+    batch_size: 8,
+    stream: false
+  }, fetcher);
+  const chat = glinerChatResponseSchema.safeParse(response);
+  if (!chat.success) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid GLiNER2 response envelope.");
+  }
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(chat.data.choices[0]!.message.content);
+  } catch {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an unreadable GLiNER2 extraction result.");
+  }
+  const extraction = glinerExtractionSchema.safeParse(decoded);
+  if (!extraction.success) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned malformed PII entity spans.");
+  }
+
+  const allowed = new Set<string>(labels);
+  const entities = Object.entries(extraction.data.entities).flatMap(([label, values]) => {
+    if (!allowed.has(label)) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an entity label that was not requested.");
+    }
+    return values.map(value => {
+      if (value.end <= value.start || value.end > text.length || text.slice(value.start, value.end) !== value.text) {
+        throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned PII offsets that do not match the submitted text.");
+      }
+      return {
+        label: label as (typeof nvidiaPiiLabels)[number],
+        text: value.text,
+        start: value.start,
+        end: value.end,
+        confidence: value.confidence
+      };
+    });
+  }).sort((a, b) => a.start - b.start || a.end - b.end || a.label.localeCompare(b.label));
+
+  for (let index = 1; index < entities.length; index++) {
+    if (entities[index]!.start < entities[index - 1]!.end) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned overlapping PII spans despite non-overlapping extraction mode.");
+    }
+  }
+
+  let redactedText = text;
+  for (const entity of [...entities].reverse()) {
+    redactedText = redactedText.slice(0, entity.start) + `[${entity.label.toUpperCase()}]` + redactedText.slice(entity.end);
+  }
+
+  return {
+    provider: "nvidia-nim",
+    modelId,
+    entities,
+    redactedText,
     completedAt: new Date().toISOString()
   };
 }

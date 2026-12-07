@@ -384,6 +384,12 @@ export default function App() {
     }
   }, [ollamaModels, selectedModelId]);
 
+  const detectNvidiaPii = useCallback(async (text: string, labels: string[], threshold: number) => {
+    return invoke<import("@sidon/contracts").NvidiaPiiDetectionResult>("nvidia_detect_pii", {
+      text, labels, threshold, cloudConsent: true
+    });
+  }, []);
+
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
       const status = await invoke<NvidiaCredentialStatus>("nvidia_api_key_status");
@@ -1254,7 +1260,7 @@ export default function App() {
             activeConversationId={activeConversationId}
             models={ollamaModels}
             selectedModelId={selectedModelId}
-            nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_integrated" && model.apiOperation === "multimodal_chat"))}
+            nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat"))}
             nvidiaConfigured={nvidiaConfigured}
             nvidiaError={nvidiaError}
             providerMode={providerMode}
@@ -1282,6 +1288,7 @@ export default function App() {
             nvidiaBusy={nvidiaBusy}
             nvidiaError={nvidiaError}
             nvidiaTestResult={nvidiaTestResult}
+            onDetectNvidiaPii={detectNvidiaPii}
             onSaveNvidiaApiKey={saveNvidiaApiKey}
             onTestNvidiaConnection={testNvidiaConnection}
             onRemoveNvidiaApiKey={removeNvidiaApiKey}

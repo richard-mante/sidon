@@ -813,3 +813,28 @@ test("NVIDIA Kumo prediction runtime requires explicit consent and a verified mo
   assert.equal(unsupported.ok, false);
   assert.equal(unsupported.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
 });
+
+
+test("GLiNER2 PII detection requires explicit hosted consent", async () => {
+  const result = await request("models.nvidia.pii-detection", {
+    text: "Synthetic email jane@example.test",
+    labels: ["email"],
+    threshold: 0.3,
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: false
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});
+
+test("GLiNER2 PII detection rejects duplicate labels before calling NVIDIA", async () => {
+  const result = await request("models.nvidia.pii-detection", {
+    text: "Synthetic email jane@example.test",
+    labels: ["email", "email"],
+    threshold: 0.3,
+    apiKey: `nvapi-${"a".repeat(48)}`,
+    cloudConsent: true
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, "VALIDATION_FAILED");
+});

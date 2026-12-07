@@ -37,6 +37,8 @@ import {
   nvidiaParseDocumentPageCommandSchema,
   nvidiaImageAnalysisCommandSchema,
   nvidiaContentSafetyCommandSchema,
+  nvidiaPiiDetectionCommandSchema,
+  nvidiaPiiDetectionResultSchema,
   nvidiaStructuredPredictionCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
@@ -66,7 +68,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
+import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
@@ -608,6 +610,14 @@ async function handle(
       }
 
 
+      case "models.nvidia.pii-detection": {
+        const input = nvidiaPiiDetectionCommandSchema.parse(request.payload);
+        const result = nvidiaPiiDetectionResultSchema.parse(
+          await detectNvidiaPii(input.text, input.labels, input.threshold, input.apiKey)
+        );
+        return { ...base, ok: true, result };
+      }
+
       case "models.nvidia.structured.predict": {
         const input = nvidiaStructuredPredictionCommandSchema.parse(request.payload);
         const result = await runNvidiaStructuredPrediction(input.modelId, input.payload, input.apiKey);
@@ -849,7 +859,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      const requestTimeout = ["conversations.reply", "models.nvidia.pii-detection"].includes(request.operation) ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal

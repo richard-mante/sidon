@@ -262,3 +262,43 @@ export const nvidiaStructuredPredictionCommandSchema = z.object({
   apiKey: z.string().min(24).max(512),
   cloudConsent: z.literal(true)
 }).strict();
+
+
+export const nvidiaPiiLabels = [
+  "person", "full_name", "first_name", "middle_name", "last_name", "date_of_birth",
+  "email", "phone_number", "address", "street_address", "city", "state_or_region", "postal_code", "country",
+  "government_id", "national_id_number", "passport_number", "drivers_license_number", "license_number", "tax_id", "tax_number",
+  "bank_account", "account_number", "routing_number", "iban", "payment_card", "card_number", "card_expiry", "card_cvv",
+  "username", "ip_address", "account_id", "sensitive_account_id",
+  "password", "secret", "api_key", "access_token", "recovery_code",
+  "sensitive_date", "document_date", "expiration_date", "transaction_date"
+] as const;
+
+export const nvidiaPiiDetectionCommandSchema = z.object({
+  text: z.string().trim().min(1).max(16_384),
+  labels: z.array(z.enum(nvidiaPiiLabels)).min(1).max(42),
+  threshold: z.number().min(0.01).max(1).default(0.3),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict().superRefine((value, ctx) => {
+  if (new Set(value.labels).size !== value.labels.length) {
+    ctx.addIssue({ code: "custom", path: ["labels"], message: "PII labels must be unique." });
+  }
+});
+
+export const nvidiaPiiDetectionResultSchema = z.object({
+  provider: z.literal("nvidia-nim"),
+  modelId: z.literal("fastino/gliner2-pii"),
+  entities: z.array(z.object({
+    label: z.enum(nvidiaPiiLabels),
+    text: z.string().min(1).max(16_384),
+    start: z.number().int().min(0).max(16_384),
+    end: z.number().int().min(1).max(16_384),
+    confidence: z.number().min(0).max(1)
+  }).strict()).max(2048),
+  redactedText: z.string().max(65_536),
+  completedAt: z.string().datetime()
+}).strict();
+
+export type NvidiaPiiDetectionCommand = z.infer<typeof nvidiaPiiDetectionCommandSchema>;
+export type NvidiaPiiDetectionResult = z.infer<typeof nvidiaPiiDetectionResultSchema>;

@@ -1,10 +1,11 @@
 # Changelog
 
-## 2026-12-07 — Nemotron 3.5 Rerank 1B
+## 2026-12-07 — GLiNER2 PII detection
 
-- Add the verified NVIDIA Nemotron 3.5 Rerank 1B endpoint alongside the existing 8B reranker.
-- Route the 1B and 8B models to their distinct hosted retrieval endpoints using the shared request validation, key handling and ranking response contract.
-- Update the 37-entry model catalogue and readiness tests; fourteen specialist endpoints remain pending verification.
+- Verify Fastino GLiNER2 PII's hosted extraction endpoint and add typed request/result contracts for its 42 supported entity labels.
+- Parse JSON-encoded entity spans, validate offsets against submitted text, and generate a local redacted preview without persisting the original sample.
+- Add a manual Model Hub test using synthetic/public sample text only, with explicit cloud consent and a prominent warning that NVIDIA's hosted trial service may retain request content.
+- Keep PII detection advisory; it does not guarantee complete detection and is not automatically applied to conversations or Knowledge Universe data.
 
 ## 2026-12-07 — NVIDIA Nemotron 3.5 Rerank 1B
 
