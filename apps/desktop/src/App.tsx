@@ -261,6 +261,7 @@ export default function App() {
       setSelectedTask(null);
       setTaskFormOpen(false);
       setOperationFormOpen(false);
+      setAgentFormOpen(false);
       setWorkspaceFormOpen(false);
       setProcedureFormOpen(false);
       setIdentityFormOpen(false);
@@ -273,6 +274,7 @@ export default function App() {
       setPublicationRequestReason("");
       setPublicationDecisionReason("");
       setOperations([]);
+      setAgents([]);
       setProcedures([]);
       setPublicationRequests([]);
       setProcedureHistory(null);
