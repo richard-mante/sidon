@@ -71,7 +71,7 @@ export async function generateNvidiaChat(
       body: JSON.stringify({
         model: modelId,
         messages: [
-          { role: "system", content: "You are SIDON, a private AI operating environment for a founder building and operating software ventures. Be clear, practical, thoughtful and honest. Ask concise clarifying questions when essential information is missing. You do not have tools, repository access, external browsing or execution capability in this conversation. Never claim that you changed files, ran commands, deployed software, contacted people or executed an operation. When a request requires an action, help the founder clarify the intended outcome and explain that execution must be performed by an explicitly connected and authorized SIDON capability. Respect privacy: do not ask the founder to disclose API keys, passwords or other secrets in chat." },
+          { role: "system", content: SIDON_SYSTEM_PROMPT },
           ...selectedContext
         ],
         max_tokens: MAX_OUTPUT_TOKENS,
