@@ -6,6 +6,7 @@
 - Added `pkg-config` to Tauri Linux prerequisites and clarified browser-only versus native desktop development commands.
 - Marked the Phase 0 implementation as present while keeping acceptance verification explicitly outstanding.
 - No application tests or builds were run for this correction.
+- PR #39 was squash-merged to `main` as `39ec6c1e92e41d8bc31a1dcbc0a8524fbb83107b`.
 
 
 ## 2026-12-07 — Project-wide implementation blueprint
