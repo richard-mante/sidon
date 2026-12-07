@@ -18,6 +18,60 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
+const workspaceInputSchema = z.object({
+  workspaceName: z.string().trim().min(2, "Workspace name must contain at least 2 characters.").max(120),
+  workspaceSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated workspace slug.").max(64),
+  ventureName: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
+  ventureSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
+});
+const operationInputSchema = z.object({
+  objective: z.string().trim().min(1, "Describe the intended outcome.").max(4000),
+  category: z.string().trim().min(1, "Enter an operation category.").max(120),
+  priority: z.enum(["low", "normal", "high", "urgent"])
+});
+const identityInputSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(12).max(128),
+  confirmPassword: z.string().min(12).max(128)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The identity passwords do not match." });
+const credentialResetInputSchema = z.object({
+  password: z.string().min(12).max(128),
+  confirmPassword: z.string().min(12).max(128),
+  reason: z.string().trim().min(3).max(500)
+}).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The new passwords do not match." });
+const procedureDraftInputSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  version: z.string().trim().min(1).max(64),
+  title: z.string().trim().min(1).max(200),
+  domain: z.string().trim().min(1).max(120),
+  ownerRole: z.string().trim().min(1).max(128),
+  trigger: z.string().trim().min(1).max(1000),
+  purpose: z.string().trim().min(1).max(2000),
+  scope: z.string().trim().min(1).max(2000),
+  applicableRiskClasses: z.array(z.enum(["low", "moderate", "high", "critical"])).min(1),
+  recoveryPlan: z.string().trim().min(1).max(4000),
+  evaluationSuiteRef: z.string().trim().min(1).max(256)
+});
+const procedureStepsSchema = z.array(z.object({
+  id: z.string().min(1),
+  order: z.number().int().positive(),
+  title: z.string().min(1),
+  instructions: z.string().min(1),
+  responsibleRole: z.string().min(1),
+  requiredSkillRefs: z.array(z.object({ id: z.string().min(1), version: z.string().min(1) })),
+  toolRefs: z.array(z.string()),
+  permissionRefs: z.array(z.string()),
+  outputContracts: z.array(z.string()),
+  evidenceRequired: z.array(z.string())
+})).min(1);
+const procedureCriteriaSchema = z.array(z.object({
+  id: z.string().min(1),
+  description: z.string().min(1),
+  mandatory: z.boolean(),
+  verificationMethod: z.string().min(1),
+  evidenceType: z.string().min(1)
+})).min(1);
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; createdAt: string; contentDigest: string; trigger: string; purpose: string; scope: string; exclusions: string[]; preconditions: string[]; applicableRiskClasses: string[]; requiredInputContracts: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string; requiredSkillRefs: Array<{ id: string; version: string }>; toolRefs: string[]; permissionRefs: string[]; outputContracts: string[]; evidenceRequired: string[] }>; acceptanceCriteria: Array<{ id: string; description: string; mandatory: boolean; verificationMethod: string; evidenceType: string }>; exceptionRules: string[]; recoveryPlan: string; evaluationSuiteRef: string }; currentLifecycle: string };
 type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
@@ -248,14 +302,15 @@ export default function App() {
 
   async function createIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope || !identityName.trim() || !identityEmail.trim() || identityPassword.length < 12) return;
-    if (identityPassword !== identityPasswordConfirm) { setMessage("The identity passwords do not match."); return; }
+    if (busy || !selectedScope) return;
+    const parsed = identityInputSchema.safeParse({ displayName: identityName, email: identityEmail, password: identityPassword, confirmPassword: identityPasswordConfirm });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the identity details."); return; }
     setBusy(true);
     try {
       await invoke("create_identity", {
-        displayName: identityName.trim(),
-        email: identityEmail.trim(),
-        password: identityPassword,
+        displayName: parsed.data.displayName,
+        email: parsed.data.email,
+        password: parsed.data.password,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId
       });
@@ -297,21 +352,15 @@ export default function App() {
 
   async function resetIdentityCredential(event: FormEvent<HTMLFormElement>, identity: Identity) {
     event.preventDefault();
-    if (busy || identity.actorType !== "human" || credentialResetPassword.length < 12) return;
-    if (credentialResetPassword !== credentialResetPasswordConfirm) {
-      setMessage("The new passwords do not match.");
-      return;
-    }
-    if (credentialResetReason.trim().length < 3) {
-      setMessage("Provide a reason for this credential reset.");
-      return;
-    }
+    if (busy || identity.actorType !== "human") return;
+    const parsed = credentialResetInputSchema.safeParse({ password: credentialResetPassword, confirmPassword: credentialResetPasswordConfirm, reason: credentialResetReason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the credential reset details."); return; }
     setBusy(true);
     try {
       await invoke("reset_identity_credential", {
         identityId: identity.id,
-        newPassword: credentialResetPassword,
-        reason: credentialResetReason.trim()
+        newPassword: parsed.data.password,
+        reason: parsed.data.reason
       });
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
@@ -396,13 +445,15 @@ export default function App() {
 
   async function createOperation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!objective.trim() || !category.trim() || busy || !selectedScope) return;
+    if (busy || !selectedScope) return;
+    const parsed = operationInputSchema.safeParse({ objective, category, priority });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the operation details."); return; }
     setBusy(true);
     try {
       await invoke("create_operation", {
-        objective: objective.trim(),
-        category: category.trim(),
-        priority,
+        objective: parsed.data.objective,
+        category: parsed.data.category,
+        priority: parsed.data.priority,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
         idempotencyKey: crypto.randomUUID()
@@ -438,28 +489,37 @@ export default function App() {
 
   async function createProcedure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope || !procedureId.trim() || !procedureVersion.trim() || procedureRiskClasses.length === 0) return;
+    if (busy || !selectedScope) return;
+    const parsed = procedureDraftInputSchema.safeParse({
+      id: procedureId, version: procedureVersion, title: procedureTitle, domain: procedureDomain,
+      ownerRole: procedureOwnerRole, trigger: procedureTrigger, purpose: procedurePurpose, scope: procedureScope,
+      applicableRiskClasses: procedureRiskClasses, recoveryPlan: procedureRecoveryPlan, evaluationSuiteRef: procedureEvaluationSuite
+    });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the procedure details."); return; }
+    let parsedSteps: z.SafeParseReturnType<unknown, z.infer<typeof procedureStepsSchema>>;
+    let parsedCriteria: z.SafeParseReturnType<unknown, z.infer<typeof procedureCriteriaSchema>>;
+    try {
+      parsedSteps = procedureStepsSchema.safeParse(JSON.parse(procedureStepsJson));
+      parsedCriteria = procedureCriteriaSchema.safeParse(JSON.parse(procedureCriteriaJson));
+    } catch {
+      setMessage("Procedure steps and acceptance criteria must contain valid JSON.");
+      return;
+    }
+    if (!parsedSteps.success || !parsedCriteria.success) {
+      setMessage(!parsedSteps.success ? (parsedSteps.error.issues[0]?.message ?? "Check the procedure steps.") : (parsedCriteria.error.issues[0]?.message ?? "Check the acceptance criteria."));
+      return;
+    }
     setBusy(true);
     try {
       const splitLines = (value: string) => value.split("\n").map(line => line.trim()).filter(Boolean);
       const definition = {
-        id: procedureId.trim(),
-        version: procedureVersion.trim(),
-        title: procedureTitle.trim(),
-        domain: procedureDomain.trim(),
-        ownerRole: procedureOwnerRole.trim(),
-        trigger: procedureTrigger.trim(),
-        purpose: procedurePurpose.trim(),
-        scope: procedureScope.trim(),
+        ...parsed.data,
         exclusions: splitLines(procedureExclusions),
-        applicableRiskClasses: procedureRiskClasses,
         requiredInputContracts: splitLines(procedureInputs),
         preconditions: splitLines(procedurePreconditions),
-        steps: JSON.parse(procedureStepsJson),
-        acceptanceCriteria: JSON.parse(procedureCriteriaJson),
-        exceptionRules: splitLines(procedureExceptions),
-        recoveryPlan: procedureRecoveryPlan.trim(),
-        evaluationSuiteRef: procedureEvaluationSuite.trim()
+        steps: parsedSteps.data,
+        acceptanceCriteria: parsedCriteria.data,
+        exceptionRules: splitLines(procedureExceptions)
       };
       await invoke("create_procedure", {
         organizationId: selectedScope.organizationId,
@@ -632,15 +692,12 @@ export default function App() {
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !workspaceName.trim() || !workspaceSlug.trim() || !ventureName.trim() || !ventureSlug.trim()) return;
+    if (busy) return;
+    const parsed = workspaceInputSchema.safeParse({ workspaceName, workspaceSlug, ventureName, ventureSlug });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the workspace details."); return; }
     setBusy(true);
     try {
-      const result = await invoke<WorkspaceResponse>("create_workspace", {
-        workspaceName: workspaceName.trim(),
-        workspaceSlug: workspaceSlug.trim(),
-        ventureName: ventureName.trim(),
-        ventureSlug: ventureSlug.trim()
-      });
+      const result = await invoke<WorkspaceResponse>("create_workspace", parsed.data);
       setWorkspaceName("");
       setWorkspaceSlug("");
       setVentureName("");
