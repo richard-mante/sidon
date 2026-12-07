@@ -640,9 +640,9 @@ export default function App() {
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   useEffect(() => {
-    if (activePath === "/models" && authStatus?.authenticated) {
+    if (authStatus?.authenticated && (activePath === "/models" || activePath === "/chat")) {
       void refreshOllama();
-      void refreshNvidiaCredentialStatus();
+      if (activePath === "/models") void refreshNvidiaCredentialStatus();
     }
   }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
 
