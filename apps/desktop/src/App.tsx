@@ -118,7 +118,7 @@ export default function App() {
   const [conversationError, setConversationError] = useState("");
   const [conversationDraft, setConversationDraft] = useState("");
   const [selectedModelId, setSelectedModelId] = useState("");
-  const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("nvidia-nim");
+  const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("ollama");
   const [selectedNvidiaModelId, setSelectedNvidiaModelId] = useState("nvidia/nemotron-3.5-bolt-e4b");
   const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
   const [nvidiaBusy, setNvidiaBusy] = useState(false);

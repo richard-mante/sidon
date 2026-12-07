@@ -51,3 +51,12 @@ The founder confirmed that the goal is a Jarvis-like experience. SIDON must be e
 - Model Hub now opens on the NVIDIA catalogue after a configured key is detected and its copy reflects that NVIDIA chat inference is already integrated.
 - The NVIDIA selector continues to include only chat-capable integrated endpoints; specialist endpoints remain task-specific.
 - Validation still requires the founder's Zorin machine. No local build or visual check is claimed.
+
+
+## Follow-up: conversation scrolling containment
+
+- The conversation page had two competing scroll containers: the app-level content pane and the nested message thread. The conversation workspace also used minimum heights without a bounded available height, so the message region could push the composer/page beyond the viewport.
+- Scoped the conversations route to a fixed viewport-height flex layout beneath the workspace header. The Jarvis stage and composer remain fixed; only the message thread scrolls vertically.
+- Removed reliance on `scrollIntoView`, which can scroll ancestor containers as well as the message list. New messages now scroll the thread element itself, and switching/loading conversations positions that thread deliberately.
+- Kept the app sidebar fixed to the screen height and its navigation independently scrollable.
+- Local Tauri verification remains pending.

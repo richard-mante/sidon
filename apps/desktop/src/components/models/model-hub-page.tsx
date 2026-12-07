@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,10 +49,6 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
   const [nvidiaApiKey, setNvidiaApiKey] = useState("");
-
-  useEffect(() => {
-    if (nvidiaConfigured) setActiveProvider("nvidia");
-  }, [nvidiaConfigured]);
 
   async function saveNvidiaKey() {
     if (!nvidiaApiKey.trim() || nvidiaBusy) return;
@@ -112,7 +108,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
         <section className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">LOCAL PROVIDER</span><h3 className="mt-1 text-lg font-semibold text-white">Installed Ollama models</h3></div>
-            <span className="text-xs text-white/40">Connected provider · local chat inference</span>
+            <span className="text-xs text-white/40">Discovery only · generation is the next integration slice</span>
           </div>
           {error ? <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100">{error}</div> : null}
           {!ollamaStatus ? (
@@ -155,7 +151,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             </div>
             {nvidiaError && <p role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{nvidiaError}</p>}
             {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
-            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota. NVIDIA chat inference is available in the conversation workspace after you select NVIDIA and explicitly approve cloud use. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
+            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota and does not yet enable SIDON chat. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
           </div>
           <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />
