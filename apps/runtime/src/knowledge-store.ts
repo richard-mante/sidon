@@ -236,7 +236,7 @@ function getDocumentDetail(db: Database.Database, documentId: string) {
   });
 }
 
-export function createKnowledgeDocument(
+function createKnowledgeDocumentInTransaction(
   db: Database.Database,
   input: unknown,
   actorId: string
@@ -333,4 +333,13 @@ export function listKnowledgeSources(
 
 export function getKnowledgeDocument(db: Database.Database, documentId: string) {
   return getDocumentDetail(db, documentId);
+}
+
+
+export function createKnowledgeDocument(
+  db: Database.Database,
+  input: unknown,
+  actorId: string
+): { source: KnowledgeSourceRecord; document: KnowledgeDocumentRecord; chunks: KnowledgeChunkRecord[]; replayed: boolean } {
+  return db.transaction(() => createKnowledgeDocumentInTransaction(db, input, actorId))();
 }
