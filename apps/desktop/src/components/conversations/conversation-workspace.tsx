@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Conversation, ConversationMessage, OllamaModelSummary, Scope } from "@/app/contracts";
 import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
+import { AssistantPresence } from "@/components/conversations/assistant-presence";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -215,12 +216,13 @@ export function ConversationWorkspace({
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-8">
           {!activeConversation && (
-            <div className="m-auto max-w-lg py-12 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[1.5rem] border border-emerald-100/15 bg-emerald-100/[0.06] text-emerald-100/80">
-                <AppIcon name="spark" />
-              </div>
-              <h3 className="mt-6 text-2xl font-medium tracking-tight text-white">Think out loud. Build with intent.</h3>
-              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/45">Start a private conversation with SIDON Central. Your messages are persisted locally and answered by the local model you select.</p>
+            <div className="m-auto flex w-full max-w-xl flex-col items-center py-12 text-center">
+              <AssistantPresence
+                state={sending ? "thinking" : (providerMode === "ollama" ? models.length > 0 : nvidiaConfigured && nvidiaModels.length > 0) ? "ready" : "unavailable"}
+                provider={providerMode === "ollama" ? "Local Ollama" : "NVIDIA NIM"}
+              />
+              <h3 className="mt-8 text-2xl font-medium tracking-tight text-white">Think out loud. Build with intent.</h3>
+              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-white/45">Bring SIDON an idea, a question or a problem. Start with a conversation; together we can turn it into clear, evidence-backed work.</p>
               <Button type="button" onClick={onCreateConversation} disabled={loading} className="mt-6 rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100">Start a conversation <AppIcon name="arrow" /></Button>
             </div>
           )}
