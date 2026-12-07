@@ -32,6 +32,9 @@ import {
   conversationMessagesListCommandSchema,
   conversationMessageCreateCommandSchema,
   conversationReplyCommandSchema,
+  knowledgeDocumentCreateCommandSchema,
+  knowledgeSourcesListCommandSchema,
+  knowledgeDocumentIdCommandSchema,
   nvidiaEmbeddingsCommandSchema,
   nvidiaRerankCommandSchema,
   nvidiaParseDocumentPageCommandSchema,
@@ -68,6 +71,7 @@ import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
+import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeSources } from "./knowledge-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { enhanceNvidiaBnrAudio } from "./nvidia-bnr-grpc-provider.js";
@@ -517,6 +521,46 @@ async function handle(
       }
 
 
+      case "knowledge.documents.create": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeStoreError("KNOWLEDGE_HUMAN_INGESTION_REQUIRED", "Only an authenticated human may add canonical knowledge through this initial ingestion path.");
+        }
+        const input = knowledgeDocumentCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createKnowledgeDocument(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: outcome };
+      }
+
+      case "knowledge.sources.list": {
+        const input = knowledgeSourcesListCommandSchema.parse(request.payload);
+        const sources = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listKnowledgeSources(db, input.scope, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { sources } };
+      }
+
+      case "knowledge.documents.get": {
+        const input = knowledgeDocumentIdCommandSchema.parse(request.payload);
+        const detail = db.transaction(() => {
+          const found = getKnowledgeDocument(db, input.documentId);
+          if (!found) return null;
+          try {
+            assertScopeAccess(db, principal.actor.id, found.document.scope);
+          } catch (error) {
+            if (error instanceof OrganizationStoreError) {
+              throw new KnowledgeStoreError("KNOWLEDGE_DOCUMENT_NOT_FOUND", "The knowledge document does not exist.");
+            }
+            throw error;
+          }
+          return found;
+        }).deferred();
+        if (!detail) return { ...base, ok: false, error: { code: "KNOWLEDGE_DOCUMENT_NOT_FOUND", message: "The knowledge document does not exist." } };
+        return { ...base, ok: true, result: detail };
+      }
+
       case "conversations.reply": {
         const input = conversationReplyCommandSchema.parse(request.payload);
         const context = db.transaction(() => {
@@ -772,6 +816,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ModelGatewayError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof KnowledgeStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ConversationStoreError) {
