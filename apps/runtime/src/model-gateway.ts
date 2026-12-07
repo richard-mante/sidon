@@ -26,14 +26,14 @@ export class ModelGatewayError extends Error {
  * New provider adapters must be added here only after their authentication,
  * capability and data-policy contracts are implemented.
  */
-export async function generateModelResponse(request: ModelGatewayRequest): Promise<ModelGatewayResponse> {
+export async function generateModelResponse(request: ModelGatewayRequest, fetcher: typeof fetch = fetch): Promise<ModelGatewayResponse> {
   if (request.providerType !== "ollama") {
     throw new ModelGatewayError(
       "MODEL_PROVIDER_NOT_CONNECTED",
       "This provider is not connected to SIDON conversation inference yet. No cloud fallback was attempted."
     );
   }
-  const result = await generateOllamaChat(request.modelId, request.messages);
+  const result = await generateOllamaChat(request.modelId, request.messages, fetcher);
   return {
     providerType: result.provider,
     modelId: result.model,
