@@ -42,7 +42,7 @@ export function validateNvidiaApiKey(apiKey: string): void {
 
 export function assertNvidiaSpecialistModel(modelId: string, operation: "embeddings" | "reranking" | "document_parsing" | "vision" | "safety_classification"): void {
   const allowed = nvidiaFreeEndpoints
-    .filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === operation)
+    .filter(model => model.integrationStatus === "specialist_api_integrated" && model.apiOperation === operation)
     .map(model => model.apiModelId)
     .filter((value): value is string => Boolean(value));
   if (!allowed.includes(modelId)) {
