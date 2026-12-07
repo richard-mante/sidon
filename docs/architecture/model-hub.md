@@ -125,7 +125,25 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
-The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 14 specialist models integrated; 12 specialist entries with a typed intended operation but still awaiting endpoint verification; and 4 catalogue-only entries. The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 14 specialist models integrated; 8 specialist APIs verified but not yet adapted; 4 specialist entries still awaiting endpoint verification; and 4 catalogue-only entries. The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
+
+
+### Verified endpoints awaiting SIDON adapters
+
+Eight more specialist endpoints now have exact invocation metadata in the registry, but are deliberately not marked integrated:
+
+| Model | Transport | What it is good for | Why it is not yet callable in SIDON |
+|---|---|---|---|
+| RFD4 Proteina | REST JSON | Protein, enzyme, binder and antibody design | Long-running biological design requests, annotated CIF inputs/outputs and domain-specific validation require a dedicated guarded workflow |
+| Cosmos 3 Nano | REST JSON | Image/video generation and physical-world action workflows | Returns base64 media and has multiple model modes; requires an artifact store, media review and task-specific schemas |
+| 3D Body Pose | gRPC | 3D skeleton and pose estimation from H.264 video | Requires a generated gRPC client and bounded video-file handling |
+| Synthetic Video Detector | gRPC | Detecting likely AI-generated video | Requires gRPC transport and video handling; variable-frame-rate video is unsupported and compression affects accuracy |
+| Active Speaker Detection | gRPC | Aligning visible speakers with audio/diarization | Requires video, audio and diarization inputs plus gRPC transport |
+| Background Noise Removal | gRPC | Cleaning noisy speech before transcription | Requires 16-bit mono WAV processing and gRPC streaming/transactional modes |
+| Studio Voice | gRPC | Enhancing low-quality speech recordings | Requires WAV handling, model-type selection and gRPC streaming |
+| StreamPETR | REST binary/redirect | Temporal 3D object detection in driving scenes | Returns a temporary S3 ZIP redirect; needs safe redirect handling and artifact download/storage |
+
+Four catalogue entries remain pending exact endpoint verification: Cosmos 3 Nano Reasoner, Ising Calibration 1 35B A3B, SparseDrive and BEVFormer. In particular, do not treat placeholder/example.com API references as callable endpoints.
 
 The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
 
