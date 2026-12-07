@@ -33,7 +33,7 @@ export async function generateNvidiaChat(
   fetcher: typeof fetch = fetch
 ): Promise<{ provider: "nvidia-nim"; model: string; content: string; completedAt: string }> {
   const allowedModels = nvidiaFreeEndpoints
-    .filter(model => (model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat"))
+    .filter(model => (model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_integrated" && model.apiOperation === "multimodal_chat"))
     .map(model => model.apiModelId)
     .filter((value): value is string => Boolean(value));
   if (!allowedModels.includes(modelId)) {
