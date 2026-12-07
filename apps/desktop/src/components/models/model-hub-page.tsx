@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/app/contracts";
+import { nvidiaPiiLabels, type NvidiaPiiDetectionResult } from "@sidon/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppIcon } from "@/components/ui/app-icon";
