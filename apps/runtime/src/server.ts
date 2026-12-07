@@ -35,6 +35,7 @@ import {
   knowledgeDocumentCreateCommandSchema,
   knowledgeSourcesListCommandSchema,
   knowledgeDocumentIdCommandSchema,
+  knowledgeSearchCommandSchema,
   nvidiaEmbeddingsCommandSchema,
   nvidiaRerankCommandSchema,
   nvidiaParseDocumentPageCommandSchema,
@@ -72,6 +73,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeSources } from "./knowledge-store.js";
+import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { enhanceNvidiaBnrAudio } from "./nvidia-bnr-grpc-provider.js";
@@ -540,6 +542,15 @@ async function handle(
           return listKnowledgeSources(db, input.scope, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { sources } };
+      }
+
+      case "knowledge.search": {
+        const input = knowledgeSearchCommandSchema.parse(request.payload);
+        const results = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return searchKnowledgeChunks(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { results } };
       }
 
       case "knowledge.documents.get": {
