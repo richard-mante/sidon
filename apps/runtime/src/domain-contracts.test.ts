@@ -23,7 +23,8 @@ import {
   NVIDIA_STUDIO_VOICE_API_REFERENCE_URL,
   NVIDIA_STREAMPETR_API_REFERENCE_URL,
   nvidiaPiiDetectionCommandSchema,
-  nvidiaIsingCalibrationCommandSchema
+  nvidiaIsingCalibrationCommandSchema,
+  nvidiaBnrEnhanceCommandSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -173,14 +174,14 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
-  assert.equal(specialists.length, 14);
-  assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL));
+  assert.equal(specialists.length, 15);
+  assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId || model.apiFunctionId)));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
 });
 
 test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and invocation metadata", () => {
   const verified = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
-  assert.equal(verified.length, 8);
+  assert.equal(verified.length, 7);
   assert.ok(verified.every(model => Boolean(model.apiOperation) && Boolean(model.apiReferenceUrl) && Boolean(model.apiTransport) && Boolean(model.apiEndpointUrl)));
   assert.ok(verified.every(model => model.apiTransport === "grpc" ? Boolean(model.apiFunctionId) : Boolean(model.apiModelId)));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_RFD4_PROTEINA_API_REFERENCE_URL));
@@ -188,7 +189,6 @@ test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and 
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_3D_BODY_POSE_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_SYNTHETIC_VIDEO_DETECTOR_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_ACTIVE_SPEAKER_DETECTION_API_REFERENCE_URL));
-  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STUDIO_VOICE_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STREAMPETR_API_REFERENCE_URL));
   assert.equal(nvidiaFreeEndpoints.find(model => model.id === "3d-body-pose")?.apiFunctionId, "254b3621-bb66-4b7b-9c89-621c352b4d91");
@@ -273,7 +273,7 @@ test("Ising Calibration contract requires consent and uses documented generation
   const result = nvidiaIsingCalibrationCommandSchema.safeParse({
     modelId: "nvidia/ising-calibration-1.5-31b",
     prompt: "Analyze the plot.",
-    imageDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+    imageDataUrl: "data:image/png;base64,aGVsbG8=",
     apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
     cloudConsent: true
   });
@@ -287,6 +287,38 @@ test("Ising Calibration contract requires consent and uses documented generation
     modelId: "nvidia/ising-calibration-1.5-31b",
     prompt: "Analyze the plot.",
     imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  }).success, false);
+});
+
+
+test("NVIDIA BNR is integrated as a gRPC audio model with the verified NVCF function", () => {
+  const model = nvidiaFreeEndpoints.find(entry => entry.id === "background-noise-removal");
+  assert.equal(model?.integrationStatus, "specialist_api_integrated");
+  assert.equal(model?.apiOperation, "audio");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_BNR_API_REFERENCE_URL);
+  assert.equal(model?.apiTransport, "grpc");
+  assert.equal(model?.apiEndpointUrl, "grpcs://grpc.nvcf.nvidia.com:443");
+  assert.equal(model?.apiFunctionId, "c95bfe76-c553-4975-bc18-8ef9d6e2666b");
+});
+
+test("NVIDIA BNR command contract requires explicit consent and bounds intensity", () => {
+  const result = nvidiaBnrEnhanceCommandSchema.safeParse({
+    modelId: "background-noise-removal",
+    dataRoot: "/home/user/.local/share/sidon",
+    inputPath: "/home/user/.local/share/sidon/tmp/input.wav",
+    outputPath: "/home/user/.local/share/sidon/artifacts/output.wav",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: true
+  });
+  assert.equal(result.success, true);
+  if (result.success) assert.equal(result.data.intensityRatio, 1);
+  assert.equal(nvidiaBnrEnhanceCommandSchema.safeParse({
+    modelId: "background-noise-removal",
+    dataRoot: "/home/user/.local/share/sidon",
+    inputPath: "/home/user/.local/share/sidon/tmp/input.wav",
+    outputPath: "/home/user/.local/share/sidon/artifacts/output.wav",
     apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
     cloudConsent: false
   }).success, false);

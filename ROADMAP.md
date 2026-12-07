@@ -4,11 +4,10 @@
 
 ## Accepted product decisions
 
-- SIDON opens into a conversation-first assistant home with an explicit active-venture context; Portfolio and venture selection remain accessible through minimal navigation, and each venture retains its own coherent environment.
+- SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
 - The venture environment connects intelligence/analytics, Operations Universe, Knowledge Universe, departments, projects and conversations.
 - Operations and Knowledge are separate but connected, evidence-backed graph experiences.
-- Conversation is the default way to express intent, with a persistent Jarvis-like SIDON presence across portfolio and venture contexts. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.
-- Voice is a first-class target: explicit push-to-talk first, then transcription and speech responses; wake-word activation is deferred until privacy and lifecycle controls are proven.
+- Conversation is the default way to express intent. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.
 - Dark-first, premium, futuristic visual language with purposeful motion, accessibility and truthful data visualization.
 - Conventional lists, tables and settings support the immersive experience rather than define it.
 - SIDON manages AI agents and software systems, not human employees.
@@ -29,13 +28,13 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 
 The roadmap below remains the dependency and target sequence, not a claim that earlier phases are all untouched. Several founder-experience and Model Hub vertical slices were deliberately delivered ahead of the original phase ordering.
 
-**Delivered slices:** Portfolio and initial Venture Environment (PRs #62–#65); provider-neutral Model Hub foundations and 37-entry NVIDIA catalogue (PRs #66–#71); persistent scoped conversations and local/NVIDIA inference (PRs #72, #73 and #75); specialist NVIDIA adapters (PRs #78, #79 and #81); specialist response hardening (PR #87); GLiNER2 PII detection (PR #88); Ising Calibration vision analysis (PR #89); and eight verified-but-not-integrated NVIDIA endpoint transport records (PR #90). The first Jarvis experience slice is implemented on open PR #97 (particle presence, minimal navigation, Base UI + Animate UI wrappers and conversation-first home); it is awaiting build and founder-machine verification, so it is not yet counted as merged/delivered.
+**Delivered slices:** Portfolio and initial Venture Environment (PRs #62–#65); provider-neutral Model Hub foundations and 37-entry NVIDIA catalogue (PRs #66–#71); persistent scoped conversations and local/NVIDIA inference (PRs #72, #73 and #75); specialist NVIDIA adapters (PRs #78, #79 and #81); specialist response hardening (PR #87); GLiNER2 PII detection (PR #88); Ising Calibration vision analysis (PR #89); and eight verified-but-not-integrated NVIDIA endpoint transport records (PR #90).
 
-**Current NVIDIA catalogue readiness:** 7 chat models integrated, 14 specialist models integrated, 8 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
+**Current NVIDIA catalogue readiness:** 7 chat models integrated, 15 specialist models integrated, 7 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
 
-**Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice. The Jarvis-like experience is the product north star, not a claim that voice or autonomous execution already exists.
+**Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice.
 
-**Immediate priority:** verify the open Jarvis branch on the founder's Zorin machine (frozen install, typecheck, desktop build, Rust check, interaction and visual review) and resolve any failures before merge. The first source slice now includes Base UI + Animate UI primitives, a minimal navigation rail, particle formation and the unified conversation home; voice and governed execution remain subsequent work. Continue governance and durable-workflow foundations in parallel. Use the current-state snapshot for the exact next sequence.
+**Immediate priority:** diagnose the latest failed Actions run and complete a real Zorin verification pass; reconcile overlapping open PRs #84 and #85 without duplicating merged work; then deliver the governance and durable-workflow foundations before enabling agent side effects. Use the current-state snapshot for the exact next sequence.
 
 ## Delivery sequence
 
