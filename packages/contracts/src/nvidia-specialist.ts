@@ -11,7 +11,7 @@ export const nvidiaRerankModelIdSchema = z.literal("nvidia/nemotron-3.5-rerank-8
 export const nvidiaEmbeddingCommandSchema = z.object({
   scope: principalScopeSchema,
   modelId: nvidiaEmbeddingModelIdSchema,
-  input: z.array(z.string().trim().min(1).max(10000)).min(1).max(64),
+  input: z.array(z.string().trim().min(1).max(10000)).min(1).max(8),
   inputType: z.enum(["query", "passage"]),
   apiKey: z.string().min(24).max(512).optional()
 }).strict().superRefine((value, ctx) => {
@@ -26,8 +26,8 @@ export const nvidiaEmbeddingCommandSchema = z.object({
 export const nvidiaRerankCommandSchema = z.object({
   scope: principalScopeSchema,
   modelId: nvidiaRerankModelIdSchema,
-  query: z.string().trim().min(1).max(4000),
-  passages: z.array(z.string().trim().min(1).max(12000)).min(1).max(64),
+  query: z.string().trim().min(1).max(2000),
+  passages: z.array(z.string().trim().min(1).max(4000)).min(1).max(48),
   apiKey: z.string().min(24).max(512).optional()
 }).strict().superRefine((value, ctx) => {
   if (!value.apiKey) {
