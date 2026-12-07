@@ -64,6 +64,7 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 - Agent workforce: [docs/agent-system/agent-workforce.md](docs/agent-system/agent-workforce.md)
 - Agent harness: [docs/agent-system/agent-harness.md](docs/agent-system/agent-harness.md)
 - Intelligence and learning: [docs/intelligence-and-learning/learning-system.md](docs/intelligence-and-learning/learning-system.md)
+- Knowledge Universe: [docs/knowledge-universe/README.md](docs/knowledge-universe/README.md)
 - SIDON Evolution Engine: [docs/intelligence-and-learning/evolution-engine.md](docs/intelligence-and-learning/evolution-engine.md)
 - Controlled autonomy: [docs/security-and-governance/controlled-autonomy.md](docs/security-and-governance/controlled-autonomy.md)
 - Security and governance: [docs/security-and-governance/governance.md](docs/security-and-governance/governance.md)
@@ -74,6 +75,7 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 - Roadmap: [ROADMAP.md](ROADMAP.md)
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
+- Knowledge Universe architecture decision: [ADR 0012](docs/decisions/0012-knowledge-universe.md)
 
 
 - Operating Framework: [docs/operating-framework/README.md](docs/operating-framework/README.md)

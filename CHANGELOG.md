@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — Knowledge Universe architecture
+
+- Accepted Knowledge Universe as a first-class SIDON capability: an Obsidian-compatible Markdown source vault, canonical provenance-aware records, explicit evidence-backed graph, replaceable semantic indexes and interactive graph exploration.
+- Added ADR 0012 and dedicated architecture/implementation documentation.
+- Added a foundational Knowledge Universe workstream and roadmap exit criteria covering ingestion, provenance, scope isolation, graph traversal, vector evaluation, harness retrieval and desktop/mobile experience.
+- Kept graph/vector technologies open; no graph database, Qdrant, Redis or Obsidian runtime dependency is introduced by this decision.
+- Documentation-only change; no application code, builds or tests were run.
+
+
 ## 2026-12-03
 - Hardened Phase 0 runtime startup cleanup and expanded protocol/idempotency/task-list integration coverage.
 - Updated continuity records with the latest PR state and diagnosed the Actions jobs failing before runner assignment; CI remains unverified.

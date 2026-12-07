@@ -25,6 +25,20 @@ Before broad agent execution, establish the operational control plane and the ca
 - Build as a modular monolith first. Keep registries as logical modules with explicit contracts; do not prematurely split into services.
 - No agent/model integration before the runtime and these enforcement boundaries are reliable.
 
+## Foundational work — Knowledge Universe
+
+Knowledge Universe is an accepted first-class product capability. It combines an Obsidian-compatible Markdown source vault, canonical provenance-aware knowledge records, an explicit evidence-backed graph, replaceable semantic indexes and an interactive desktop/mobile exploration experience. The graph is a view of real authorized records, not decorative or fabricated data.
+
+- Establish stable source/document/chunk/entity/relationship/evidence/provenance contracts and organization/venture/project scope.
+- Build source ingestion, normalization, deduplication, extraction, entity resolution, review, versioning and correction history.
+- Implement exact/full-text search and graph traversal before selecting a vector backend.
+- Benchmark local and optional remote embeddings/vector stores on representative tasks and Zorin OS hardware; keep embeddings rebuildable and non-canonical.
+- Integrate scoped retrieval with the agent harness, recording source references used by each run.
+- Build the polished interactive Knowledge Universe graph only after canonical records, provenance and scope-safe graph queries exist; provide focused mobile exploration over the same APIs.
+- Treat all ingested material as untrusted; preserve licensing and prevent cross-venture leakage.
+
+**Exit:** every visible graph relationship resolves to authorized persisted evidence; agents can retrieve scoped context with source references; indexes can be rebuilt; corrections and provenance remain auditable.
+
 ## Phase 1 — Private desktop and runtime foundation
 
 - Tauri 2 desktop-shell spike and accepted decision.
