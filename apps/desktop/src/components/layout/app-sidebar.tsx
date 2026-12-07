@@ -8,7 +8,7 @@ type AppSidebarProps = {
   ventureName: string;
 };
 
-const groupOrder = ["Workspace", "Management", "System"] as const;
+const groupOrder = ["Core", "Work", "Agents", "System"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,
@@ -24,37 +24,32 @@ const navigationIcons = {
 
 export function AppSidebar({ identityName, ventureName }: AppSidebarProps) {
   return (
-    <aside className="sidon-sidebar">
+    <aside className="sidon-sidebar sidon-sidebar-minimal" aria-label="SIDON navigation">
       <div className="sidon-sidebar-top">
-        <div className="sidon-brand">
-          <div className="sidon-brand-mark" aria-hidden="true">S</div>
-          <div className="sidon-brand-copy">
-            <strong>SIDON</strong>
-            <span>OPERATING ENVIRONMENT</span>
-          </div>
-        </div>
-        <NavLink to="/ventures" end className="sidon-back-link">
-          <HugeiconsIcon icon={Layers01Icon} size={16} strokeWidth={1.7} aria-hidden="true" />
-          <span>All ventures</span>
+        <NavLink to="/conversations" end className="sidon-brand sidon-brand-minimal" aria-label="SIDON home" title="SIDON home">
+          <span className="sidon-brand-mark" aria-hidden="true">S</span>
         </NavLink>
-        <div className="sidon-current-venture">
-          <span>WORKING IN</span>
-          <strong title={ventureName}>{ventureName}</strong>
+        <NavLink to="/ventures" end className="sidon-rail-link" aria-label="All ventures" title="All ventures">
+          <HugeiconsIcon icon={Layers01Icon} size={18} strokeWidth={1.7} aria-hidden="true" />
+        </NavLink>
+        <div className="sidon-rail-context" title={ventureName} aria-label={`Working in ${ventureName}`}>
+          <span className="sidon-rail-context-mark">{ventureName.trim().slice(0, 1).toUpperCase() || "V"}</span>
         </div>
       </div>
 
-      <nav className="sidon-navigation" aria-label="Venture navigation">
+      <nav className="sidon-navigation sidon-navigation-minimal" aria-label="Venture navigation">
         {groupOrder.map((group) => (
-          <div className="sidon-nav-group" key={group}>
-            <span className="sidon-nav-label">{group}</span>
+          <div className="sidon-nav-group" key={group} aria-label={group}>
             {appRoutes.filter((route) => route.group === group).map((route) => (
               <NavLink
                 key={route.path}
                 to={route.path}
                 end
+                title={route.label}
+                aria-label={route.label}
                 className={({ isActive }) => isActive ? "sidon-nav-link is-active" : "sidon-nav-link"}
               >
-                <HugeiconsIcon icon={navigationIcons[route.path]} size={17} strokeWidth={1.6} aria-hidden="true" />
+                <HugeiconsIcon icon={navigationIcons[route.path]} size={18} strokeWidth={1.6} aria-hidden="true" />
                 <span>{route.label}</span>
               </NavLink>
             ))}
@@ -62,13 +57,9 @@ export function AppSidebar({ identityName, ventureName }: AppSidebarProps) {
         ))}
       </nav>
 
-      <div className="sidon-sidebar-footer">
+      <div className="sidon-sidebar-footer sidon-sidebar-footer-minimal" title={identityName} aria-label={`Signed in as ${identityName}`}>
         <div className="sidon-identity-avatar" aria-hidden="true">
           {identityName.trim().slice(0, 1).toUpperCase() || "S"}
-        </div>
-        <div className="sidon-identity-copy">
-          <strong>{identityName}</strong>
-          <span>Authenticated identity</span>
         </div>
       </div>
     </aside>

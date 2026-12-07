@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-07 — Jarvis particle presence and minimal navigation (PR #97)
+
+- Record the founder's approved immersive / minimal / voice-and-text design decisions in ADR 0019.
+- Replace the initial decorative orb and orbital rings with a canvas particle formation that changes its motion/shape treatment for ready, thinking and unavailable states; respect reduced-motion settings.
+- Replace the full-width venture sidebar with a compact icon-led rail with accessible names and venture context.
+- GitHub Actions returned failed jobs with no allocated steps; no source checks ran. Local and visual verification remain outstanding.
+
+
+## 2026-12-07 — Jarvis-like SIDON presence foundation
+
+- Establish SIDON's persistent, conversational AI presence as the experience north star; define explicit push-to-talk as the first voice milestone and defer wake-word activation until privacy and lifecycle controls are proven.
+- Add an ambient assistant presence visual to the venture conversation workspace. Its configured, thinking and unavailable states are derived from the selected provider/model configuration and actual in-flight inference state; it does not imply always-on listening or autonomous execution.
+- Document shared-intelligence boundaries, truthful presence states, proactive awareness requirements and the separation between conversation, durable execution and authorization.
+- Reconcile the current-state record with merged PRs #95 and #96; record that Base UI migration and founder-machine verification remain outstanding.
+- No local tests, typecheck, desktop build, Rust checks or visual review were run for this branch.
+
 ## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
 
 - Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
@@ -366,3 +382,12 @@
 - Added ADR 0011, root package scripts for the optional PostgreSQL profile, and ignored local `.env` configuration.
 - PR #34 was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`.
 - No Docker/Compose runtime, application build or test suite was executed as part of this documentation/infrastructure change.
+
+
+## 2026-12-07 — Base UI + Animate UI and central assistant home (PR #97)
+
+- Migrated desktop interaction wrappers to Animate UI's Base UI-backed primitives, preserving SIDON-owned component wrappers and styling. Scroll areas and separators use Base UI directly where Animate UI has no corresponding primitive.
+- Removed the desktop `radix-ui` dependency and added `@base-ui/react` plus `@animate-ui/react` with the Base UI primitive entry points.
+- Made SIDON's conversation workspace the default route, removed the dashboard from primary navigation, and simplified the conversation layout around a compact thread strip and persistent composer.
+- A first venture-scoped conversation is provisioned when the selected venture has no conversation history. Existing venture scoping and explicit NVIDIA cloud consent remain in force.
+- Verification remains outstanding: no successful CI execution, local frozen install, TypeScript build, Rust check or visual review has been confirmed.

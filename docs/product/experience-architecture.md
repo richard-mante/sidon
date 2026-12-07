@@ -21,15 +21,15 @@ SIDON's value is turning founder intent into authorized, completed and independe
 
 ## Primary experience hierarchy
 
-### 1. SIDON Portfolio — the entry environment
+### 1. Portfolio and venture navigation — the context layer
 
-Opening SIDON presents the founder's portfolio, not a generic task dashboard.
+SIDON's default landing experience is the immersive conversation home with an explicit active-venture context, not a conventional dashboard. The Portfolio remains an explorable environment for selecting, creating and reviewing ventures, accessible through the minimal navigation rail.
 
 It provides:
 - A visual, explorable collection of ventures with clear identity and status.
 - Portfolio-level activity, milestones, risks, opportunities and financial/operational signals where real data exists.
 - A way to enter any venture and return to the portfolio without losing context.
-- A conversational entry point to SIDON Central for portfolio-wide questions and authorized coordination.
+- A path to authorized portfolio summaries and cross-venture coordination when portfolio-level Central authorization is implemented; this must not imply that the current venture-scoped assistant has cross-venture access.
 - A clear way to create a venture through conversation, with contextual inputs only when needed.
 - Shared platform health and runtime status, visually distinct from venture performance.
 
@@ -104,6 +104,37 @@ Input presentation rules:
 
 Conversations are scoped, durable and attributable. Department/agent collaboration is represented by durable operations, typed artifacts and events, not hidden shared model state.
 
+## SIDON presence — the Jarvis-like interaction north star
+
+SIDON should feel like a persistent intelligent operating partner, not a dashboard with a chatbot attached. The founder communicates with one coherent SIDON intelligence from portfolio, venture and focused work contexts. The interface is the visible surface of that intelligence; it does not own memory, policy, orchestration or execution.
+
+The experience should provide:
+
+- **Persistent presence:** a recognizable SIDON identity and restrained ambient presence across the application. Its visual state is derived only from real runtime and inference state.
+- **Natural conversation:** text is the reliable baseline. Conversations retain authorized context and connect to knowledge, decisions, projects, operations, artifacts and evidence through canonical identifiers.
+- **Voice as a first-class interaction:** begin with explicit push-to-talk and visible listening/transcription/speaking states. Voice must have clear microphone permission, mute/stop controls, text transcript and a keyboard-accessible alternative. Wake-word activation is deferred until opt-in privacy, local processing, device lifecycle and clear listening indicators are designed and tested.
+- **Contextual work surfaces:** SIDON can bring the relevant venture, source, plan, operation, artifact or approval into view without forcing the founder to navigate to a module first. The founder can inspect and return to the conversation without losing context.
+- **Proactive awareness:** surface meaningful changes, blockers, risks and recommended next steps from durable events and monitored sources. Explain why something is being surfaced and distinguish observation from recommendation and action.
+- **Continuity:** authorized work and conversation context survive navigation and application-window closure where the supervised runtime supports it. The desktop window is not the owner of durable execution.
+
+### Presence states and truthfulness
+
+Presence is a communication aid, not a simulation of consciousness or activity. States such as unavailable, ready/configured, listening, transcribing, thinking, speaking, executing, waiting for approval, blocked and offline must map to explicit, observable runtime or client states. Do not show a listening animation without an active microphone session, a thinking state without an active inference request, or an executing state without a real operation/run.
+
+The interface must distinguish model availability from a verified provider connection, and a generated answer from a completed operation. Never imply that SIDON is continuously listening, monitoring or working when those capabilities are not running and authorized.
+
+### Shared intelligence boundary
+
+SIDON's shared context is assembled through scoped, permission-checked services—not by indiscriminately sharing every conversation with every agent. Portfolio-level Central may summarize authorized venture information but must not silently grant cross-venture access. Personal-assistant context remains separate from venture/company data and credentials. Retrieval, model routing, tool access and action authorization remain independently enforced by the runtime.
+
+### Delivery order
+
+1. Establish a coherent conversation-first desktop surface and truthful SIDON presence.
+2. Add explicit push-to-talk, speech-to-text and text-to-speech as separate, replaceable capabilities.
+3. Connect conversation intent to durable operations, approvals, evidence and background execution.
+4. Add event-backed proactive briefings and notifications with founder-configurable scope and quiet controls.
+5. Build the Android companion on the same runtime and contracts; defer wake-word activation until privacy and lifecycle requirements are met.
+
 ## Visual and interaction design doctrine
 
 SIDON should be distinctive enough that the founder enjoys opening and exploring it every day. It should feel futuristic and premium without becoming a science-fiction prop or sacrificing usability.
@@ -163,9 +194,10 @@ Future customers may need different workflows, terminology, capabilities, access
 
 ## Acceptance criteria
 
-- Opening SIDON presents a useful, beautiful portfolio with venture selection and creation.
+- Opening SIDON presents the immersive conversation home with a visible active-venture context and immediate access to portfolio/venture selection.
+- The Portfolio remains accessible for venture selection, creation and authorized portfolio-level oversight.
 - Entering a venture reveals a coherent environment with overview, operations, knowledge, departments, projects and conversations.
-- The founder can communicate naturally at portfolio, venture, department and agent levels.
+- The product architecture supports portfolio, venture, department and agent conversation contexts; current authorization still requires explicit organization and venture scope, and does not grant portfolio-wide Central access.
 - Missing structured information is collected contextually rather than through unnecessary forms.
 - Conversational requests create durable, scoped and inspectable operations rather than untraceable chat-only actions.
 - Operations and knowledge graphs are evidence-backed, scope-safe and truthful about live state.

@@ -48,3 +48,22 @@ Documentation changes only. No application source code was changed. No local tes
 1. Verify the current main baseline on the founder's Zorin OS without discarding local changes.
 2. Inspect the current desktop route/shell and runtime contracts before redesigning the primary experience.
 3. Implement the first vertical slice connecting the immersive portfolio/venture shell to real records and conversational operation intake.
+
+
+## Jarvis redesign decisions — confirmed
+
+The founder selected:
+- **Visual personality:** immersive.
+- **Navigation:** minimal.
+- **Primary interaction:** equal voice and text.
+
+## First implementation slice on this branch
+
+- Replaced the decorative orb/orbit placeholder with a canvas-rendered particle formation. The particle field has distinct calm, thinking and unavailable treatments and respects reduced-motion preferences.
+- Replaced the full-width grouped venture sidebar with an accessible icon-only navigation rail. Route labels remain available to assistive technology and hover titles.
+- Kept the conversation history and provider selection contextual to the conversation workspace; the rail is the global navigation surface.
+- Voice controls are intentionally not shown yet: microphone capture and speech processing must be real, permissioned and interruptible before a microphone control is exposed.
+
+## Validation boundary
+
+The GitHub connector can commit source changes but cannot run the founder's Linux desktop, pnpm workspace checks or visual review. Those checks remain explicitly unverified until run in a real build environment.
