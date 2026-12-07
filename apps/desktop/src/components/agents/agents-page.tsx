@@ -100,6 +100,8 @@ export function AgentsPage(props: AgentsPageProps) {
                 <div className="agent-card-main">
                   <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="procedure-status agent-lifecycle">{agent.currentLifecycle}</span></div>
                   <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? ` · Template ${agent.profile.templateRef.id} v${agent.profile.templateRef.version}` : ""}</div>
+                  {agent.profile.mission && <div className="agent-card-objectives">{agent.profile.mission}</div>}
+                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.map(item => <span key={item}>{item}</span>)}</div>}
                   <div className="agent-card-stats">
                     <span>{agent.profile.skills.length} skill assignments</span>
                     <span>{agent.profile.toolRefs.length} tool references</span>
