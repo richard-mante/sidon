@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { AnimateUIProvider } from "@animate-ui/react/provider";
+import { MotionConfig } from "motion/react";
 import "@fontsource/sora/400.css";
 import "@fontsource/sora/500.css";
 import "@fontsource/sora/600.css";
@@ -14,11 +14,11 @@ import "./styles.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <AnimateUIProvider tempo={0.85}>
+    <MotionConfig reducedMotion="user">
       <>
         <RouterProvider router={router} />
         <Toaster position="bottom-right" theme="dark" richColors closeButton />
       </>
-    </AnimateUIProvider>
+    </MotionConfig>
   </React.StrictMode>
 );
