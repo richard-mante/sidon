@@ -167,9 +167,9 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
   const reviews = db.prepare(\`
     SELECT id, decision, rationale, reviewed_by, created_at
     FROM knowledge_claim_reviews WHERE claim_id=?
-    ORDER BY created_at ASC, id ASC LIMIT 100
+    ORDER BY created_at DESC, id DESC LIMIT 100
   \`).all(String(row.id)) as Row[];
-  const latest = reviews.at(-1);
+  const latest = reviews[0];
   return knowledgeClaimRecordSchema.parse({
     id: String(row.id),
     scope: { organizationId: String(row.organization_id), ventureId: String(row.venture_id) },
@@ -186,7 +186,7 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
       mediaType: String(item.media_type), startOffset: Number(item.start_offset),
       endOffset: Number(item.end_offset), excerpt: String(item.excerpt), createdAt: String(item.created_at)
     })),
-    reviews: reviews.map(item => ({
+    reviews: [...reviews].reverse().map(item => ({
       id: String(item.id), decision: String(item.decision), rationale: String(item.rationale),
       reviewedBy: String(item.reviewed_by), createdAt: String(item.created_at)
     })),
