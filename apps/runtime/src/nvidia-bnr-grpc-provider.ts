@@ -11,7 +11,7 @@ import {
 
 const NVIDIA_GRPC_ENDPOINT = "https://grpc.nvcf.nvidia.com:443";
 const NVIDIA_BNR_RPC_PATH = "/nvidia.ai4m.bnr.v1.BNR/EnhanceAudio";
-const MAX_INPUT_BYTES = 35 * 1024 * 1024;
+const MAX_INPUT_BYTES = 35_000_000;
 const MAX_DURATION_SECONDS = 6 * 60;
 const MAX_GRPC_MESSAGE_BYTES = 1024 * 1024;
 
@@ -77,7 +77,7 @@ export function parsePcm16MonoWav(buffer: Buffer): ParsedPcm16Wav {
   }
 
   return {
-    sampleRate: format.sampleRate,
+    sampleRate: format.sampleRate as 16_000 | 48_000,
     pcm16: audio,
     sampleCount
   };
@@ -287,6 +287,7 @@ async function callNvidiaBnr(
     });
 
     stream.on("data", (chunk: Buffer) => {
+      if (settled) return;
       try {
         responseBuffer = Buffer.concat([responseBuffer, Buffer.from(chunk)]);
         while (responseBuffer.length >= 5) {
@@ -329,8 +330,8 @@ async function callNvidiaBnr(
       resolvePromise(Buffer.concat(audioChunks));
     });
     stream.on("close", () => {
-      if (!settled && responseStatus !== 200) {
-        fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA closed the BNR gRPC connection before accepting the request."));
+      if (!settled) {
+        fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA closed the BNR gRPC stream before completing the response."));
       }
     });
 
