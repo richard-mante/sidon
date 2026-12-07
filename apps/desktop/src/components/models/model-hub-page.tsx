@@ -65,7 +65,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
     const query = search.trim().toLowerCase();
     return nvidiaFreeEndpoints.filter(model => {
       const matchesCategory = category === "all" || model.category === category;
-      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor, model.apiModelId ?? ""].some(value => value.toLowerCase().includes(query));
+      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor, model.apiModelId ?? "", model.apiFunctionId ?? "", model.apiTransport ?? "", model.apiEndpointUrl ?? ""].some(value => value.toLowerCase().includes(query));
       return matchesCategory && matchesSearch;
     });
   }, [category, search]);
@@ -168,6 +168,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
                 <h4 className="mt-3 text-sm font-semibold text-white">{model.name}</h4>
                 <p className="mt-1 text-[11px] text-white/35">{model.publisher}</p>
                 {model.apiModelId && <p className="mt-1 break-all font-mono text-[10px] text-white/35">{model.apiModelId}</p>}
+                {model.apiTransport && <p className="mt-1 text-[10px] text-white/40">{model.apiTransport === "grpc" ? "gRPC transport" : model.apiTransport === "rest_json" ? "REST · JSON" : model.apiTransport === "rest_binary" ? "REST · binary/redirect" : "Chat completions"}{model.apiFunctionId ? ` · NVCF function ${model.apiFunctionId}` : ""}</p>}
                 {model.apiReferenceUrl && <a href={model.apiReferenceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] text-sky-200/70 hover:text-sky-100">API reference ↗</a> }
                 <p className="mt-3 text-xs leading-5 text-white/55">{model.description}</p>
                 <div className="mt-auto border-t border-white/[0.07] pt-3"><div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-sky-200/60">Best for</div><p className="mt-1 text-xs leading-5 text-white/65">{model.bestFor}</p></div>
