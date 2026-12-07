@@ -183,6 +183,50 @@ export async function analyzeNvidiaImage(
   return { provider: "nvidia-nim", model: modelId, content, completedAt: new Date().toISOString() };
 }
 
+export async function analyzeNvidiaIsingCalibrationPlot(
+  modelId: string,
+  prompt: string,
+  imageDataUrl: string,
+  apiKey: string,
+  options: { maxTokens: number; temperature: number; topP: number },
+  fetcher: typeof fetch = fetch
+): Promise<{ provider: "nvidia-nim"; model: string; content: string; completedAt: string }> {
+  assertNvidiaSpecialistModel(modelId, "scientific_design");
+  validateNvidiaApiKey(apiKey);
+  const image = decodeImageDataUrl(imageDataUrl);
+  if (image.bytes.length > 180 * 1024) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_IMAGE", "Ising Calibration hosted requests support inline images up to 180 KiB; larger images require the NVCF asset-upload flow, which SIDON does not yet implement.");
+  }
+  if (!prompt.trim() || prompt.length > 8_000) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide a non-empty calibration-plot question of up to 8,000 characters.");
+  }
+  if (
+    !Number.isInteger(options.maxTokens) || options.maxTokens < 1 || options.maxTokens > 32_768 ||
+    !Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 1 ||
+    !Number.isFinite(options.topP) || options.topP < 0 || options.topP > 1
+  ) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Ising Calibration generation settings are outside the documented limits.");
+  }
+
+  const dataUrl = `data:${image.mimeType};base64,${Buffer.from(image.bytes).toString("base64")}`;
+  const content = await postChatJson(CHAT_COMPLETION_URL, {
+    model: modelId,
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: dataUrl } },
+        { type: "text", text: prompt }
+      ]
+    }],
+    max_tokens: options.maxTokens,
+    temperature: options.temperature,
+    top_p: options.topP,
+    stream: false
+  }, apiKey, fetcher);
+
+  return { provider: "nvidia-nim", model: modelId, content, completedAt: new Date().toISOString() };
+}
+
 export async function classifyNvidiaContentSafety(
   modelId: string,
   input: string,
