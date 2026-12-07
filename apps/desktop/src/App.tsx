@@ -845,7 +845,7 @@ export default function App() {
                   </SheetBody>
                 </SheetContent>
               </Sheet>
-
+            </section>
 
             <aside className={activePath === "/work" ? "side-column sidon-work-hidden" : "side-column"}>
               <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
