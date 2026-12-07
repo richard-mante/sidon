@@ -520,6 +520,9 @@ async function handle(
 
 
       case "knowledge.documents.create": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeStoreError("KNOWLEDGE_HUMAN_INGESTION_REQUIRED", "Only an authenticated human may add canonical knowledge through this initial ingestion path.");
+        }
         const input = knowledgeDocumentCreateCommandSchema.parse(request.payload);
         const outcome = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
