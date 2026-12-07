@@ -53,6 +53,7 @@ import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationPage } from "@/components/conversations/conversation-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
+import { KnowledgeUniversePage } from "@/components/knowledge/knowledge-universe-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -649,7 +650,7 @@ export default function App() {
   useEffect(() => { setProcedureHistory(null); setProcedureHistoryKey(""); }, [selectedScope?.organizationId, selectedScope?.ventureId]);
 
   useEffect(() => {
-    if (activePath === "/models" && authStatus?.authenticated) {
+    if ((activePath === "/models" || activePath === "/knowledge") && authStatus?.authenticated) {
       void refreshOllama();
       void refreshNvidiaCredentialStatus();
     }
@@ -1224,6 +1225,8 @@ export default function App() {
           />}
 
           {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}
+
+          {activePath === "/knowledge" && <KnowledgeUniversePage scope={selectedScope} ollamaModels={ollamaModels} nvidiaConfigured={nvidiaConfigured} />}
 
           {activePath === "/work" && <TaskWorkspace
             activePath={activePath}
