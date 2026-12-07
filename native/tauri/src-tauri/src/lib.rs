@@ -477,6 +477,40 @@ fn decide_procedure_publication(
 }
 
 #[tauri::command]
+fn create_agent(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+    name: String,
+    role: String,
+    skills: Option<Vec<Value>>,
+    knowledge_collection_refs: Option<Vec<String>>,
+    procedure_refs: Option<Vec<Value>>,
+    tool_refs: Option<Vec<String>>,
+    permission_grant_refs: Option<Vec<String>>,
+    learning_objectives: Option<Vec<String>>,
+    budget_policy_ref: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.create", json!({
+        "scope": scope,
+        "agentId": agent_id,
+        "name": name,
+        "role": role,
+        "skills": skills.unwrap_or_default(),
+        "knowledgeCollectionRefs": knowledge_collection_refs.unwrap_or_default(),
+        "procedureRefs": procedure_refs.unwrap_or_default(),
+        "toolRefs": tool_refs.unwrap_or_default(),
+        "permissionGrantRefs": permission_grant_refs.unwrap_or_default(),
+        "learningObjectives": learning_objectives.unwrap_or_default(),
+        "budgetPolicyRef": budget_policy_ref
+    }))
+}
+
+#[tauri::command]
 fn list_agents(
     state: State<'_, AppState>,
     organization_id: Option<String>,
@@ -560,6 +594,7 @@ pub fn run() {
             list_procedure_publication_requests,
             request_procedure_publication,
             decide_procedure_publication,
+            create_agent,
             list_agents,
             get_agent,
             restart_runtime,
