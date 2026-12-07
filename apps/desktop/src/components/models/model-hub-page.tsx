@@ -125,7 +125,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><div className="text-sm font-medium text-white">NVIDIA NIM connection</div><p className="mt-1 text-xs text-white/45">Save your NVIDIA API key in the Linux desktop keyring. SIDON never reads it back into the interface.</p></div>
-              <span className={nvidiaConfigured ? "rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200" : "rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/45"}>{nvidiaConfigured ? "Credential saved" : "Not connected"}</span>
+              <span className={nvidiaConfigured ? "rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200" : "rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/45"}>{nvidiaTestResult?.connected ? "Connected" : nvidiaConfigured ? "Key saved" : "Not connected"}</span>
             </div>
             <div className="mt-4 flex flex-col gap-2 md:flex-row">
               <Input type="password" value={nvidiaApiKey} onChange={event => setNvidiaApiKey(event.target.value)} autoComplete="off" spellCheck={false} placeholder={nvidiaConfigured ? "Enter a new key to replace the saved key" : "Paste your NVIDIA nvapi- key"} className="md:max-w-md" />
