@@ -2,7 +2,7 @@
   "name": "sidon",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@10.12.1",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=24.0.0"
   },
