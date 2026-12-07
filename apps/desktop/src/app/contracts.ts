@@ -161,6 +161,15 @@ export type OllamaModelSummary = {
   capabilities: "not-probed";
 };
 
+export type ConversationModelOption = {
+  providerType: "ollama" | "nvidia-nim";
+  id: string;
+  name: string;
+  model: string;
+  accessLabel: string;
+  bestFor?: string;
+};
+
 export type NvidiaCredentialStatus = { configured: boolean };
 export type NvidiaConnectionTest = {
   connected: boolean;
