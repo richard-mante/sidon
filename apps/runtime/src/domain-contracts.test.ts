@@ -14,6 +14,14 @@ import {
   NVIDIA_NEMOTRON_RERANK_1B_API_URL,
   NVIDIA_GLINER2_PII_API_REFERENCE_URL,
   NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL,
+  NVIDIA_RFD4_PROTEINA_API_REFERENCE_URL,
+  NVIDIA_COSMOS3_NANO_API_REFERENCE_URL,
+  NVIDIA_3D_BODY_POSE_API_REFERENCE_URL,
+  NVIDIA_SYNTHETIC_VIDEO_DETECTOR_API_REFERENCE_URL,
+  NVIDIA_ACTIVE_SPEAKER_DETECTION_API_REFERENCE_URL,
+  NVIDIA_BNR_API_REFERENCE_URL,
+  NVIDIA_STUDIO_VOICE_API_REFERENCE_URL,
+  NVIDIA_STREAMPETR_API_REFERENCE_URL,
   nvidiaPiiDetectionCommandSchema,
   nvidiaIsingCalibrationCommandSchema
 } from "@sidon/contracts";
@@ -170,18 +178,26 @@ test("NVIDIA specialist API references are verified separately from chat complet
   assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL || model.apiReferenceUrl === NVIDIA_GLINER2_PII_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL));
 });
 
-test("all verified NVIDIA API entries have explicit integrated status", () => {
-  assert.equal(
-    nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified").length,
-    0
-  );
+test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and invocation metadata", () => {
+  const verified = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
+  assert.equal(verified.length, 8);
+  assert.ok(verified.every(model => Boolean(model.apiOperation) && Boolean(model.apiReferenceUrl) && Boolean(model.apiTransport) && Boolean(model.apiEndpointUrl)));
+  assert.ok(verified.every(model => model.apiTransport === "grpc" ? Boolean(model.apiFunctionId) : Boolean(model.apiModelId)));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_RFD4_PROTEINA_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_COSMOS3_NANO_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_3D_BODY_POSE_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_SYNTHETIC_VIDEO_DETECTOR_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_ACTIVE_SPEAKER_DETECTION_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STUDIO_VOICE_API_REFERENCE_URL));
+  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STREAMPETR_API_REFERENCE_URL));
 });
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending");
   assert.equal(specialists.length, 12);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
-  assert.ok(specialists.every(model => !model.apiModelId));
+  assert.ok(specialists.every(model => !model.apiModelId && !model.apiFunctionId));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
 });
 
