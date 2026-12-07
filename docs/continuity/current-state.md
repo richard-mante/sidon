@@ -25,7 +25,14 @@ SIDON is a private, founder-first, AI-powered operating environment for a portfo
 
 Authoritative product references: [ADR 0017](../decisions/0017-founder-experience-and-conversational-interaction.md), [Founder Experience Architecture](../product/experience-architecture.md), [ADR 0018](../decisions/0018-provider-neutral-model-hub.md), and [Model Hub Architecture](../architecture/model-hub.md).
 
-## Current Jarvis redesign work (open PR #97)\n\n- Founder-approved decisions are recorded in [ADR 0019](../decisions/0019-jarvis-like-immersive-assistant-experience.md): immersive visual personality, minimal navigation and equal voice/text interaction.\n- The open Jarvis foundation branch replaces the placeholder orb/orbit with a canvas particle formation and changes the venture sidebar to a compact icon rail. These changes are committed but not merged.\n- Voice capture, speech transcription/synthesis, persistent portfolio-wide conversation context and durable background execution remain unimplemented. No microphone control is presented until a real audio pipeline exists.\n- The latest GitHub Actions Phase 0 run failed with empty job-step lists; it provided no build/test output. Local typecheck, tests, desktop build, Rust checks and visual review remain unverified.\n\n## Verified implementation state
+## Current Jarvis redesign work (open PR #97)
+
+- Founder-approved decisions are recorded in [ADR 0019](../decisions/0019-jarvis-like-immersive-assistant-experience.md): immersive visual personality, minimal navigation and equal voice/text interaction.
+- The open Jarvis foundation branch replaces the placeholder orb/orbit with a canvas particle formation and changes the venture sidebar to a compact icon rail. These changes are committed but not merged.
+- Voice capture, speech transcription/synthesis, persistent portfolio-wide conversation context and durable background execution remain unimplemented. No microphone control is presented until a real audio pipeline exists.
+- The latest GitHub Actions Phase 0 run failed with empty job-step lists; it provided no build/test output. Local typecheck, tests, desktop build, Rust checks and visual review remain unverified.
+
+## Verified implementation state
 
 ### Portfolio, venture and operations foundation
 
@@ -39,7 +46,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 - PR #95 added the desktop workspace contract dependency and corrected several runtime/desktop issues reported during the founder's local verification attempt. The PR's NVIDIA catalogue documentation aliases were explicitly marked provisional and still require individual verification or correction; do not treat those aliases as verified model-specific references.
 - PR #96 made the portfolio the initial authenticated landing surface, simplified the venture workspace shell and constrained side drawers to a 30rem maximum width.
-- The agreed UI foundation remains **Base UI with Animate UI integrations**, not Radix UI. The merged PR #96 did not complete that migration; the desktop still has a Radix UI dependency and Radix-based primitives. This is follow-up work, not a completed change.
+- On `main`, PR #96 still uses the previous Radix-based wrappers. The open PR #97 branch replaces the desktop's direct Radix dependency with Base UI + Animate UI and migrates the interaction wrappers. This branch work is not merged or build-verified yet.
 - Neither merge is evidence of a passing workspace test suite or successful Zorin native visual review. Founder-machine verification after these merges remains unconfirmed.
 
 ### Model Hub and inference
@@ -74,7 +81,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Next implementation sequence
 
-1. **Verification gate:** verify PRs #95 and #96 on the founder's Zorin machine with frozen install, workspace typecheck/tests, desktop typecheck/build and Rust checks. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run; a merged PR is not verification.
+1. **Verification gate:** verify merged PRs #95/#96 and open PR #97 on the founder's Zorin machine with frozen install, workspace typecheck/tests, desktop typecheck/build, Rust checks and interaction/visual review. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run; a merged PR is not verification.
 2. **Jarvis-like experience foundation:** the Base UI + Animate UI primitive migration and conversation-first SIDON home are implemented on the open Jarvis branch. They still require a successful frozen install, desktop typecheck/build, native visual review and merge. Add voice only through explicit push-to-talk and a real audio pipeline; do not add decorative or nonfunctional microphone controls.
 3. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
 4. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.

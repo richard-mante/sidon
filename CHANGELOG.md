@@ -1,4 +1,12 @@
-# Changelog\n\n## 2026-12-07 — Jarvis particle presence and minimal navigation (PR #97)\n\n- Record the founder's approved immersive / minimal / voice-and-text design decisions in ADR 0019.\n- Replace the initial decorative orb and orbital rings with a canvas particle formation that changes its motion/shape treatment for ready, thinking and unavailable states; respect reduced-motion settings.\n- Replace the full-width venture sidebar with a compact icon-led rail with accessible names and venture context.\n- GitHub Actions returned failed jobs with no allocated steps; no source checks ran. Local and visual verification remain outstanding.\n
+# Changelog
+
+## 2026-12-07 — Jarvis particle presence and minimal navigation (PR #97)
+
+- Record the founder's approved immersive / minimal / voice-and-text design decisions in ADR 0019.
+- Replace the initial decorative orb and orbital rings with a canvas particle formation that changes its motion/shape treatment for ready, thinking and unavailable states; respect reduced-motion settings.
+- Replace the full-width venture sidebar with a compact icon-led rail with accessible names and venture context.
+- GitHub Actions returned failed jobs with no allocated steps; no source checks ran. Local and visual verification remain outstanding.
+
 
 ## 2026-12-07 — Jarvis-like SIDON presence foundation
 
