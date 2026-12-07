@@ -57,7 +57,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   const verifiedChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified").length;
   const multimodalChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && model.apiOperation === "multimodal_chat").length;
   const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
-  const integratedSpecialistCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && ["multimodal_chat", "embeddings", "reranking"].includes(model.apiOperation ?? "")).length;
+  const integratedSpecialistCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified" && ["multimodal_chat", "embeddings", "reranking", "document_parsing", "vision", "safety_classification"].includes(model.apiOperation ?? "")).length;
   const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
 
