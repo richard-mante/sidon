@@ -547,6 +547,40 @@ fn nvidia_structured_prediction(
     }))
 }
 
+
+#[tauri::command]
+fn detect_nvidia_pii(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    text: String,
+    labels: Vec<String>,
+    cloud_consent: bool,
+    threshold: Option<f64>,
+    chunk_length: Option<u32>,
+    overlap: Option<u32>,
+    flat_ner: Option<bool>,
+    batch_size: Option<u32>,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this venture's text may be sent to NVIDIA for PII detection.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("nvidia.pii.detect", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "text": text,
+        "labels": labels,
+        "threshold": threshold.unwrap_or(0.3),
+        "chunkLength": chunk_length.unwrap_or(384),
+        "overlap": overlap.unwrap_or(128),
+        "flatNer": flat_ner.unwrap_or(false),
+        "batchSize": batch_size.unwrap_or(8),
+        "apiKey": api_key
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
