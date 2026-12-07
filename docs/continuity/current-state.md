@@ -76,7 +76,7 @@ PR #62 made Portfolio the application entry route, added a data-backed venture s
 PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
 PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
 PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
-PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
+PR #66 establishes the provider-neutral Model Hub architecture and sequencing in ADR 0018. It is documentation only: no provider adapters, API-key storage, local model discovery, NVIDIA catalogue integration or real model inference have been implemented yet.
 PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
 PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 is documentation-only and has not received local build/test verification.
 
