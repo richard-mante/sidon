@@ -4,8 +4,8 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `4783999289181f4a65bb625c47c837851da91787`  
-**Latest merged PR:** [#37 — Fix missing Tauri desktop icon](https://github.com/richard-mante/sidon/pull/37) (merged)
+**Latest verified main commit:** `cf57d48ee8663a738bbb0e4ce16999c0903eef1c`  
+**Latest merged PR:** [#38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) (squash-merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
@@ -17,7 +17,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon.
+PRs #1–#16, #18–#31, and #33–#38 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -57,8 +57,9 @@ PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without mer
 | #35 | Knowledge Universe architecture, ADR 0012, roadmap and implementation plan | `f13e38624d9b17b6ec937414acfd2f28b039604a` |
 | #36 | Operations Universe architecture and implementation plan | `e8465153d0ac6c0dedc1773906777a0e12cb5bbc` |
 | #37 | Fix missing Tauri desktop icon | `8d7ca0387eceec21a926b5a5d7cdaf5668bcf249` |
+| #38 | Founder-approved project-wide implementation blueprint and ADR 0014 | `cf57d48ee8663a738bbb0e4ce16999c0903eef1c` |
 
-PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33) · [#34](https://github.com/richard-mante/sidon/pull/34) · [#35](https://github.com/richard-mante/sidon/pull/35) · [#36](https://github.com/richard-mante/sidon/pull/36) · [#37](https://github.com/richard-mante/sidon/pull/37)
+PR links: [#1](https://github.com/richard-mante/sidon/pull/1) · [#2](https://github.com/richard-mante/sidon/pull/2) · [#3](https://github.com/richard-mante/sidon/pull/3) · [#4](https://github.com/richard-mante/sidon/pull/4) · [#5](https://github.com/richard-mante/sidon/pull/5) · [#6](https://github.com/richard-mante/sidon/pull/6) · [#7](https://github.com/richard-mante/sidon/pull/7) · [#8](https://github.com/richard-mante/sidon/pull/8) · [#9](https://github.com/richard-mante/sidon/pull/9) · [#10](https://github.com/richard-mante/sidon/pull/10) · [#11](https://github.com/richard-mante/sidon/pull/11) · [#12](https://github.com/richard-mante/sidon/pull/12) · [#13](https://github.com/richard-mante/sidon/pull/13) · [#14](https://github.com/richard-mante/sidon/pull/14) · [#15](https://github.com/richard-mante/sidon/pull/15) · [#16](https://github.com/richard-mante/sidon/pull/16) · [#18](https://github.com/richard-mante/sidon/pull/18) · [#19](https://github.com/richard-mante/sidon/pull/19) · [#20](https://github.com/richard-mante/sidon/pull/20) · [#21](https://github.com/richard-mante/sidon/pull/21) · [#22](https://github.com/richard-mante/sidon/pull/22) · [#23](https://github.com/richard-mante/sidon/pull/23) · [#24](https://github.com/richard-mante/sidon/pull/24) · [#25](https://github.com/richard-mante/sidon/pull/25) · [#26](https://github.com/richard-mante/sidon/pull/26) · [#27](https://github.com/richard-mante/sidon/pull/27) · [#28](https://github.com/richard-mante/sidon/pull/28) · [#29](https://github.com/richard-mante/sidon/pull/29) · [#30](https://github.com/richard-mante/sidon/pull/30) · [#31](https://github.com/richard-mante/sidon/pull/31) · [#33](https://github.com/richard-mante/sidon/pull/33) · [#34](https://github.com/richard-mante/sidon/pull/34) · [#35](https://github.com/richard-mante/sidon/pull/35) · [#36](https://github.com/richard-mante/sidon/pull/36) · [#37](https://github.com/richard-mante/sidon/pull/37) · [#38](https://github.com/richard-mante/sidon/pull/38)
 
 ## Local development infrastructure update — merged in PR #34
 
@@ -218,7 +219,3 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - PR #34, optional Docker Compose infrastructure, was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`. Its YAML passed static parsing, but Docker Compose configuration validation and PostgreSQL startup have not been run. No application test/build result is claimed.
 - PR #35, Knowledge Universe architecture and ADR 0012, was squash-merged to `main` as `f13e38624d9b17b6ec937414acfd2f28b039604a`. It is documentation/roadmap work only; no application code, builds, tests, graph/vector benchmarks or local Zorin OS commands were run. Its Actions workflow failed within seconds with no job steps or logs, consistent with the previously observed runner-allocation issue; it is not source-code test evidence.
 
-
-## Current documentation PR
-
-- [PR #38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) is open against `main`. It is documentation-only and is not yet merged.
