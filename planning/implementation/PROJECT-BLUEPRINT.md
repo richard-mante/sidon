@@ -148,7 +148,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** the founder can open SIDON, explore real ventures, enter a venture environment and start a scoped conversational request that becomes a durable operation. The experience is coherent and accessible, but does not claim that agent execution or live graph telemetry exists before it does.
 
-### Phase 13 — Agent execution platform
+### Phase 6 — Agent execution platform
 
 - Implement the agent harness, typed run contracts, context assembly and model gateway.
 - Add local/remote model adapters with data-policy-aware routing, cost limits and traceability.
@@ -160,7 +160,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** bounded agent tasks return validated artifacts, full trace, cost attribution and scoped evidence. Denied, unapproved, expired or over-budget side effects cannot execute. Execution does not depend on the desktop being open.
 
-### Phase 6 — Knowledge Universe
+### Phase 7 — Knowledge Universe
 
 - Define canonical source/document/chunk/entity/concept/claim/relationship/evidence/provenance contracts and Obsidian-compatible Markdown vault.
 - Implement idempotent ingestion, normalization, deduplication, licensing/provenance, review, correction and version history.
@@ -172,7 +172,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** every graph edge resolves to authorized evidence/provenance; retrieval is evaluated; indexes are rebuildable; no cross-venture leakage.
 
-### Phase 7 — Operations Universe
+### Phase 8 — Operations Universe
 
 - Implement versioned operational event contracts, actor/time attribution, transactional outbox and replayable cursors.
 - Derive department/agent/work-item status from canonical workflow state and events.
@@ -184,7 +184,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** every displayed status/node/edge/metric maps to persisted authorized records/events. Replay never re-executes side effects; clients resume without losing events; parallel work, blockers, handoffs, approval waits and recovery are represented accurately.
 
-### Phase 8 — Existing-venture pilot and complete software lifecycle
+### Phase 9 — Existing-venture pilot and complete software lifecycle
 
 **Founder decision:** pilot an existing venture. The specific venture and workflow remain to be selected from an inventory; no venture is assumed in this blueprint.
 
@@ -197,7 +197,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** a real deliverable is accepted and used in the selected existing venture. Work is traceable from objective → operation → agent run → artifacts/evidence → review/approval → release/outcome; baselines are recorded.
 
-### Phase 9 — Continuous intelligence and Evolution Engine
+### Phase 10 — Continuous intelligence and Evolution Engine
 
 - Capture execution experience, failures, outcomes, feedback and evidence with provenance.
 - Detect learning gaps from measured performance rather than agent self-assessment alone.
@@ -208,7 +208,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** improvements beat a recorded baseline; promotion is reviewed, reversible and auditable; production policy/data are never silently rewritten.
 
-### Phase 10 — System Universe and technical operations
+### Phase 11 — System Universe and technical operations
 
 **Status:** proposed future capability; not an accepted ADR or implemented system.
 
@@ -218,7 +218,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** topology is derived from real authorized telemetry/inventories, with freshness and provenance visible.
 
-### Phase 11 — Android, voice and private-platform hardening
+### Phase 12 — Android, voice and private-platform hardening
 
 - Build Android as a secure companion to the same background runtime, with device registration/revocation, task status, notifications and approvals.
 - Add push-to-talk, visible transcripts, interruption handling and explicit queued/offline state. Wake word remains deferred pending privacy/reliability review.
@@ -227,7 +227,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** Android cannot bypass governance or create a second source of truth; private SIDON meets documented security, reliability, recovery, usability and cost gates.
 
-### Phase 12 — Conditional SaaS readiness
+### Phase 13 — Conditional SaaS readiness
 
 Only after private product readiness and real venture proof:
 - Design multi-tenant isolation, entitlements, metering, billing, customer-owned agents, provisioning, support and incident operations.
