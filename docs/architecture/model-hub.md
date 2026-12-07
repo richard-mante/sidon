@@ -125,7 +125,7 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
-The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 14 specialist models integrated; 8 specialist APIs verified but not yet adapted; 4 specialist entries still awaiting endpoint verification; and 4 catalogue-only entries. The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 15 specialist models integrated; 7 specialist APIs verified but not yet adapted; 4 specialist entries still awaiting endpoint verification; and 4 catalogue-only entries. The 15 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5, Background Noise Removal and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
 
 
 ### Verified endpoints awaiting SIDON adapters
@@ -149,6 +149,13 @@ The curated NVIDIA catalogue should group entries by workload: general reasoning
 
 
 
+
+### Background Noise Removal (BNR)
+
+BNR is the first integrated NVCF gRPC specialist. SIDON accepts 16-bit PCM mono WAV at 16 kHz or 48 kHz, up to 35 MB and six minutes, converts it to 10 ms float32 audio frames, and streams those frames to NVIDIA's `nvidia.ai4m.bnr.v1.BNR/EnhanceAudio` service. The founder must explicitly approve cloud processing. Enhanced PCM16 WAV output is written to SIDON's managed `artifacts/nvidia-bnr` directory; the staged input file is removed after the request.
+
+The gRPC client uses the NVCF function ID from the catalogue, TLS over HTTP/2, bounded audio frames and a six-minute deadline. It validates the WAV format, output sample count and finite samples before writing the artifact. This is a native/runtime capability foundation; the voice capture UI has not yet been wired to invoke it.
+
 ### Ising Calibration 1.5
 
 Ising Calibration 1.5 is a task-specific vision-language model for quantum-computing calibration plots. SIDON sends one PNG/JPEG image and a focused analysis prompt to its hosted chat-completions endpoint, using conservative generation defaults and an explicit cloud-consent action. Its outputs can include experiment interpretation, fit-quality assessment and parameter extraction; they are not a substitute for expert validation.
@@ -171,7 +178,7 @@ The NVIDIA connection check currently uses a one-token probe against the documen
 
 1. Domain contracts and schema, secure credential references, provider health.
 2. Ollama connection/discovery and local generation.
-3. NVIDIA NIM chat and task-specific adapters (embeddings, reranking, parsing, vision, safety, PII, scientific analysis and structured prediction) with explicit consent and model-specific use notes.
+3. NVIDIA NIM chat and task-specific adapters (embeddings, reranking, parsing, vision, safety, PII, scientific analysis, audio enhancement and structured prediction) with explicit consent and model-specific use notes.
 4. Connect integrated specialist adapters to the Knowledge Universe and venture workflows with provenance, per-task cloud consent, artifact storage and evaluation; build PDF page rendering and attachment UX.
 5. OpenAI-compatible adapter and native OpenAI, Anthropic and Gemini adapters.
 6. Streaming, cancellation, usage records and explicit task routing/fallback.
