@@ -388,6 +388,53 @@ fn reply_to_conversation(
     runtime.request("conversations.reply", payload)
 }
 
+
+#[tauri::command]
+fn nvidia_embed_texts(
+    state: State<'_, AppState>,
+    model_id: String,
+    inputs: Vec<String>,
+    input_type: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that these text inputs may be sent to NVIDIA before generating hosted embeddings.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.embeddings", json!({
+        "modelId": model_id,
+        "inputs": inputs,
+        "inputType": input_type,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
+fn nvidia_rerank_passages(
+    state: State<'_, AppState>,
+    model_id: String,
+    query: String,
+    passages: Vec<String>,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that the query and passages may be sent to NVIDIA before reranking.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.rerank", json!({
+        "modelId": model_id,
+        "query": query,
+        "passages": passages,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -756,6 +803,8 @@ pub fn run() {
             list_conversation_messages,
             create_conversation_message,
             reply_to_conversation,
+            nvidia_embed_texts,
+            nvidia_rerank_passages,
             list_tasks,
             create_task,
             create_workspace,
