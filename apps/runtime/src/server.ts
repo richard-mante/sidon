@@ -26,6 +26,11 @@ import {
   identityCreateSchema,
   identityStatusChangeSchema,
   identityCredentialResetSchema,
+  conversationCreateCommandSchema,
+  conversationListCommandSchema,
+  conversationIdCommandSchema,
+  conversationMessagesListCommandSchema,
+  conversationMessageCreateCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -52,6 +57,7 @@ import {
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
+import { appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, listConversationMessages, listConversations } from "./conversation-store.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
@@ -81,6 +87,18 @@ function assertOperationVisible(db: Database.Database, actorId: string, scope: P
   } catch (error) {
     if (error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN") {
       throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
+    }
+    throw error;
+  }
+}
+
+
+function assertConversationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
+  try {
+    assertScopeAccess(db, actorId, scope);
+  } catch (error) {
+    if (error instanceof OrganizationStoreError) {
+      throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
     }
     throw error;
   }
@@ -179,7 +197,7 @@ async function handle(
         const input = operationIdCommandSchema.parse(request.payload);
         const operation = db.transaction(() => {
           const found = getOperation(db, input.operationId);
-          if (found) assertOperationVisible(db, principal.actor.id, found.scope);
+          if (found) assertConversationVisible(db, principal.actor.id, found.scope);
           return found;
         }).deferred();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
@@ -427,6 +445,61 @@ async function handle(
         return { ...base, ok: true, result: { procedure } };
       }
 
+
+      case "conversations.create": {
+        const input = conversationCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createConversation(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: outcome };
+      }
+
+      case "conversations.list": {
+        const input = conversationListCommandSchema.parse(request.payload);
+        const conversations = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listConversations(db, input.scope, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { conversations } };
+      }
+
+      case "conversations.get": {
+        const input = conversationIdCommandSchema.parse(request.payload);
+        const conversation = db.transaction(() => {
+          const found = getConversation(db, input.conversationId);
+          if (!found) return null;
+          assertOperationVisible(db, principal.actor.id, found.scope);
+          return found;
+        }).deferred();
+        if (!conversation) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        return { ...base, ok: true, result: { conversation } };
+      }
+
+      case "conversations.messages.list": {
+        const input = conversationMessagesListCommandSchema.parse(request.payload);
+        const result = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) return null;
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          return { conversation, messages: listConversationMessages(db, input.conversationId, input.limit) };
+        }).deferred();
+        if (!result) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        return { ...base, ok: true, result };
+      }
+
+      case "conversations.messages.create": {
+        const input = conversationMessageCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          const conversation = getConversation(db, input.conversationId);
+          if (!conversation) return null;
+          assertConversationVisible(db, principal.actor.id, conversation.scope);
+          return appendUserConversationMessage(db, input, principal.actor.id);
+        })();
+        if (!outcome) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
+        return { ...base, ok: true, result: outcome };
+      }
+
       case "models.ollama.status": {
         z.object({}).strict().parse(request.payload ?? {});
         const status = await getOllamaStatus();
@@ -526,6 +599,9 @@ async function handle(
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
+    }
+    if (error instanceof ConversationStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OllamaProviderError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };

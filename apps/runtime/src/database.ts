@@ -8,6 +8,7 @@ import { initializeOrganizationStore } from "./organization-store.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
 import { initializeTaskStore } from "./task-store.js";
+import { initializeConversationStore } from "./conversation-store.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -23,6 +24,9 @@ const migrations: Record<number, Migration> = {
     initializePolicyStore(db);
     initializeControlStore(db);
     initializeIdentityStore(db);
+  },
+  2(db) {
+    initializeConversationStore(db);
   }
 };
 

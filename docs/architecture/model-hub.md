@@ -55,6 +55,14 @@ A model profile binds a model to generation parameters, safety limits, timeout, 
 
 Assignments bind a task class (for example, general conversation, reasoning/planning, code generation, embeddings, reranking and transcription) to an approved model profile. Overrides can be scoped to organization, venture, department, agent or conversation, with explicit inheritance and visibility.
 
+## Conversation persistence foundation
+
+The runtime conversation foundation stores venture-scoped conversations and append-only message history in SQLite. Conversation targets distinguish SIDON Central, a venture, a department or an agent, but every conversation currently requires an explicit organization and venture scope. This prevents a conversation target label from granting access outside an existing venture membership. Portfolio-wide Central conversations require a separate organization-scope authorization design and are not enabled yet.
+
+The native host exposes conversation create/list/get and message create/list commands. The runtime derives the author and user role from the authenticated principal; renderer payloads cannot impersonate assistant/agent/system messages. Message writes are idempotent, and inaccessible conversations are concealed as not found. Message history is append-only at the database layer.
+
+This is durable conversation storage only. It does not yet invoke an AI model, create assistant responses, stream tokens, call tools or route departments. Assistant/agent/system message insertion must be added behind trusted runtime services, never exposed as a renderer-controlled role field.
+
 ## Internal inference contract
 
 The provider adapter boundary should support:
