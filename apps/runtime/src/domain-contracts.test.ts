@@ -163,7 +163,14 @@ test("NVIDIA specialist API references are verified separately from chat complet
   const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
   assert.equal(specialists.length, 12);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
-  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL));
+  assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_NEMOTRON_RERANK_1B_API_URL));
+});
+
+test("all verified NVIDIA API entries have explicit integrated status", () => {
+  assert.equal(
+    nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified").length,
+    0
+  );
 });
 
 test("NVIDIA specialist models without verified endpoint references remain pending", () => {
