@@ -76,3 +76,7 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .sidon-shell .connection{font-size:10px}
 @media(max-width:900px){.sidon-sidebar{flex-basis:210px;padding-inline:10px}.sidon-page-context{display:none}}
 @media(max-width:700px){.sidon-shell{display:block}.sidon-sidebar{position:sticky;z-index:30;top:0;display:flex;width:100%;height:auto;min-height:0;flex-direction:row;align-items:center;padding:9px 12px;border-right:0;border-bottom:1px solid #ffffff10}.sidon-brand{padding:0 8px}.sidon-brand-copy span,.sidon-sidebar-footer,.sidon-nav-label{display:none}.sidon-navigation{flex-direction:row;justify-content:flex-end;gap:3px;padding:0;overflow-x:auto}.sidon-nav-group{display:contents}.sidon-nav-link{min-height:34px;flex:none;padding:0 9px;font-size:10px}.sidon-nav-marker{display:none}.sidon-content{padding:22px 16px}.sidon-shell .topbar{padding:0 16px}.sidon-page-heading{margin-bottom:20px}.sidon-page-heading h1{font-size:22px}.sidon-shell .hero-orbit{display:none}.sidon-shell .hero h1{font-size:37px}}
+
+.sidon-breadcrumb{display:flex;align-items:center;gap:10px;color:#777682;font-size:10px}
+.sidon-breadcrumb strong{color:#e6e3ec;font-weight:550}
+.sidon-breadcrumb>span:nth-child(2){color:#4d4c57}
