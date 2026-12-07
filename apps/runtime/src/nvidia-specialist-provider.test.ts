@@ -290,3 +290,29 @@ test("GLiNER2 PII rejects invalid spans and labels rather than returning unsafe 
   );
   assert.equal(called, false);
 });
+
+
+test("GLiNER2 PII converts Unicode code-point spans to JavaScript UTF-16 offsets", async () => {
+  const input = "😀 Email jane@example.com.";
+  const fetcher: typeof fetch = async () => mockResponse({
+    choices: [{
+      message: {
+        role: "assistant",
+        content: JSON.stringify({
+          entities: [{ text: "jane@example.com", label: "email", start: 8, end: 24, score: 0.97 }]
+        })
+      }
+    }]
+  });
+  const result = await detectNvidiaPii(
+    "fastino/gliner2-pii",
+    input,
+    ["email"],
+    { threshold: 0.3, chunkLength: 384, overlap: 128, flatNer: false, batchSize: 8 },
+    apiKey,
+    fetcher
+  );
+  assert.equal(input.slice(result.entities[0]!.start, result.entities[0]!.end), "jane@example.com");
+  assert.equal(result.entities[0]?.start, 9);
+  assert.equal(result.entities[0]?.end, 25);
+});
