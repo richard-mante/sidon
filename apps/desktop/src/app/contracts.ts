@@ -9,6 +9,12 @@ export const bootstrapInputSchema = z.object({
   confirmPassword: z.string().min(12).max(128)
 }).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The passwords do not match." });
 export const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
+export const workspaceInputSchema = z.object({
+  workspaceName: z.string().trim().min(2, "Workspace name must contain at least 2 characters.").max(120),
+  workspaceSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated workspace slug.").max(64),
+  ventureName: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
+  ventureSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
+});
 export const ventureInputSchema = z.object({
   name: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
