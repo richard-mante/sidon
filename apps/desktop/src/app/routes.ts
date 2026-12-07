@@ -7,6 +7,7 @@ export const appRoutes = [
   { path: "/work", label: "My work", group: "Venture" },
   { path: "/operations", label: "Operations", group: "Venture" },
   { path: "/agents", label: "Agents", group: "Venture" },
+  { path: "/knowledge", label: "Knowledge Universe", group: "Venture" },
   { path: "/procedures", label: "Procedures", group: "Governance" },
   { path: "/approvals", label: "Approvals", group: "Governance" },
   { path: "/identity", label: "Identity", group: "Governance" }
