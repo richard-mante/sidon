@@ -1,0 +1,130 @@
+# SIDON Model Hub Architecture
+
+**Status:** Accepted product direction; implementation is phased  
+**Decision:** [ADR 0018](../decisions/0018-provider-neutral-model-hub.md)
+
+## Purpose
+
+The Model Hub is SIDON's provider-neutral inference foundation. It lets the founder connect local models, hosted model APIs and compatible inference servers, then assign appropriate models to conversations, departments, agents and specialized intelligence tasks without coupling those systems to a vendor.
+
+It is a runtime capability—not a settings page that stores API keys and not a model picker implemented only in the renderer.
+
+## Provider classes
+
+| Class | Initial integration | Connection behavior |
+|---|---|---|
+| Local runtime | Ollama | Detect daemon, list installed models, pull models, inspect model metadata, stream generation |
+| Hosted model platform | NVIDIA NIM / API Catalog | Connect with NVIDIA credentials, discover/curate hosted endpoints, test inference, track endpoint status and quotas |
+| Compatible server | OpenAI-compatible | Configure endpoint, auth and optional headers; discover models when supported; support LM Studio and vLLM |
+| Native cloud APIs | OpenAI, Anthropic, Google Gemini | Provider-specific authentication, request/response mapping, streaming and capability support |
+
+Ollama Cloud is not the same connection as a local Ollama daemon. SIDON must label local and hosted routes separately.
+
+## Core domain records
+
+### Provider connection
+
+- Stable ID and provider type.
+- User-facing name and connection class (local, hosted, gateway).
+- Endpoint/base URL where applicable.
+- Credential reference (never raw credential value).
+- Connection status, last tested time and sanitized diagnostic.
+- Enabled state and data-policy classification.
+
+### Model record
+
+- Stable SIDON model ID plus exact provider model ID.
+- Provider connection/provider family and publisher.
+- Display name, description and source URL.
+- Model family/version and release metadata where known.
+- Task capabilities and modality input/output declarations.
+- Tool calling, streaming, structured output and reasoning support, each represented as supported / unsupported / unknown.
+- Context and output limits with source and confidence.
+- Deployment modes: hosted endpoint, downloadable/local, or both.
+- Access class: free endpoint, paid API, subscription, local-only, trial, unknown.
+- Pricing/quota metadata with units, source and last verified timestamp.
+- Availability state and discovery provenance.
+
+Unknown is a first-class value. Never infer support from a model's name or publisher.
+
+### Model profile
+
+A model profile binds a model to generation parameters, safety limits, timeout, concurrency, context budget and supported task classes. Profiles are versioned and may be referenced by departments and agents. Secrets and user-specific connection settings are not copied into a profile.
+
+### Task assignment
+
+Assignments bind a task class (for example, general conversation, reasoning/planning, code generation, embeddings, reranking and transcription) to an approved model profile. Overrides can be scoped to organization, venture, department, agent or conversation, with explicit inheritance and visibility.
+
+## Internal inference contract
+
+The provider adapter boundary should support:
+- Model listing/metadata discovery where provider supports it.
+- Connection test and capability probe.
+- Non-streaming and streaming generation.
+- Tool/function calls with provider-neutral normalized structures while preserving provider-specific raw details in secure traces where permitted.
+- Structured outputs / JSON schema when supported.
+- Image and other multimodal inputs only when supported.
+- Embeddings and reranking as distinct operations, not pretend chat completions.
+- Cancellation, deadlines, retry classification and bounded timeouts.
+- Usage metadata, request IDs and sanitized provider errors.
+
+Adapters must declare capabilities. Unsupported operations fail explicitly; do not emulate tool calling or multimodality invisibly.
+
+## Routing
+
+Routing is a policy-constrained decision, not a model-controlled action.
+
+Inputs:
+- Required task capabilities and modality.
+- Explicit founder selection/override.
+- Organization/venture data policy and privacy boundary.
+- Approved provider connections and model profiles.
+- Availability, rate/quota state, cost ceiling and deadline.
+- Measured task-specific evaluation data.
+
+Outputs:
+- Exact selected provider and model.
+- Human-readable selection reason.
+- Any fallback candidates and the conditions under which they may be used.
+- A durable inference record with usage and outcome.
+
+The default must be predictable. A request pinned to a specific model must not silently switch. Fallback across local/cloud, free/paid or different data-retention boundaries requires explicit founder policy and visible disclosure.
+
+## Credential and network boundary
+
+The renderer only receives safe connection summaries and credential-presence indicators. The native host mediates secure credential storage. The runtime resolves a credential reference just in time for the provider adapter.
+
+Provider endpoints are outbound network destinations and must be validated. Local endpoint configuration is still untrusted input: protect against SSRF, unsafe redirects, DNS rebinding where relevant, unexpected schemes and access to privileged local services. Remote LAN endpoints require explicit user intent. No provider API key is exposed to agents as ordinary prompt context or to renderer JavaScript.
+
+## Model catalogue and recommendations
+
+The catalogue is split into:
+1. Discovered models from connected providers.
+2. Curated models with verified metadata and use-case notes.
+3. User-defined custom model entries for providers that cannot enumerate models.
+
+Each model page explains what the model is good at, what it is not intended for, supported modalities, tool use, context, speed/cost/privacy trade-offs, access class, setup requirements and the date/source of verification.
+
+NVIDIA's official API Catalog is the source of truth for its free endpoint badge. SIDON includes all entries currently marked Free Endpoint, including partner-published models. Do not conflate:
+- NVIDIA publisher with NVIDIA-hosted endpoint.
+- Free development endpoint with unlimited usage.
+- Downloadable model weights with hosted API access.
+- A language model with specialist inference services.
+
+The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
+
+## Usage, privacy and audit
+
+Every inference record should identify the provider, exact model, connection, task class, scope, timestamps, request/response IDs, latency, usage tokens/units where supplied, estimated cost where calculable, fallback events and sanitized errors. Store prompt/response content only under explicit retention policy; traces must not accidentally retain secrets.
+
+The founder can inspect which model handled a request and where data was sent. Usage and quota views distinguish provider-reported facts from SIDON estimates.
+
+## Delivery slices
+
+1. Domain contracts and schema, secure credential references, provider health.
+2. Ollama connection/discovery and local generation.
+3. NVIDIA NIM connection and curated free-endpoint registry.
+4. OpenAI-compatible adapter.
+5. Native OpenAI, Anthropic and Gemini adapters.
+6. Conversation integration and streaming.
+7. Task routing, explicit fallback, usage records and evaluation.
