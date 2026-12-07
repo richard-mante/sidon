@@ -93,7 +93,7 @@ export const modelProviderConnectionSchema = z.object({
   if (value.providerType === "nvidia-nim" && value.connectionClass !== "hosted") {
     ctx.addIssue({ code: "custom", path: ["connectionClass"], message: "NVIDIA NIM connections must be classified as hosted." });
   }
-  if (["openai", "anthropic", "google-gemini"].includes(value.providerType) && !["hosted", "gateway"].includes(value.connectionClass)) {
+  if ((value.providerType === "openai" || value.providerType === "anthropic" || value.providerType === "google-gemini") && value.connectionClass !== "hosted" && value.connectionClass !== "gateway") {
     ctx.addIssue({ code: "custom", path: ["connectionClass"], message: "This provider must use a hosted or gateway connection." });
   }
   if (value.providerType === "ollama" && value.credentialMode !== "none") {
@@ -120,7 +120,7 @@ export const modelProviderConnectionCreateSchema = z.object({
   if (value.providerType === "nvidia-nim" && value.connectionClass !== "hosted") {
     ctx.addIssue({ code: "custom", message: "NVIDIA NIM must be configured as a hosted connection.", path: ["connectionClass"] });
   }
-  if (["openai", "anthropic", "google-gemini"].includes(value.providerType) && !["hosted", "gateway"].includes(value.connectionClass)) {
+  if ((value.providerType === "openai" || value.providerType === "anthropic" || value.providerType === "google-gemini") && value.connectionClass !== "hosted" && value.connectionClass !== "gateway") {
     ctx.addIssue({ code: "custom", message: "This provider must use a hosted or gateway connection.", path: ["connectionClass"] });
   }
   if (value.providerType === "ollama") {
