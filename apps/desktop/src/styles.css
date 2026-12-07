@@ -129,3 +129,46 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .agent-library-note { margin-top: 14px; padding: 10px 12px; border: 1px solid #ffffff0d; border-radius: 8px; color: #9694a3; background: #ffffff04; font-size: 9px; line-height: 1.7; }
 @media (max-width: 1050px) { .agent-library-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 700px) { .agent-library-grid { grid-template-columns: 1fr; } .agent-template-card p { min-height: 0; } }
+
+
+/* SIDON shell: viewport-locked navigation and independently scrolling workspace */
+.sidon-shell{height:100dvh;min-height:0;overflow:hidden}
+.sidon-shell .workspace{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;height:100dvh;overflow:hidden}
+.sidon-sidebar{position:relative;top:auto;display:flex;flex:0 0 256px;width:256px;height:100dvh;min-height:0;overflow:hidden}
+.sidon-sidebar-top{flex:none}
+.sidon-navigation{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff20 transparent}
+.sidon-sidebar-footer{flex:none}
+.sidon-shell .workspace>.content.sidon-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff20 transparent}
+.sidon-back-link{display:flex;align-items:center;gap:10px;min-height:36px;margin:0 8px 18px;padding:0 10px;border:1px solid #ffffff0c;border-radius:8px;color:#a9a5b3;text-decoration:none;font-size:11px;transition:background .16s ease,color .16s ease}
+.sidon-back-link:hover{background:#ffffff08;color:#f2f0f7}
+.sidon-current-venture{display:grid;gap:5px;margin:0 8px 8px;padding:12px 10px;border:1px solid #a58bf31c;border-radius:9px;background:#a58bf30a}
+.sidon-current-venture span{color:#777784;font-family:ui-monospace,monospace;font-size:8px;letter-spacing:.14em}
+.sidon-current-venture strong{overflow:hidden;color:#e8e3f0;font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.sidon-shell.is-portfolio .workspace{width:100%}
+.sidon-shell.is-portfolio .workspace>.sidon-content{width:100%;max-width:1440px;margin:0 auto;padding:clamp(30px,6vh,76px) clamp(20px,5vw,76px) 52px}
+.sidon-portfolio-hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:36px;overflow:hidden;padding:10px 0 38px;border-bottom:1px solid #ffffff12}
+.sidon-portfolio-hero:after{position:absolute;right:12%;top:-190px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,#7c68c51b 0%,transparent 68%);content:"";pointer-events:none}
+.sidon-portfolio-intro{position:relative;z-index:1;max-width:680px}
+.sidon-portfolio-eyebrow{display:flex;align-items:center;gap:10px;color:#a99bd3;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.17em}
+.sidon-portfolio-eyebrow>span{width:22px;height:1px;background:#a99bd3}
+.sidon-portfolio-intro h1{margin:24px 0 14px;color:#f3f0f8;font-size:clamp(42px,6vw,70px);font-weight:550;line-height:.99;letter-spacing:-.075em}
+.sidon-portfolio-intro h1 span{color:#b9a5f3}
+.sidon-portfolio-intro p{max-width:460px;margin:0;color:#9995a7;font-size:13px;line-height:1.8}
+.sidon-portfolio-actions{position:relative;z-index:1;display:flex;flex:none;flex-direction:column;align-items:stretch;gap:10px;min-width:205px}
+.sidon-runtime-state{display:flex;align-items:center;gap:8px;padding:0 2px 8px;color:#9692a2;font-size:10px}
+.sidon-runtime-state>span:first-child{width:7px;height:7px;border-radius:50%}
+.sidon-runtime-state .is-online{background:#65d5a0;box-shadow:0 0 10px #65d5a055}
+.sidon-runtime-state .is-offline{background:#d99b68}
+.sidon-ai-entry,.sidon-create-entry{display:flex;height:42px;align-items:center;justify-content:center;gap:9px;border-radius:10px;font-size:11px;font-weight:650}
+.sidon-ai-entry{border:1px solid #b9a5f34a;background:#a58bf31a;color:#d8ccff}
+.sidon-ai-entry:hover{background:#a58bf32b}
+.sidon-create-entry{border:1px solid #ffffff17;background:#ffffff08;color:#e7e3ee}
+.sidon-create-entry:hover{background:#ffffff12}
+.sidon-shell.is-portfolio .sidon-content>div>.sidon-page-heading{display:none}
+@media(max-width:760px){
+ .sidon-portfolio-hero{align-items:flex-start;flex-direction:column;gap:24px}
+ .sidon-portfolio-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .sidon-runtime-state{grid-column:1/-1}
+ .sidon-portfolio-intro h1{font-size:clamp(40px,12vw,58px)}
+ .sidon-sidebar{flex-basis:220px;width:220px;padding:18px 10px 12px}
+}
