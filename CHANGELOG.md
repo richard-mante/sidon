@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA document, vision and safety adapters
+
+- Add Nemotron 3.5 Parse for one rendered PNG/JPEG document page per explicit-consent request, returning structured Markdown/layout output.
+- Add PaliGemma image question-answering for one validated inline PNG/JPEG image and a founder-provided prompt.
+- Add Nemotron 3.5 Content Safety classification with parsed user/response safety labels and categories; classification remains advisory and does not automatically block work.
+- Expose all three tasks through authenticated runtime operations and founder-only native commands with explicit cloud consent and keyring-backed credentials.
+- Validate image data URLs and PNG/JPEG signatures, cap image payloads, bound prompts and outputs, and add provider/runtime tests.
+- Update the Model Hub to show nine of eleven verified specialist entries with connected adapters; Kumo Tabular and Kumo Relational remain outstanding.
+
 ## 2026-12-07 — NVIDIA specialist retrieval adapters
 
 - Add three verified multimodal chat models (Kimi K3.1 Pro, Mistral Large 4 and MiniMax M3.1 Flash) to the NVIDIA conversation model selector, using their verified chat-completions route for text turns.
