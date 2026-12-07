@@ -302,6 +302,20 @@ export default function App() {
       await invoke("auth_logout");
       setAuthStatus({ authenticated: false, bootstrapRequired: false });
       setTasks([]);
+      setSelectedTask(null);
+      setTaskFormOpen(false);
+      setOperationFormOpen(false);
+      setWorkspaceFormOpen(false);
+      setProcedureFormOpen(false);
+      setIdentityFormOpen(false);
+      setIdentityStatusTarget(null);
+      setOperationCancelTarget(null);
+      setProcedureApprovalTarget(null);
+      setProcedureRejectTarget(null);
+      setPublicationRequestTarget(null);
+      setPublicationDecisionTarget(null);
+      setPublicationRequestReason("");
+      setPublicationDecisionReason("");
       setOperations([]);
       setProcedures([]);
       setPublicationRequests([]);
@@ -345,6 +359,7 @@ export default function App() {
       setIdentityName("");
       setIdentityEmail("");
       setIdentityPassword("");
+      setIdentityPasswordConfirm("");
       setIdentityFormOpen(false);
       const result = await invoke<{ identities: Identity[] }>("list_identities");
       setIdentities(result.identities);
