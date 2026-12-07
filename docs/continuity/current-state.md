@@ -4,10 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this branch:** 7f78ae42b1f109b1b4dc715a24d14822d19eb93e  
-**Latest merged implementation PR:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
+**Latest main commit before this branch:** 0ba1b9320cf55c8048f6b9c15bb136404b22d77e  
+**Latest merged implementation PR:** [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
-**Latest merged documentation PR:** [#98 — Local voice provider evaluation](https://github.com/richard-mante/sidon/pull/98). No open PRs were present at the start of this continuation.  
+**Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100). No open PRs were present after #100 merged.  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
@@ -73,7 +73,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - Image/video attachment UX in Conversations; existing multimodal adapters are task-specific and do not make the composer multimodal.
 - PDF rendering, multi-page ingestion, artifact management and document review UX.
 - Embedding/reranking connected to a complete Knowledge Universe indexing and retrieval pipeline.
-- The complete Knowledge Universe remains unfinished: file-backed Markdown vault/export, source versioning, entities, claims, evidence, relationships, review queues, exact/full-text search, embeddings/vector index, retrieval and graph UI remain outstanding.
+- The complete Knowledge Universe remains unfinished: file-backed Markdown vault/export, source versioning, entities, claims, evidence, relationships, review queues, embeddings/vector index, semantic retrieval and graph UI remain outstanding. Scoped lexical full-text search is implemented in PR #100.
 - Durable workflow orchestrator, leases, checkpoints, retries, cancellation and recovery.
 - A secure tool broker and bounded agent execution. Agent templates/profiles are not proof of executing agents.
 - Department routing, real-time Operations Universe graph and autonomous venture operations.
@@ -83,7 +83,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 ## Next implementation sequence
 
 1. **Verification gate:** verify merged PRs #92, #94 and #97 on the founder's Zorin machine with frozen install, workspace tests/typecheck, desktop build/typecheck, Rust checks and visual review. Preserve uncommitted local changes and record each check honestly.
-2. **Complete Knowledge Universe:** extend the merged source/document/chunk ingestion foundation with a Markdown-compatible file-backed vault, source versioning, entities, claims, evidence, provenance-backed relationships, review workflow, full-text search and scope-safe retrieval. Then connect embeddings/reranking with explicit per-task cloud consent and evaluation.
+2. **Complete Knowledge Universe:** extend the merged source/document/chunk ingestion and scoped FTS5 search with a Markdown-compatible file-backed vault, source versioning, entities, claims, evidence, provenance-backed relationships, review workflow and graph UI. Then benchmark local semantic retrieval before considering any hosted free endpoint.
 3. **Real voice pipeline:** benchmark free local STT/TTS candidates on the founder's hardware, implement explicit push-to-talk, transcription, spoken responses, interruption/replay and shared conversation context. Connect particle states only to real audio/runtime signals. BNR is integrated as a backend capability but not yet wired to voice capture. ADR 0021 prohibits paid inference and hosted speech processing in the first release.
 4. **Governance/control plane:** complete identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls and atomic policy/budget/emergency checks before enabling side effects.
 5. **Durable runtime and workflow engine:** implement versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
@@ -130,3 +130,10 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added provider-neutral local speech contracts and a runtime registry that accepts only local/free STT and TTS providers. Audio is represented as bounded in-memory bytes rather than serialized through the 64 KiB runtime IPC frame.
 - whisper.cpp and Kokoro 82M remain benchmark candidates only. No model weights or runtime were downloaded, installed, or benchmarked by this change.
 - The first voice experience remains explicit push-to-talk with no wake word or background capture.
+
+
+## 2026-12-07 — Knowledge Universe lexical search and desktop entry
+
+- PR #100 merged SQLite FTS5 lexical search with BM25 ranking, literal tokenized queries, bounded snippets and runtime venture-scope enforcement. Migration 4 backfills the index from existing immutable chunks and keeps it synchronized on new chunk inserts.
+- The next UI slice adds a dedicated Knowledge route and invokes the authenticated native search command. Semantic retrieval, the graph, source versioning and Markdown vault remain future work.
+- PR #99 established local/free STT and TTS contracts; no speech engine or model assets are yet installed.

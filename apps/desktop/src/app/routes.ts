@@ -3,6 +3,7 @@ export const appRoutes = [
   { path: "/conversations", label: "SIDON", group: "Core" },
   { path: "/work", label: "Work", group: "Work" },
   { path: "/operations", label: "Operations", group: "Work" },
+  { path: "/knowledge", label: "Knowledge", group: "Work" },
   { path: "/agents", label: "Agents", group: "Agents" },
   { path: "/procedures", label: "Procedures", group: "Agents" },
   { path: "/approvals", label: "Approvals", group: "Agents" },

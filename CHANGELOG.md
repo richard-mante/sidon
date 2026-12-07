@@ -1,3 +1,9 @@
+## 2026-12-07 — Knowledge Universe search workspace
+
+- Add a dedicated Knowledge route to SIDON's minimal navigation and connect it to the authenticated native full-text search command.
+- Keep search results source-backed and venture-scoped; display safe text snippets with highlighted matched terms.
+- Clearly distinguish the shipped lexical search from the still-planned semantic retrieval and interactive graph.
+
 ## 2026-12-07 — Knowledge Universe full-text search
 
 - Add SQLite migration 4 with an FTS5 external-content index over canonical immutable knowledge chunks.

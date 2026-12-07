@@ -6,6 +6,7 @@ const appElements = [
   "/conversations",
   "/work",
   "/operations",
+  "/knowledge",
   "/ventures",
   "/agents",
   "/procedures",
