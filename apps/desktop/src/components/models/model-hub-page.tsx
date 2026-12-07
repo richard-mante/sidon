@@ -17,6 +17,8 @@ type ModelHubPageProps = {
   onSaveNvidiaApiKey: (apiKey: string) => Promise<boolean>;
   onTestNvidiaConnection: () => Promise<void>;
   onRemoveNvidiaApiKey: () => Promise<void>;
+  onRunNvidiaEmbeddings: (modelId: string, inputs: string[], inputType: "passage" | "query") => Promise<{ model: string; embeddings: number[][]; completedAt: string }>;
+  onRunNvidiaReranking: (modelId: string, query: string, passages: string[]) => Promise<{ model: string; rankings: Array<{ index: number; relevanceScore?: number; logit?: number }>; completedAt: string }>;
   onRefresh: () => void;
 };
 
@@ -43,11 +45,45 @@ function formatBytes(bytes?: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
+export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRunNvidiaEmbeddings, onRunNvidiaReranking, onRefresh }: ModelHubPageProps) {
   const [activeProvider, setActiveProvider] = useState<"ollama" | "nvidia">("ollama");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
   const [nvidiaApiKey, setNvidiaApiKey] = useState("");
+  const [retrievalMode, setRetrievalMode] = useState<"embed" | "rerank">("embed");
+  const [retrievalModel, setRetrievalModel] = useState("nvidia/nemotron-3.5-embed-1b");
+  const [retrievalInput, setRetrievalInput] = useState("");
+  const [retrievalQuery, setRetrievalQuery] = useState("");
+  const [retrievalConsent, setRetrievalConsent] = useState(false);
+  const [retrievalBusy, setRetrievalBusy] = useState(false);
+  const [retrievalError, setRetrievalError] = useState("");
+  const [retrievalResult, setRetrievalResult] = useState<
+    | { kind: "embeddings"; model: string; vectors: number[][] }
+    | { kind: "rerank"; model: string; rankings: Array<{ index: number; relevanceScore?: number; logit?: number }>; passages: string[] }
+    | null
+  >(null);
+
+  async function runRetrieval() {
+    if (!nvidiaConfigured || !retrievalConsent || retrievalBusy) return;
+    setRetrievalBusy(true);
+    setRetrievalError("");
+    setRetrievalResult(null);
+    try {
+      if (retrievalMode === "embed") {
+        const inputs = retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
+        const result = await onRunNvidiaEmbeddings(retrievalModel, inputs, "passage");
+        setRetrievalResult({ kind: "embeddings", model: result.model, vectors: result.embeddings });
+      } else {
+        const passages = retrievalInput.split("\n").map(value => value.trim()).filter(Boolean);
+        const result = await onRunNvidiaReranking(retrievalModel, retrievalQuery, passages);
+        setRetrievalResult({ kind: "rerank", model: result.model, rankings: result.rankings, passages });
+      }
+    } catch (error) {
+      setRetrievalError(String(error));
+    } finally {
+      setRetrievalBusy(false);
+    }
+  }
 
   async function saveNvidiaKey() {
     if (!nvidiaApiKey.trim() || nvidiaBusy) return;
@@ -107,7 +143,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
         <section className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">LOCAL PROVIDER</span><h3 className="mt-1 text-lg font-semibold text-white">Installed Ollama models</h3></div>
-            <span className="text-xs text-white/40">Discovery only · generation is the next integration slice</span>
+            <span className="text-xs text-white/40">Local inference available · install and manage models with Ollama</span>
           </div>
           {error ? <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100">{error}</div> : null}
           {!ollamaStatus ? (
@@ -124,7 +160,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
                 <article key={model.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
                   <div className="flex items-start justify-between gap-3"><h4 className="break-all text-sm font-semibold text-white">{model.name}</h4><span className="shrink-0 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[10px] text-emerald-200">Local</span></div>
                   <p className="mt-2 text-xs text-white/45">{[model.family, model.parameterSize, model.quantizationLevel].filter(Boolean).join(" · ") || "Model metadata available"}</p>
-                  <div className="mt-4 flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/40"><span>{formatBytes(model.sizeBytes)}</span><span>Capabilities not yet probed</span></div>
+                  <div className="mt-4 flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/40"><span>{formatBytes(model.sizeBytes)}</span><span>Ready for local chat · specialist capabilities are model-dependent</span></div>
                 </article>
               ))}
             </div>
@@ -152,7 +188,38 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
             <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota and does not yet enable SIDON chat. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
           </div>
-          <div className="flex flex-col gap-3 md:flex-row">
+          <section className="rounded-2xl border border-sky-200/15 bg-gradient-to-br from-sky-100/[0.055] to-white/[0.015] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/65">SPECIALIST INFERENCE</span><h3 className="mt-1 text-lg font-semibold text-white">Knowledge retrieval lab</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-white/45">Try NVIDIA embedding and reranking endpoints before assigning them to the Knowledge Universe pipeline.</p></div>
+              <div className="flex rounded-lg border border-white/10 bg-black/20 p-1">
+                <button type="button" onClick={() => { setRetrievalMode("embed"); setRetrievalModel("nvidia/nemotron-3.5-embed-1b"); setRetrievalResult(null); }} className={retrievalMode === "embed" ? "rounded-md bg-white/10 px-3 py-1.5 text-xs text-white" : "rounded-md px-3 py-1.5 text-xs text-white/45"}>Embeddings</button>
+                <button type="button" onClick={() => { setRetrievalMode("rerank"); setRetrievalModel("nvidia/nemotron-3.5-rerank-8b"); setRetrievalResult(null); }} className={retrievalMode === "rerank" ? "rounded-md bg-white/10 px-3 py-1.5 text-xs text-white" : "rounded-md px-3 py-1.5 text-xs text-white/45"}>Reranking</button>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-[0.8fr_1.2fr]">
+              <div className="space-y-3">
+                <label className="block text-[10px] text-white/45">Specialist model
+                  <select value={retrievalModel} onChange={event => setRetrievalModel(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#111b20] px-3 text-xs text-white outline-none focus:border-sky-200/30">
+                    {retrievalMode === "embed" ? <><option value="nvidia/nemotron-3.5-embed-1b">Nemotron 3.5 Embed 1B · multimodal retrieval</option><option value="nvidia/nemotron-3.5-embed-8b">Nemotron 3.5 Embed 8B · higher-capacity retrieval</option></> : <option value="nvidia/nemotron-3.5-rerank-8b">Nemotron 3.5 Rerank 8B · relevance ranking</option>}
+                  </select>
+                </label>
+                {retrievalMode === "rerank" && <label className="block text-[10px] text-white/45">Search query<Input value={retrievalQuery} onChange={event => setRetrievalQuery(event.target.value)} placeholder="What should these passages answer?" className="mt-1.5" /></label>}
+                <label className="block text-[10px] text-white/45">{retrievalMode === "embed" ? "Text to embed · one passage per line" : "Candidate passages · one per line"}
+                  <textarea value={retrievalInput} onChange={event => setRetrievalInput(event.target.value)} rows={6} placeholder={retrievalMode === "embed" ? "Paste knowledge notes, documentation or research…" : "Paste the passages to compare, one per line…"} className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 p-3 text-xs leading-5 text-white placeholder:text-white/25 outline-none focus:border-sky-200/30" />
+                </label>
+                <label className="flex items-start gap-2 text-[10px] leading-5 text-white/55"><input type="checkbox" checked={retrievalConsent} onChange={event => setRetrievalConsent(event.target.checked)} className="mt-1 accent-sky-200" />I approve sending this text and query to NVIDIA's hosted endpoint for this test. Do not include confidential or personal data.</label>
+                <Button className="quiet-button w-full" onClick={() => void runRetrieval()} disabled={!nvidiaConfigured || !retrievalConsent || retrievalBusy || !retrievalInput.trim() || (retrievalMode === "rerank" && !retrievalQuery.trim())}>{retrievalBusy ? "Running inference…" : retrievalMode === "embed" ? "Generate embeddings" : "Rank passages"}</Button>
+                {!nvidiaConfigured && <p className="text-[10px] text-amber-100/65">Connect NVIDIA NIM above to use this lab.</p>}
+                {retrievalError && <p role="alert" className="rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{retrievalError}</p>}
+              </div>
+              <div className="min-h-48 rounded-xl border border-white/[0.07] bg-black/15 p-4">
+                {!retrievalResult && <div className="flex h-full min-h-40 items-center justify-center text-center text-xs text-white/30">Your test output will appear here</div>}
+                {retrievalResult?.kind === "embeddings" && <div><div className="text-xs font-medium text-white">Embedding batch complete</div><p className="mt-1 text-[10px] text-white/40">{retrievalResult.model} · {retrievalResult.vectors.length} vector(s) · {retrievalResult.vectors[0]?.length ?? 0} dimensions</p><div className="mt-3 space-y-2">{retrievalResult.vectors.map((vector, index) => <div key={index} className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-3"><div className="text-[10px] text-white/50">Input {index + 1}</div><p className="mt-1 break-all font-mono text-[10px] leading-5 text-sky-100/75">[{vector.slice(0, 8).map(value => value.toFixed(4)).join(", ")}{vector.length > 8 ? ", …" : ""}]</p></div>)}</div></div>}
+                {retrievalResult?.kind === "rerank" && <div><div className="text-xs font-medium text-white">Passages ranked by relevance</div><p className="mt-1 text-[10px] text-white/40">{retrievalResult.model} · {retrievalResult.rankings.length} passages</p><div className="mt-3 space-y-2">{retrievalResult.rankings.map((item, index) => <div key={item.index} className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-3"><div className="flex items-center justify-between gap-3"><span className="text-[10px] font-medium text-sky-100">Rank {index + 1} · Passage {item.index + 1}</span><span className="font-mono text-[10px] text-white/50">{(item.relevanceScore ?? item.logit ?? 0).toFixed(4)}</span></div><p className="mt-2 text-xs leading-5 text-white/65">{retrievalResult.passages[item.index]}</p></div>)}</div></div>}
+              </div>
+            </div>
+          </section>
+  <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setCategory("all")} className={category === "all" ? "rounded-lg bg-white/10 px-3 py-2 text-xs text-white" : "rounded-lg border border-white/10 px-3 py-2 text-xs text-white/50"}>All</button>
