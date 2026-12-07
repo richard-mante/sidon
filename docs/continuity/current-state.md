@@ -8,6 +8,7 @@
 **Latest merged implementation PR:** [#90 — Verify remaining NVIDIA specialist endpoint transports](https://github.com/richard-mante/sidon/pull/90)  
 **Latest merged documentation PR:** [#93 — Refresh SIDON continuity after PR #91](https://github.com/richard-mante/sidon/pull/93)  
 **Current implementation PR under review:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
+**Other open integration PR:** [#92 — Integrate NVIDIA Background Noise Removal over NVCF gRPC](https://github.com/richard-mante/sidon/pull/92). This is unique work, not yet merged; it was reviewed and its RuntimeManager request serialization was corrected on the PR branch. It still needs rebase after #94 and local Zorin verification. Main's NVIDIA specialist count remains 14 until #92 is merged.  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
