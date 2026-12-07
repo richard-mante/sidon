@@ -521,6 +521,32 @@ fn nvidia_classify_content_safety(
     }))
 }
 
+
+#[tauri::command]
+fn nvidia_structured_prediction(
+    state: State<'_, AppState>,
+    model_id: String,
+    payload: Value,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this structured dataset may be sent to NVIDIA for prediction.".to_string());
+    }
+    let payload_size = serde_json::to_vec(&payload).map_err(|_| "SIDON could not validate the structured-data request.".to_string())?.len();
+    if payload_size > 2 * 1024 * 1024 {
+        return Err("The structured-data payload exceeds SIDON's 2 MiB request limit.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.structured.predict", json!({
+        "modelId": model_id,
+        "payload": payload,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -894,6 +920,7 @@ pub fn run() {
             nvidia_parse_document_page,
             nvidia_analyze_image,
             nvidia_classify_content_safety,
+            nvidia_structured_prediction,
             list_tasks,
             create_task,
             create_workspace,
