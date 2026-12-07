@@ -178,8 +178,9 @@ export async function generateNvidiaEmbeddings(
 
 
 const piiCompletionSchema = z.object({
+  model: z.string(),
   choices: z.array(z.object({
-    message: z.object({ content: z.string() }).passthrough()
+    message: z.object({ role: z.string(), content: z.string() }).passthrough()
   }).passthrough()).min(1).max(1)
 }).passthrough();
 
@@ -256,8 +257,8 @@ export async function detectNvidiaPii(
 
   const response = await postNvidiaSpecialistJson(PII_URL, apiKey, requestBody, fetcher);
   const completion = piiCompletionSchema.safeParse(response);
-  if (!completion.success) {
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid PII detection completion.");
+  if (!completion.success || completion.data.model !== modelId || completion.data.choices[0]!.message.role !== "assistant") {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid or mismatched PII detection completion.");
   }
 
   let extractionBody: unknown;
