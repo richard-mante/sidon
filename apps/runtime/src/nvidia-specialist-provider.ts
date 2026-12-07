@@ -242,6 +242,8 @@ export async function detectNvidiaPii(
     threshold,
     chunk_length: 384,
     overlap: 128,
+    include_confidence: true,
+    include_spans: true,
     flat_ner: true,
     batch_size: 8,
     stream: false
