@@ -278,6 +278,78 @@ fn set_scope_membership(
     runtime.request("scope.membership.set", payload)
 }
 
+
+#[tauri::command]
+fn create_conversation(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    target_type: String,
+    target_id: Option<String>,
+    title: Option<String>,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut target = json!({ "type": target_type });
+    if let Some(target_id) = target_id {
+        target["targetId"] = json!(target_id);
+    }
+    runtime.request("conversations.create", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "target": target,
+        "title": title.unwrap_or_else(|| "New conversation".to_string()),
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_conversations(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn get_conversation(state: State<'_, AppState>, conversation_id: String) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.get", json!({ "conversationId": conversation_id }))
+}
+
+#[tauri::command]
+fn list_conversation_messages(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.messages.list", json!({
+        "conversationId": conversation_id,
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn create_conversation_message(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    content: String,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.messages.create", json!({
+        "conversationId": conversation_id,
+        "content": content,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -640,6 +712,11 @@ pub fn run() {
             get_ollama_status,
             list_ollama_models,
             list_scopes,
+            create_conversation,
+            list_conversations,
+            get_conversation,
+            list_conversation_messages,
+            create_conversation_message,
             list_tasks,
             create_task,
             create_workspace,
