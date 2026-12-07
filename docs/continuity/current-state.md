@@ -76,11 +76,11 @@ PR #62 made Portfolio the application entry route, added a data-backed venture s
 PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
 PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
 PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
+PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
 PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
 PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. The current operation-inspector branch has not yet received local typecheck, tests, build or native visual verification.
 
 Before further implementation:
-1. Review and merge the current operation history inspector after checking the UI diff.
-2. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
-3. Implement the Model Hub provider/registry/credential foundation (ADR 0018), then durable conversations and model routing before presenting a real assistant chat; keep operation registration distinct from execution.
-4. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
+1. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
+2. Implement the Model Hub provider/registry/credential foundation (ADR 0018), then durable conversations and model routing before presenting a real assistant chat; keep operation registration distinct from execution.
+3. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
