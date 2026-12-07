@@ -64,7 +64,7 @@ The Compose file publishes PostgreSQL only on loopback, persists data in the nam
 Stop the service without deleting its data:
 
 ```bash
-docker compose stop postgres
+docker compose --profile postgres stop postgres
 ```
 
 Remove the Compose containers and network while preserving the named volume:
@@ -112,7 +112,7 @@ docker compose --profile postgres up -d postgres
 docker compose ps
 
 # Stop PostgreSQL but keep its data
-docker compose stop postgres
+docker compose --profile postgres stop postgres
 
 # Remove containers/network, keep named volumes
 docker compose down
