@@ -90,6 +90,29 @@ export const knowledgeSourcesListCommandSchema = z.object({
   limit: z.number().int().min(1).max(100).default(50)
 }).strict();
 
+export const knowledgeDocumentsListCommandSchema = z.object({
+  scope: principalScopeSchema,
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const knowledgeDocumentSummarySchema = z.object({
+  id: z.string().uuid(),
+  sourceId: z.string().uuid(),
+  scope: principalScopeSchema,
+  title: z.string().min(1).max(200),
+  mediaType: knowledgeDocumentMediaTypeSchema,
+  characterCount: z.number().int().positive().max(MAX_KNOWLEDGE_DOCUMENT_CHARS),
+  chunkCount: z.number().int().positive(),
+  createdAt: z.string().datetime(),
+  sourceTitle: z.string().min(1).max(200),
+  sourceType: knowledgeSourceTypeSchema,
+  sourceOrigin: knowledgeSourceOriginSchema,
+  sourceOwner: z.string().min(1).max(200).optional(),
+  sourceLicense: z.string().min(1).max(160),
+  sourceUsageConstraints: z.string().min(1).max(2000),
+  sourceOriginalUri: z.string().url().max(2048).optional()
+}).strict();
+
 export const knowledgeDocumentIdCommandSchema = z.object({
   documentId: z.string().uuid()
 }).strict();
@@ -110,6 +133,7 @@ export const knowledgeDocumentDetailSchema = z.object({
 export type KnowledgeSourceInput = z.infer<typeof knowledgeSourceInputSchema>;
 export type KnowledgeSourceRecord = z.infer<typeof knowledgeSourceRecordSchema>;
 export type KnowledgeDocumentRecord = z.infer<typeof knowledgeDocumentRecordSchema>;
+export type KnowledgeDocumentSummaryRecord = z.infer<typeof knowledgeDocumentSummarySchema>;
 export type KnowledgeChunkRecord = z.infer<typeof knowledgeChunkRecordSchema>;
 export type KnowledgeDocumentCreateCommand = z.infer<typeof knowledgeDocumentCreateCommandSchema>;
 

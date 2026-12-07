@@ -35,6 +35,7 @@ import {
   knowledgeDocumentCreateCommandSchema,
   knowledgeSourcesListCommandSchema,
   knowledgeDocumentIdCommandSchema,
+  knowledgeDocumentsListCommandSchema,
   knowledgeSearchCommandSchema,
   knowledgeEntityCreateCommandSchema,
   knowledgeEntitiesListCommandSchema,
@@ -78,7 +79,7 @@ import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
-import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeSources } from "./knowledge-store.js";
+import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
@@ -621,6 +622,15 @@ async function handle(
           return getKnowledgeGraph(db, input);
         }).deferred();
         return { ...base, ok: true, result: graph };
+      }
+
+      case "knowledge.documents.list": {
+        const input = knowledgeDocumentsListCommandSchema.parse(request.payload);
+        const documents = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listKnowledgeDocuments(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { documents } };
       }
 
       case "knowledge.documents.get": {

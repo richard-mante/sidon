@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { createKnowledgeDocument, initializeKnowledgeStore, listKnowledgeSources } from "./knowledge-store.js";
+import { createKnowledgeDocument, initializeKnowledgeStore, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 
 const scope = { organizationId: "founder", ventureId: "sandbox" };
 const acquiredAt = "2026-12-07T00:00:00.000Z";
@@ -148,6 +148,24 @@ test("knowledge ingestion rejects control characters that can corrupt SQLite tex
       }
     }, "founder"));
     assert.equal(listKnowledgeSources(db, scope, 20).length, 0);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("knowledge documents are listed with their source provenance and venture scope", () => {
+  const db = setup();
+  try {
+    const created = createKnowledgeDocument(db, input("# A source-backed note"), "founder");
+    const documents = listKnowledgeDocuments(db, { scope, limit: 20 });
+    assert.equal(documents.length, 1);
+    assert.equal(documents[0]?.id, created.document.id);
+    assert.equal(documents[0]?.sourceId, created.source.id);
+    assert.equal(documents[0]?.sourceTitle, created.source.title);
+    assert.equal(documents[0]?.sourceLicense, created.source.license);
+    assert.equal(documents[0]?.sourceUsageConstraints, created.source.usageConstraints);
+    assert.equal(listKnowledgeDocuments(db, { scope: { organizationId: "founder", ventureId: "other" }, limit: 20 }).length, 0);
   } finally {
     db.close();
   }

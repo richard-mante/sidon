@@ -5,10 +5,13 @@ import {
   knowledgeDocumentCreateCommandSchema,
   knowledgeDocumentDetailSchema,
   knowledgeDocumentRecordSchema,
+  knowledgeDocumentsListCommandSchema,
+  knowledgeDocumentSummarySchema,
   knowledgeSourceRecordSchema,
   type KnowledgeChunkRecord,
   type KnowledgeDocumentCreateCommand,
   type KnowledgeDocumentRecord,
+  type KnowledgeDocumentSummaryRecord,
   type KnowledgeSourceRecord
 } from "@sidon/contracts";
 
@@ -329,6 +332,37 @@ export function listKnowledgeSources(
     ORDER BY s.created_at DESC, s.id DESC LIMIT ?
   `).all(scope.organizationId, scope.ventureId, limit) as Row[];
   return rows.map(mapSource);
+}
+
+
+export function listKnowledgeDocuments(db: Database.Database, input: unknown): KnowledgeDocumentSummaryRecord[] {
+  const parsed = knowledgeDocumentsListCommandSchema.parse(input);
+  const rows = db.prepare(`
+    SELECT d.id, d.source_id, d.organization_id, d.venture_id, d.title, d.media_type, d.character_count, d.chunk_count, d.created_at,
+      s.title AS source_title, s.source_type, s.origin AS source_origin, s.owner AS source_owner,
+      s.license AS source_license, s.usage_constraints AS source_usage_constraints, s.original_uri AS source_original_uri
+    FROM knowledge_documents d
+    JOIN knowledge_sources s ON s.id=d.source_id
+    WHERE d.organization_id=? AND d.venture_id=?
+    ORDER BY d.created_at DESC, d.id DESC LIMIT ?
+  `).all(parsed.scope.organizationId, parsed.scope.ventureId, parsed.limit) as Row[];
+  return rows.map(row => knowledgeDocumentSummarySchema.parse({
+    id: String(row.id),
+    sourceId: String(row.source_id),
+    scope: { organizationId: String(row.organization_id), ventureId: String(row.venture_id) },
+    title: String(row.title),
+    mediaType: String(row.media_type),
+    characterCount: Number(row.character_count),
+    chunkCount: Number(row.chunk_count),
+    createdAt: String(row.created_at),
+    sourceTitle: String(row.source_title),
+    sourceType: String(row.source_type),
+    sourceOrigin: String(row.source_origin),
+    ...(row.source_owner == null ? {} : { sourceOwner: String(row.source_owner) }),
+    sourceLicense: String(row.source_license),
+    sourceUsageConstraints: String(row.source_usage_constraints),
+    ...(row.source_original_uri == null ? {} : { sourceOriginalUri: String(row.source_original_uri) })
+  }));
 }
 
 export function getKnowledgeDocument(db: Database.Database, documentId: string) {

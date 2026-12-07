@@ -129,3 +129,8 @@ SQLite FTS5 indexes immutable knowledge chunks. Queries are tokenized and quoted
 
 
 Every claim response carries its exact evidence excerpts, document/chunk offsets, source identity, license and usage constraints, plus the append-only human review history. A graph edge is traceable back to its claim and cited evidence; the graph query never exposes proposed or rejected relationships.
+
+
+## Manual graph authoring
+
+The desktop graph workspace lets a human create venture-scoped entities and claims. A claim must cite an exact excerpt from a source document chunk, including source-relative offsets. New claims remain proposed until a human reviewer accepts or rejects them. Only accepted entity-to-entity claims become graph edges.
