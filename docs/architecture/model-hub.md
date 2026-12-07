@@ -105,7 +105,7 @@ The catalogue is split into:
 
 Each model page explains what the model is good at, what it is not intended for, supported modalities, tool use, context, speed/cost/privacy trade-offs, access class, setup requirements and the date/source of verification.
 
-NVIDIA's official API Catalog is the source of truth for its free endpoint badge. SIDON includes all entries currently marked Free Endpoint, including partner-published models. Do not conflate:
+NVIDIA's official API Catalog is the source of truth for its free endpoint badge. The dated 37-entry snapshot and individual workload notes live in [NVIDIA Free Endpoint Catalogue](nvidia-free-endpoint-catalogue.md). SIDON includes all entries currently marked Free Endpoint, including partner-published models. Do not conflate:
 - NVIDIA publisher with NVIDIA-hosted endpoint.
 - Free development endpoint with unlimited usage.
 - Downloadable model weights with hosted API access.
