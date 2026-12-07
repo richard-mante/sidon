@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 — Knowledge Universe source vault and semantic retrieval
+
+- Add venture-scoped source records with source type, origin URI, license, SHA-256 content digest, idempotent capture and review status.
+- Preserve original Markdown/text immutably; create deterministic overlapping chunks with exact source offsets and append-only review/index events.
+- Add SQLite FTS5 search restricted to founder-approved sources and return evidence passages with source metadata and offsets.
+- Add local Ollama `/api/embed` generation and consent-gated NVIDIA Nemotron 3.5 Embed 1B/8B indexing; persist derived vectors in SQLite and perform scoped cosine-similarity search using the exact index model.
+- Add optional NVIDIA Nemotron 3.5 Rerank 8B for hybrid search candidates with a separate explicit cloud-consent acknowledgement.
+- Add the first Knowledge Universe desktop workspace for source capture, inspection/review with recorded reasons, local/hosted indexing and full-text/semantic/reranked search.
+- Increase the bounded local runtime frame to 20 MiB for document/multimodal payloads; individual task contracts retain tighter limits.
+- Graph nodes/edges, entity extraction, file/PDF import, deletion/retention, retrieval-use tracing and graph visualization remain unimplemented; the interface explicitly avoids fabricated graph data.
+
 ## 2026-12-07 — NVIDIA Kumo structured prediction adapters
 
 - Add Kumo Tabular and Kumo Relational hosted prediction adapters using the documented structured-data prediction endpoints.
