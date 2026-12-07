@@ -99,6 +99,7 @@ async function postChatJson(
   fetcher: typeof fetch,
   pollPending = false
 ): Promise<string> {
+  const overallDeadline = pollPending ? Date.now() + 120_000 : undefined;
   let response: Response;
   try {
     response = await fetcher(url, {
@@ -109,7 +110,7 @@ async function postChatJson(
         authorization: `Bearer ${apiKey}`
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(pollPending ? 30_000 : 120_000),
       redirect: "error"
     });
   } catch (error) {
@@ -127,16 +128,19 @@ async function postChatJson(
     if (!pending.success) {
       throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid asynchronous request identifier.");
     }
-    const deadline = Date.now() + 120_000;
+    const deadline = overallDeadline ?? Date.now() + 120_000;
     const statusUrl = `https://integrate.api.nvidia.com/v1/status/${pending.data.requestId}`;
     while (Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 1_000));
+      const remainingBeforeDelay = deadline - Date.now();
+      await new Promise(resolve => setTimeout(resolve, Math.min(1_000, remainingBeforeDelay)));
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
       let poll: Response;
       try {
         poll = await fetcher(statusUrl, {
           method: "GET",
           headers: { accept: "application/json", authorization: `Bearer ${apiKey}` },
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(Math.min(15_000, remaining)),
           redirect: "error"
         });
       } catch (error) {
@@ -145,11 +149,14 @@ async function postChatJson(
         }
         throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "SIDON could not retrieve NVIDIA's asynchronous inference result.");
       }
-      if (poll.status === 202) continue;
+      if (poll.status === 202) {
+        await poll.body?.cancel();
+        continue;
+      }
       if (!poll.ok) throwNvidiaHttpError(poll.status);
       return extractChatContent(await readJsonResponse(poll));
     }
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA's asynchronous inference did not finish within SIDON's two-minute limit.");
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA's asynchronous inference did not finish within SIDON's two-minute overall limit.");
   }
 
   if (!response.ok) throwNvidiaHttpError(response.status);
