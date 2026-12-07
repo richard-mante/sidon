@@ -67,7 +67,6 @@ import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { generateNvidiaEmbeddings, NvidiaRetrievalProviderError, rerankNvidiaPassages } from "./nvidia-retrieval-provider.js";
-import { generateNvidiaEmbeddings, NvidiaRetrievalError, rerankNvidiaPassages } from "./nvidia-retrieval.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -719,7 +718,7 @@ async function handle(
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
-    if (error instanceof NvidiaProviderError || error instanceof NvidiaRetrievalError) {
+    if (error instanceof NvidiaProviderError || error instanceof NvidiaRetrievalProviderError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ModelGatewayError) {
