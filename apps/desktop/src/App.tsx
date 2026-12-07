@@ -128,6 +128,9 @@ export default function App() {
   const [publicationDecisionReason, setPublicationDecisionReason] = useState("");
   const [publicationRequestTarget, setPublicationRequestTarget] = useState<Procedure | null>(null);
   const [publicationRequestReason, setPublicationRequestReason] = useState("");
+  const [operationCancelTarget, setOperationCancelTarget] = useState<Operation | null>(null);
+  const [procedureApprovalTarget, setProcedureApprovalTarget] = useState<Procedure | null>(null);
+  const [procedureRejectTarget, setProcedureRejectTarget] = useState<Procedure | null>(null);
   const [credentialResetPassword, setCredentialResetPassword] = useState("");
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
@@ -488,6 +491,7 @@ export default function App() {
         reason: "Cancelled by the founder"
       });
       await refresh(selectedScope ?? undefined);
+      setOperationCancelTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -626,6 +630,7 @@ export default function App() {
         reason: "Independent approver accepted the reviewed procedure"
       });
       await refresh(selectedScope);
+      setProcedureRejectTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -960,10 +965,19 @@ export default function App() {
                     <strong>{operation.objective}</strong>
                     <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
                   </div>
-                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <button className="operation-cancel" onClick={() => void cancelOperation(operation)} disabled={busy}>Cancel</button>}</div>
+                  <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span>{operation.status === "received" && <button className="operation-cancel" onClick={() => setOperationCancelTarget(operation)} disabled={busy}>Cancel</button>}</div>
                 </article>
               ))}
             </div>
+            <AlertDialog open={Boolean(operationCancelTarget)} onOpenChange={open => { if (!open) setOperationCancelTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Cancel this operation?</AlertDialogTitle><AlertDialogDescription>{operationCancelTarget?.objective} will be transitioned to cancelled. This is recorded in the operation history.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Keep operation</AlertDialogCancel>
+                  <Button variant="destructive" onClick={() => { if (operationCancelTarget) void cancelOperation(operationCancelTarget); }} disabled={busy}>Cancel operation</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </section>}
 
           {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
@@ -1021,7 +1035,7 @@ export default function App() {
                       ? <small>Independent reviewer required</small>
                       : <button className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</button>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => void approveProcedure(procedure)} disabled={busy}>Approve</button>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</button>}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
@@ -1029,7 +1043,7 @@ export default function App() {
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
-                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => void rejectProcedure(procedure)} disabled={busy}>Reject</button>}
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</button>}
                   </div>
 <Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
                     <SheetContent>
@@ -1051,6 +1065,24 @@ export default function App() {
                 </article>
               ))}
             </div>
+            <AlertDialog open={Boolean(procedureApprovalTarget)} onOpenChange={open => { if (!open) setProcedureApprovalTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Approve this reviewed SOP?</AlertDialogTitle><AlertDialogDescription>Confirm that the independent review is complete for {procedureApprovalTarget?.definition.title} v{procedureApprovalTarget?.definition.version}. The runtime will record this approval under your authenticated identity.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Cancel</AlertDialogCancel>
+                  <Button onClick={() => { if (procedureApprovalTarget) void approveProcedure(procedureApprovalTarget); }} disabled={busy}>Approve SOP</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={Boolean(procedureRejectTarget)} onOpenChange={open => { if (!open) setProcedureRejectTarget(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>Reject this SOP version?</AlertDialogTitle><AlertDialogDescription>{procedureRejectTarget?.definition.title} v{procedureRejectTarget?.definition.version} will be marked rejected in its immutable lifecycle history.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="quiet-button">Keep draft</AlertDialogCancel>
+                  <Button variant="destructive" onClick={() => { if (procedureRejectTarget) void rejectProcedure(procedureRejectTarget); }} disabled={busy}>Reject SOP</Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <section className="publication-queue">
               <div className="procedure-history-heading"><strong>Publication approval queue</strong><span>{publicationRequests.length} pending</span></div>
               {publicationRequests.length === 0 ? <p className="publication-empty">No pending publication requests in this venture.</p> : publicationRequests.map(request => {
