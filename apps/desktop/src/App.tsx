@@ -1226,6 +1226,7 @@ export default function App() {
             onVentureNameChange={setVentureName}
             onCreateVenture={createVenture}
             onScopeSelect={openVenture}
+            onOpenAssistant={() => navigate("/conversations")}
           />}
 
           {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}
