@@ -230,3 +230,24 @@ export const nvidiaRerankCommandSchema = z.object({
   apiKey: z.string().min(24).max(512),
   cloudConsent: z.literal(true)
 }).strict();
+
+
+export const nvidiaContentSafetyCommandSchema = z.object({
+  prompt: z.string().trim().min(1).max(16000),
+  response: z.string().trim().max(16000).optional(),
+  apiKey: z.string().min(24).max(512),
+  cloudConsent: z.literal(true)
+}).strict();
+
+export const nvidiaContentSafetyResultSchema = z.object({
+  provider: z.literal("nvidia-nim"),
+  modelId: z.literal("nvidia/nemotron-3-5-content-safety"),
+  userSafety: z.enum(["safe", "unsafe"]),
+  responseSafety: z.enum(["safe", "unsafe"]).optional(),
+  safetyCategories: z.array(z.string().trim().min(1).max(120)).max(32),
+  rawText: z.string().trim().min(1).max(4000),
+  completedAt: z.string().datetime()
+}).strict();
+
+export type NvidiaContentSafetyCommand = z.infer<typeof nvidiaContentSafetyCommandSchema>;
+export type NvidiaContentSafetyResult = z.infer<typeof nvidiaContentSafetyResultSchema>;
