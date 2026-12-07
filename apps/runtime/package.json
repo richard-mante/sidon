@@ -11,7 +11,8 @@
   "dependencies": {
     "@sidon/contracts": "workspace:*",
     "better-sqlite3": "^12.2.0",
-    "zod": "^4.0.5"
+    "zod": "^4.0.5",
+    "@sidon/domain": "workspace:*"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
