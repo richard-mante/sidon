@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit before this documentation branch:** 5a608975d46c1d1ae773658579d7f320fa653966  
-**Latest merged PR at that commit:** [#60 — Add a curated default Agent Library](https://github.com/richard-mante/sidon/pull/60)  
-**Current work:** founder-experience product and architecture reset on branch docs/founder-experience-reset.  
+**Latest verified main commit:** 80ec34c62e5a8049a1ead84917a2cd4b64de8ea4  
+**Latest merged PR:** [#61 — Define SIDON's immersive founder experience and conversational architecture](https://github.com/richard-mante/sidon/pull/61) (squash-merged; includes the product-experience reset)  
+**Current work:** founder-experience product and architecture reset merged to main in PR #61.  
 **Verification:** this branch changes documentation only. No local source build or application tests have been run for it.
 
 ## Product direction
@@ -24,7 +24,7 @@ The accepted direction, recorded in ADR 0017 and specified in docs/product/exper
 - Conversation does not grant authority or bypass scope, policy, budgets, approvals, emergency stop or audit.
 - The product is private and founder-first now. SaaS remains conditional on real-world proof.
 
-The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT.md. ROADMAP.md points to that sequence. The founder experience must be built progressively alongside the trusted runtime, not postponed until all backend systems are complete and not represented by a disconnected mock dashboard.
+The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT.md. ROADMAP.md points to that sequence. PR #61 also reconciled ADR 0015/0016, refreshed the continuity handoff and session log, and recorded the documentation-only verification boundary. The founder experience must be built progressively alongside the trusted runtime, not postponed until all backend systems are complete and not represented by a disconnected mock dashboard.
 
 ## Verified repository baseline on main
 
@@ -67,7 +67,7 @@ PR #59's animation simplification requires visual verification in the native app
 
 ## Current documentation work
 
-This branch formalizes the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligns vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaces the conflicting roadmap sequence with an experience-led delivery plan.
+PR #61 formalized the founder's clarified experience in ADR 0017 and docs/product/experience-architecture.md, aligned vision, strategy, architecture, portfolio, agent workforce, Knowledge/Operations integration, README and AI continuity, and replaced the conflicting roadmap sequence with an experience-led delivery plan. It was documentation-only; GitHub Actions jobs failed before any steps were allocated, and no application tests/builds were run.
 
 Before further implementation:
 1. Review and merge the documentation PR.
