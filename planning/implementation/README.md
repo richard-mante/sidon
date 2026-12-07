@@ -6,9 +6,10 @@ This plan prioritizes demonstrable end-to-end capabilities. Do not build broad f
 
 **Project-wide sequencing and founder decisions:** [Project-Wide Implementation Blueprint](PROJECT-BLUEPRINT.md). This blueprint governs phase ordering; the workstream specifications below remain the detailed requirements for each capability. [Founder Experience Architecture](../../docs/product/experience-architecture.md) and [ADR 0017](../../docs/decisions/0017-founder-experience-and-conversational-interaction.md) govern the primary interaction model and product experience.
 
-**Baseline status:** Phase 0 is an earlier technical spike, not the current product definition. Verify the latest main branch and founder-machine baseline before starting the next implementation phase. The next product-facing vertical slice is the Portfolio/Venture experience with contextual conversational operation intake, connected to trusted runtime contracts.
+**Baseline status (2026-12-07):** the original Phase 0 technical spike has been extended by substantial product and inference vertical slices. Portfolio, the first Venture Environment, persistent venture-scoped conversations, local Ollama inference, consent-gated NVIDIA chat and 14 specialist NVIDIA adapters are present. The current NVIDIA catalogue also records eight verified specialist endpoints that are not yet integrated. See [current project state](../../docs/continuity/current-state.md) for exact scope and limitations.
 
-**Implementation status:** the first Phase 0 vertical slice is merged to `main`. See [Phase 0 local test guide](../../docs/implementation/phase-0-test-guide.md) for the code scope and founder verification steps. CI runner execution and target-machine testing remain unverified; Phase 0 is not accepted until its gates pass.
+**Verification status:** the latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 (run #618) is reported failed, with no job steps or downloadable logs; no current local Zorin verification is confirmed. Do not treat merged code or authored tests as proof of a passing baseline. The next work is verification and diagnosis, then completion of governance and durable workflow foundations before enabling bounded agent execution.
+
 
 ## Foundational workstream A — Operating Framework
 
