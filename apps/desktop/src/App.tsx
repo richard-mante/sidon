@@ -384,6 +384,12 @@ export default function App() {
     }
   }, [ollamaModels, selectedModelId]);
 
+  const classifyNvidiaContent = useCallback(async (prompt: string, response?: string) => {
+    return invoke<import("@sidon/contracts").NvidiaContentSafetyResult>("nvidia_classify_content", {
+      prompt, response, cloudConsent: true
+    });
+  }, []);
+
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
       const status = await invoke<NvidiaCredentialStatus>("nvidia_api_key_status");
@@ -1282,6 +1288,7 @@ export default function App() {
             nvidiaBusy={nvidiaBusy}
             nvidiaError={nvidiaError}
             nvidiaTestResult={nvidiaTestResult}
+            onClassifyNvidiaContent={classifyNvidiaContent}
             onSaveNvidiaApiKey={saveNvidiaApiKey}
             onTestNvidiaConnection={testNvidiaConnection}
             onRemoveNvidiaApiKey={removeNvidiaApiKey}
