@@ -179,3 +179,36 @@ test("Ising Calibration rejects inline images that require the unimplemented NVC
   );
   assert.equal(called, false);
 });
+
+
+test("Ising Calibration polls NVIDIA's documented asynchronous status endpoint after HTTP 202", async () => {
+  const requestId = "00000000-0000-4000-8000-000000000001";
+  const calls: Array<{ url: string; method: string }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    calls.push({ url, method });
+    if (method === "POST") {
+      return new Response(JSON.stringify({ requestId }), {
+        status: 202,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    return mockResponse({
+      choices: [{ message: { role: "assistant", content: "Calibration plot analysis completed." } }]
+    });
+  };
+  const result = await analyzeNvidiaIsingCalibrationPlot(
+    "nvidia/ising-calibration-1.5-31b",
+    "Analyze this calibration plot.",
+    pngDataUrl,
+    apiKey,
+    { maxTokens: 8192, temperature: 0.2, topP: 1 },
+    fetcher
+  );
+  assert.deepEqual(calls, [
+    { url: "https://integrate.api.nvidia.com/v1/chat/completions", method: "POST" },
+    { url: `https://integrate.api.nvidia.com/v1/status/${requestId}`, method: "GET" }
+  ]);
+  assert.equal(result.content, "Calibration plot analysis completed.");
+});
