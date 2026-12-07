@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — Model Hub domain contracts and routing foundation
+
+- Add provider-neutral schemas for provider connections, model metadata, capabilities, modalities, model profiles, task assignments and routing policies.
+- Add privacy-aware task routing that checks connection state, model capabilities and local-only/cloud-allowed data policy.
+- Refuse to guess when multiple models are eligible; fallback candidates are exposed only after a founder-preferred model is selected and fallback is explicitly enabled.
+- Reject API-key values in provider-connection creation payloads; credential values are intentionally outside the renderer/runtime domain contract.
+- Add tests for local-only isolation, capability matching, explicit selection and provider connection boundaries.
+- This slice defines contracts and routing only. It does not yet connect Ollama/NVIDIA APIs, persist provider connections or execute inference.
+- No local typecheck, tests or build were run in this environment.
+
 ## 2026-12-07 — Operation history inspector
 
 - Add a venture-scoped operation inspector to the Operations view.
