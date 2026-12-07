@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Jarvis-like SIDON presence foundation
+
+- Establish SIDON's persistent, conversational AI presence as the experience north star; define explicit push-to-talk as the first voice milestone and defer wake-word activation until privacy and lifecycle controls are proven.
+- Add an ambient assistant presence visual to the venture conversation workspace. Its configured, thinking and unavailable states are derived from the selected provider/model configuration and actual in-flight inference state; it does not imply always-on listening or autonomous execution.
+- Document shared-intelligence boundaries, truthful presence states, proactive awareness requirements and the separation between conversation, durable execution and authorization.
+- Reconcile the current-state record with merged PRs #95 and #96; record that Base UI migration and founder-machine verification remain outstanding.
+- No local tests, typecheck, desktop build, Rust checks or visual review were run for this branch.
+
 ## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
 
 - Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
