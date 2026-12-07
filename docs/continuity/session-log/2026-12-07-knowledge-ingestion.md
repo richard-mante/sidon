@@ -39,3 +39,12 @@ Pull request: [#94](https://github.com/richard-mante/sidon/pull/94) (open, not m
 2. Run frozen install, runtime tests/typecheck, desktop typecheck/build and cargo check on Zorin; diagnose the GitHub Actions jobs that currently expose no steps/logs.
 3. If verified, merge this storage/API slice.
 4. Follow with provenance-backed entity/concept/claim/evidence/relationship contracts and scope-safe exact/full-text search before embedding or graph UI.
+
+
+## Additional integration review
+
+- Reviewed open PR #92 for NVIDIA Background Noise Removal over NVCF gRPC.
+- The WAV/protobuf transport, response bounds, managed artifact path checks and native founder/consent boundary are distinct from the Knowledge ingestion work.
+- Found that the initial RuntimeRequestContext refactor released the RuntimeManager mutex for every request. Patched PR #92 so ordinary requests remain serialized through request_with_token(), while only the long-running BNR operation explicitly uses a lock-free request context.
+- PR #92 remains open and merge-conflicted with main. Its branch must be rebased after PR #94 is resolved and requires local Zorin tests, cargo check and a live NVIDIA integration test before merge.
+- PR #92 has not changed main's NVIDIA specialist integration count.
