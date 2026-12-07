@@ -68,7 +68,7 @@ export function VentureOverviewPage({
               <p className="mt-2 text-sm text-white/40">{scope.ventureSlug} · {scope.organizationSlug}</p>
             </div>
             <p className="max-w-xl text-sm leading-7 text-white/55">
-              Your venture's operating space. Explore its work, inspect its agent capabilities and direct the next outcome.
+              This is the working environment for {scope.ventureName}. Talk with SIDON to understand the venture and direct its next outcome.
             </p>
           </div>
           <div className="flex flex-col items-start gap-3 self-start xl:items-end">
@@ -82,7 +82,6 @@ export function VentureOverviewPage({
             <Button onClick={onOpenConversations} disabled={!health} className="h-11 rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100">
               <AppIcon name="spark" /> Open AI workspace <AppIcon name="arrow" />
             </Button>
-          </div>
           </div>
         </div>
 
