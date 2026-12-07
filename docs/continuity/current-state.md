@@ -17,7 +17,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #35 records the accepted Knowledge Universe architecture and delivery plan.
+PRs #1–#16, #18–#31, and #33–#37 are merged; PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval; PR #35 records Knowledge Universe; PR #36 records Operations Universe; PR #37 fixes the missing Tauri desktop icon.
 
 | PR | Work | Merge commit |
 |---|---|---|
@@ -217,3 +217,8 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - Dependency build scripts for `better-sqlite3` and both `esbuild` versions are now installed successfully according to the founder's pnpm output.
 - PR #34, optional Docker Compose infrastructure, was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`. Its YAML passed static parsing, but Docker Compose configuration validation and PostgreSQL startup have not been run. No application test/build result is claimed.
 - PR #35, Knowledge Universe architecture and ADR 0012, was squash-merged to `main` as `f13e38624d9b17b6ec937414acfd2f28b039604a`. It is documentation/roadmap work only; no application code, builds, tests, graph/vector benchmarks or local Zorin OS commands were run. Its Actions workflow failed within seconds with no job steps or logs, consistent with the previously observed runner-allocation issue; it is not source-code test evidence.
+
+
+## Current documentation PR
+
+- [PR #38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) is open against `main`. It is documentation-only and is not yet merged.
