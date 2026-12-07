@@ -2,7 +2,7 @@
 
 **Status:** Accepted product direction; implementation depends on the durable workflow and operational-event foundations.
 
-Operations Universe is SIDON's operational observability and exploration experience. It gives the founder a live, inspectable view of how authorized work moves through functional departments, agents, workflows and independent ventures. It is a digital map of actual operations, not a simulated activity dashboard.
+Operations Universe is SIDON's operational observability and exploration experience inside each Venture Environment, with authorized portfolio-level views where appropriate. It gives the founder a live, inspectable view of how work moves through functional departments, agents, workflows and ventures. It is a digital map of actual operations, not a simulated activity dashboard. Its product interaction and visual context follow [Founder Experience Architecture](../product/experience-architecture.md).
 
 SIDON coordinates AI agents and software systems. Departments are functional divisions of that agent organization; this feature does not create human employee management, staff attendance, HR, or people-performance tracking.
 
@@ -25,7 +25,7 @@ Desktop is the primary full operational graph surface. Mobile provides a focused
 
 ## Canonical operational model
 
-Operations Universe is a read/interaction model over SIDON's canonical operational records. It is not a second task tracker and the graph is not the source of truth.
+Operations Universe is a read/interaction model over SIDON's canonical operational records. It is not a second task tracker and the graph is not the source of truth. It is connected to Knowledge Universe through stable references; operational events are not automatically verified knowledge claims.
 
 Core concepts:
 
