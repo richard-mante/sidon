@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — Nemotron 3.5 Rerank 1B
+
+- Add the verified NVIDIA Nemotron 3.5 Rerank 1B endpoint alongside the existing 8B reranker.
+- Route the 1B and 8B models to their distinct hosted retrieval endpoints using the shared request validation, key handling and ranking response contract.
+- Update the 37-entry model catalogue and readiness tests; fourteen specialist endpoints remain pending verification.
+
 ## 2026-12-07 — NVIDIA Nemotron 3.5 Rerank 1B
 
 - Verify and connect the hosted Nemotron 3.5 Rerank 1B endpoint alongside the existing Rerank 8B adapter.
