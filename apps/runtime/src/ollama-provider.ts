@@ -177,9 +177,17 @@ export async function generateOllamaChat(
     throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The conversation context is outside the supported size limits.");
   }
 
+  const selectedContext: OllamaChatMessage[] = [];
+  let contextCharacters = 0;
+  for (const message of [...messages].reverse()) {
+    if (contextCharacters + message.content.length > 32_000) break;
+    selectedContext.unshift(message);
+    contextCharacters += message.content.length;
+  }
+
   let response: Response;
   try {
-    response = await fetcher(`${OLLAMA_BASE_URL}/api/chat`, {
+    response = await fetcher(`${OLLAMA_BASE_URL}/api/chat`,{
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({
@@ -187,7 +195,7 @@ export async function generateOllamaChat(
         stream: false,
         messages: [
           { role: "system", content: SIDON_SYSTEM_PROMPT },
-          ...messages.slice(-30)
+          ...selectedContext
         ],
         options: { num_predict: 1024 }
       }),
