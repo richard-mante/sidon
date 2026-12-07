@@ -39,7 +39,7 @@ export const knowledgeSourceCreateCommandSchema = z.object({
   scope: principalScopeSchema,
   sourceType: knowledgeSourceTypeSchema,
   title: z.string().trim().min(1).max(200),
-  content: z.string().trim().min(1).max(12_000),
+  content: z.string().trim().min(1).max(1_000_000),
   uri: z.string().url().max(2048).optional(),
   license: z.string().trim().min(1).max(160).default("unknown"),
   idempotencyKey: z.string().uuid()
