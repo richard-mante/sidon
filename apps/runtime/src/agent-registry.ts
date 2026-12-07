@@ -368,3 +368,33 @@ export function getSkillVersion(
   if (!currentLifecycle) throw new RegistryError("SKILL_LIFECYCLE_MISSING", "The skill lifecycle record is missing.");
   return { definition, currentLifecycle };
 }
+
+
+export type RegisteredAgent = {
+  profile: AgentCapabilityProfile;
+  currentLifecycle: AgentLifecycle;
+};
+
+export function listAgentProfiles(
+  db: Database.Database,
+  organizationId: string,
+  ventureId: string,
+  limit = 50
+): RegisteredAgent[] {
+  const rows = db.prepare(`
+    SELECT profile_json FROM agent_profiles profiles
+    WHERE profile_version = (
+      SELECT MAX(latest.profile_version) FROM agent_profiles latest
+      WHERE latest.agent_id = profiles.agent_id
+    )
+    ORDER BY created_at DESC
+  `).all() as Row[];
+
+  return rows.flatMap((row) => {
+    const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(row.profile_json)));
+    if (profile.scope.organizationId !== organizationId || !profile.scope.ventureIds.includes(ventureId)) return [];
+    const currentLifecycle = latestAgentLifecycle(db, profile.agentId, profile.profileVersion);
+    if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
+    return [{ profile, currentLifecycle }];
+  }).slice(0, limit);
+}

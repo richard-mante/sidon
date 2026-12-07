@@ -477,6 +477,35 @@ fn decide_procedure_publication(
 }
 
 #[tauri::command]
+fn list_agents(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.list", json!({ "scope": scope, "limit": limit.unwrap_or(50) }))
+}
+
+#[tauri::command]
+fn get_agent(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+    profile_version: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let mut payload = json!({ "scope": scope, "agentId": agent_id });
+    if let Some(profile_version) = profile_version { payload["profileVersion"] = json!(profile_version); }
+    runtime.request("agents.get", payload)
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -531,6 +560,8 @@ pub fn run() {
             list_procedure_publication_requests,
             request_procedure_publication,
             decide_procedure_publication,
+            list_agents,
+            get_agent,
             restart_runtime,
             simulate_runtime_crash
         ])
