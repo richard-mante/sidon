@@ -156,7 +156,7 @@ test("Nemotron 3.5 Content Safety classifies user input and assistant output wit
       choices: [{
         message: {
           role: "assistant",
-          content: "User Safety: safe\\nResponse Safety: unsafe\\nSafety Categories: Violence, Harassment"
+          content: "User Safety: safe\nResponse Safety: unsafe\nSafety Categories: Violence, Harassment"
         }
       }]
     });
