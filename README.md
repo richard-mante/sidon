@@ -71,6 +71,7 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 - Financial intelligence: [docs/finance/financial-intelligence.md](docs/finance/financial-intelligence.md)
 - Mobile companion: [docs/architecture/mobile-companion.md](docs/architecture/mobile-companion.md)
 - Voice experience: [docs/voice/voice-experience.md](docs/voice/voice-experience.md)
+- Project-wide implementation blueprint: [planning/implementation/PROJECT-BLUEPRINT.md](planning/implementation/PROJECT-BLUEPRINT.md)
 - Implementation plan: [planning/implementation/README.md](planning/implementation/README.md)
 - Roadmap: [ROADMAP.md](ROADMAP.md)
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
