@@ -18,7 +18,7 @@ test("GLiNER2 PII sends documented labels/options and returns sorted Unicode cha
     body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return response(JSON.stringify({
       entities: {
-        email: [{ text: "jane@example.com", start: 8, end: 24, confidence: 0.98 }]
+        email: [{ text: "jane@example.com", start: 8, end: 24, score: 0.98 }]
       }
     }));
   };
