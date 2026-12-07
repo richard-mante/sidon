@@ -8,7 +8,7 @@
 2. `docs/continuity/current-state.md` — verified implementation state and next action.
 3. `docs/continuity/README.md` — continuity protocol.
 4. `docs/decisions/README.md` — accepted, open and superseded decisions.
-5. Read `docs/product/experience-architecture.md` and ADR 0017 first for the accepted founder experience; then read relevant vision, product, architecture and security specifications.
+5. Read `docs/product/experience-architecture.md` and ADR 0017 first for the accepted founder experience; read [Model Hub Architecture](docs/architecture/model-hub.md) and ADR 0018 before implementing providers, conversations or agent model assignments; then read relevant vision, product, architecture and security specifications.
 6. `docs/operating-framework/README.md`, `docs/agent-skills/README.md`, and `docs/procedures/README.md`.
 7. `ROADMAP.md`, `planning/implementation/README.md`, and the latest session log.
 8. Relevant source files, pull requests, commits and CI runs before changing anything.
