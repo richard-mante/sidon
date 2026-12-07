@@ -92,7 +92,7 @@ The default must be predictable. A request pinned to a specific model must not s
 
 ## Credential and network boundary
 
-The renderer only receives safe connection summaries and credential-presence indicators. The native host mediates secure credential storage. The runtime resolves a credential reference just in time for the provider adapter.
+The renderer never reads back stored credentials. When the founder adds or replaces a provider key, the UI may hold that one-time input briefly and sends it directly to a native-host command; it clears the input after successful storage. The native host stores and retrieves the secret through the OS credential store. The runtime and model prompts never receive raw provider keys.
 
 Provider endpoints are outbound network destinations and must be validated. Local endpoint configuration is still untrusted input: protect against SSRF, unsafe redirects, DNS rebinding where relevant, unexpected schemes and access to privileged local services. Remote LAN endpoints require explicit user intent. No provider API key is exposed to agents as ordinary prompt context or to renderer JavaScript.
 
