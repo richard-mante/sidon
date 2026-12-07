@@ -54,6 +54,7 @@ import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationPage } from "@/components/conversations/conversation-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import type { AgentTemplate } from "@/components/agents/agent-library";
+import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -117,6 +118,8 @@ export default function App() {
   const [conversationError, setConversationError] = useState("");
   const [conversationDraft, setConversationDraft] = useState("");
   const [selectedModelId, setSelectedModelId] = useState("");
+  const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("ollama");
+  const [selectedNvidiaModelId, setSelectedNvidiaModelId] = useState("nvidia/nemotron-3.5-bolt-e4b");
   const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
   const [nvidiaBusy, setNvidiaBusy] = useState(false);
   const [nvidiaError, setNvidiaError] = useState("");
@@ -331,9 +334,13 @@ export default function App() {
     }
   }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
 
-  async function sendConversationMessage(event: FormEvent<HTMLFormElement>) {
+  async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string, cloudConsent: boolean) {
     event.preventDefault();
-    if (!selectedScope || !activeConversationId || !selectedModelId || !conversationDraft.trim() || conversationSending) return;
+    if (!selectedScope || !activeConversationId || !modelId || !conversationDraft.trim() || conversationSending) return;
+    if (provider === "nvidia-nim" && !cloudConsent) {
+      setConversationError("Confirm cloud consent before sending this conversation to NVIDIA.");
+      return;
+    }
     const content = conversationDraft.trim();
     setConversationSending(true);
     setConversationError("");
@@ -350,7 +357,9 @@ export default function App() {
         const reply = await invoke<{ message: ConversationMessage; providerType: string; modelId: string }>("reply_to_conversation", {
           conversationId: activeConversationId,
           userMessageId: created.message.id,
-          modelId: selectedModelId
+          modelId,
+          providerType: provider,
+          cloudConsent
         });
         setConversationMessages(previous => [...previous, reply.message]);
       } catch (error) {
@@ -1242,6 +1251,10 @@ export default function App() {
             activeConversationId={activeConversationId}
             models={ollamaModels}
             selectedModelId={selectedModelId}
+            nvidiaModels={nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified" && model.apiOperation === "chat_completions")}
+            nvidiaConfigured={nvidiaConfigured}
+            providerMode={providerMode}
+            selectedNvidiaModelId={selectedNvidiaModelId}
             loading={conversationLoading}
             sending={conversationSending}
             error={conversationError}
@@ -1250,6 +1263,8 @@ export default function App() {
             onCreateConversation={() => void createConversationThread()}
             onSelectConversation={conversationId => void openConversation(conversationId)}
             onModelChange={setSelectedModelId}
+            onProviderModeChange={setProviderMode}
+            onNvidiaModelChange={setSelectedNvidiaModelId}
             onSend={sendConversationMessage}
             onOpenModelHub={() => navigate("/models")}
           />}
