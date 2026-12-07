@@ -7,7 +7,7 @@ type AppSidebarProps = {
   identityName: string;
 };
 
-const groupOrder = ["Workspace", "Portfolio", "Organisation", "Governance"] as const;
+const groupOrder = ["Portfolio", "Venture", "Governance"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,
@@ -27,7 +27,7 @@ export function AppSidebar({ identityName }: AppSidebarProps) {
         <div className="sidon-brand-mark" aria-hidden="true">S</div>
         <div className="sidon-brand-copy">
           <strong>SIDON</strong>
-          <span>PRIVATE WORKSPACE</span>
+          <span>OPERATING ENVIRONMENT</span>
         </div>
       </div>
 

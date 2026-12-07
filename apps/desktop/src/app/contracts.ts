@@ -15,6 +15,10 @@ export const workspaceInputSchema = z.object({
   ventureName: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
   ventureSlug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
 });
+export const ventureInputSchema = z.object({
+  name: z.string().trim().min(2, "Venture name must contain at least 2 characters.").max(120),
+  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphen-separated venture slug.").max(64)
+});
 export const operationInputSchema = z.object({
   objective: z.string().trim().min(1, "Describe the intended outcome.").max(4000),
   category: z.string().trim().min(1, "Enter an operation category.").max(120),
