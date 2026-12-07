@@ -302,10 +302,10 @@ export function reviewKnowledgeSource(
     .get(input.sourceId, input.scope.organizationId, input.scope.ventureId) as Row | undefined;
   if (!row) throw new KnowledgeStoreError("KNOWLEDGE_SOURCE_NOT_FOUND", "The knowledge source does not exist in this venture.");
   const currentStatus = String(row.review_status) as KnowledgeReviewStatus;
+  if (currentStatus === input.decision) return mapSource(db, row);
   if (currentStatus === "archived" || (currentStatus !== "pending_review" && input.decision !== "archived")) {
     throw new KnowledgeStoreError("KNOWLEDGE_REVIEW_CONFLICT", "Only pending sources can be approved or rejected; active sources can be archived.");
   }
-  if (currentStatus === input.decision) return mapSource(db, row);
   const now = new Date().toISOString();
   db.prepare("UPDATE knowledge_sources SET review_status=?, updated_at=? WHERE id=?").run(input.decision, now, input.sourceId);
   appendEvent(db, {
@@ -355,11 +355,15 @@ export function saveKnowledgeEmbeddings(
   if (!input.embeddings.length || input.embeddings.length > 10_000) {
     throw new KnowledgeStoreError("KNOWLEDGE_EMBEDDING_INVALID", "The embedding batch is empty or exceeds the supported chunk count.");
   }
+  const source = db.prepare("SELECT review_status FROM knowledge_sources WHERE id=? AND organization_id=? AND venture_id=?")
+    .get(input.sourceId, input.scope.organizationId, input.scope.ventureId) as Row | undefined;
+  if (!source) throw new KnowledgeStoreError("KNOWLEDGE_SOURCE_NOT_FOUND", "The knowledge source does not exist in this venture.");
+  if (source.review_status !== "approved") throw new KnowledgeStoreError("KNOWLEDGE_SOURCE_NOT_APPROVED", "Approve this source before saving embeddings.");
   const chunks = db.prepare("SELECT id FROM knowledge_chunks WHERE source_id=? AND organization_id=? AND venture_id=?")
     .all(input.sourceId, input.scope.organizationId, input.scope.ventureId) as Row[];
   const allowedIds = new Set(chunks.map(row => String(row.id)));
   const dimensions = input.embeddings[0]?.vector.length ?? 0;
-  if (!dimensions || dimensions > 32768 || input.embeddings.some(item =>
+  if (!dimensions || dimensions > 32768 || input.embeddings.length !== chunks.length || input.embeddings.some(item =>
     !allowedIds.has(item.chunkId) || item.vector.length !== dimensions || item.vector.some(value => !Number.isFinite(value))
   )) {
     throw new KnowledgeStoreError("KNOWLEDGE_EMBEDDING_INVALID", "Embedding vectors must be finite, dimensionally consistent and belong to this source.");
