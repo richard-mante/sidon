@@ -273,7 +273,7 @@ test("Ising Calibration contract requires consent and uses documented generation
   const result = nvidiaIsingCalibrationCommandSchema.safeParse({
     modelId: "nvidia/ising-calibration-1.5-31b",
     prompt: "Analyze the plot.",
-    imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    imageDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
     apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
     cloudConsent: true
   });

@@ -309,8 +309,8 @@ export async function rerankNvidiaPassages(
   apiKey: string,
   fetcher: typeof fetch = fetch
 ): Promise<{ provider: "nvidia-nim"; model: string; rankings: Array<{ index: number; logit: number }>; completedAt: string }> {
-  assertSpecialistModel(modelId, "reranking");
-  validateApiKey(apiKey);
+  assertNvidiaSpecialistModel(modelId, "reranking");
+  validateNvidiaApiKey(apiKey);
   if (!query.trim() || query.length > 16_000 || passages.length < 1 || passages.length > 128 ||
       passages.some(passage => !passage.trim() || passage.length > 40_000) ||
       passages.reduce((total, passage) => total + passage.length, query.length) > 160_000) {

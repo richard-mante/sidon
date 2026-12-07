@@ -219,7 +219,7 @@ export const nvidiaEmbeddingsCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   inputs: z.array(z.string().trim().min(1).max(40000)).min(1).max(64),
   inputType: z.enum(["query", "passage"]),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -227,7 +227,7 @@ export const nvidiaRerankCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   query: z.string().trim().min(1).max(16000),
   passages: z.array(z.string().trim().min(1).max(40000)).min(1).max(128),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -235,7 +235,7 @@ export const nvidiaRerankCommandSchema = z.object({
 export const nvidiaParseDocumentPageCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   imageDataUrl: z.string().min(32).max(16_777_216),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -243,7 +243,7 @@ export const nvidiaImageAnalysisCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   prompt: z.string().trim().min(1).max(8000),
   imageDataUrl: z.string().min(32).max(16_777_216),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -251,7 +251,7 @@ export const nvidiaContentSafetyCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   input: z.string().trim().min(1).max(12000),
   responseText: z.string().trim().min(1).max(12000).optional(),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -259,7 +259,7 @@ export const nvidiaContentSafetyCommandSchema = z.object({
 export const nvidiaStructuredPredictionCommandSchema = z.object({
   modelId: z.string().trim().min(1).max(256),
   payload: z.record(z.string(), z.unknown()),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
 
@@ -282,7 +282,7 @@ export const nvidiaPiiDetectionCommandSchema = z.object({
   overlap: z.number().int().min(0).max(512).default(128),
   flatNer: z.boolean().default(false),
   batchSize: z.number().int().min(1).max(16).default(8),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict().superRefine((value, ctx) => {
   if (value.overlap >= value.chunkLength) {
@@ -300,6 +300,6 @@ export const nvidiaIsingCalibrationCommandSchema = z.object({
   maxTokens: z.number().int().min(1).max(32_768).default(8_192),
   temperature: z.number().min(0).max(1).default(0.2),
   topP: z.number().min(0).max(1).default(1),
-  apiKey: z.string().min(24).max(512),
+  apiKey: z.string().min(1).max(512),
   cloudConsent: z.literal(true)
 }).strict();
