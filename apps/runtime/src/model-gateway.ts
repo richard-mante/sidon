@@ -52,6 +52,6 @@ export async function generateModelResponse(request: ModelGatewayRequest, fetche
   }
   throw new ModelGatewayError(
     "MODEL_PROVIDER_NOT_CONNECTED",
-    "This provider is not connected to SIDON conversation inference yet. No fallback was attempted."
+    "This provider is not connected to SIDON conversation inference yet. No cloud fallback was attempted."
   );
 }
