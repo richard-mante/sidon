@@ -9,7 +9,8 @@ const appElements = [
   "/agents",
   "/procedures",
   "/approvals",
-  "/identity"
+  "/identity",
+  "/models"
 ].map((path) => ({ path, element: <App /> }));
 
 export const router = createHashRouter([
