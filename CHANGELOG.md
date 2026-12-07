@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-07 — Knowledge Universe ingestion merged (PR #94)
+
+- Merge the first local-only source/document/chunk ingestion slice to main, including SQLite migration 3, scoped immutable records, idempotent bounded ingestion, runtime authorization and native Tauri commands.
+- Tests were authored but not executed successfully in the available CI environment; local Zorin verification remains required.
+
+## 2026-12-07 — NVIDIA Background Noise Removal merged (PR #92)
+
+- Merge NVIDIA BNR gRPC support with bounded PCM16 mono WAV handling, explicit cloud consent, founder-only native invocation, private artifacts and lock-free runtime request contexts.
+- The voice capture UI is not yet connected to the BNR command; no live NVIDIA call or local Zorin verification is claimed.
+
+## 2026-12-07 — Jarvis home and Base UI foundation merged (PR #97)
+
+- Merge the conversation-first assistant home, compact navigation, particle presence foundation and Base UI + Animate UI desktop primitives.
+- Local build, tests, Rust checks and visual review remain unverified.
+
 ## 2026-12-07 — Jarvis particle presence and minimal navigation (PR #97)
 
 - Record the founder's approved immersive / minimal / voice-and-text design decisions in ADR 0019.
