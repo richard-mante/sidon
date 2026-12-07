@@ -27,6 +27,7 @@ import type {
   Health,
   Identity,
   Operation,
+  OperationHistory,
   Procedure,
   ProcedureHistory,
   PublicationRequest,
