@@ -1,8 +1,10 @@
 # SIDON
 
-**The intelligence and technical backbone behind organizations.**
+**A living operating environment for building and running a portfolio of software ventures.**
 
-SIDON is an AI-powered agent operations platform. It coordinates specialized AI agents, tools, workflows, knowledge and software systems to research opportunities, build and operate software products, and automate authorized technical operations.
+SIDON is a private, AI-powered operating environment for its founder. Open into an immersive portfolio, enter a venture's own environment, explore its intelligence, operations and knowledge graphs, and communicate naturally with SIDON Central, departments and agents.
+
+Its primary experience is immersive, graph-driven and conversational. Lists, tables, settings and forms are supporting tools. The product experience is specified in [Founder Experience Architecture](docs/product/experience-architecture.md) and accepted in [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md).
 
 SIDON is being built for its founder first. The founder will use it in real work, learn where it succeeds and fails, and guide its evolution. Commercial SaaS is a later possibility—not the initial product or a reason to compromise the private system's usefulness.
 
@@ -29,6 +31,8 @@ SIDON does **not** initially operate physical businesses or replace the people a
 ## Foundational principles
 
 - Founder-first, private-by-default; commercialization is deferred until proven.
+- Immersive, graph-driven portfolio and venture environments; conventional UI supports rather than defines the product.
+- Conversation-first interaction with contextual structured inputs; conversation never bypasses authorization.
 - Software-first capabilities, adaptable to the technical needs of organizations in different industries.
 - Evidence before confidence; real customer behavior before major investment.
 - Agents have explicit roles, scoped permissions, budgets and measurable deliverables.
@@ -50,6 +54,8 @@ The first Phase 0 implementation and trusted exact-payload SOP publication workf
 ## Documentation
 
 - Product vision: [docs/vision/vision.md](docs/vision/vision.md)
+- Founder experience architecture: [docs/product/experience-architecture.md](docs/product/experience-architecture.md)
+- Founder experience decision: [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md)
 - Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
 - Local development infrastructure (Zorin OS and optional Docker Compose): [docs/architecture/local-development-infrastructure.md](docs/architecture/local-development-infrastructure.md)
