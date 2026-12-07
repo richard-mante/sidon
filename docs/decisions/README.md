@@ -32,8 +32,8 @@ Record significant product and architecture decisions here. One file per decisio
 | 0012 | Knowledge Universe and provenance-aware knowledge architecture | Accepted direction; technology choices open |
 | 0013 | Operations Universe and event-derived operational visibility | Accepted direction; sequencing and transport open |
 | 0014 | Background runtime lifecycle and founder-controlled autonomy | Accepted |
-| 0015 | Desktop motion and interaction primitives | Reconcile implementation state; see ADR |
-| 0016 | Desktop application shell and visual foundation | Reconcile implementation state; see ADR |
+| 0015 | Desktop UI platform | Accepted; motion approach clarified after PR #59 |
+| 0016 | Task-oriented desktop interaction model | Accepted for task/record surfaces; overarching experience clarified by 0017 |
 | 0017 | Founder-first immersive and conversational product experience | Accepted |
 
 The founder experience architecture in docs/product/experience-architecture.md is the authoritative product interaction specification. The project-wide implementation blueprint is the authoritative delivery sequence. A decision's status in this register must match its document.
