@@ -28,6 +28,7 @@ Record significant product and architecture decisions here. One file per decisio
 | 0008 | Independent software ventures and financial intelligence | Accepted; clarified by 0009 |
 | 0009 | Founder-first, software-first, agent-only scope | Accepted |
 | 0010 | Evolution Engine and evidence-based product readiness | Accepted direction |
-| 0011 | Local development infrastructure with Docker Compose | Accepted |\n| 0012 | Knowledge Universe and provenance-aware knowledge architecture | Accepted direction; technology choices open |
+| 0011 | Local development infrastructure with Docker Compose | Accepted |
+| 0012 | Knowledge Universe and provenance-aware knowledge architecture | Accepted direction; technology choices open |
 
 See each ADR for rationale, consequences and revisit triggers. A decision's status in this register must match its document.
