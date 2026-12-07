@@ -1,180 +1,92 @@
 # SIDON Roadmap
 
-This roadmap reflects the accepted founder-first, software-first direction. Dates and technology selections remain provisional. The first release is a private Linux desktop product with a background-capable runtime; closing the desktop detaches the UI and does not stop explicitly enabled work. SaaS is a later, conditional stage.
+**Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017, the blueprint and accepted ADR govern.
 
-See the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md) for the founder-confirmed pilot, runtime lifecycle, autonomy model, dependency order and phased delivery plan.
+## Accepted product decisions
 
-## Phase 0 — Product definition and governance
+- SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
+- The venture environment connects intelligence/analytics, Operations Universe, Knowledge Universe, departments, projects and conversations.
+- Operations and Knowledge are separate but connected, evidence-backed graph experiences.
+- Conversation is the default way to express intent. Contextual typed inputs appear when needed; full forms remain for dense configuration and structured work.
+- Dark-first, premium, futuristic visual language with purposeful motion, accessibility and truthful data visualization.
+- Conventional lists, tables and settings support the immersive experience rather than define it.
+- SIDON manages AI agents and software systems, not human employees.
+- The private founder product comes first; SaaS is conditional on real-world proof.
+- Conversation and visual UI never bypass runtime authorization, scope, policy, budgets, approvals, emergency stop or audit.
 
-- [x] Define founder-first private platform and deferred SaaS direction.
-- [x] Define initial software and technical operations scope.
-- [x] Explicitly exclude human employee management.
-- [x] Establish controlled autonomy and founder approval for consequential actions.
-- [x] Establish organization → ventures → projects domain direction.
-- [x] Establish continuous learning and controlled self-improvement.
-- [x] Establish Evolution Engine direction, including isolated rebuilding and rollback.
-- [x] Establish Linux-first desktop, hybrid deployment and Android-first companion direction.
-- [ ] Select first real software venture/pilot workflow.
-- [ ] Define numeric budget, approval and evaluation thresholds.
-- [ ] Complete technology spikes and record accepted stack decisions.
+See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md) and [Founder Experience Architecture](docs/product/experience-architecture.md).
 
-## New foundational work — Operating Framework and Agent Capability System
+## Delivery sequence
 
-Before broad agent execution, establish the operational control plane and the capability/learning model. These are foundational cross-cutting systems, not optional later UI features.
+### Phase 0 — Reconcile and verify the existing foundation
+- Refresh continuity records against current main, merged PRs and CI.
+- Verify the current founder-machine build/test baseline without discarding local changes.
+- Inventory code hotspots and record pass/fail/blocked/not-run evidence.
 
-- Operating Framework: durable operation contract, risk-adaptive lifecycle/state machine, versioned SOP registry, workflow definitions, policy/approval hooks, separation of duties, QA/evidence, exception/recovery, audit and performance reporting.
-- Agent Capability System: agent profiles, versioned skill registry, scoped knowledge, procedure/tool references, separate permission grants, experience capture, domain-specific evaluation, controlled promotion and rollback.
-- Build as a modular monolith first. Keep registries as logical modules with explicit contracts; do not prematurely split into services.
-- No agent/model integration before the runtime and these enforcement boundaries are reliable.
+### Phase 1 — Engineering foundation and modularization
+- Establish domain/package boundaries, migration discipline, typed runtime contracts, test layers and observability.
+- Modularize desktop and runtime without unnecessary behavior changes.
+- Preserve local-first/native development and optional supporting infrastructure.
 
-## Foundational workstream — Knowledge Universe
+### Phase 2 — Identity, security and governance
+- Complete required identity/session controls, policy, approvals, budgets, emergency stop and audit/outbox.
+- Keep the tool broker fail-closed and do not enable model/tool side effects before the complete enforcement path is verified.
 
-Knowledge Universe is an accepted first-class product capability. It combines an Obsidian-compatible Markdown source vault, canonical provenance-aware knowledge records, an explicit evidence-backed graph, replaceable semantic indexes and an interactive desktop/mobile exploration experience. The graph is a view of real authorized records, not decorative or fabricated data.
+### Phase 3 — Background runtime and durable workflows
+- Implement durable workflow definitions, dependencies, leases, checkpoints, retries, cancellation, approval waits and recovery.
+- Ensure work can continue independently of the desktop when explicitly enabled.
+- Implement durable events and replay semantics needed by Operations Universe.
 
-- Establish stable source/document/chunk/entity/relationship/evidence/provenance contracts and organization/venture/project scope.
-- Build source ingestion, normalization, deduplication, extraction, entity resolution, review, versioning and correction history.
-- Implement exact/full-text search and graph traversal before selecting a vector backend.
-- Benchmark local and optional remote embeddings/vector stores on representative tasks and Zorin OS hardware; keep embeddings rebuildable and non-canonical.
-- Integrate scoped retrieval with the agent harness, recording source references used by each run.
-- Build the polished interactive Knowledge Universe graph only after canonical records, provenance and scope-safe graph queries exist; provide focused mobile exploration over the same APIs.
-- Treat all ingested material as untrusted; preserve licensing and prevent cross-venture leakage.
+### Phase 4 — Founder experience foundation
+- Build the SIDON Portfolio and venture selection/creation experience.
+- Build the Venture Environment shell and coherent navigation across intelligence, operations, knowledge, departments, projects, conversations and administration.
+- Establish design system, motion, accessibility and venture identity.
+- Add conversational intake with context resolution, clarification and contextual inputs.
+- Connect at least one conversational request to a durable, scoped operation.
 
-**Exit:** every visible graph relationship resolves to authorized persisted evidence; agents can retrieve scoped context with source references; indexes can be rebuilt; corrections and provenance remain auditable.
+### Phase 5 — Agent execution and department intelligence
+- Implement model gateway, agent harness, secure tool broker, bounded execution, evidence and cost attribution.
+- Introduce SIDON Central, venture intelligence, department coordination and contextual conversations.
+- Preserve human approvals for consequential actions.
 
-## Foundational workstream — Operations Universe
+### Phase 6 — Knowledge Universe
+- Build provenance-aware canonical records, source vault, exact/full-text search and graph traversal.
+- Integrate scoped retrieval with agents and conversations.
+- Build the interactive knowledge graph only after real records and scope-safe queries exist.
 
-Operations Universe is an accepted first-class operational observability capability. It provides an event-derived graph and timeline showing how authorized work moves across SIDON's AI-agent departments, agents, workflows and ventures. It is a projection over canonical operational state, not a separate tracker or simulated activity feed.
+### Phase 7 — Operations Universe
+- Build event-derived department/agent/work graphs, synchronized timeline, handoffs, dependencies, replay and bottleneck analysis.
+- Connect graph interactions to real operations, conversations, approvals and evidence.
 
-- Define functional departments, agent assignments, explicit handoffs, dependencies and versioned operational event contracts.
-- Extend the Operating Framework into durable workflow orchestration with parallel branches, leases, checkpoints, idempotency, retries, cancellation and recovery.
-- Add transactional outbox and replayable event cursors so operational state and its event history cannot silently diverge.
-- Derive department states (working, waiting, blocked, idle, error) from persisted assignments and workflow events; expose freshness and explain each status.
-- Build scope-safe graph, department summary, timeline, as-of-time replay, handoff, dependency, bottleneck and metric queries.
-- Build full desktop graph/timeline and focused mobile operational exploration over the same authorized APIs.
-- Link operations to Knowledge Universe sources, concepts, skills, SOPs and evidence using stable references; keep operational state distinct from knowledge claims.
-- Preserve organization/venture/project isolation; department routing and handoffs never grant permissions or widen scope.
-- Do not add a graph database, event broker or streaming infrastructure until measured requirements justify them.
+### Phase 8 — Existing-venture pilot
+- Select a real venture and bounded workflow with an explicit founder acceptance test.
+- Deliver an end-to-end research → product → engineering → QA → review workflow.
+- Measure usefulness, quality, cost, time, rework and human intervention.
 
-**Exit:** every visible node, edge, status and metric resolves to authorized canonical records/events; historical playback reconstructs state without re-running side effects; clients can resume event streams; parallel work, handoffs, blockers, approvals and recovery are accurately represented.
+### Phase 9 — Learning and Evolution Engine
+- Capture real experience, detect capability gaps, evaluate improvements and promote versioned changes safely.
+- Preserve rollback and protected security/governance foundations.
 
-## Phase 1 — Private desktop and runtime foundation
+### Phase 10 — System Universe and technical operations
+- Explore service/tool/infrastructure topology only after real integrations and telemetry exist.
 
-- Tauri 2 desktop-shell spike and accepted decision.
-- Portable SIDON Core separated from UI and OS APIs.
-- Supervised local runtime with authenticated IPC and health checks.
-- Durable local persistence, migrations, backup and recovery.
-- Agent harness, task contracts, tool broker, policy engine and audit.
-- Local model gateway and optional remote adapters.
-- Sandboxed execution and untrusted-content handling.
-- Basic observability for traces, errors, model usage, latency and cost.
+### Phase 11 — Android, voice and private-platform hardening
+- Build Android as a companion to the same runtime; add push-to-talk and operational notifications.
+- Complete backup, recovery, packaging, security and usability readiness.
 
-**Exit:** desktop app reliably runs a bounded agent task, persists trace and artifacts, survives restart, enforces scope and approval, and supports defined offline work.
+### Phase 12 — Conditional SaaS readiness
+- Consider tenant configuration, billing, onboarding, support and commercial pilots only after private-product readiness and explicit founder approval.
 
-## Phase 2 — Founder command centre and organization foundation
+## Cross-cutting work
 
-- Founder organization and multiple independent software ventures.
-- Venture/project/task/workflow/agent/artifact/evidence domain model.
-- Organization and venture data isolation.
-- Agent registry, skill registry, tool registry and workflow engine.
-- Approval inbox, budget controls and emergency stop.
-- Runtime health, task activity, agent traces, approvals and usage UI.
-- Backup, export and recovery workflows.
+Operating Framework, Agent Capability System, governance, venture isolation, Knowledge Universe, Operations Universe, founder experience, conversational interaction and runtime reliability remain coordinated workstreams. They must be delivered as connected vertical slices rather than isolated feature inventories.
 
-**Exit:** founder can create ventures, delegate bounded work, inspect evidence, approve consequential actions and recover workflows after restart.
+## Open decisions
 
-## Phase 3 — First useful software workflow
+- First existing venture and exact pilot workflow.
+- Numeric budgets, concurrency limits, model/provider choices and approval thresholds.
+- Final background service manager and startup/reboot behavior.
+- Final model gateway, sandbox, graph/vector index and notification transport.
+- Final packaging/update mechanism and Android connectivity.
 
-- Choose one actual software venture and an end-to-end workflow.
-- Research and requirements capture.
-- Product planning and architecture.
-- Engineering workspace and code execution sandbox.
-- Tests, review, security checks and preview deployment.
-- Release approval, monitoring and operational feedback.
-
-**Exit:** SIDON produces and operates a useful software deliverable in a real workflow with measurable quality and owner acceptance.
-
-## Phase 4 — Android companion and voice
-
-- Secure Android connection to the same runtime.
-- Shared tasks, conversations, notifications and approvals.
-- Push-to-talk and natural in-app voice.
-- Interruption, transcript visibility and clear queued/offline states.
-- Wake-word exploration only after reliability and privacy requirements pass.
-
-**Exit:** owner can inspect and control permitted workflows securely from Android without creating a second independent runtime or bypassing approvals.
-
-## Phase 5 — Research and opportunity intelligence
-
-- Continuous software opportunity and technical research.
-- Source capture, provenance, recency and evidence grading.
-- Customer problem, competitor and market analysis.
-- Independent adversarial review and boardroom synthesis.
-- Validation planning and consent-aware evidence capture.
-- Proceed/revise/hold/reject recommendations.
-
-**Exit:** opportunity dossiers are traceable to evidence and are not labeled validated based only on agent opinions.
-
-## Phase 6 — Product creation and technical operations
-
-- Product strategy, UX, architecture and delivery plans.
-- Frontend, backend, mobile, API and infrastructure workflows.
-- QA, accessibility, security, performance and release checks.
-- Deployment, monitoring, support, analytics and maintenance.
-- Technical systems and automation for problems across different sectors.
-- Escalation for physical-world, legal, regulated and professional tasks.
-
-**Exit:** multiple software products can be built and operated with clear boundaries, quality gates and measurable outcomes.
-
-## Phase 7 — Portfolio and financial intelligence
-
-- Venture budgets, revenue, expenses, forecasts and usage.
-- Infrastructure/model cost allocation and unit economics.
-- Portfolio reporting, risk and capacity analysis.
-- Approval-bound purchases and financial commitments.
-- Transparent actuals versus estimates and forecasts.
-
-**Exit:** founder can understand venture and portfolio performance without mixing private records or bypassing approvals.
-
-## Phase 8 — Continuous intelligence and Evolution Engine
-
-- Continuous learning resource discovery.
-- Gap detection based on real performance and upcoming work.
-- Versioned memory, skills, prompts, model profiles and evaluation suites.
-- Self-observation, diagnostics and improvement proposals.
-- Isolated code and architecture experiments.
-- Benchmarking, staged promotion, monitoring and rollback.
-- Rebuild/migration workflows for components where redesign is justified.
-
-**Exit:** SIDON demonstrates repeatable improvement against recorded baselines while preserving policy, data, security and recovery guarantees.
-
-## Phase 9 — Private platform hardening
-
-- Real-world operational history across multiple workflows and ventures.
-- Reliability, security, usability and cost baselines.
-- Failure and recovery exercises.
-- Documentation, support runbooks and data lifecycle controls.
-- Independent review of critical security boundaries.
-- Product readiness evidence register.
-
-**Exit:** private SIDON is demonstrably useful, stable, secure and maintainable.
-
-## Phase 10 — Conditional SaaS preparation
-
-- Tenant model and isolation design.
-- Organization configuration, users, roles and customer-owned agents.
-- Tenant-scoped integrations, knowledge, workflows and budgets.
-- Usage metering, entitlements, subscription and billing.
-- Provisioning, suspension, export, deletion and retention.
-- Support operations, incident response and service objectives.
-- Design-partner pilot and independent tenant-isolation assessment.
-
-**Exit:** readiness standard passes and founder explicitly approves a commercial pilot. No automatic public launch.
-
-## Long-term exploration — SIDON OS
-
-- Evolve the local runtime into a stable supervised platform service.
-- Integrate approved applications, devices, models and system services.
-- Evaluate a Linux distribution or desktop environment with SIDON pre-integrated.
-- Recovery, signed updates, hardware-aware scheduling and system-wide permissions.
-
-This remains long-term exploration. Prove the product and runtime first.
+Technology selections remain evidence-driven. Do not add infrastructure merely because a futuristic interface could theoretically use it.

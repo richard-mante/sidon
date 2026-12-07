@@ -2,9 +2,9 @@
 
 **Status:** Accepted product direction; implementation and technology choices remain staged and evidence-driven.
 
-Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aware knowledge system with an interactive, Obsidian-inspired graph interface. It makes the knowledge SIDON acquires, creates, validates and uses inspectable by the founder.
+Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aware knowledge system with an interactive, Obsidian-inspired graph interface. It makes the knowledge SIDON acquires, creates, validates and uses inspectable by the founder. It is a primary perspective inside each Venture Environment, not an isolated knowledge-management application. Its product interaction, visual and conversational context follow [Founder Experience Architecture](../product/experience-architecture.md).
 
-The graph is not a decorative visualization and must never be populated with fabricated relationships merely to look dense. Every displayed node and edge must resolve to stored records, evidence and access scope.
+The graph is not a decorative visualization and must never be populated with fabricated relationships merely to look dense. It is connected to Operations Universe through stable references, while knowledge claims and operational state remain separate canonical domains. Every displayed node and edge must resolve to stored records, evidence and access scope.
 
 ## Product experience
 

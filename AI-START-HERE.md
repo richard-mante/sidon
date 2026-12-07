@@ -8,7 +8,7 @@
 2. `docs/continuity/current-state.md` — verified implementation state and next action.
 3. `docs/continuity/README.md` — continuity protocol.
 4. `docs/decisions/README.md` — accepted, open and superseded decisions.
-5. Relevant vision, product, architecture and security specifications.
+5. Read `docs/product/experience-architecture.md` and ADR 0017 first for the accepted founder experience; then read relevant vision, product, architecture and security specifications.
 6. `docs/operating-framework/README.md`, `docs/agent-skills/README.md`, and `docs/procedures/README.md`.
 7. `ROADMAP.md`, `planning/implementation/README.md`, and the latest session log.
 8. Relevant source files, pull requests, commits and CI runs before changing anything.
@@ -17,8 +17,10 @@ The repository is the canonical project record. Verify current GitHub state; do 
 
 ## Product identity — non-negotiable
 
-SIDON is a founder-first, private AI agent operations platform and technical backbone for software ventures and, eventually, technical systems across industries.
+SIDON is a founder-first, private, AI-powered operating environment for a portfolio of software ventures. It is immersive, graph-driven and conversational—not a conventional dashboard/CRUD application.
 
+- The founder opens into SIDON Portfolio, enters a venture's coherent environment, explores its intelligence, Operations Universe and Knowledge Universe, and communicates with SIDON Central, departments and agents.
+- Conversation is the default interaction. Ask concise clarifying questions and show contextual typed inputs when necessary; reserve full forms for genuinely structured work.
 - Software-first: research, discovery, validation, product strategy, design, engineering, QA, deployment, maintenance and technical operations.
 - SIDON manages AI agents, workflows, tools and software systems. It does not manage people.
 - One installation supports multiple independent software ventures. Venture data, memory, credentials, budgets and records are isolated by default.
@@ -32,6 +34,9 @@ SIDON is a founder-first, private AI agent operations platform and technical bac
 | Area | Direction | Status |
 |---|---|---|
 | Scope | Independent software venture portfolio | Accepted |
+| Primary experience | Immersive, graph-driven portfolio and venture environments | Accepted — ADR 0017 |
+| Interaction | Conversation first; contextual inputs when needed; forms as supporting tools | Accepted — ADR 0017 |
+| Visual direction | Dark-first, premium, futuristic, purposeful motion and accessible | Accepted direction — ADR 0017 |
 | Autonomy | Explicit scopes, budgets, permissions and human approvals | Accepted |
 | Deployment | Hybrid, local-first with optional cloud | Accepted |
 | Desktop | Linux first | Accepted direction |
@@ -81,6 +86,8 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 6. Merge only after reviewing the actual diff and safety boundary. A green check is not implied by a merged PR.
 
 ## Immediate next engineering priority
+
+Follow the experience-led delivery sequence in `planning/implementation/PROJECT-BLUEPRINT.md`. The founder experience must be built alongside trusted runtime capabilities, not postponed until the backend is complete. Begin with baseline verification and governance gaps, then deliver the Portfolio/Venture shell and conversational intake as a real vertical slice.
 
 Complete the authenticated control plane without weakening the governance boundaries:
 1. Complete remaining identity controls: MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permission grants. Human credential reset, account suspension and active-session revocation are implemented.

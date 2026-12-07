@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 — Founder experience and conversational product reset
+
+- Accepted ADR 0017: SIDON is an immersive, graph-driven and conversational operating environment, beginning with a portfolio of ventures and coherent venture environments.
+- Added the authoritative Founder Experience Architecture covering portfolio, venture, department and agent spaces; connected Knowledge and Operations Universes; contextual conversational inputs; visual design doctrine; accessibility; trust boundaries; and acceptance criteria.
+- Aligned root and detailed product vision, product strategy, system architecture, multi-venture architecture and agent workforce documentation.
+- Connected Knowledge Universe and Operations Universe to the unified venture experience while preserving their separate canonical models.
+- Reordered the project-wide blueprint and replaced the conflicting roadmap sequence so the founder experience is built progressively alongside trusted runtime capabilities.
+- Reconciled desktop UI and task-interaction ADRs with the current motion implementation and the new overarching experience decision.
+- Refreshed README, AI handoff, continuity snapshot and session log.
+- Documentation-only change. No application source, tests, typecheck, build or native visual verification were performed.
+
 ## 2026-12-07 — Phase 0 toolchain and verification guidance
 
 - Aligned the Phase 0 guide and GitHub Actions with the repository-pinned pnpm 12.26.0 and frozen-lockfile installation.

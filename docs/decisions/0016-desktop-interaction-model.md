@@ -1,11 +1,13 @@
 # ADR 0016: Task-Oriented Desktop Interaction Model
 
+> Scope clarification: this ADR remains useful for task/record behavior and desktop interaction primitives. Its dashboard-first and form-heavy framing is superseded by ADR 0017, which defines the overarching immersive portfolio, venture and conversation-first product experience.
+
 - Status: Accepted
 - Date: 2026-12-07
 
 ## Context
 
-SIDON is a founder command workspace for coordinating independent software ventures, governed operations and AI agents. The interface must make real work, blockers, decisions and evidence easier to understand than a collection of disconnected CRUD pages.
+SIDON is a founder command workspace for coordinating independent software ventures, governed operations and AI agents. The interface must make real work, blockers, decisions and evidence easier to understand than a collection of disconnected CRUD pages. The founder's accepted primary experience is now defined by ADR 0017: immersive portfolio and venture environments, graph-driven exploration and conversation-first interaction.
 
 The first desktop implementation placed most capabilities in one long screen and exposed many create/edit forms inline. This made navigation unclear and gave complex workflows insufficient focus.
 
@@ -15,7 +17,7 @@ The first desktop implementation placed most capabilities in one long screen and
 
 Keep Vite + React + Tauri. Use React Router v7 with hash-based URLs for reliable desktop deep links and refreshes.
 
-Initial route map:
+The following routes are implementation-level destinations, not a mandate for a conventional dashboard or the complete top-level information architecture. The portfolio and venture environments defined in ADR 0017 govern how these destinations are composed and discovered. Initial route map:
 
 - `/dashboard` — portfolio and runtime overview.
 - `/work` — founder work queue and task records.
@@ -42,7 +44,8 @@ The UI must display only persisted, authorized runtime data. It must not invent 
 
 ### Interaction surfaces
 
-- Use full-viewport drawers for primary creation and complex editing workflows. The background receives a viewport-wide dim and blur; the drawer owns its own scroll area, header and action footer.
+- Conversation is the default surface for expressing intent and requesting work. Ask concise clarifying questions and show contextual typed inputs for missing structured values.
+- Use full-viewport drawers for dense structured configuration, bulk editing and complex workflows where a form is genuinely clearer; do not force routine actions through unnecessary forms. The background receives a viewport-wide dim and blur; the drawer owns its own scroll area, header and action footer.
 - Use dialogs for focused secondary actions and confirmations.
 - Use alert dialogs for destructive or irreversible actions.
 - Use detail drawers for contextual records, evidence and history when a separate route is unnecessary.
@@ -59,6 +62,8 @@ The UI must display only persisted, authorized runtime data. It must not invent 
 - Respect keyboard navigation, focus trapping/restoration, accessible names and reduced-motion preferences.
 
 ## Migration strategy
+
+Apply ADR 0017 as the overarching product experience and use this ADR for task-oriented details. The portfolio and venture shells, Knowledge/Operations graph surfaces and conversational interaction must be designed as one coherent product.
 
 Migrate incrementally without discarding working runtime integrations:
 
