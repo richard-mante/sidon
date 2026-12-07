@@ -128,7 +128,7 @@ test("knowledge ingestion rejects oversized documents before persistence", () =>
   const db = setup();
   try {
     assert.throws(
-      () => createKnowledgeDocument(db, input("x".repeat(12_001)), "founder")
+      () => createKnowledgeDocument(db, input("x".repeat(8_001)), "founder")
     );
     assert.equal(listKnowledgeSources(db, scope, 20).length, 0);
   } finally {
