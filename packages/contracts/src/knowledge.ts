@@ -63,10 +63,7 @@ export const knowledgeIndexCommandSchema = z.object({
   providerType: z.enum(["ollama", "nvidia-nim"]),
   modelId: z.string().trim().min(1).max(256),
   apiKey: z.string().min(24).max(512).optional(),
-  cloudConsent: z.boolean().default(false),
-  rerankModelId: z.string().trim().min(1).max(256).optional(),
-  rerankApiKey: z.string().min(24).max(512).optional(),
-  rerankCloudConsent: z.boolean().default(false)
+  cloudConsent: z.boolean().default(false)
 }).strict().superRefine((value, ctx) => {
   if (value.providerType === "nvidia-nim" && (!value.cloudConsent || !value.apiKey)) {
     ctx.addIssue({ code: "custom", path: ["cloudConsent"], message: "NVIDIA indexing requires explicit cloud consent and a configured API key." });
@@ -83,7 +80,10 @@ export const knowledgeSearchCommandSchema = z.object({
   providerType: z.enum(["ollama", "nvidia-nim"]).optional(),
   modelId: z.string().trim().min(1).max(256).optional(),
   apiKey: z.string().min(24).max(512).optional(),
-  cloudConsent: z.boolean().default(false)
+  cloudConsent: z.boolean().default(false),
+  rerankModelId: z.string().trim().min(1).max(256).optional(),
+  rerankApiKey: z.string().min(24).max(512).optional(),
+  rerankCloudConsent: z.boolean().default(false)
 }).strict().superRefine((value, ctx) => {
   if (value.providerType && !value.modelId) {
     ctx.addIssue({ code: "custom", path: ["modelId"], message: "Semantic search requires an embedding model." });
