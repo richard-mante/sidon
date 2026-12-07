@@ -6,10 +6,11 @@ import {
   Layers01Icon,
   Refresh01Icon,
   Shield01Icon,
-  SparklesIcon
+  SparklesIcon,
+  Tick01Icon
 } from "@hugeicons/core-free-icons";
 
-type AppIconName = "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield";
+type AppIconName = "spark" | "plus" | "refresh" | "arrow" | "layers" | "activity" | "shield" | "check";
 
 const icons = {
   spark: SparklesIcon,
@@ -18,7 +19,8 @@ const icons = {
   arrow: ArrowRight01Icon,
   layers: Layers01Icon,
   activity: Activity01Icon,
-  shield: Shield01Icon
+  shield: Shield01Icon,
+  check: Tick01Icon
 };
 
 export function AppIcon({ name }: { name: AppIconName }) {
