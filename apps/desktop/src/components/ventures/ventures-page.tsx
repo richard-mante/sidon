@@ -206,7 +206,7 @@ export function VenturesPage({
               </div>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={() => onFormOpenChange(false)}>Cancel</Button>
-                <Button type="submit" className="rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100" disabled={busy || !organizationId || ventureName.trim().length < 2 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ventureSlug)}>Create venture</Button>
+                <Button type="submit" className="rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100" disabled={busy || !canCreateVenture || !organizationId || ventureName.trim().length < 2 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ventureSlug)}>Create venture</Button>
               </div>
             </form>
           </SheetBody>
