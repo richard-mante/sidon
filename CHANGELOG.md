@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA Nemotron 3.5 Content Safety
+
+- Add a typed Nemotron 3.5 Content Safety adapter using NVIDIA's hosted chat-completions endpoint and the model's `request_categories` output option.
+- Parse user-input and optional assistant-response safety labels plus categories into a validated result contract.
+- Expose a founder-only native command and Model Hub safety evaluation lab; every request requires explicit cloud consent and retrieves the API key ephemerally from Linux Secret Service.
+- Keep the classifier advisory only; it does not replace SIDON's deterministic permissions, policy, approval or authorization controls.
+- Mark the content-safety model as connected in the 37-entry catalogue and link its exact API reference.
+
 ## 2026-12-07 — NVIDIA specialist retrieval adapters
 
 - Add three verified multimodal chat models (Kimi K3.1 Pro, Mistral Large 4 and MiniMax M3.1 Flash) to the NVIDIA conversation model selector, using their verified chat-completions route for text turns.
