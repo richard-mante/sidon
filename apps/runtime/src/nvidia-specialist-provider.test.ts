@@ -203,6 +203,8 @@ test("GLiNER2 PII extracts verified spans and builds a local redacted preview", 
   assert.equal(body?.model, "fastino/gliner2-pii");
   assert.deepEqual(body?.labels, ["person", "email"]);
   assert.equal(body?.threshold, 0.3);
+  assert.equal(body?.include_confidence, true);
+  assert.equal(body?.include_spans, true);
   assert.equal(body?.flat_ner, true);
   assert.equal(body?.stream, false);
   assert.equal(JSON.stringify(body).includes(apiKey), false);
