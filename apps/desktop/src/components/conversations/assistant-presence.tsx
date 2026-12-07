@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 type AssistantPresenceProps = {
   state: "ready" | "thinking" | "unavailable";
   provider: string;
