@@ -630,7 +630,7 @@ export default function App() {
         reason: "Independent approver accepted the reviewed procedure"
       });
       await refresh(selectedScope);
-      setProcedureRejectTarget(null);
+      setProcedureApprovalTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -699,6 +699,7 @@ export default function App() {
         reason: "Rejected by the founder"
       });
       await refresh(selectedScope);
+      setProcedureRejectTarget(null);
     } catch (error) {
       setMessage(String(error));
     } finally {
