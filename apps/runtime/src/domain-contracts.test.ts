@@ -141,7 +141,7 @@ test("NVIDIA free endpoint catalogue contains all 37 entries with unique identif
 });
 
 test("NVIDIA chat API identifiers are explicitly verified against the official API reference", () => {
-  const verified = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified");
+  const verified = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_integrated");
   assert.equal(verified.length, 7);
   assert.ok(verified.every(model => model.apiOperation === "chat_completions"));
   assert.ok(verified.every(model => Boolean(model.apiModelId) && model.apiReferenceUrl === NVIDIA_LLM_API_REFERENCE_URL));
@@ -160,8 +160,8 @@ test("NVIDIA chat API identifiers are explicitly verified against the official A
 });
 
 test("NVIDIA specialist API references are verified separately from chat completions", () => {
-  const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified");
-  assert.equal(specialists.length, 11);
+  const specialists = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated");
+  assert.equal(specialists.length, 12);
   assert.ok(specialists.every(model => Boolean(model.apiOperation) && Boolean(model.apiModelId)));
   assert.ok(specialists.every(model => model.apiReferenceUrl === NVIDIA_MULTIMODAL_API_REFERENCE_URL || model.apiReferenceUrl === NVIDIA_RETRIEVAL_API_REFERENCE_URL));
 });
