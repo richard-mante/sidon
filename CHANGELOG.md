@@ -1,3 +1,9 @@
+## 2026-12-07 — Knowledge source ingestion UI
+
+- Add a compact private-note editor and Markdown / text import action to the Knowledge workspace.
+- Save imported content through the existing authenticated native ingestion command with venture scope and explicit internal/private source metadata.
+- Enforce the current 8,000-character document limit in the UI and keep external-source licensing workflows out of this initial internal-note path.
+
 ## 2026-12-07 — Knowledge Universe search workspace
 
 - Add a dedicated Knowledge route to SIDON's minimal navigation and connect it to the authenticated native full-text search command.

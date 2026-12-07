@@ -135,5 +135,12 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 ## 2026-12-07 — Knowledge Universe lexical search and desktop entry
 
 - PR #100 merged SQLite FTS5 lexical search with BM25 ranking, literal tokenized queries, bounded snippets and runtime venture-scope enforcement. Migration 4 backfills the index from existing immutable chunks and keeps it synchronized on new chunk inserts.
-- The next UI slice adds a dedicated Knowledge route and invokes the authenticated native search command. Semantic retrieval, the graph, source versioning and Markdown vault remain future work.
+- PR #101 adds a dedicated Knowledge route and invokes the authenticated native search command. The current increment adds private-note and Markdown/plain-text ingestion. Semantic retrieval, the graph, source versioning and a file-backed Markdown vault remain future work.
 - PR #99 established local/free STT and TTS contracts; no speech engine or model assets are yet installed.
+
+
+## 2026-12-07 — Knowledge source ingestion UI
+
+- Added a compact internal-note editor and Markdown/plain-text import flow to the Knowledge workspace.
+- Imports are read in the desktop webview and submitted to the authenticated native ingestion command; source/document records are scoped to the active venture and retain private/internal usage constraints.
+- The initial UI enforces the existing 8,000-character document limit. External-source licensing metadata, larger file handling, Markdown vault synchronization and version history remain future work.

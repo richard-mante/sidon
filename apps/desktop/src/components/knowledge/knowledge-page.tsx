@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { KnowledgeSearchResult } from "@sidon/contracts";
 import type { Scope } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
 type KnowledgePageProps = { scope: Scope | null };
@@ -19,6 +20,14 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftContent, setDraftContent] = useState("");
+  const [draftMediaType, setDraftMediaType] = useState<"text/markdown" | "text/plain">("text/markdown");
+  const [saving, setSaving] = useState(false);
+  const [draftError, setDraftError] = useState("");
+  const [notice, setNotice] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scopeKey = `${scope?.organizationId ?? ""}:${scope?.ventureId ?? ""}`;
   const activeScopeKey = useRef(scopeKey);
   activeScopeKey.current = scopeKey;
@@ -29,6 +38,13 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
     setSearched(false);
     setError("");
     setLoading(false);
+    setAddOpen(false);
+    setDraftTitle("");
+    setDraftContent("");
+    setDraftMediaType("text/markdown");
+    setSaving(false);
+    setDraftError("");
+    setNotice("");
   }, [scopeKey]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
@@ -57,6 +73,77 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
     }
   }
 
+  async function loadFile(file?: File) {
+    if (!file) return;
+    const requestedScopeKey = scopeKey;
+    setDraftError("");
+    setNotice("");
+    if (file.size > 32_000) {
+      setAddOpen(true);
+      setDraftError("Choose a Markdown or text file no larger than 32 KB.");
+      return;
+    }
+    try {
+      const content = await file.text();
+      if (activeScopeKey.current !== requestedScopeKey) return;
+      if (content.length > 8_000) {
+        setAddOpen(true);
+        setDraftError("This initial ingestion path supports up to 8,000 characters per document.");
+        return;
+      }
+      setDraftTitle(file.name.replace(/\.(md|markdown|txt)$/i, "").slice(0, 200));
+      setDraftContent(content);
+      setDraftMediaType(/\.txt$/i.test(file.name) ? "text/plain" : "text/markdown");
+      setAddOpen(true);
+    } catch {
+      if (activeScopeKey.current === requestedScopeKey) {
+        setAddOpen(true);
+        setDraftError("The selected file could not be read.");
+      }
+    }
+  }
+
+  async function addDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!scope || saving || !draftTitle.trim() || !draftContent.trim()) return;
+    const requestedScopeKey = scopeKey;
+    const targetScope = scope;
+    setSaving(true);
+    setDraftError("");
+    setNotice("");
+    try {
+      await invoke("create_knowledge_document", {
+        organizationId: targetScope.organizationId,
+        ventureId: targetScope.ventureId,
+        sourceTitle: draftTitle.trim(),
+        sourceType: "internal_artifact",
+        sourceOrigin: "internal",
+        sourceOwner: "Founder",
+        sourceLicense: "original",
+        sourceUsageConstraints: "Private to this venture; do not share externally.",
+        sourceOriginalUri: null,
+        sourceAcquiredAt: new Date().toISOString(),
+        documentTitle: draftTitle.trim(),
+        documentMediaType: draftMediaType,
+        content: draftContent,
+        idempotencyKey: crypto.randomUUID()
+      });
+      if (activeScopeKey.current === requestedScopeKey) {
+        setDraftTitle("");
+        setDraftContent("");
+        setDraftMediaType("text/markdown");
+        setAddOpen(false);
+        setSearched(false);
+        setResults([]);
+        setNotice("Source added to this venture's private knowledge.");
+      }
+    } catch (reason) {
+      if (activeScopeKey.current === requestedScopeKey) setDraftError(String(reason));
+    } finally {
+      if (activeScopeKey.current === requestedScopeKey) setSaving(false);
+    }
+  }
+
   if (!scope) {
     return <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
       <h2 className="text-base font-medium text-white">Choose a venture first</h2>
@@ -67,10 +154,44 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
   return (
     <section className="mx-auto w-full max-w-[1100px] space-y-6">
       <div className="rounded-3xl border border-white/[0.08] bg-[#0e1519] p-5 sm:p-7">
-        <div className="mb-5">
-          <span className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / {scope.ventureName}</span>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">Search the sources and notes you've added to this venture. Results are grounded in stored documents and their original source records.</p>
+        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / {scope.ventureName}</span>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">Search the sources and notes you've added to this venture. Results are grounded in stored documents and their original source records.</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".md,.markdown,.txt,text/markdown,text/plain"
+              className="hidden"
+              onChange={event => { void loadFile(event.target.files?.[0]); event.target.value = ""; }}
+            />
+            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={saving} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">
+              Import Markdown / text
+            </Button>
+            <Button type="button" onClick={() => { setDraftError(""); setNotice(""); setAddOpen(value => !value); }} disabled={saving} className="h-9 text-xs">
+              {addOpen ? "Close" : "Add note"}
+            </Button>
+          </div>
         </div>
+        {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200/15 bg-emerald-200/[0.04] px-3 py-2 text-xs text-emerald-100/80">{notice}</p>}
+        {addOpen && <form onSubmit={addDocument} className="mb-5 space-y-3 rounded-2xl border border-white/10 bg-[#101b20] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-medium text-white/85">Add private source</h2>
+              <p className="mt-1 text-[11px] text-white/40">Saved as an internal artifact scoped to {scope.ventureName}.</p>
+            </div>
+            <span className="text-[10px] text-white/30">8,000 characters max</span>
+          </div>
+          <Input value={draftTitle} onChange={event => setDraftTitle(event.target.value)} maxLength={200} placeholder="Source and document title" disabled={saving} className="h-10 border-white/10 bg-[#0b1418] text-sm text-white placeholder:text-white/30" />
+          <Textarea value={draftContent} onChange={event => setDraftContent(event.target.value)} maxLength={8000} rows={7} placeholder="Paste or write your Markdown / plain text…" disabled={saving} className="min-h-36 border-white/10 bg-[#0b1418] text-xs leading-6 text-white placeholder:text-white/30" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[10px] text-white/30">{draftContent.length.toLocaleString()} / 8,000 characters · {draftMediaType}</span>
+            <Button type="submit" disabled={saving || !draftTitle.trim() || !draftContent.trim()} className="h-9 text-xs">{saving ? "Saving…" : "Save to Knowledge"}</Button>
+          </div>
+          {draftError && <p role="alert" className="rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{draftError}</p>}
+        </form>}
         <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
           <Input
             type="search"
