@@ -560,6 +560,9 @@ fn create_knowledge_source(
     license: Option<String>,
     idempotency_key: String,
 ) -> Result<Value, String> {
+    if content.trim().is_empty() || content.len() > 12_000 {
+        return Err("Knowledge source capture is limited to 12,000 characters in this version.".to_string());
+    }
     require_founder(&state)?;
     let mut payload = json!({
         "scope": { "organizationId": organization_id, "ventureId": venture_id },
