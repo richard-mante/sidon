@@ -97,9 +97,9 @@ export async function runNvidiaStructuredPrediction(
   if (predictionRows < 1 || predictionRows > 10_000) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "Provide between 1 and 10,000 prediction rows.");
   }
-  const result = await postNvidiaSpecialistJson(endpoint.url, apiKey, parsed.data as Record<string, unknown>, fetcher);
+  const result = await postNvidiaSpecialistJson(endpoint.url, apiKey, parsed.data as unknown as Record<string, unknown>, fetcher);
   const response = predictionResponseSchema.safeParse(result);
-  if (!response.success || response.data.predictions.length !== predictionRows) {
+  if (!response.success || response.data.model !== endpoint.requestModel || response.data.predictions.length !== predictionRows || response.data.predictions.some((prediction, index) => prediction.row_index !== index)) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "Kumo returned an incomplete or invalid prediction response.");
   }
   return {
