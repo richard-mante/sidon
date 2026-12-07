@@ -192,6 +192,18 @@ export async function rerankNvidiaPassages(
 }
 
 
+function codePointOffsetToUtf16Index(value: string, offset: number): number {
+  if (!Number.isInteger(offset) || offset < 0) return -1;
+  let codePoints = 0;
+  let utf16Index = 0;
+  for (const character of value) {
+    if (codePoints === offset) return utf16Index;
+    codePoints += 1;
+    utf16Index += character.length;
+  }
+  return codePoints === offset ? utf16Index : -1;
+}
+
 const GLINER2_PII_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const glinerChatResponseSchema = z.object({
   choices: z.array(z.object({
@@ -255,7 +267,8 @@ export async function detectNvidiaPii(
       throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an entity label that was not requested.");
     }
     return values.map(value => {
-      if (value.end <= value.start || value.end > text.length || text.slice(value.start, value.end) !== value.text) {
+      const codePoints = Array.from(text);
+      if (value.end <= value.start || value.end > codePoints.length || codePoints.slice(value.start, value.end).join("") !== value.text) {
         throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned PII offsets that do not match the submitted text.");
       }
       return {
@@ -276,7 +289,12 @@ export async function detectNvidiaPii(
 
   let redactedText = text;
   for (const entity of [...entities].reverse()) {
-    redactedText = redactedText.slice(0, entity.start) + `[${entity.label.toUpperCase()}]` + redactedText.slice(entity.end);
+    const start = codePointOffsetToUtf16Index(text, entity.start);
+    const end = codePointOffsetToUtf16Index(text, entity.end);
+    if (start < 0 || end < 0) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned PII offsets outside the submitted text.");
+    }
+    redactedText = redactedText.slice(0, start) + `[${entity.label.toUpperCase()}]` + redactedText.slice(end);
   }
 
   return {
