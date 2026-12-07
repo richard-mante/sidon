@@ -75,3 +75,12 @@ test("Ollama discovery rejects oversized local responses", async () => {
     (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_INVALID_RESPONSE"
   );
 });
+
+test("Ollama model discovery tolerates models with unknown family metadata", async () => {
+  const fetcher: typeof fetch = async () => mockResponse({
+    models: [{ name: "custom-model:latest", details: { family: "custom", families: null } }]
+  });
+  const result = await listOllamaModels(fetcher);
+  assert.equal(result.models[0]?.name, "custom-model:latest");
+  assert.equal(result.models[0]?.families, undefined);
+});
