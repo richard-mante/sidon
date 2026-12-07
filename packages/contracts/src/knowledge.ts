@@ -18,6 +18,23 @@ export const knowledgeSourceTypeSchema = z.enum([
 
 export const knowledgeReviewStatusSchema = z.enum(["pending_review", "approved", "rejected", "archived"]);
 
+
+export const knowledgeSourceRecordSchema = z.object({
+  id: z.string().uuid(),
+  scope: principalScopeSchema,
+  sourceType: knowledgeSourceTypeSchema,
+  title: z.string().min(1).max(200),
+  uri: z.string().url().max(2048).optional(),
+  license: z.string().min(1).max(160),
+  reviewStatus: knowledgeReviewStatusSchema,
+  sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+  createdBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  chunkCount: z.number().int().nonnegative(),
+  embeddingModels: z.array(z.string().min(1).max(320)).max(100)
+}).strict();
+
 export const knowledgeSourceCreateCommandSchema = z.object({
   scope: principalScopeSchema,
   sourceType: knowledgeSourceTypeSchema,
