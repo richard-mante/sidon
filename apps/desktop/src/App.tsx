@@ -39,6 +39,7 @@ import { WorkspaceHeader } from "@/components/layout/workspace-header";
 import { AppIcon } from "@/components/ui/app-icon";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { OperationsPage } from "@/components/operations/operations-page";
+import { VenturesPage } from "@/components/ventures/ventures-page";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -779,45 +780,22 @@ export default function App() {
             </section>
           )}
 
-          {activePath === "/ventures" && (
-          <>
-          <div className="section-heading">
-            <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
-            <div className="section-actions">
-              <Button className="quiet-button" onClick={() => setWorkspaceFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {workspaceFormOpen ? "Close form" : "New workspace"}</Button>
-              <Button className="quiet-button" onClick={() => void refresh()} disabled={busy}><AppIcon name="refresh" /> Refresh</Button>
-            </div>
-          </div>
-
-<Sheet open={workspaceFormOpen} onOpenChange={setWorkspaceFormOpen}>
-              <SheetContent>
-                <SheetHeader>
-                  <span className="section-kicker">PORTFOLIO</span>
-                  <SheetTitle>Create a workspace</SheetTitle>
-                  <SheetDescription>Set up the workspace and its first venture. Each venture remains isolated by scope and membership checks.</SheetDescription>
-                </SheetHeader>
-                <SheetBody>
-                  <form className="sidon-drawer-form" onSubmit={createWorkspace}>
-              <div className="workspace-form-heading">
-                <div><span className="section-kicker">PORTFOLIO</span><h3>Create a workspace and its first venture</h3></div>
-                <p>Each venture gets its own task scope and membership checks.</p>
-              </div>
-              <div className="workspace-form-grid">
-                <Label>Workspace name<Input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></Label>
-                <Label>Workspace slug<Input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
-                <Label>First venture name<Input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></Label>
-                <Label>First venture slug<Input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
-              </div>
-              <div className="form-footer">
-                <span>Workspace and first venture are created together.</span>
-                <Button className="primary-button" type="submit" disabled={busy || !health}><AppIcon name="plus" /> Create workspace</Button>
-              </div>
-            </form>
-                </SheetBody>
-              </SheetContent>
-            </Sheet>
-          </>
-          )}
+          {activePath === "/ventures" && <VenturesPage
+            busy={busy}
+            health={health}
+            formOpen={workspaceFormOpen}
+            workspaceName={workspaceName}
+            workspaceSlug={workspaceSlug}
+            ventureName={ventureName}
+            ventureSlug={ventureSlug}
+            onFormOpenChange={setWorkspaceFormOpen}
+            onWorkspaceNameChange={setWorkspaceName}
+            onWorkspaceSlugChange={setWorkspaceSlug}
+            onVentureNameChange={setVentureName}
+            onVentureSlugChange={setVentureSlug}
+            onCreateWorkspace={createWorkspace}
+            onRefresh={() => void refresh()}
+          />}
 
           {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
             <article className="stat-card"><div className="stat-icon violet"><AppIcon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
