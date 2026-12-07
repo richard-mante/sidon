@@ -5,9 +5,9 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
-**Latest merged PR:** [#72 — Add persistent scoped conversations to SIDON runtime](https://github.com/richard-mante/sidon/pull/72)  
-**Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
-**Current work:** local Ollama conversation inference and the desktop Conversations workspace are being implemented on feat/ollama-conversation-inference.  
+**Latest merged PR:** [#73 — Connect SIDON conversations to local Ollama inference](https://github.com/richard-mante/sidon/pull/73)  
+
+**Current work:** secure NVIDIA NIM conversation inference for the seven verified chat models is being implemented on feat/nvidia-nim-conversation-inference.  
 **Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
 
 ## Product direction
@@ -24,7 +24,7 @@ The accepted direction, recorded in ADR 0017 and specified in docs/product/exper
 - Knowledge Universe and Operations Universe are distinct, connected graphs backed by canonical evidence and operational records. No simulated activity or fabricated relationships.
 - Conversation does not grant authority or bypass scope, policy, budgets, approvals, emergency stop or audit.
 - The product is private and founder-first now. SaaS remains conditional on real-world proof.
-- The provider-neutral Model Hub is a first-class foundation: local Ollama, NVIDIA NIM/API Catalog, OpenAI-compatible endpoints and native cloud providers, with explicit model capabilities, cost/privacy boundaries and founder-controlled routing (ADR 0018).
+- The provider-neutral Model Hub is a first-class foundation: local Ollama, NVIDIA NIM/API Catalog, OpenAI-compatible endpoints and native cloud providers, with explicit model capabilities, cost/privacy boundaries and founder-controlled routing (ADR 0018). Ollama chat is merged; the NVIDIA chat adapter is now in progress. The seven catalogue entries marked `chat_api_verified` are the only NVIDIA entries selectable for chat; specialist endpoints remain distinct workloads.
 
 The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT.md. ROADMAP.md points to that sequence. PR #61 also reconciled ADR 0015/0016, refreshed the continuity handoff and session log, and recorded the documentation-only verification boundary. The founder experience must be built progressively alongside the trusted runtime, not postponed until all backend systems are complete and not represented by a disconnected mock dashboard.
 
