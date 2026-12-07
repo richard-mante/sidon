@@ -71,6 +71,7 @@ import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPag
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
+import { detectNvidiaPii, NvidiaPiiProviderError } from "./nvidia-pii-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
@@ -512,6 +513,20 @@ async function handle(
         return { ...base, ok: true, result: outcome };
       }
 
+
+      case "nvidia.pii.detect": {
+        const input = nvidiaPiiDetectionCommandSchema.parse(request.payload);
+        requireFounderActor(principal);
+        db.transaction(() => assertScopeAccess(db, principal.actor.id, input.scope))();
+        const result = await detectNvidiaPii(input.text, input.labels, input.apiKey!, {
+          threshold: input.threshold,
+          chunkLength: input.chunkLength,
+          overlap: input.overlap,
+          flatNer: input.flatNer,
+          batchSize: input.batchSize
+        });
+        return { ...base, ok: true, result: nvidiaPiiDetectionResultSchema.parse(result) };
+      }
 
       case "conversations.reply": {
         const input = conversationReplyCommandSchema.parse(request.payload);
