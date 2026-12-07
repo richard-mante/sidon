@@ -61,14 +61,14 @@ The runtime conversation foundation stores venture-scoped conversations and appe
 
 The native host exposes conversation create/list/get and message create/list commands. The runtime derives the author and user role from the authenticated principal; renderer payloads cannot impersonate assistant/agent/system messages. Message writes are idempotent, and inaccessible conversations are concealed as not found. Message history is append-only at the database layer.
 
-The first inference path now uses the provider-neutral runtime gateway with local Ollama. A founder can send a persisted message and request a local response from an installed Ollama model; the runtime verifies message ownership and venture scope, calls only the loopback Ollama API, and stores the assistant reply with trusted model attribution. This first adapter is non-streaming, caps context to 32,000 characters and requests at most 1,024 output tokens. It does not yet call tools or route departments. NVIDIA credentials can be tested, but NVIDIA conversation inference is not connected yet. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
+The provider-neutral runtime gateway now supports local Ollama and hosted NVIDIA NIM conversation replies. The Ollama adapter calls only the loopback API; the NVIDIA adapter uses the official chat-completions endpoint and is restricted to the seven catalogue entries with verified chat model IDs. NVIDIA requests require an explicit per-message cloud-consent acknowledgement. The native host retrieves the key from Linux Secret Service and passes it to the local runtime for one request; the key is not returned to the renderer, persisted, logged or included in model prompts. Both adapters are non-streaming, cap context to 32,000 characters and request at most 1,024 output tokens. They do not yet call tools or route departments. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
 
 ## Internal inference contract
 
 Current implementation status:
 - **Ollama chat:** local non-streaming inference is connected to persisted conversations through the runtime gateway. The selected model must already be installed; no pull is attempted automatically.
-- **NVIDIA NIM:** key storage and a one-token connectivity probe exist. Chat inference is not yet connected; specialist endpoints remain separately tracked in the catalogue.
-- **Other hosted providers:** not connected to conversation inference.
+- **NVIDIA NIM:** Linux Secret Service key storage, a one-token connection probe and non-streaming chat inference are connected for seven verified chat-completions model IDs. Every hosted message requires explicit cloud consent; the key is fetched by the native host and passed ephemerally to the runtime adapter. Eleven specialist endpoint IDs are verified in the catalogue but their task-specific adapters are not implemented; fifteen specialist operations still need endpoint verification and four entries remain catalogue-only.
+- **Other hosted providers:** OpenAI, Anthropic, Gemini and generic OpenAI-compatible inference are not connected to conversation inference.
 - **Streaming:** not implemented yet. The native IPC response currently completes as a single response, so token streaming requires a deliberate event/stream transport design rather than simulated incremental text.
 
 The provider adapter boundary should support:
@@ -106,7 +106,7 @@ The default must be predictable. A request pinned to a specific model must not s
 
 ## Credential and network boundary
 
-The renderer never reads back stored credentials. When the founder adds or replaces a provider key, the UI may hold that one-time input briefly and sends it directly to a native-host command; it clears the input after successful storage. The native host stores and retrieves the secret through the OS credential store. The runtime and model prompts never receive raw provider keys.
+The renderer never reads back stored credentials. When the founder adds or replaces a provider key, the UI may hold that one-time input briefly and sends it directly to a native-host command; it clears the input after successful storage. The native host stores and retrieves the secret through the OS credential store. For a hosted NVIDIA inference request, the native host retrieves the key and passes it in memory to the authenticated local runtime for that single request; the runtime adapter uses it only in the HTTP Authorization header. The key is never persisted, logged, placed in the prompt or returned to renderer JavaScript.
 
 Provider endpoints are outbound network destinations and must be validated. Local endpoint configuration is still untrusted input: protect against SSRF, unsafe redirects, DNS rebinding where relevant, unexpected schemes and access to privileged local services. Remote LAN endpoints require explicit user intent. No provider API key is exposed to agents as ordinary prompt context or to renderer JavaScript.
 

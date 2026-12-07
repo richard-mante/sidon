@@ -150,7 +150,20 @@ const chatResponseSchema = z.object({
 
 export type OllamaChatMessage = { role: "user" | "assistant"; content: string };
 
-const SIDON_SYSTEM_PROMPT = [
+export function normalizeOllamaChatMessages(messages: OllamaChatMessage[]): OllamaChatMessage[] {
+  const normalized: OllamaChatMessage[] = [];
+  for (const message of messages) {
+    const previous = normalized[normalized.length - 1];
+    if (previous?.role === message.role) {
+      previous.content = previous.content + "\n\n" + message.content;
+    } else {
+      normalized.push({ ...message });
+    }
+  }
+  return normalized;
+}
+
+export const SIDON_SYSTEM_PROMPT = [
   "You are SIDON, a private AI operating environment for a founder building and operating software ventures.",
   "Be clear, practical, thoughtful and honest. Ask concise clarifying questions when essential information is missing.",
   "You do not have tools, repository access, external browsing or execution capability in this conversation.",
@@ -195,7 +208,7 @@ export async function generateOllamaChat(
         stream: false,
         messages: [
           { role: "system", content: SIDON_SYSTEM_PROMPT },
-          ...selectedContext
+          ...normalizeOllamaChatMessages(selectedContext)
         ],
         options: { num_predict: 1024 }
       }),

@@ -680,3 +680,32 @@ test("conversation reply does not accept a renderer-selected hosted provider", a
   assert.equal(reply.ok, false);
   assert.equal(reply.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("conversation reply rejects an older founder message after a newer message is added", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "central" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  const first = await request("conversations.messages.create", {
+    conversationId,
+    content: "First request.",
+    idempotencyKey: randomUUID()
+  });
+  const firstMessageId = (first.result as { message: { id: string } }).message.id;
+  await request("conversations.messages.create", {
+    conversationId,
+    content: "Second request.",
+    idempotencyKey: randomUUID()
+  });
+  const reply = await request("conversations.reply", {
+    providerType: "ollama",
+    conversationId,
+    userMessageId: firstMessageId,
+    modelId: "ollama/not-installed"
+  });
+  assert.equal(reply.ok, false);
+  assert.equal(reply.error?.code, "CONVERSATION_MESSAGE_NOT_LATEST");
+});
