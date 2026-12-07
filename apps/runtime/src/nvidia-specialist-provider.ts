@@ -193,6 +193,18 @@ const piiExtractionSchema = z.object({
   }).strict()).max(512)
 }).passthrough();
 
+function codePointOffsetToUtf16Offset(text: string, offset: number): number | null {
+  if (!Number.isInteger(offset) || offset < 0) return null;
+  let codePointIndex = 0;
+  let utf16Index = 0;
+  for (const character of text) {
+    if (codePointIndex === offset) return utf16Index;
+    codePointIndex += 1;
+    utf16Index += character.length;
+  }
+  return codePointIndex === offset ? utf16Index : null;
+}
+
 export async function detectNvidiaPii(
   modelId: string,
   text: string,
@@ -260,16 +272,22 @@ export async function detectNvidiaPii(
   }
 
   const requestedLabels = new Set(labels);
+  const codePointLength = Array.from(text).length;
   const entities = extraction.data.entities.map(entity => {
+    const start = codePointOffsetToUtf16Offset(text, entity.start);
+    const end = codePointOffsetToUtf16Offset(text, entity.end);
     if (
       entity.end <= entity.start ||
-      entity.end > text.length ||
-      text.slice(entity.start, entity.end) !== entity.text ||
+      entity.end > codePointLength ||
+      start === null ||
+      end === null ||
+      text.slice(start, end) !== entity.text ||
       !requestedLabels.has(entity.label)
     ) {
       throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a PII span that does not match the submitted text or requested labels.");
     }
-    return entity;
+    // Convert Python/code-point offsets into UTF-16 offsets so JS consumers can safely use String.slice().
+    return { ...entity, start, end };
   }).sort((a, b) => a.start - b.start || a.end - b.end || a.label.localeCompare(b.label));
 
   return {
