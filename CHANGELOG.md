@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA Kumo structured prediction adapters
+
+- Add Kumo Tabular and Kumo Relational hosted prediction adapters using the documented structured-data prediction endpoints.
+- Validate model-family envelopes, explicit table schemas, array-form rows, relationship structures, bounded payload sizes and ordered prediction results.
+- Expose both operations through authenticated runtime and founder-only native commands with explicit cloud consent and keyring-backed credentials.
+- Complete adapters for all eleven specialist entries whose API references were verified in the NVIDIA catalogue; fifteen additional specialist entries remain pending API verification and four remain catalogue-only.
+
 ## 2026-12-07 — NVIDIA document, vision and safety adapters
 
 - Add Nemotron 3.5 Parse for one rendered PNG/JPEG document page per explicit-consent request, returning structured Markdown/layout output.
