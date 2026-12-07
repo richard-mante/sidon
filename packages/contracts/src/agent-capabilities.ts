@@ -97,3 +97,21 @@ export const agentGetCommandSchema = z.object({
   agentId: z.string().trim().min(1).max(128),
   profileVersion: z.number().int().min(1).optional()
 }).strict();
+
+
+export const agentCreateCommandSchema = z.object({
+  scope: z.object({ organizationId: z.string().trim().min(1).max(128), ventureId: z.string().trim().min(1).max(128) }).strict(),
+  agentId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/),
+  name: z.string().trim().min(1).max(160),
+  role: z.string().trim().min(1).max(120),
+  skills: z.array(z.object({
+    skillId: z.string().trim().min(1).max(128),
+    skillVersion: z.string().trim().min(1).max(64)
+  }).strict()).max(200).default([]),
+  knowledgeCollectionRefs: z.array(z.string().trim().min(1).max(256)).max(200).default([]),
+  procedureRefs: z.array(versionRefSchema).max(200).default([]),
+  toolRefs: z.array(z.string().trim().min(1).max(128)).max(200).default([]),
+  permissionGrantRefs: z.array(z.string().trim().min(1).max(128)).max(200).default([]),
+  learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100).default([]),
+  budgetPolicyRef: z.string().trim().min(1).max(128)
+}).strict();
