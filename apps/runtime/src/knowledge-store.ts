@@ -363,7 +363,7 @@ export function saveKnowledgeEmbeddings(
     .all(input.sourceId, input.scope.organizationId, input.scope.ventureId) as Row[];
   const allowedIds = new Set(chunks.map(row => String(row.id)));
   const dimensions = input.embeddings[0]?.vector.length ?? 0;
-  if (!dimensions || dimensions > 32768 || input.embeddings.length !== chunks.length || input.embeddings.some(item =>
+  if (!dimensions || dimensions > 32768 || input.embeddings.length !== chunks.length || new Set(input.embeddings.map(item => item.chunkId)).size !== chunks.length || input.embeddings.some(item =>
     !allowedIds.has(item.chunkId) || item.vector.length !== dimensions || item.vector.some(value => !Number.isFinite(value))
   )) {
     throw new KnowledgeStoreError("KNOWLEDGE_EMBEDDING_INVALID", "Embedding vectors must be finite, dimensionally consistent and belong to this source.");
