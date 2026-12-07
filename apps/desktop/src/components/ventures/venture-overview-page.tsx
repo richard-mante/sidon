@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import type { Agent, Health, Operation, Scope, Task } from "@/app/contracts";
+import type { Health, Operation, Scope } from "@/app/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,16 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 type VentureOverviewPageProps = {
   scope: Scope | null;
   health: Health | null;
-  tasks: Task[];
   operations: Operation[];
-  agents: Agent[];
   busy: boolean;
   requestText: string;
   onRequestTextChange: (value: string) => void;
   onSubmitRequest: (event: FormEvent<HTMLFormElement>) => void;
   onOpenOperations: () => void;
-  onOpenAgents: () => void;
-  onOpenWork: () => void;
+  onOpenConversations: () => void;
 };
 
 const statusStyles: Record<string, string> = {
@@ -36,16 +33,13 @@ function statusClass(status: string) {
 export function VentureOverviewPage({
   scope,
   health,
-  tasks,
   operations,
-  agents,
   busy,
   requestText,
   onRequestTextChange,
   onSubmitRequest,
   onOpenOperations,
-  onOpenAgents,
-  onOpenWork
+  onOpenConversations
 }: VentureOverviewPageProps) {
   if (!scope) {
     return (
@@ -57,8 +51,6 @@ export function VentureOverviewPage({
   }
 
   const recentOperations = [...operations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
-  const recentTasks = [...tasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
-  const proposedAgents = agents.filter(agent => agent.currentLifecycle === "proposed").length;
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
@@ -79,31 +71,21 @@ export function VentureOverviewPage({
               Your venture's operating space. Explore its work, inspect its agent capabilities and direct the next outcome.
             </p>
           </div>
-          <div className="flex items-center gap-3 self-start rounded-2xl border border-white/[0.09] bg-black/20 px-4 py-3 xl:self-auto">
-            <span className={health ? "h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.65)]" : "h-2 w-2 rounded-full bg-amber-300"} />
-            <div>
-              <div className="text-xs font-medium text-white/85">{health ? "Runtime connected" : "Runtime unavailable"}</div>
-              <div className="mt-0.5 text-[10px] text-white/40">{health ? "Local venture data available" : "Live data cannot be refreshed"}</div>
+          <div className="flex flex-col items-start gap-3 self-start xl:items-end">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/[0.09] bg-black/20 px-4 py-3">
+              <span className={health ? "h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.65)]" : "h-2 w-2 rounded-full bg-amber-300"} />
+              <div>
+                <div className="text-xs font-medium text-white/85">{health ? "Runtime connected" : "Runtime unavailable"}</div>
+                <div className="mt-0.5 text-[10px] text-white/40">{health ? "Venture context available" : "Live data cannot be refreshed"}</div>
+              </div>
             </div>
+            <Button onClick={onOpenConversations} disabled={!health} className="h-11 rounded-xl bg-emerald-200 px-5 font-semibold text-[#10201b] hover:bg-emerald-100">
+              <AppIcon name="spark" /> Open AI workspace <AppIcon name="arrow" />
+            </Button>
+          </div>
           </div>
         </div>
-        <div className="mt-9 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/[0.07] bg-black/15 p-4">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Registered operations</div>
-            <div className="mt-2 text-3xl font-medium tracking-tight text-white">{operations.length.toString().padStart(2, "0")}</div>
-            <div className="mt-1 text-[10px] text-white/35">Durable venture requests</div>
-          </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-black/15 p-4">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Agent profiles</div>
-            <div className="mt-2 text-3xl font-medium tracking-tight text-white">{agents.length.toString().padStart(2, "0")}</div>
-            <div className="mt-1 text-[10px] text-white/35">{proposedAgents} proposed · execution gated</div>
-          </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-black/15 p-4">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Stored tasks</div>
-            <div className="mt-2 text-3xl font-medium tracking-tight text-white">{tasks.length.toString().padStart(2, "0")}</div>
-            <div className="mt-1 text-[10px] text-white/35">Persisted in local storage</div>
-          </div>
-        </div>
+
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.85fr)]">
@@ -165,60 +147,7 @@ export function VentureOverviewPage({
         </section>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-3xl border border-white/[0.08] bg-[#11171c] p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-[0.18em] text-white/35">Agent workforce</div>
-              <h2 className="mt-1 text-lg font-medium text-white">Agent profiles</h2>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onOpenAgents} className="rounded-lg text-xs text-white/55 hover:text-white">Explore <AppIcon name="arrow" /></Button>
-          </div>
-          <div className="mt-4 space-y-1">
-            {agents.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center">
-                <div className="text-sm text-white/65">No agent profiles yet</div>
-                <p className="mt-1 text-xs leading-5 text-white/35">Add specialist agents as the venture's needs become clear.</p>
-              </div>
-            ) : agents.slice(0, 4).map(agent => (
-              <article key={agent.profile.agentId} className="flex items-center gap-3 border-b border-white/[0.06] py-3 last:border-0">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-violet-200/10 bg-violet-200/[0.07] text-violet-100"><AppIcon name="spark" /></div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-white/85">{agent.profile.name}</div>
-                  <div className="mt-0.5 truncate text-[10px] text-white/35">{agent.profile.role}</div>
-                </div>
-                <span className={`rounded-full border px-2 py-1 text-[9px] capitalize ${statusClass(agent.currentLifecycle)}`}>{agent.currentLifecycle}</span>
-              </article>
-            ))}
-          </div>
-        </div>
 
-        <div className="rounded-3xl border border-white/[0.08] bg-[#11171c] p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-[0.18em] text-white/35">Founder workspace</div>
-              <h2 className="mt-1 text-lg font-medium text-white">Recent tasks</h2>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onOpenWork} className="rounded-lg text-xs text-white/55 hover:text-white">Explore <AppIcon name="arrow" /></Button>
-          </div>
-          <div className="mt-4 space-y-1">
-            {recentTasks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center">
-                <div className="text-sm text-white/65">No stored tasks</div>
-                <p className="mt-1 text-xs leading-5 text-white/35">Tasks created in this venture will appear here.</p>
-              </div>
-            ) : recentTasks.map(task => (
-              <article key={task.id} className="flex items-start gap-3 border-b border-white/[0.06] py-3 last:border-0">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-200/70" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs text-white/80">{task.title}</div>
-                  <div className="mt-1 text-[10px] text-white/35">{task.status} · {new Date(task.createdAt).toLocaleDateString()}</div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
