@@ -104,6 +104,37 @@ Input presentation rules:
 
 Conversations are scoped, durable and attributable. Department/agent collaboration is represented by durable operations, typed artifacts and events, not hidden shared model state.
 
+## SIDON presence — the Jarvis-like interaction north star
+
+SIDON should feel like a persistent intelligent operating partner, not a dashboard with a chatbot attached. The founder communicates with one coherent SIDON intelligence from portfolio, venture and focused work contexts. The interface is the visible surface of that intelligence; it does not own memory, policy, orchestration or execution.
+
+The experience should provide:
+
+- **Persistent presence:** a recognizable SIDON identity and restrained ambient presence across the application. Its visual state is derived only from real runtime and inference state.
+- **Natural conversation:** text is the reliable baseline. Conversations retain authorized context and connect to knowledge, decisions, projects, operations, artifacts and evidence through canonical identifiers.
+- **Voice as a first-class interaction:** begin with explicit push-to-talk and visible listening/transcription/speaking states. Voice must have clear microphone permission, mute/stop controls, text transcript and a keyboard-accessible alternative. Wake-word activation is deferred until opt-in privacy, local processing, device lifecycle and clear listening indicators are designed and tested.
+- **Contextual work surfaces:** SIDON can bring the relevant venture, source, plan, operation, artifact or approval into view without forcing the founder to navigate to a module first. The founder can inspect and return to the conversation without losing context.
+- **Proactive awareness:** surface meaningful changes, blockers, risks and recommended next steps from durable events and monitored sources. Explain why something is being surfaced and distinguish observation from recommendation and action.
+- **Continuity:** authorized work and conversation context survive navigation and application-window closure where the supervised runtime supports it. The desktop window is not the owner of durable execution.
+
+### Presence states and truthfulness
+
+Presence is a communication aid, not a simulation of consciousness or activity. States such as unavailable, ready/configured, listening, transcribing, thinking, speaking, executing, waiting for approval, blocked and offline must map to explicit, observable runtime or client states. Do not show a listening animation without an active microphone session, a thinking state without an active inference request, or an executing state without a real operation/run.
+
+The interface must distinguish model availability from a verified provider connection, and a generated answer from a completed operation. Never imply that SIDON is continuously listening, monitoring or working when those capabilities are not running and authorized.
+
+### Shared intelligence boundary
+
+SIDON's shared context is assembled through scoped, permission-checked services—not by indiscriminately sharing every conversation with every agent. Portfolio-level Central may summarize authorized venture information but must not silently grant cross-venture access. Personal-assistant context remains separate from venture/company data and credentials. Retrieval, model routing, tool access and action authorization remain independently enforced by the runtime.
+
+### Delivery order
+
+1. Establish a coherent conversation-first desktop surface and truthful SIDON presence.
+2. Add explicit push-to-talk, speech-to-text and text-to-speech as separate, replaceable capabilities.
+3. Connect conversation intent to durable operations, approvals, evidence and background execution.
+4. Add event-backed proactive briefings and notifications with founder-configurable scope and quiet controls.
+5. Build the Android companion on the same runtime and contracts; defer wake-word activation until privacy and lifecycle requirements are met.
+
 ## Visual and interaction design doctrine
 
 SIDON should be distinctive enough that the founder enjoys opening and exploring it every day. It should feel futuristic and premium without becoming a science-fiction prop or sacrificing usability.
