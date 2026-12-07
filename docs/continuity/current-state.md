@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit:** c9da627776a0fb8e0777ba1ba4fa7aab82f79fc8  
+**Latest main commit:** ad8a8c7729af57a80a4531ecfac1dbd7f3547302  
 **Latest merged implementation PR:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
@@ -93,7 +93,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Verification evidence
 
-The latest inspected push workflow for main commit c9da627776a0fb8e0777ba1ba4fa7aab82f79fc8 is run [#?](https://github.com/richard-mante/sidon/actions). It reports completed/failure; both runtime and desktop jobs expose no steps or downloadable logs, so the cause is unknown. No local Zorin verification of the merged PRs has been confirmed.
+The latest inspected push workflow for the merged implementation commit c9da627776a0fb8e0777ba1ba4fa7aab82f79fc8 is run [#47847368876](https://github.com/richard-mante/sidon/actions/runs/47847368876). It reports completed/failure; both runtime and desktop jobs expose no steps or downloadable logs, so the cause is unknown. No local Zorin verification of the merged PRs has been confirmed.
 
 Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
 
