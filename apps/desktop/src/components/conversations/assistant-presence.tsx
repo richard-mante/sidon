@@ -9,7 +9,7 @@ const copy = {
   unavailable: { label: "Model unavailable", title: "Let's get connected.", detail: "Choose or install an available model in Model Hub." }
 };
 
-const vertexShader = \`
+const vertexShader = `
 attribute vec3 aPosition;
 attribute vec3 aRandom;
 attribute float aSeed;
@@ -48,9 +48,9 @@ void main() {
   vHeat = clamp(0.35 + aEdge * 0.48 + waveA * 0.10 + waveC * 0.08 + aBright * 0.08, 0.0, 1.0);
   vEye = aType;
   vDepth = p.z;
-}\`;
+}`;
 
-const fragmentShader = \`
+const fragmentShader = `
 precision mediump float;
 uniform float uTime;
 uniform float uOpacity;
@@ -78,7 +78,7 @@ void main() {
   alpha *= uOpacity * (0.72 + (vDepth + 1.0) * 0.14);
   alpha *= 1.0 + uThinking * 0.22;
   gl_FragColor = vec4(color * alpha * (1.0 + uGlow * 0.7), alpha);
-}\`;
+}`;
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
@@ -352,7 +352,7 @@ export function AssistantPresence({ state, provider }: AssistantPresenceProps) {
   const compact = state === "thinking";
   const status = copy[state];
   return (
-    <section className={compact ? "sidon-presence sidon-presence-compact" : "sidon-presence"} data-state={state} aria-label={\`SIDON status: \${status.label}\`}>
+    <section className={compact ? "sidon-presence sidon-presence-compact" : "sidon-presence"} data-state={state} aria-label={`SIDON status: ${status.label}`}>
       <div className="sidon-presence-visual">
         <ParticleFormation state={state} />
         <span className="sidon-presence-aura" aria-hidden="true" />
