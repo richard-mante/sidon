@@ -827,7 +827,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      const requestTimeout = ["conversations.reply", "models.nvidia.embeddings", "models.nvidia.rerank", "models.nvidia.content-safety"].includes(request.operation) ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         const response = requestPrincipal
