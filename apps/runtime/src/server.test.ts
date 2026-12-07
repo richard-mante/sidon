@@ -879,3 +879,27 @@ test("Ising Calibration analysis requires explicit cloud consent and native cred
   assert.equal(missingKey.ok, false);
   assert.equal(missingKey.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("NVIDIA BNR requires explicit cloud consent and a native credential", async () => {
+  const missingConsent = await request("models.nvidia.bnr.enhance", {
+    modelId: "background-noise-removal",
+    dataRoot: "/tmp/sidon-data",
+    inputPath: "/tmp/sidon-data/input.wav",
+    outputPath: "/tmp/sidon-data/output.wav",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  });
+  assert.equal(missingConsent.ok, false);
+  assert.equal(missingConsent.error?.code, "VALIDATION_FAILED");
+
+  const missingKey = await request("models.nvidia.bnr.enhance", {
+    modelId: "background-noise-removal",
+    dataRoot: "/tmp/sidon-data",
+    inputPath: "/tmp/sidon-data/input.wav",
+    outputPath: "/tmp/sidon-data/output.wav",
+    cloudConsent: true
+  });
+  assert.equal(missingKey.ok, false);
+  assert.equal(missingKey.error?.code, "VALIDATION_FAILED");
+});
