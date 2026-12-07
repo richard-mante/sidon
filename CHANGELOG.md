@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-07 — Knowledge Universe source and document ingestion foundation
+
+- Add versioned Zod contracts for scoped source metadata, Markdown/plain-text documents, content digests and addressable chunks.
+- Add SQLite migration 3 with venture-scoped source/document/chunk records, composite scope constraints, immutable records and indexed source/document lookups.
+- Add bounded local text ingestion (8,000 characters maximum), SHA-256 digests, deterministic 1,800-character chunks with 200-character overlap, source-location offsets and idempotent retries.
+- Add authenticated runtime operations for document creation, source listing and document detail retrieval; enforce venture access in the runtime and mask cross-scope document lookup as not found.
+- Expose the operations through narrow native Tauri commands. No model provider or cloud service is used.
+- Add persistence, migration, idempotency, immutability, scope-isolation and runtime tests.
+- This is the first source/document/chunk vertical slice, not the complete Knowledge Universe: a file-backed vault, entities, claims, evidence, relationships, review workflow, full-text search and semantic retrieval remain outstanding.
+- Application tests, desktop build, Rust checks and native visual verification have not been run in this environment.
+
+
 ## 2026-12-07 — Reconcile project entry points after NVIDIA endpoint verification
 
 - Refresh README and AI start instructions so they no longer describe SIDON as an early Phase 0 spike or claim model calls are absent.
