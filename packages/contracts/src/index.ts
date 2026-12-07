@@ -18,3 +18,4 @@ export * from "./identity.js";
 export * from "./model-hub.js";
 export * from "./nvidia-free-endpoints.js";
 export * from "./conversations.js";
+export * from "./knowledge.js";
