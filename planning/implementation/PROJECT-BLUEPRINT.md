@@ -6,9 +6,11 @@
 
 ## 1. Executive direction
 
-SIDON is a private AI-agent factory and technical operating platform for researching, creating, testing, releasing and operating software ventures. It coordinates agents, skills, procedures, workflows, tools, knowledge and software systems. It does not manage human employees.
+SIDON is a private, AI-powered operating environment for building and operating a portfolio of software ventures. The founder opens SIDON into an immersive portfolio, enters a venture's own environment, explores its intelligence, Operations Universe and Knowledge Universe, and communicates naturally with SIDON Central, departments and agents. It coordinates agents, skills, procedures, workflows, tools, knowledge and software systems. It does not manage human employees.
 
-The implementation strategy is to build a dependable technical backbone first, then prove it by completing useful work for one of the founder's existing ventures. Build capabilities as end-to-end vertical slices, not disconnected screens or speculative infrastructure. Keep the system modular and replaceable without prematurely splitting it into microservices.
+The primary experience is immersive, graph-driven and conversational; conventional lists, tables, settings and forms are supporting tools. Conversation is the default interaction for intent. SIDON asks concise follow-up questions and presents contextual structured inputs only when needed. Conversational requests become scoped, durable operations and never bypass authorization or approval.
+
+The implementation strategy is to connect a beautiful founder experience to a dependable technical backbone through end-to-end vertical slices. Do not postpone the product experience until after all backend systems are complete, and do not build a decorative shell disconnected from real domain/runtime behavior. Keep the system modular and replaceable without prematurely splitting it into microservices. The authoritative experience specification is docs/product/experience-architecture.md; ADR 0017 records the founder decision.
 
 The repository's existing Operating Framework, agent/skill governance, identity, policy, budgets, venture isolation, Knowledge Universe and Operations Universe decisions are foundations to consolidate—not reasons to start parallel systems.
 
@@ -56,6 +58,9 @@ The repository's existing Operating Framework, agent/skill governance, identity,
 10. Prefer a modular monolith with clear package/domain boundaries. Add graph databases, brokers, Redis, hosted infrastructure or other services only when measured requirements justify them.
 11. Desktop and future Android clients use the same authorized runtime contracts. Android is a companion, not a second independent brain/runtime.
 12. Learning and self-improvement are versioned, evaluated, approved where required, reversible and unable to silently rewrite trusted policy.
+13. The founder experience is immersive, graph-driven and conversational; graphs visualize canonical records and never simulate activity.
+14. Conversation is the default interaction, contextual inputs collect structured values, and full forms are reserved for genuinely form-shaped work. Conversation never grants authority.
+15. Portfolio, venture, department and agent contexts are explicit scopes for navigation, conversation and operations.
 
 ## 4. Implementation method
 
@@ -119,26 +124,30 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 **Exit:** work survives desktop closure and runtime restart without losing committed state or duplicating side effects. Founder can inspect/control work after reconnect. Approval waits, pause/stop, emergency stop and recovery are verified. No unattended start-on-login/reboot without a separate explicit decision.
 
-### Phase 4 — Agent execution platform
+### Phase 4 — Founder experience foundation
+
+- Define the shared design system, navigation model, venture identity treatment, accessibility and motion rules from the accepted Founder Experience Architecture.
+- Build the SIDON Portfolio entry experience using real organization/venture records: venture selection, creation, portfolio context and clear shared-platform status.
+- Build the Venture Environment shell with connected Overview/Intelligence, Operations, Knowledge, Departments, Projects, Conversations and Administration perspectives.
+- Establish explicit portfolio, venture, project, department and agent context in navigation and runtime contracts.
+- Introduce the conversational interaction shell for SIDON Central and venture contexts; support concise clarification and contextual typed inputs.
+- Connect conversation to at least one safe, durable operation-intake workflow. Show scope, assumptions and action summary before execution.
+- Use honest empty/loading/error/stale states. Any design fixtures must be explicitly marked illustrative; do not present mock activity as live.
+- Keep conventional lists, tables, settings and forms available as supporting views.
+
+**Exit:** the founder can open SIDON, explore real ventures, enter a venture environment and start a scoped conversational request that becomes a durable operation. The experience is coherent and accessible, but does not claim that agent execution or live graph telemetry exists before it does.
+
+### Phase 5 — Agent execution platform
 
 - Implement the agent harness, typed run contracts, context assembly and model gateway.
 - Add local/remote model adapters with data-policy-aware routing, cost limits and traceability.
 - Implement the scoped tool registry and fail-closed secure broker after durable runtime/workflow foundations; integrate sandboxed execution and untrusted-content handling.
 - Add bounded concurrency, agent-run budgets, timeouts, cancellation and durable artifacts.
-- Build the Operations Manager coordinator and specialist agent definitions (research, product, design, engineering, QA, security, operations, finance) as versioned capabilities—not unbounded autonomous actors.
+- Build SIDON Central/Operations Manager coordination and specialist agent definitions (research, product, design, engineering, QA, security, operations, finance) as versioned capabilities—not unbounded autonomous actors.
+- Add department intelligence and venture-scoped conversational routing. Accepted requests become durable tasks/operations with typed outputs and traceable handoffs.
 - Pin agent, model, skill, procedure and knowledge versions per run.
 
-**Exit:** bounded agent task returns validated artifacts, full trace, cost attribution and scoped evidence. Denied, unapproved, expired or over-budget side effects cannot execute. Execution does not depend on the desktop being open.
-
-### Phase 5 — Founder command centre
-
-- Complete venture/project/workspace management and operational navigation.
-- Build founder-facing operation lifecycle, agent/skill administration, workflows, approvals, budgets, audit, artifacts, diagnostics and runtime controls.
-- Expose live runtime state and notification/approval waiting states when the desktop is closed.
-- Design around real founder workflows; avoid decorative dashboards and duplicate task systems.
-- Keep permissions and venture boundaries enforced by runtime APIs.
-
-**Exit:** founder can understand what SIDON is doing, why, for which venture, under what authority, what it costs, what evidence it produced and what requires a decision. Closing/reopening UI does not lose work or state.
+**Exit:** bounded agent tasks return validated artifacts, full trace, cost attribution and scoped evidence. Denied, unapproved, expired or over-budget side effects cannot execute. Execution does not depend on the desktop being open.
 
 ### Phase 6 — Knowledge Universe
 
@@ -146,8 +155,9 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 - Implement idempotent ingestion, normalization, deduplication, licensing/provenance, review, correction and version history.
 - Implement scope-safe canonical persistence, exact/full-text search and graph traversal before semantic search.
 - Benchmark local/remote embeddings and vector stores on real retrieval tasks and Zorin hardware; choose a replaceable index only from measured results.
-- Build interactive desktop graph and focused mobile exploration over authorized runtime APIs.
 - Integrate retrieval with agent runs and persist source references.
+- Build the interactive desktop Knowledge graph, contextual node/edge inspection, source navigation and focused mobile exploration over authorized runtime APIs.
+- Link knowledge to venture conversations, projects, departments and operations through stable identifiers.
 
 **Exit:** every graph edge resolves to authorized evidence/provenance; retrieval is evaluated; indexes are rebuildable; no cross-venture leakage.
 
@@ -155,8 +165,9 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 - Implement versioned operational event contracts, actor/time attribution, transactional outbox and replayable cursors.
 - Derive department/agent/work-item status from canonical workflow state and events.
-- Implement scope-safe graph, handoff, dependency, timeline, as-of-time replay and bottleneck queries.
-- Build desktop graph/timeline and focused mobile view.
+- Implement scope-safe operational graph, handoff, dependency, timeline, as-of-time replay and bottleneck queries.
+- Build the desktop graph/timeline and contextual department, agent and work-item spaces as part of the Venture Environment.
+- Connect conversations and approvals to the same canonical operational records.
 - Cross-link authorized knowledge sources, skills, procedures and evidence using stable IDs.
 - Keep operational state separate from knowledge claims and system telemetry.
 
@@ -220,7 +231,8 @@ Only after private product readiness and real venture proof:
 - **Knowledge Universe:** canonical provenance before vector indexing and graph UI.
 - **Operations Universe:** durable workflow/event truth before live graph/timeline.
 - **Runtime:** independent supervised lifecycle and durable work before broad agent execution.
-- **Founder UX:** expose real capabilities only after runtime contracts and permissions exist.
+- **Founder experience:** build the portfolio, venture and conversational shell early, then connect it progressively to real runtime contracts; never fabricate live state.
+- **Conversational interaction:** intent → context resolution → clarification/contextual inputs → scoped operation → governed execution → evidence-backed response.
 
 **Critical dependency:** trusted identity and scope → policy/approval/budget/emergency controls → durable runtime/workflows → tool broker → bounded agent execution → founder command centre and observability → real pilot → measured learning/evolution.
 
@@ -246,8 +258,8 @@ Only after private product readiness and real venture proof:
 6. Design and implement background runtime lifecycle and durable workflow engine.
 7. Implement the fail-closed tool broker and bounded side-effect boundary.
 8. Implement bounded agent harness/model gateway and specialist execution.
-9. Deliver founder command centre for runtime controls and approvals.
-10. Implement canonical Knowledge Universe and Operations Universe foundations and interfaces.
+9. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
+10. Implement the agent execution and department conversation layer, then connect canonical Knowledge and Operations graphs as their evidence/read models become real.
 11. Select the existing-venture pilot from an explicit venture/workflow inventory.
 12. Complete the first end-to-end venture workflow and establish outcome metrics.
 13. Build controlled learning/evolution, then Android/voice and private readiness.
