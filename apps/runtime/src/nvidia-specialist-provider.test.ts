@@ -141,3 +141,25 @@ test("NVIDIA specialist adapters sanitize quota and rate-limit failures", async 
     );
   }
 });
+
+
+test("Nemotron 3.5 Rerank 1B uses its own verified hosted retrieval endpoint", async () => {
+  let url = "";
+  let body: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (input, init) => {
+    url = String(input);
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return mockResponse({ rankings: [{ index: 0, logit: 1.25 }, { index: 1, logit: -0.2 }] });
+  };
+  const result = await rerankNvidiaPassages(
+    "nvidia/nemotron-3.5-rerank-1b",
+    "Which passage explains the product?",
+    ["General background.", "SIDON is a founder-first AI operating environment."],
+    apiKey,
+    fetcher
+  );
+  assert.equal(url, "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking");
+  assert.equal(body?.model, "nvidia/nemotron-3.5-rerank-1b");
+  assert.deepEqual(result.rankings.map(item => item.index), [0, 1]);
+  assert.equal(result.model, "nvidia/nemotron-3.5-rerank-1b");
+});
