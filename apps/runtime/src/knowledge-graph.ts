@@ -167,7 +167,7 @@ function mapClaim(db: Database.Database, row: Row): KnowledgeClaimRecord {
   const reviews = db.prepare(\`
     SELECT id, decision, rationale, reviewed_by, created_at
     FROM knowledge_claim_reviews WHERE claim_id=?
-    ORDER BY created_at ASC, id ASC
+    ORDER BY created_at ASC, id ASC LIMIT 100
   \`).all(String(row.id)) as Row[];
   const latest = reviews.at(-1);
   return knowledgeClaimRecordSchema.parse({
