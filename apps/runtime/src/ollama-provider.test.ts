@@ -84,3 +84,74 @@ test("Ollama model discovery tolerates models with unknown family metadata", asy
   assert.equal(result.models[0]?.name, "custom-model:latest");
   assert.equal(result.models[0]?.families, undefined);
 });
+
+
+test("Ollama chat generates a bounded local reply using only an installed model", async () => {
+  const calls: Array<{ url: string; body?: Record<string, unknown> }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/api/tags")) {
+      calls.push({ url });
+      return mockResponse({ models: [{ name: "qwen3:8b", model: "qwen3:8b" }] });
+    }
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    calls.push({ url, body });
+    return mockResponse({ model: "qwen3:8b", message: { role: "assistant", content: "Let's break the work into milestones." }, done: true });
+  };
+  const result = await generateOllamaChat("ollama/qwen3:8b", [
+    { role: "user", content: "Help me plan SIDON." }
+  ], fetcher);
+  assert.equal(result.provider, "ollama");
+  assert.equal(result.model, "qwen3:8b");
+  assert.match(result.content, /milestones/);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.url, "http://127.0.0.1:11434/api/tags");
+  assert.equal(calls[1]?.url, "http://127.0.0.1:11434/api/chat");
+  assert.equal(calls[1]?.body?.model, "qwen3:8b");
+  assert.equal(calls[1]?.body?.stream, false);
+  const messages = calls[1]?.body?.messages as Array<{ role: string; content: string }>;
+  assert.equal(messages[0]?.role, "system");
+  assert.equal(messages[1]?.content, "Help me plan SIDON.");
+});
+
+test("Ollama chat refuses to generate with a model that is not installed", async () => {
+  let generationRequested = false;
+  const fetcher: typeof fetch = async (input) => {
+    if (String(input).endsWith("/api/tags")) return mockResponse({ models: [] });
+    generationRequested = true;
+    return mockResponse({});
+  };
+  await assert.rejects(
+    () => generateOllamaChat("qwen3:8b", [{ role: "user", content: "Hello" }], fetcher),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_MODEL_NOT_INSTALLED"
+  );
+  assert.equal(generationRequested, false);
+});
+
+test("Ollama chat rejects empty context and incomplete model responses", async () => {
+  const emptyInventory: typeof fetch = async () => mockResponse({ models: [{ name: "qwen3:8b" }] });
+  await assert.rejects(
+    () => generateOllamaChat("qwen3:8b", [], emptyInventory),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_GENERATION_FAILED"
+  );
+  const incomplete: typeof fetch = async (input) => String(input).endsWith("/api/tags")
+    ? mockResponse({ models: [{ name: "qwen3:8b" }] })
+    : mockResponse({ model: "qwen3:8b", message: { role: "assistant", content: "" }, done: true });
+  await assert.rejects(
+    () => generateOllamaChat("qwen3:8b", [{ role: "user", content: "Hello" }], incomplete),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_INVALID_RESPONSE"
+  );
+});
+
+test("Ollama chat maps local model timeouts to a safe diagnostic", async () => {
+  const timeout: typeof fetch = async (input) => {
+    if (String(input).endsWith("/api/tags")) return mockResponse({ models: [{ name: "qwen3:8b" }] });
+    throw new DOMException("internal timeout detail", "TimeoutError");
+  };
+  await assert.rejects(
+    () => generateOllamaChat("qwen3:8b", [{ role: "user", content: "Hello" }], timeout),
+    (error: unknown) => error instanceof OllamaProviderError
+      && error.code === "OLLAMA_GENERATION_TIMEOUT"
+      && !error.message.includes("internal timeout detail")
+  );
+});
