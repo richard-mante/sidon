@@ -98,10 +98,28 @@ export async function postNvidiaSpecialistJson(
   }
 
   try {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
+    const declaredLength = Number(response.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_RESPONSE_BYTES) {
       throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA's specialist response exceeded the allowed size.");
     }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an empty specialist response.");
+    }
+    const decoder = new TextDecoder();
+    let text = "";
+    let receivedBytes = 0;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      receivedBytes += chunk.value.byteLength;
+      if (receivedBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA's specialist response exceeded the allowed size.");
+      }
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
     return JSON.parse(text) as unknown;
   } catch (error) {
     if (error instanceof NvidiaSpecialistProviderError) throw error;
@@ -143,8 +161,9 @@ export async function generateNvidiaEmbeddings(
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned inconsistent embedding indexes.");
   }
   const dimensions = sorted[0]?.embedding.length ?? 0;
-  if (!dimensions || sorted.some(item => item.embedding.length !== dimensions)) {
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned embeddings with inconsistent dimensions.");
+  const expectedDimensions = modelId === "nvidia/nemotron-3.5-embed-1b" ? 2048 : 4096;
+  if (dimensions !== expectedDimensions || sorted.some(item => item.embedding.length !== expectedDimensions)) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned embeddings with a dimension that does not match the selected model.");
   }
   return {
     provider: "nvidia-nim",

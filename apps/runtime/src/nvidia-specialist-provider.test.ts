@@ -22,8 +22,8 @@ test("NVIDIA embeddings use the verified hosted endpoint and preserve query/pass
     body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return mockResponse({
       data: [
-        { index: 1, embedding: [0.4, 0.5, 0.6] },
-        { index: 0, embedding: [0.1, 0.2, 0.3] }
+        { index: 1, embedding: Array.from({ length: 2048 }, () => 0.4) },
+        { index: 0, embedding: Array.from({ length: 2048 }, () => 0.1) }
       ]
     });
   };
@@ -41,8 +41,10 @@ test("NVIDIA embeddings use the verified hosted endpoint and preserve query/pass
   assert.equal(body?.encoding_format, "float");
   assert.equal(body?.embedding_type, "float");
   assert.equal(body?.truncate, "END");
-  assert.equal(result.dimensions, 3);
-  assert.deepEqual(result.embeddings, [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]);
+  assert.equal(result.dimensions, 2048);
+  assert.equal(result.embeddings.length, 2);
+  assert.equal(result.embeddings[0]?.[0], 0.1);
+  assert.equal(result.embeddings[1]?.[0], 0.4);
 });
 
 test("NVIDIA embeddings support the verified 8B model and query mode", async () => {
@@ -50,7 +52,7 @@ test("NVIDIA embeddings support the verified 8B model and query mode", async () 
     const request = JSON.parse(String(init?.body)) as Record<string, unknown>;
     assert.equal(request.model, "nvidia/nemotron-3.5-embed-8b");
     assert.equal(request.input_type, "query");
-    return mockResponse({ data: [{ index: 0, embedding: [1, 0] }] });
+    return mockResponse({ data: [{ index: 0, embedding: Array.from({ length: 4096 }, () => 1) }] });
   };
   const result = await generateNvidiaEmbeddings(
     "nvidia/nemotron-3.5-embed-8b",
@@ -60,7 +62,8 @@ test("NVIDIA embeddings support the verified 8B model and query mode", async () 
     fetcher
   );
   assert.equal(result.inputType, "query");
-  assert.deepEqual(result.embeddings, [[1, 0]]);
+  assert.equal(result.dimensions, 4096);
+  assert.equal(result.embeddings[0]?.length, 4096);
 });
 
 test("NVIDIA reranking sends passages to the documented retrieval endpoint and sorts by relevance", async () => {
@@ -162,4 +165,42 @@ test("Nemotron 3.5 Rerank 1B uses its own verified hosted retrieval endpoint", a
   assert.equal(body?.model, "nvidia/nemotron-3.5-rerank-1b");
   assert.deepEqual(result.rankings.map(item => item.index), [0, 1]);
   assert.equal(result.model, "nvidia/nemotron-3.5-rerank-1b");
+});
+
+
+test("NVIDIA specialist transport cancels oversized streamed responses before buffering them", async () => {
+  let cancelled = false;
+  const fetcher: typeof fetch = async () => new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(8 * 1024 * 1024 + 1));
+      },
+      cancel() {
+        cancelled = true;
+      }
+    }),
+    { headers: { "content-type": "application/json" } }
+  );
+  await assert.rejects(
+    () => generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-1b", ["passage"], "passage", apiKey, fetcher),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
+  );
+  assert.equal(cancelled, true);
+});
+
+test("NVIDIA embedding adapter enforces each model's documented native vector dimension", async () => {
+  const invalid1B: typeof fetch = async () => mockResponse({
+    data: [{ index: 0, embedding: Array.from({ length: 4096 }, () => 0.1) }]
+  });
+  const invalid8B: typeof fetch = async () => mockResponse({
+    data: [{ index: 0, embedding: Array.from({ length: 2048 }, () => 0.1) }]
+  });
+  await assert.rejects(
+    () => generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-1b", ["text"], "passage", apiKey, invalid1B),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
+  );
+  await assert.rejects(
+    () => generateNvidiaEmbeddings("nvidia/nemotron-3.5-embed-8b", ["text"], "passage", apiKey, invalid8B),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_RESPONSE"
+  );
 });
