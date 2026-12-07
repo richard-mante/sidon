@@ -4,8 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 429283eae601332e93ca53c40176647a393ae930  
+**Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
 **Latest merged PR:** [#72 — Add persistent scoped conversations to SIDON runtime](https://github.com/richard-mante/sidon/pull/72)  
+**Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
 **Current work:** local Ollama conversation inference and the desktop Conversations workspace are being implemented on feat/ollama-conversation-inference.  
 **Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
 
