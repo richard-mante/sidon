@@ -78,6 +78,10 @@ Initial local persistence candidates:
 
 Use migrations, backups, integrity checks and explicit retention controls. Do not store secrets in ordinary SQLite fields or logs without an appropriate encryption design.
 
+### Local development infrastructure
+
+The desktop shell, Rust native host and Node.js/TypeScript runtime run natively on the Linux host. Docker Compose is optional and is reserved for supporting development dependencies; it is not required to launch SIDON or use its local SQLite database. The repository currently provides an optional PostgreSQL profile for server-database experiments only. It is not connected to the runtime and does not replace SQLite. Add Redis, workflow engines, object storage, observability services or model servers only when an implemented feature has a concrete requirement. See [Local Development Infrastructure](local-development-infrastructure.md) and [ADR 0011](../decisions/0011-local-development-infrastructure.md).
+
 ### F. Remote services (optional)
 - Remote model providers and hosted model inference.
 - Remote worker pools for workloads unsuitable for the owner's device.
