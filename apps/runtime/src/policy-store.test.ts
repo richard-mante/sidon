@@ -297,10 +297,10 @@ test("new permission grant versions supersede prior active versions", () => {
 test("approval requests are immutable and require separate founder decision", () => {
   const db = setup();
   try {
-    const request = requestActionApproval(db, { ...approvalRequest(), requestedBy: "founder" }, { type: "founder", id: "founder" });
+    const selfRequest = requestActionApproval(db, { ...approvalRequest(), requestedBy: "founder" }, { type: "founder", id: "founder" });
     assert.throws(
       () => decideActionApproval(db, {
-        approvalId: request.id,
+        approvalId: selfRequest.id,
         decision: "approved",
         decidedBy: "founder",
         decidedAt: timestamp,
@@ -308,14 +308,15 @@ test("approval requests are immutable and require separate founder decision", ()
       }, { type: "founder", id: "founder" }),
       (error: unknown) => error instanceof PolicyStoreError && error.code === "SELF_APPROVAL_DENIED"
     );
+    const agentRequest = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
     decideActionApproval(db, {
-      approvalId: request.id,
+      approvalId: agentRequest.id,
       decision: "approved",
       decidedBy: "founder",
       decidedAt: timestamp,
-      reason: "Release approved"
+      reason: "Independent founder approval"
     }, { type: "founder", id: "founder" });
-    assert.throws(() => db.prepare("UPDATE approval_requests SET action_type='other' WHERE id=?").run(request.id));
+    assert.throws(() => db.prepare("UPDATE approval_requests SET action_type='other' WHERE id=?").run(agentRequest.id));
   } finally {
     db.close();
   }
