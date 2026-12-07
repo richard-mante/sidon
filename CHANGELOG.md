@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 — NVIDIA NIM conversation inference
+
+- Add a NVIDIA chat-completions adapter restricted to the seven model IDs with verified LLM API references in the shared catalogue.
+- Route Ollama and NVIDIA through the provider-neutral model gateway; no automatic provider fallback is permitted.
+- Retrieve NVIDIA credentials from Linux Secret Service in the native host and pass them ephemerally to the authenticated runtime for a single request; never expose them to renderer code, prompts, logs or SQLite.
+- Require founder authorization and an explicit per-message acknowledgement before sending recent conversation history to NVIDIA.
+- Add a hosted provider mode in the Conversations workspace with model-specific suitability notes and visible cloud-transfer disclosure.
+- Add adapter and gateway tests for model allowlisting, credential validation, provider routing, quota/rate-limit errors and safe diagnostics.
+- NVIDIA specialist endpoints, streaming, model downloads and other hosted providers remain future work.
+
 ## 2026-12-07 — Local Ollama conversation inference
 
 - Add a provider-neutral runtime model gateway with a first Ollama adapter.
