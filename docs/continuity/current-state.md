@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** b99c2d6fe2b39fe371cffc012b5bfb51f7b74880  
-**Latest merged PR:** [#78 — Add NVIDIA multimodal chat and Knowledge retrieval adapters](https://github.com/richard-mante/sidon/pull/78)  
-**Current work:** `feat/nvidia-vision-safety-data-adapters` adds Nemotron Parse, PaliGemma, Content Safety and Kumo structured-prediction adapters.
+**Latest verified main commit at this handoff:** 1abaf95f7363840a5f139a230a92ed064892c81b  
+**Latest merged PR:** [#79 — Connect verified NVIDIA document, vision, safety and Kumo models](https://github.com/richard-mante/sidon/pull/79)  
+**Current work:** `feat/model-hub-integration-readiness` distinguishes integrated providers from merely verified catalogue entries in contracts, runtime allowlists, tests and Model Hub status badges.
 
 ## Product direction
 
@@ -30,7 +30,7 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 - PR #73 connected local Ollama inference to the existing Conversations workspace.
 - PR #75 connected NVIDIA hosted chat inference with explicit per-message cloud consent, founder authorization and native keyring-backed credential handling.
 - PR #78 added three verified multimodal chat models, Nemotron 3.5 Embed 1B/8B and Nemotron 3.5 Rerank 8B. The current conversation composer supports text turns; image/video input needs attachment support.
-- Current branch adds Nemotron 3.5 Parse (one rendered page image per call), PaliGemma image question-answering, Nemotron 3.5 Content Safety classification, and Kumo Tabular/Relational structured prediction. These are task-specific adapters exposed through authenticated runtime and founder-only native commands with explicit cloud consent.
+- PR #79 adds Nemotron 3.5 Parse (one rendered page image per call), PaliGemma image question-answering, Nemotron 3.5 Content Safety classification, and Kumo Tabular/Relational structured prediction. These are task-specific adapters exposed through authenticated runtime and founder-only native commands with explicit cloud consent.
 - All eleven specialist entries whose API references are verified in the catalogue have task adapters on this branch: three multimodal chat, two embeddings, one reranking, document parsing, PaliGemma vision, content safety and two Kumo structured-prediction models. Fifteen further specialist API references remain pending verification; four entries remain catalogue-only.
 - The 37-entry catalogue already records each model's strengths and API readiness. Do not present catalogue-only or pending entries as callable.
 - Hosted NVIDIA endpoints are for prototyping/research/development under NVIDIA's trial terms and account quotas; verify the terms for each model before production use. No silent local-to-cloud fallback is permitted.
@@ -38,7 +38,7 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 
 ## Next implementation sequence
 
-1. Merge and verify the current specialist-adapter branch.
+1. Make integrated-versus-pending API readiness explicit in the shared registry and Model Hub; verify PRs #66–#79 locally on Zorin OS (runtime tests, desktop typecheck/build, Rust check and native visual review), preserving uncommitted changes.
 2. Wire embeddings and reranking into the Knowledge Universe retrieval/indexing pipeline with provenance, scope isolation and per-operation cloud consent.
 3. Build PDF-to-page rendering, attachment UX and document ingestion/review using Nemotron Parse.
 4. Add image attachments to multimodal chat and integrate PaliGemma into visual analysis workflows.
