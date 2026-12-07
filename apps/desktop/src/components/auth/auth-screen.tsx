@@ -18,7 +18,6 @@ type AuthScreenProps = {
   onPasswordChange: (value: string) => void;
   onPasswordConfirmChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onRetry: () => void;
 };
 
 export function AuthScreen({
@@ -34,8 +33,7 @@ export function AuthScreen({
   onEmailChange,
   onPasswordChange,
   onPasswordConfirmChange,
-  onSubmit,
-  onRetry
+  onSubmit
 }: AuthScreenProps) {
   return (
     <main className="auth-shell">
