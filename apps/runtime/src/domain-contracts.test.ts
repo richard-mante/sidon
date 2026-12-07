@@ -189,7 +189,6 @@ test("verified-but-not-integrated NVIDIA endpoints carry explicit transport and 
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_3D_BODY_POSE_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_SYNTHETIC_VIDEO_DETECTOR_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_ACTIVE_SPEAKER_DETECTION_API_REFERENCE_URL));
-  assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_BNR_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STUDIO_VOICE_API_REFERENCE_URL));
   assert.ok(verified.some(model => model.apiReferenceUrl === NVIDIA_STREAMPETR_API_REFERENCE_URL));
   assert.equal(nvidiaFreeEndpoints.find(model => model.id === "3d-body-pose")?.apiFunctionId, "254b3621-bb66-4b7b-9c89-621c352b4d91");
@@ -298,6 +297,7 @@ test("NVIDIA BNR is integrated as a gRPC audio model with the verified NVCF func
   const model = nvidiaFreeEndpoints.find(entry => entry.id === "background-noise-removal");
   assert.equal(model?.integrationStatus, "specialist_api_integrated");
   assert.equal(model?.apiOperation, "audio");
+  assert.equal(model?.apiReferenceUrl, NVIDIA_BNR_API_REFERENCE_URL);
   assert.equal(model?.apiTransport, "grpc");
   assert.equal(model?.apiEndpointUrl, "grpcs://grpc.nvcf.nvidia.com:443");
   assert.equal(model?.apiFunctionId, "c95bfe76-c553-4975-bc18-8ef9d6e2666b");
