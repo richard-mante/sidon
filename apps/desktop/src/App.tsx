@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Activity01Icon, Add01Icon, ArrowRight01Icon, Layers01Icon, Refresh01Icon, Shield01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { useLocation } from "react-router";
@@ -13,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
 type Procedure = { definition: { id: string; version: string; title: string; domain: string; ownerRole: string; createdBy: string; createdAt: string; contentDigest: string; trigger: string; purpose: string; scope: string; exclusions: string[]; preconditions: string[]; applicableRiskClasses: string[]; requiredInputContracts: string[]; steps: Array<{ id: string; order: number; title: string; instructions: string; responsibleRole: string; requiredSkillRefs: Array<{ id: string; version: string }>; toolRefs: string[]; permissionRefs: string[]; outputContracts: string[]; evidenceRequired: string[] }>; acceptanceCriteria: Array<{ id: string; description: string; mandatory: boolean; verificationMethod: string; evidenceType: string }>; exceptionRules: string[]; recoveryPlan: string; evaluationSuiteRef: string }; currentLifecycle: string };
 type PublicationRequest = { id: string; organizationId: string; ventureId: string; procedureId: string; version: string; contentDigest: string; requestDigest: string; requestedBy: string; authorId: string; reviewerId: string; reason: string; requestedAt: string; expiresAt: string; definition: Procedure["definition"] };
@@ -66,6 +68,7 @@ export default function App() {
   const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
@@ -362,11 +365,16 @@ export default function App() {
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || busy || !selectedScope) return;
+    const parsed = taskInputSchema.safeParse({ title, description });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details and try again.");
+      return;
+    }
     setBusy(true);
     try {
       await invoke("create_task", {
-        title: title.trim(),
-        description: description.trim(),
+        title: parsed.data.title,
+        description: parsed.data.description.trim(),
         idempotencyKey: crypto.randomUUID(),
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId
@@ -814,12 +822,30 @@ export default function App() {
                 {tasks.length === 0 ? (
                   <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
                 ) : tasks.map(task => (
-                  <article className="task-row" key={task.id}>
+                  <button className="task-row task-row-button" type="button" key={task.id} onClick={() => setSelectedTask(task)}>
                     <div className="task-status" /><div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<span>{new Date(task.createdAt).toLocaleString()}</span></div><span className="task-badge">QUEUED</span>
-                  </article>
+                  </button>
                 ))}
               </div>
-            </section>
+              <Sheet open={Boolean(selectedTask)} onOpenChange={(open) => { if (!open) setSelectedTask(null); }}>
+                <SheetContent>
+                  <SheetHeader>
+                    <span className="section-kicker">TASK RECORD</span>
+                    <SheetTitle>{selectedTask?.title ?? "Task details"}</SheetTitle>
+                    <SheetDescription>Persisted work item in the selected venture.</SheetDescription>
+                  </SheetHeader>
+                  <SheetBody>
+                    <div className="sidon-task-detail">
+                      <div><span>STATUS</span><strong>{selectedTask?.status.toUpperCase() ?? "—"}</strong></div>
+                      <div><span>CREATED</span><strong>{selectedTask ? new Date(selectedTask.createdAt).toLocaleString() : "—"}</strong></div>
+                      <div><span>TASK ID</span><code>{selectedTask?.id ?? "—"}</code></div>
+                      <section><span>CONTEXT / DESCRIPTION</span><p>{selectedTask?.description || "No additional context was supplied."}</p></section>
+                      <p className="sidon-task-note">This task is currently stored in the local task queue. Execution, assignments and workflow dependencies will appear here when those runtime capabilities are connected.</p>
+                    </div>
+                  </SheetBody>
+                </SheetContent>
+              </Sheet>
+
 
             <aside className={activePath === "/work" ? "side-column sidon-work-hidden" : "side-column"}>
               <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
