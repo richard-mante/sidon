@@ -153,7 +153,7 @@ test("Knowledge embeddings are scoped, dimension-checked and used for semantic r
     assert.equal(results.length, 1);
     assert.equal(results[0]?.matchType, "semantic");
     assert.ok((results[0]?.score ?? 0) > 0.9);
-    assert.equal(listKnowledgeSources(db, { organizationId: "founder", ventureId: "sandbox" }, 10)[0]?.embeddingModels[0], "ollama/ollama/nomic-embed-text");
+    assert.equal(listKnowledgeSources(db, { organizationId: "founder", ventureId: "sandbox" }, 10)[0]?.embeddingModels[0], "ollama:nomic-embed-text");
   });
 });
 
