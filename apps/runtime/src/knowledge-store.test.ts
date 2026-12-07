@@ -135,3 +135,20 @@ test("knowledge ingestion rejects oversized documents before persistence", () =>
     db.close();
   }
 });
+
+test("knowledge ingestion rejects control characters that can corrupt SQLite text and IPC framing", () => {
+  const db = setup();
+  try {
+    assert.throws(() => createKnowledgeDocument(db, input("unsafe" + String.fromCharCode(0) + "text"), "founder"));
+    assert.throws(() => createKnowledgeDocument(db, {
+      ...input("# Safe content"),
+      source: {
+        ...input("# Safe content").source,
+        usageConstraints: "invalid" + String.fromCharCode(1) + "metadata"
+      }
+    }, "founder"));
+    assert.equal(listKnowledgeSources(db, scope, 20).length, 0);
+  } finally {
+    db.close();
+  }
+});
