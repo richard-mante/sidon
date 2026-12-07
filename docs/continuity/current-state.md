@@ -4,8 +4,8 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** `main`  
-**Latest verified main commit:** `597a7bc52b00c65ba16e8038d6ee0afa88ebce17`  
-**Latest merged PR:** [#38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38) (squash-merged)
+**Latest verified main commit:** `39ec6c1e92e41d8bc31a1dcbc0a8524fbb83107b`  
+**Latest merged PR:** [#39 — Align Phase 0 toolchain and verification guidance](https://github.com/richard-mante/sidon/pull/39) (squash-merged)
 **Latest infrastructure PR:** [#34 — optional Docker Compose infrastructure](https://github.com/richard-mante/sidon/pull/34) (squash-merged)  
 **Project phase:** authenticated multi-principal identity, founder-controlled suspension/reactivation, human credential reset, independent SOP review/approval and trusted exact-payload publication are implemented; MFA, founder credential recovery, fine-grained authority and broader control-plane workflows remain outstanding.
 
@@ -230,3 +230,14 @@ After PR #31, GitHub Actions main run `47531877773`, PR run `47531809365` and pu
 - Updated the older Phase 0 spike status to distinguish implemented code from still-outstanding acceptance verification.
 - GitHub Actions run 47737089999 reports failed runtime and desktop jobs but no steps or logs; no source-code test failure is inferred from that run.
 - No application tests, builds or local Zorin OS commands were run during this documentation/toolchain correction.
+
+
+## Phase 0 toolchain and verification documentation update — merged PR #39
+
+- PR #39 was squash-merged into `main` as `39ec6c1e92e41d8bc31a1dcbc0a8524fbb83107b`.
+- The Phase 0 guide and Actions workflow now use pnpm 12.26.0, matching the root package declaration and lockfile.
+- CI now uses frozen-lockfile installation; Tauri Linux prerequisites include `pkg-config`.
+- The guide explicitly distinguishes `pnpm dev` (native Tauri desktop) from `pnpm dev:ui` (browser-only).
+- The Phase 0 spike is marked implemented, with acceptance verification still outstanding.
+- Actions run 47737293868 failed both jobs without reporting steps or logs. CI is still unverified; this is not evidence of a source-code failure.
+- No application tests, builds, Rust checks or local Zorin OS commands were run during this correction.
