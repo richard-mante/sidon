@@ -59,7 +59,7 @@ SIDON will catalogue all entries that NVIDIA's official API Catalog currently ma
 
 Do not recommend every NVIDIA endpoint as a general chat model. Specialist models should be routed to the matching subsystem and omitted from the general assistant picker unless they support that task.
 
-The catalogue is a maintained snapshot with a source and verification timestamp, not a promise that a model remains free forever. Prefer official metadata/API discovery when available; retain a curated, version-controlled fallback catalogue so SIDON remains useful offline.
+The initial 37-entry catalogue snapshot, with individual workload notes, is recorded in [NVIDIA Free Endpoint Catalogue](../architecture/nvidia-free-endpoint-catalogue.md). The catalogue is a maintained snapshot with a source and verification timestamp, not a promise that a model remains free forever. Prefer official metadata/API discovery when available; retain a curated, version-controlled fallback catalogue so SIDON remains useful offline.
 
 ## Routing and founder control
 
