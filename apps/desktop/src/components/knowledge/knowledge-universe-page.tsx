@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { KnowledgeSearchResult, KnowledgeSourceRecord, KnowledgeSourceType } from "@sidon/contracts";
 import type { OllamaModelSummary, Scope } from "@/app/contracts";
@@ -102,7 +102,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     return () => { active = false; };
   }, [scope?.organizationId, scope?.ventureId]);
 
-  const localEmbeddingModels = ollamaModels.filter(model => /embed|nomic|bge-m3|mxbai|snowflake-arctic|gte-/i.test(`${model.name} ${model.family ?? ""}`));
+  const localEmbeddingModels = useMemo(() => ollamaModels.filter(model => /embed|nomic|bge-m3|mxbai|snowflake-arctic|gte-/i.test(`${model.name} ${model.family ?? ""}`)), [ollamaModels]);
 
   useEffect(() => {
     if (ollamaModelId || !localEmbeddingModels.length) return;
@@ -260,7 +260,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
 
   const approvedCount = sources.filter(source => source.reviewStatus === "approved").length;
   const pendingCount = sources.filter(source => source.reviewStatus === "pending_review").length;
-  const semanticCount = sources.filter(source => source.embeddingModels.length > 0).length;
+  const semanticCount = sources.filter(source => source.reviewStatus === "approved" && source.embeddingModels.length > 0).length;
 
   if (!scope) {
     return <section className="rounded-[1.75rem] border border-white/[0.08] bg-[#0e1419] px-6 py-16 text-center"><h2 className="text-lg font-medium text-white">Choose a venture first</h2><p className="mt-2 text-sm text-white/45">Knowledge sources and retrieval indexes are isolated by venture.</p></section>;
