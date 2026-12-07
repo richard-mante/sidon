@@ -61,13 +61,13 @@ The runtime conversation foundation stores venture-scoped conversations and appe
 
 The native host exposes conversation create/list/get and message create/list commands. The runtime derives the author and user role from the authenticated principal; renderer payloads cannot impersonate assistant/agent/system messages. Message writes are idempotent, and inaccessible conversations are concealed as not found. Message history is append-only at the database layer.
 
-The first inference path now uses the provider-neutral runtime gateway with local Ollama. A founder can send a persisted message and request a local response from an installed Ollama model; the runtime verifies message ownership and venture scope, calls only the loopback Ollama API, and stores the assistant reply with trusted model attribution. This first adapter is non-streaming, caps context to 32,000 characters and requests at most 1,024 output tokens. It does not yet call tools or route departments. NVIDIA credentials can be tested, but NVIDIA conversation inference is not connected yet. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
+The provider-neutral runtime gateway supports local Ollama conversation inference. For NVIDIA NIM, the native host retrieves the API key from the OS keyring, fetches authorized venture-scoped conversation context from the runtime, calls the NVIDIA hosted API directly, then asks the runtime to persist the trusted assistant reply. The raw NVIDIA key is never sent to the runtime, renderer or model prompt. The first NVIDIA adapter supports the seven curated entries marked `chat_api_verified` in the NVIDIA catalogue; other specialist endpoints remain separate task adapters. Both current chat adapters are non-streaming, cap context to 32,000 characters and request at most 1,024 output tokens. They do not yet call tools or route departments. Assistant/agent/system message insertion must remain behind trusted runtime services, never a renderer-controlled role field.
 
 ## Internal inference contract
 
 Current implementation status:
 - **Ollama chat:** local non-streaming inference is connected to persisted conversations through the runtime gateway. The selected model must already be installed; no pull is attempted automatically.
-- **NVIDIA NIM:** key storage and a one-token connectivity probe exist. Chat inference is not yet connected; specialist endpoints remain separately tracked in the catalogue.
+- **NVIDIA NIM:** secure Linux key storage, a one-token connectivity probe and hosted chat inference for the seven curated `chat_api_verified` models are connected. Specialist endpoints (embeddings, reranking, parsing, PII/safety, speech and other modalities) remain separate task adapters and are not callable as ordinary chat models.
 - **Other hosted providers:** not connected to conversation inference.
 - **Streaming:** not implemented yet. The native IPC response currently completes as a single response, so token streaming requires a deliberate event/stream transport design rather than simulated incremental text.
 
@@ -139,8 +139,8 @@ The NVIDIA connection check currently uses a one-token probe against the documen
 
 1. Domain contracts and schema, secure credential references, provider health.
 2. Ollama connection/discovery and local generation.
-3. NVIDIA NIM connection and curated free-endpoint registry.
-4. OpenAI-compatible adapter.
-5. Native OpenAI, Anthropic and Gemini adapters.
-6. Conversation integration and streaming.
-7. Task routing, explicit fallback, usage records and evaluation.
+3. NVIDIA NIM connection, secure credential storage, curated free-endpoint registry and hosted chat generation.
+4. Specialist NVIDIA adapters for embeddings, reranking, document parsing, PII/safety and multimodal tasks.
+5. OpenAI-compatible adapter and native OpenAI, Anthropic and Gemini adapters.
+6. Streaming, cancellation, usage records and explicit task routing/fallback.
+7. Evaluation harnesses and per-task model recommendations.
