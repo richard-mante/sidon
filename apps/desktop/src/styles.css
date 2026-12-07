@@ -295,3 +295,16 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
  .sidon-assistant-composer{padding:10px 12px 14px}
  .sidon-message{max-width:94%}
 }
+
+
+/* Immersive GPU particle presence: make SIDON's intelligence the visual centrepiece. */
+.sidon-presence{max-width:760px}
+.sidon-presence-visual{width:min(100%,620px);filter:drop-shadow(0 0 54px #36dca51c)}
+.sidon-particle-canvas{touch-action:pan-y}
+.sidon-assistant-empty .sidon-presence{max-width:760px}
+.sidon-assistant-empty .sidon-presence-visual{width:min(58vw,600px);min-width:360px}
+.sidon-assistant-empty-thread .sidon-presence-visual{width:min(48vw,480px);min-width:300px}
+@media(max-width:760px){
+ .sidon-assistant-empty .sidon-presence-visual{width:min(88vw,390px);min-width:260px}
+ .sidon-assistant-empty-thread .sidon-presence-visual{width:min(82vw,360px);min-width:240px}
+}

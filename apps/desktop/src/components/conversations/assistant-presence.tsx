@@ -1,180 +1,53 @@
 import { useEffect, useRef } from "react";
-
 type PresenceState = "ready" | "thinking" | "unavailable";
-
-type AssistantPresenceProps = {
-  state: PresenceState;
-  provider: string;
+type AssistantPresenceProps = { state: PresenceState; provider: string };
+const copy = {
+  ready: { label: "Model selected", title: "I'm here.", detail: "Bring an idea, a question or a problem." },
+  thinking: { label: "Thinking", title: "Working through it.", detail: "The selected model is generating a response." },
+  unavailable: { label: "Model unavailable", title: "Let's get connected.", detail: "Choose or install an available model in Model Hub." }
 };
-
-type Particle = { x: number; y: number; z: number; size: number; phase: number };
-
-const presenceCopy: Record<PresenceState, { label: string; title: string; detail: string }> = {
-  ready: {
-    label: "Model selected",
-    title: "I'm here.",
-    detail: "Bring an idea, a question or a problem. SIDON will use the selected provider and report connection issues clearly."
-  },
-  thinking: {
-    label: "Thinking",
-    title: "Working through it.",
-    detail: "The selected model is generating a response."
-  },
-  unavailable: {
-    label: "Model unavailable",
-    title: "Let's get connected.",
-    detail: "Choose or install an available model in Model Hub before starting a conversation."
-  }
-};
-
-function createParticles(count: number): Particle[] {
-  const points: Particle[] = [];
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
-  for (let index = 0; index < count; index += 1) {
-    const y = 1 - (index / Math.max(1, count - 1)) * 2;
-    const ring = Math.sqrt(Math.max(0, 1 - y * y));
-    const angle = goldenAngle * index;
-    const shell = 0.58 + ((index * 37) % 43) / 100;
-    points.push({
-      x: Math.cos(angle) * ring * shell,
-      y: y * shell,
-      z: Math.sin(angle) * ring * shell,
-      size: 0.55 + ((index * 17) % 10) / 10,
-      phase: (index % 29) / 29
-    });
-  }
-
-  return points;
+const vertex = [
+"attribute vec3 aPosition; attribute float aSeed; uniform float uTime; uniform float uState; uniform float uAspect; uniform float uPixelRatio; varying float vSeed; varying float vDepth; varying float vEnergy;",
+"void main(){ float thinking=1.0-abs(uState-1.0); vec3 p=aPosition; float flow=sin(uTime*0.34+aSeed*31.0+p.y*5.0); float ripple=cos(uTime*0.72+aSeed*13.0+p.z*6.0);",
+"p+=normalize(p)*(sin(uTime*0.52)*0.018+flow*0.035+thinking*ripple*0.09); float r=uTime*(0.075+thinking*0.18); float c=cos(r); float s=sin(r); p.xz=mat2(c,-s,s,c)*p.xz;",
+"float perspective=2.7-p.z*0.46; gl_Position=vec4(p.x/uAspect*0.88,p.y*0.88,p.z*0.2, perspective); gl_PointSize=uPixelRatio*(1.8+aSeed*2.3)*(1.0+p.z*0.24); vSeed=aSeed; vDepth=p.z; vEnergy=0.55+flow*0.15+ripple*0.1+thinking*0.2; }"
+].join("\n");
+const fragment = [
+"precision mediump float; varying float vSeed; varying float vDepth; varying float vEnergy;",
+"void main(){ vec2 q=gl_PointCoord-vec2(0.5); float d=length(q); float core=exp(-d*22.0); float halo=exp(-d*8.0);",
+"vec3 color=mix(vec3(0.08,0.35,0.34),vec3(0.55,1.0,0.82),clamp(vSeed*0.72+vEnergy*0.42,0.0,1.0)); float alpha=(core*0.82+halo*0.22)*vEnergy*(0.72+(vDepth+1.0)*0.18); gl_FragColor=vec4(color*alpha,alpha); }"
+].join("\n");
+function shader(gl: WebGLRenderingContext, type: number, code: string) {
+  const item=gl.createShader(type); if(!item) throw new Error("No shader");
+  gl.shaderSource(item,code); gl.compileShader(item);
+  if(!gl.getShaderParameter(item,gl.COMPILE_STATUS)){const error=gl.getShaderInfoLog(item);gl.deleteShader(item);throw new Error(error??"Shader error");}
+  return item;
 }
-
-function ParticleFormation({ state, compact }: { state: PresenceState; compact: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d", { alpha: true });
-    if (!canvas || !context) return;
-
-    const particles = createParticles(compact ? 180 : 760);
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    let width = 0;
-    let height = 0;
-    let start = performance.now();
-
-    const resize = () => {
-      const bounds = canvas.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = Math.max(1, bounds.width);
-      height = Math.max(1, bounds.height);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      draw(performance.now());
-    };
-
-    const draw = (now: number) => {
-      if (!width || !height) return;
-      const elapsed = (now - start) / 1000;
-      const thinking = state === "thinking";
-      const unavailable = state === "unavailable";
-      const speed = reducedMotion ? 0 : thinking ? 0.34 : 0.085;
-      const rotation = elapsed * speed;
-      const pulse = thinking ? 1 + Math.sin(elapsed * 2.8) * 0.055 : 1 + Math.sin(elapsed * 0.65) * 0.018;
-      const scale = Math.min(width, height) * (compact ? 0.39 : 0.39) * pulse;
-      const cosine = Math.cos(rotation);
-      const sine = Math.sin(rotation);
-      const tilt = Math.cos(rotation * 0.63);
-      const tiltSine = Math.sin(rotation * 0.63);
-
-      context.clearRect(0, 0, width, height);
-      const centerX = width / 2;
-      const centerY = height / 2;
-      const glow = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, scale * 1.2);
-      glow.addColorStop(0, unavailable ? "rgba(100,130,125,0.09)" : "rgba(74,221,177,0.16)");
-      glow.addColorStop(0.55, "rgba(38,151,132,0.055)");
-      glow.addColorStop(1, "rgba(12,24,30,0)");
-      context.fillStyle = glow;
-      context.beginPath();
-      context.arc(centerX, centerY, scale * 1.2, 0, Math.PI * 2);
-      context.fill();
-
-      const projected = particles.map((particle, index) => {
-        const drift = reducedMotion ? 0 : Math.sin(elapsed * 0.7 + particle.phase * Math.PI * 2) * 0.018;
-        const convergence = thinking ? 0.84 + Math.sin(elapsed * 1.45 + particle.phase * Math.PI * 2) * 0.035 : 1;
-        const x = particle.x * (1 + drift) * convergence;
-        const y = particle.y * (1 + drift) * convergence;
-        const z = particle.z * (1 + drift) * convergence;
-        const rotatedX = x * cosine - z * sine;
-        const rotatedZ = x * sine + z * cosine;
-        const rotatedY = y * tilt - rotatedZ * tiltSine;
-        const depth = y * tiltSine + rotatedZ * tilt;
-        const perspective = 1.45 / (1.45 + depth * 0.35);
-        return {
-          x: centerX + rotatedX * scale * perspective,
-          y: centerY + rotatedY * scale * perspective,
-          depth,
-          radius: Math.max(0.45, particle.size * (compact ? 0.62 : 1) * perspective),
-          alpha: (0.28 + (depth + 1) * 0.28) * (unavailable ? 0.45 : 1),
-          index
-        };
-      });
-
-      context.lineWidth = compact ? 0.35 : 0.55;
-      context.strokeStyle = unavailable ? "rgba(125,151,145,0.10)" : "rgba(99,224,184,0.13)";
-      context.beginPath();
-      for (let index = 0; index < projected.length - 8; index += 12) {
-        const first = projected[index];
-        const next = projected[index + 8];
-        context.moveTo(first.x, first.y);
-        context.lineTo(next.x, next.y);
-      }
-      context.stroke();
-
-      for (const point of projected) {
-        context.beginPath();
-        context.fillStyle = unavailable
-          ? `rgba(148,166,160,${point.alpha})`
-          : `rgba(${point.depth > 0 ? "112,244,199" : "55,174,157"},${point.alpha})`;
-        context.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
-        context.fill();
-      }
-    };
-
-    const animate = (now: number) => {
-      draw(now);
-      if (!reducedMotion) frame = window.requestAnimationFrame(animate);
-    };
-
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
-    if (!reducedMotion) frame = window.requestAnimationFrame(animate);
-
-    return () => {
-      observer.disconnect();
-      window.cancelAnimationFrame(frame);
-    };
-  }, [compact, state]);
-
-  return <canvas ref={canvasRef} className="sidon-particle-canvas" aria-hidden="true" />;
+function ParticleFormation({state}:{state:PresenceState}) {
+ const ref=useRef<HTMLCanvasElement>(null);
+ useEffect(()=>{
+  const canvas=ref.current; const gl=canvas?.getContext("webgl",{alpha:true,antialias:false,depth:false,powerPreference:"high-performance"});
+  if(!canvas||!gl){if(canvas)canvas.dataset.renderer="unavailable";return;}
+  let program:WebGLProgram;
+  try{const vs=shader(gl,gl.VERTEX_SHADER,vertex);const fs=shader(gl,gl.FRAGMENT_SHADER,fragment);const linked=gl.createProgram();if(!linked)throw new Error("No program");gl.attachShader(linked,vs);gl.attachShader(linked,fs);gl.linkProgram(linked);gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(linked,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(linked)??"Link error");program=linked;}catch{canvas.dataset.renderer="unavailable";return;}
+  const mobile=matchMedia("(max-width: 760px)").matches;const count=mobile?7200:24000;const positions=new Float32Array(count*3);const seeds=new Float32Array(count);const golden=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<count;i++){const y=1-i/Math.max(1,count-1);const ring=Math.sqrt(Math.max(0,1-y*y));const angle=golden*i;const seed=((i*16807)%2147483647)/2147483647;const radius=.73+seed*.29;positions[i*3]=Math.cos(angle)*ring*radius;positions[i*3+1]=y*radius;positions[i*3+2]=Math.sin(angle)*ring*radius;seeds[i]=seed;}
+  const pb=gl.createBuffer();const sb=gl.createBuffer();if(!pb||!sb){gl.deleteProgram(program);return;}
+  gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STATIC_DRAW);const p=gl.getAttribLocation(program,"aPosition");gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,seeds,gl.STATIC_DRAW);const s=gl.getAttribLocation(program,"aSeed");gl.enableVertexAttribArray(s);gl.vertexAttribPointer(s,1,gl.FLOAT,false,0,0);
+  const time=gl.getUniformLocation(program,"uTime");const mode=gl.getUniformLocation(program,"uState");const aspect=gl.getUniformLocation(program,"uAspect");const ratio=gl.getUniformLocation(program,"uPixelRatio");const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;const started=performance.now();let frame=0;let w=1;let h=1;let dpr=1;canvas.dataset.renderer="webgl";
+  const draw=(now:number)=>{gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);if(time)gl.uniform1f(time,reduced?0:(now-started)/1000);if(mode)gl.uniform1f(mode,state==="thinking"?1:state==="unavailable"?2:0);if(aspect)gl.uniform1f(aspect,w/Math.max(1,h));if(ratio)gl.uniform1f(ratio,dpr);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.drawArrays(gl.POINTS,0,count);};
+  const resize=()=>{const bounds=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,mobile?1.35:1.6);w=Math.max(1,bounds.width);h=Math.max(1,bounds.height);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);gl.viewport(0,0,canvas.width,canvas.height);draw(performance.now());};
+  const animate=(now:number)=>{draw(now);if(!reduced&&!document.hidden)frame=requestAnimationFrame(animate);};const visibility=()=>{cancelAnimationFrame(frame);if(!document.hidden&&!reduced)frame=requestAnimationFrame(animate);};
+  const observer=new ResizeObserver(resize);observer.observe(canvas);document.addEventListener("visibilitychange",visibility);resize();if(!reduced)frame=requestAnimationFrame(animate);
+  return()=>{observer.disconnect();document.removeEventListener("visibilitychange",visibility);cancelAnimationFrame(frame);gl.deleteBuffer(pb);gl.deleteBuffer(sb);gl.deleteProgram(program);};
+ },[state]);
+ return <canvas ref={ref} className="sidon-particle-canvas" aria-hidden="true"/>;
 }
-
-export function AssistantPresence({ state, provider }: AssistantPresenceProps) {
-  const copy = presenceCopy[state];
-  const compact = state === "thinking";
-
-  return (
-    <section className={compact ? "sidon-presence sidon-presence-compact" : "sidon-presence"} data-state={state} aria-label={`SIDON status: ${copy.label}`}>
-      <div className="sidon-presence-visual">
-        <ParticleFormation state={state} compact={compact} />
-      </div>
-      <div className="sidon-presence-copy">
-        <span className="sidon-presence-status"><i />{copy.label} <span>·</span> {provider}</span>
-        <h3>{copy.title}</h3>
-        {!compact && <p>{copy.detail}</p>}
-      </div>
-    </section>
-  );
+export function AssistantPresence({state,provider}:AssistantPresenceProps){
+ const compact=state==="thinking";const status=copy[state];
+ return <section className={compact?"sidon-presence sidon-presence-compact":"sidon-presence"} data-state={state} aria-label={"SIDON status: "+status.label}>
+  <div className="sidon-presence-visual"><ParticleFormation state={state}/></div>
+  <div className="sidon-presence-copy"><span className="sidon-presence-status"><i/>{status.label} <span>·</span> {provider}</span><h3>{status.title}</h3>{!compact&&<p>{status.detail}</p>}</div>
+ </section>;
 }
