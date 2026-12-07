@@ -150,7 +150,7 @@ A phase can contain several vertical slices. A slice is not complete merely beca
 
 ### Phase 6 — Agent execution platform
 
-- Implement the agent harness, typed run contracts, context assembly and model gateway.
+- Implement the agent harness, typed run contracts and context assembly on top of the Model Hub delivered in Phase 4.
 - Add local/remote model adapters with data-policy-aware routing, cost limits and traceability.
 - Implement the scoped tool registry and fail-closed secure broker after durable runtime/workflow foundations; integrate sandboxed execution and untrusted-content handling.
 - Add bounded concurrency, agent-run budgets, timeouts, cancellation and durable artifacts.
@@ -268,8 +268,9 @@ Only after private product readiness and real venture proof:
 5. Complete identity/session and governance gaps; expose approval, audit, budget and emergency controls, including transactional audit/outbox.
 6. Design and implement background runtime lifecycle and durable workflow engine.
 7. Implement the fail-closed tool broker and bounded side-effect boundary.
-8. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
-9. Implement bounded agent harness/model gateway and specialist execution.
+8. Implement the provider-neutral Model Hub, Ollama and NVIDIA NIM connections, the verified NVIDIA free-endpoint catalogue, and native/compatible cloud adapters.
+9. Deliver the immersive Portfolio and Venture Environment plus contextual conversational intake; keep all actions backed by real scoped records.
+10. Implement the bounded agent harness and specialist execution on the Model Hub.
 11. Add department intelligence and connect canonical Knowledge and Operations graphs as their evidence/read models become real.
 12. Select the existing-venture pilot from an explicit venture/workflow inventory.
 13. Complete the first end-to-end venture workflow and establish outcome metrics.
