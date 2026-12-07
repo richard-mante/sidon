@@ -27,7 +27,7 @@ export function initializeKnowledgeSearch(db: Database.Database): void {
 function toMatchExpression(query: string): string {
   const tokens = [...new Set(query.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12);
   if (!tokens.length) return "";
-  return tokens.map(token => `"\${token.replaceAll('"', '""')}"`).join(" AND ");
+  return tokens.map(token => '"' + token.replaceAll('"', '""') + '"').join(" AND ");
 }
 
 export function searchKnowledgeChunks(db: Database.Database, input: unknown): KnowledgeSearchResult[] {
