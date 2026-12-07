@@ -66,7 +66,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
+import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
