@@ -4,10 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 8e92406db69779f7a2dd44e28f55a5cbb8010305  
-**Latest merged PR:** [#68 — Add local Ollama discovery and the SIDON Model Hub screen](https://github.com/richard-mante/sidon/pull/68)  
-**Current work:** NVIDIA credential storage and hosted connection probe on branch feat/nvidia-secure-connection.  
-**Verification:** this branch includes native Rust and desktop UI changes. No local Rust check, runtime tests, desktop build or native visual verification have been run in this environment.
+**Latest verified main commit at this handoff:** d43ce3679ab1aa2ffc5b5eded4023642b205c43a  
+**Latest merged PR:** [#69 — Secure NVIDIA credentials and verify the hosted NIM connection](https://github.com/richard-mante/sidon/pull/69)  
+**Current work:** shared NVIDIA model registry and API readiness metadata on branch feat/shared-nvidia-model-registry.  
+**Verification:** shared contract and runtime test changes are included; no local runtime tests, desktop typecheck/build or native visual verification have been run in this environment.
 
 ## Product direction
 
@@ -76,13 +76,13 @@ PR #62 made Portfolio the application entry route, added a data-backed venture s
 PR #63 connected the first Venture Environment to real runtime records and added scoped request intake.
 PR #64 made new-venture setup conversational and contextual, removing the need to manually enter a generated slug.
 PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
-PR #66 establishes the provider-neutral Model Hub architecture and sequencing in ADR 0018, including a 37-entry NVIDIA Free Endpoint catalogue with individual workload notes. PR #67 adds provider/model/profile/task-routing contracts and privacy-aware route selection. PR #68 adds an authenticated loopback-only Ollama status/model inventory path and a searchable NVIDIA catalogue screen. PR #69 adds Linux Secret Service key storage and a one-token NVIDIA NIM connection probe; actual NVIDIA conversation inference, all specialist model endpoints and Ollama generation/pull remain unimplemented.
+PR #66 establishes the provider-neutral Model Hub architecture and sequencing in ADR 0018, including a 37-entry NVIDIA Free Endpoint catalogue with individual workload notes. PR #67 adds provider/model/profile/task-routing contracts and privacy-aware route selection. PR #68 adds an authenticated loopback-only Ollama status/model inventory path and a searchable NVIDIA catalogue screen. PR #69 adds Linux Secret Service key storage and a one-token NVIDIA NIM connection probe. PR #70 centralizes the 37-entry catalogue and tracks exact API readiness: 7 chat IDs verified, 23 specialist operations pending endpoint verification, and 7 catalogue-only entries. Actual NVIDIA conversation inference, all specialist endpoint adapters and Ollama generation/pull remain unimplemented.
 PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
-PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 was documentation-only. PR #67 adds contract/domain source and authored tests; PR #68 adds Ollama runtime discovery and the desktop Model Hub; PR #69 adds Linux keyring-backed NVIDIA credential handling and a connection probe. Local execution and native visual verification are still required.
+PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 was documentation-only. PR #67 adds contract/domain source and authored tests; PR #68 adds Ollama runtime discovery and the desktop Model Hub; PR #69 adds Linux keyring-backed NVIDIA credential handling and a connection probe. PR #70 centralizes model registry metadata and adds catalogue tests. Local execution and native visual verification are still required.
 
 Before further implementation:
-1. Complete local typecheck, runtime tests, desktop build, Rust check and native visual verification for PRs #68–#69 on Zorin OS, preserving uncommitted changes.
-2. Implement NVIDIA chat inference and specialist model adapters, using verified per-model API identifiers and endpoint schemas for all 37 catalogue entries.
+1. Complete local typecheck, runtime tests, desktop build, Rust check and native visual verification for PRs #68–#70 on Zorin OS, preserving uncommitted changes.
+2. Implement NVIDIA chat inference for the 7 verified models and verify the endpoint references for the remaining 30 entries before wiring their specialist adapters.
 3. Add Ollama model pull/progress and local chat streaming; do not claim execution before the model response path is complete.
 4. Add generic OpenAI-compatible and native OpenAI/Anthropic/Gemini adapters, followed by durable conversations and explicit task routing.
 5. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
