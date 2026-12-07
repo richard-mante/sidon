@@ -8,6 +8,18 @@ export const NVIDIA_LLM_API_REFERENCE_URL = "https://docs.api.nvidia.com/nim/ref
 export const NVIDIA_CATALOGUE_SOURCE_URL = "https://build.nvidia.com/models";
 export const NVIDIA_MULTIMODAL_API_REFERENCE_URL = "https://docs.api.nvidia.com/nim/reference/multimodal-apis";
 export const NVIDIA_RETRIEVAL_API_REFERENCE_URL = "https://docs.api.nvidia.com/nim/reference/retrieval-apis";
+export const NVIDIA_NEMOTRON_RERANK_1B_API_URL = NVIDIA_RETRIEVAL_API_REFERENCE_URL;
+export const NVIDIA_GLINER2_PII_API_REFERENCE_URL = "https://docs.api.nvidia.com/nim/reference/nvidia-gliner-pii-infer";
+export const NVIDIA_RFD4_PROTEINA_API_REFERENCE_URL = "https://docs.api.nvidia.com/nim/reference/ipd-rfd4-proteina";
+export const NVIDIA_3D_BODY_POSE_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_ISING_CALIBRATION_1_5_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_COSMOS3_NANO_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_SYNTHETIC_VIDEO_DETECTOR_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_ACTIVE_SPEAKER_DETECTION_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_STREAMPETR_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_BNR_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+export const NVIDIA_STUDIO_VOICE_API_REFERENCE_URL = NVIDIA_MULTIMODAL_API_REFERENCE_URL;
+
 
 export type NvidiaFreeEndpoint = {
   id: string;
