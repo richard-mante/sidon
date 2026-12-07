@@ -883,6 +883,7 @@ export default function App() {
             selectedScope={selectedScope}
             busy={busy}
             health={health}
+            canCreateVenture={authStatus.identity?.actorType === "founder"}
             formOpen={ventureFormOpen}
             ventureName={ventureName}
             ventureSlug={ventureSlug}
