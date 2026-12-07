@@ -233,7 +233,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
         providerType: semanticEnabled ? providerMode : null,
         modelId: semanticEnabled ? (providerMode === "ollama" ? ollamaModelId : nvidiaModelId) : null,
         cloudConsent,
-        rerankModelId: useNvidiaRerank ? "nvidia/nemotron-3.5-rerank-8b" : null,
+        rerankModelId: useNvidiaRerank && nvidiaConfigured ? "nvidia/nemotron-3.5-rerank-8b" : null,
         rerankCloudConsent
       });
       setFullTextResults(result.fullTextResults);
@@ -251,7 +251,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if ((providerMode === "nvidia-nim" && nvidiaConfigured) || useNvidiaRerank) {
+    if ((providerMode === "nvidia-nim" && nvidiaConfigured) || (useNvidiaRerank && nvidiaConfigured)) {
       setCloudAction({ kind: "search" });
       return;
     }
@@ -262,7 +262,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
     if (!cloudAction) return;
     setCloudConsentBusy(true);
     if (cloudAction.kind === "index") await indexSource(cloudAction.sourceId, true);
-    else await runSearch(providerMode === "nvidia-nim" && nvidiaConfigured, useNvidiaRerank);
+    else await runSearch(providerMode === "nvidia-nim" && nvidiaConfigured, useNvidiaRerank && nvidiaConfigured);
     setCloudAction(null);
     setCloudConsentBusy(false);
   }
@@ -320,6 +320,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
             : <select value={nvidiaModelId} onChange={event => setNvidiaModelId(event.target.value)} className="h-10 rounded-md border border-white/10 bg-[#151e24] px-3 text-xs text-white outline-none focus:border-cyan-100/30">{nvidiaEmbeddingModels.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}</select>}
           <Button type="submit" disabled={searching || !query.trim()}>{searching ? "Searching…" : "Search"}</Button>
         </form>
+        <label className="mt-3 flex items-center gap-2 text-[10px] text-white/45"><input type="checkbox" checked={useNvidiaRerank} onChange={event => setUseNvidiaRerank(event.target.checked)} disabled={!nvidiaConfigured} className="accent-cyan-200" />Use NVIDIA Nemotron 3.5 Rerank 8B to reorder candidate passages by relevance</label>
         {providerMode === "nvidia-nim" && <p className="mt-3 text-[10px] text-amber-100/55">Hosted semantic search sends this query to NVIDIA. You will be asked to confirm before the request.</p>}{providerMode === "ollama" && !localEmbeddingModels.length && <p className="mt-3 text-[10px] text-white/35">No local embedding model detected. Install an Ollama embedding model such as nomic-embed-text, mxbai-embed-large or bge-m3 to enable private semantic search.</p>}
         {(fullTextResults.length > 0 || semanticResults.length > 0 || rerankedResults.length > 0) && (
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
@@ -327,6 +328,7 @@ export function KnowledgeUniversePage({ scope, ollamaModels, nvidiaConfigured }:
             <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-medium text-white/75">Semantic matches</h4><span className="text-[10px] text-white/30">{semanticResults.length}</span></div>{semanticResults.map(result => <article key={result.chunkId} className="rounded-xl border border-cyan-100/10 bg-cyan-100/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] text-cyan-100/55">Similarity {result.score.toFixed(3)}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>
           </div>
         )}
+        {rerankedResults.length > 0 && <div className="mt-6 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-medium text-white/75">Re-ranked evidence · Nemotron 3.5 Rerank 8B</h4><span className="text-[10px] text-white/30">{rerankedResults.length} passages · raw relevance logits</span></div>{rerankedResults.map(result => <article key={result.chunkId} className="rounded-xl border border-amber-100/10 bg-amber-100/[0.025] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs text-white/85">{result.title}</strong><span className="text-[9px] text-amber-100/60">Logit {result.score.toFixed(3)}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/55">{result.content}</p><div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-white/30"><span>{result.sourceType}</span><span>{result.license}</span><span>Offsets {result.startOffset}–{result.endOffset}</span></div></article>)}</div>}
         {hasSearched && !searching && query.trim() && fullTextResults.length === 0 && semanticResults.length === 0 && rerankedResults.length === 0 && <p className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/35">No approved source passages matched this query. Review sources and index them with a compatible embedding model.</p>}
       </section>
 
