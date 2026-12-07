@@ -742,3 +742,45 @@ test("NVIDIA retrieval operations require explicit cloud consent and verified sp
   assert.equal(invalidKey.ok, false);
   assert.equal(invalidKey.error?.code, "NVIDIA_SPECIALIST_CREDENTIAL_INVALID");
 });
+
+
+test("NVIDIA vision, document parsing and safety operations require cloud consent and verified models", async () => {
+  const key = `nvapi-${"a".repeat(48)}`;
+  const noConsent = await request("models.nvidia.vision.analyze", {
+    modelId: "google/paligemma",
+    prompt: "Describe this image.",
+    imageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    apiKey: key,
+    cloudConsent: false
+  });
+  assert.equal(noConsent.ok, false);
+  assert.equal(noConsent.error?.code, "VALIDATION_FAILED");
+
+  const unsupportedParser = await request("models.nvidia.document.parse", {
+    modelId: "nvidia/unknown-parser",
+    imageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    apiKey: key,
+    cloudConsent: true
+  });
+  assert.equal(unsupportedParser.ok, false);
+  assert.equal(unsupportedParser.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+
+  const unsupportedVision = await request("models.nvidia.vision.analyze", {
+    modelId: "nvidia/unknown-vision",
+    prompt: "Describe this image.",
+    imageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    apiKey: key,
+    cloudConsent: true
+  });
+  assert.equal(unsupportedVision.ok, false);
+  assert.equal(unsupportedVision.error?.code, "NVIDIA_SPECIALIST_MODEL_NOT_SUPPORTED");
+
+  const invalidSafetyCredential = await request("models.nvidia.safety.classify", {
+    modelId: "nvidia/nemotron-3-5-content-safety",
+    input: "Review this message.",
+    apiKey: "invalid",
+    cloudConsent: true
+  });
+  assert.equal(invalidSafetyCredential.ok, false);
+  assert.equal(invalidSafetyCredential.error?.code, "NVIDIA_SPECIALIST_CREDENTIAL_INVALID");
+});
