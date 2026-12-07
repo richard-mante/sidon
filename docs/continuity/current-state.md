@@ -4,8 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit after documentation reconciliation:** 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2  
-**Latest merged implementation PR:** [#90 — Verify remaining NVIDIA specialist endpoint transports](https://github.com/richard-mante/sidon/pull/90)  
+**Latest main commit:** 21a0ff7e43c37d399233df9e23e7b2314b6afb7b  
+**Latest merged implementation PR:** [#96 — Refine SIDON portfolio and venture workspace shell](https://github.com/richard-mante/sidon/pull/96)  
+**Recently merged foundation PRs:** [#95 — Desktop startup dependency and NVIDIA catalogue fixes](https://github.com/richard-mante/sidon/pull/95); [#96 — Portfolio and venture workspace shell](https://github.com/richard-mante/sidon/pull/96).  
 **Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
@@ -33,6 +34,13 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - The runtime has SQLite persistence, authenticated native/runtime communication, scoped organization/venture records, append-only operation and conversation history, and founder-facing desktop surfaces.
 - Conversations support persistent venture-scoped threads and message history. Conversation targets include Central, venture, department and agent labels, but current authorization still requires an explicit organization and venture scope; portfolio-wide Central authorization is not enabled.
 - Assistant inference is connected to the conversation path, but agent tool execution, department routing and autonomous operations are not implied by chat generation.
+
+### Recently merged desktop foundation
+
+- PR #95 added the desktop workspace contract dependency and corrected several runtime/desktop issues reported during the founder's local verification attempt. The PR's NVIDIA catalogue documentation aliases were explicitly marked provisional and still require individual verification or correction; do not treat those aliases as verified model-specific references.
+- PR #96 made the portfolio the initial authenticated landing surface, simplified the venture workspace shell and constrained side drawers to a 30rem maximum width.
+- The agreed UI foundation remains **Base UI with Animate UI integrations**, not Radix UI. The merged PR #96 did not complete that migration; the desktop still has a Radix UI dependency and Radix-based primitives. This is follow-up work, not a completed change.
+- Neither merge is evidence of a passing workspace test suite or successful Zorin native visual review. Founder-machine verification after these merges remains unconfirmed.
 
 ### Model Hub and inference
 
@@ -62,18 +70,19 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - A secure tool broker and bounded agent execution. Agent templates/profiles are not proof of executing agents.
 - Department routing, real-time Operations Universe graph and autonomous venture operations.
 - Full identity hardening, founder MFA/recovery and device/session administration.
-- Background runtime lifecycle, unattended operation, Android companion and voice.
+- Background runtime lifecycle, unattended operation, Android companion and voice, including the Jarvis-like persistent assistant presence, push-to-talk, speech transcription and spoken responses.
 
 ## Next implementation sequence
 
-1. **Verification gate:** inspect the latest Actions run and diagnose its failure; run frozen install, workspace typecheck/tests, desktop typecheck/build and Rust checks on the founder's Zorin machine. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run.
-2. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
-3. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
-4. **Knowledge Universe vertical slice:** build canonical source/document/chunk/entity/concept/claim/evidence/provenance records, Markdown-compatible source vault, idempotent ingestion and review, exact/full-text search and scope-safe retrieval. Then connect the already-integrated embedding/reranking adapters with explicit per-task cloud consent and evaluation.
-5. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output; add side effects only behind explicit grants and approval.
-6. **Operations Universe:** derive visualizations from canonical operations, workflow events, agent runs, dependencies and evidence. No synthetic graph activity.
-7. **Multimodal and provider expansion:** add document attachments/PDF rendering, image input, streaming/cancellation, usage accounting and additional provider adapters as separately verified vertical slices.
-8. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
+1. **Verification gate:** verify PRs #95 and #96 on the founder's Zorin machine with frozen install, workspace typecheck/tests, desktop typecheck/build and Rust checks. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run; a merged PR is not verification.
+2. **Jarvis-like experience foundation:** complete the Base UI + Animate UI migration, then evolve the conversation surface into persistent SIDON presence with truthful runtime states. Add voice only through explicit push-to-talk and a real audio pipeline; do not add decorative or nonfunctional microphone controls.
+3. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
+4. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
+5. **Knowledge Universe vertical slice:** build canonical source/document/chunk/entity/concept/claim/evidence/provenance records, Markdown-compatible source vault, idempotent ingestion and review, exact/full-text search and scope-safe retrieval. Then connect the already-integrated embedding/reranking adapters with explicit per-task cloud consent and evaluation.
+6. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output; add side effects only behind explicit grants and approval.
+7. **Operations Universe:** derive visualizations from canonical operations, workflow events, agent runs, dependencies and evidence. No synthetic graph activity.
+8. **Multimodal and provider expansion:** add document attachments/PDF rendering, image input, streaming/cancellation, usage accounting and additional provider adapters as separately verified vertical slices.
+9. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
 
 ## Verification evidence
 
