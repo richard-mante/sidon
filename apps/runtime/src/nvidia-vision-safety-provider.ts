@@ -42,11 +42,62 @@ function decodeImageDataUrl(dataUrl: string): { bytes: Uint8Array; mimeType: str
   return { bytes: new Uint8Array(bytes), mimeType, extension };
 }
 
+const pendingRequestSchema = z.object({ requestId: z.string().uuid() }).passthrough();
+
+async function readJsonResponse(response: Response): Promise<unknown> {
+  if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an unexpected response type.");
+  }
+  try {
+    const declaredLength = Number(response.headers.get("content-length") ?? 0);
+    if (declaredLength > 4 * 1024 * 1024) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a response larger than SIDON allows.");
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an empty response.");
+    }
+    const decoder = new TextDecoder();
+    let text = "";
+    let receivedBytes = 0;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      receivedBytes += chunk.value.byteLength;
+      if (receivedBytes > 4 * 1024 * 1024) {
+        await reader.cancel();
+        throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a response larger than SIDON allows.");
+      }
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof NvidiaSpecialistProviderError) throw error;
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned invalid JSON.");
+  }
+}
+
+function extractChatContent(body: unknown): string {
+  const result = chatResponseSchema.safeParse(body);
+  const content = result.success ? result.data.choices[0]?.message.content.trim() : "";
+  if (!content) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an incomplete assistant response.");
+  return content;
+}
+
+function throwNvidiaHttpError(status: number): never {
+  if (status === 401 || status === 403) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_AUTHENTICATION_FAILED", "NVIDIA rejected the stored API key or model access.");
+  if (status === 402) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_QUOTA_OR_ACCESS", "NVIDIA requires additional access or credits for this endpoint.");
+  if (status === 429) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_RATE_LIMITED", "NVIDIA rate-limited this specialist request. Wait and retry.");
+  throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", `NVIDIA returned HTTP ${status} for this specialist request.`);
+}
+
 async function postChatJson(
   url: string,
   body: Record<string, unknown>,
   apiKey: string,
-  fetcher: typeof fetch
+  fetcher: typeof fetch,
+  pollPending = false
 ): Promise<string> {
   let response: Response;
   try {
@@ -67,30 +118,42 @@ async function postChatJson(
     }
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "SIDON could not reach the NVIDIA specialist endpoint.");
   }
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_AUTHENTICATION_FAILED", "NVIDIA rejected the stored API key or model access.");
-    if (response.status === 402) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_QUOTA_OR_ACCESS", "NVIDIA requires additional access or credits for this endpoint.");
-    if (response.status === 429) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_RATE_LIMITED", "NVIDIA rate-limited this specialist request. Wait and retry.");
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", `NVIDIA returned HTTP ${response.status} for this specialist request.`);
-  }
-  if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an unexpected response type.");
-  }
-  let parsedBody: unknown;
-  try {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > 4 * 1024 * 1024) {
-      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a response larger than SIDON allows.");
+
+  if (response.status === 202) {
+    if (!pollPending) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA accepted the request for asynchronous processing, but this endpoint does not support polling in SIDON.");
     }
-    parsedBody = JSON.parse(text) as unknown;
-  } catch (error) {
-    if (error instanceof NvidiaSpecialistProviderError) throw error;
-    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned invalid JSON.");
+    const pending = pendingRequestSchema.safeParse(await readJsonResponse(response));
+    if (!pending.success) {
+      throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an invalid asynchronous request identifier.");
+    }
+    const deadline = Date.now() + 120_000;
+    const statusUrl = `https://integrate.api.nvidia.com/v1/status/${pending.data.requestId}`;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 1_000));
+      let poll: Response;
+      try {
+        poll = await fetcher(statusUrl, {
+          method: "GET",
+          headers: { accept: "application/json", authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(15_000),
+          redirect: "error"
+        });
+      } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") {
+          throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA's asynchronous inference status check timed out.");
+        }
+        throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "SIDON could not retrieve NVIDIA's asynchronous inference result.");
+      }
+      if (poll.status === 202) continue;
+      if (!poll.ok) throwNvidiaHttpError(poll.status);
+      return extractChatContent(await readJsonResponse(poll));
+    }
+    throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA's asynchronous inference did not finish within SIDON's two-minute limit.");
   }
-  const result = chatResponseSchema.safeParse(parsedBody);
-  const content = result.success ? result.data.choices[0]?.message.content.trim() : "";
-  if (!content) throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned an incomplete assistant response.");
-  return content;
+
+  if (!response.ok) throwNvidiaHttpError(response.status);
+  return extractChatContent(await readJsonResponse(response));
 }
 
 export async function parseNvidiaDocumentPage(
@@ -222,7 +285,7 @@ export async function analyzeNvidiaIsingCalibrationPlot(
     temperature: options.temperature,
     top_p: options.topP,
     stream: false
-  }, apiKey, fetcher);
+  }, apiKey, fetcher, true);
 
   return { provider: "nvidia-nim", model: modelId, content, completedAt: new Date().toISOString() };
 }
