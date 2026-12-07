@@ -78,7 +78,7 @@ PR #64 made new-venture setup conversational and contextual, removing the need t
 PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
 PR #65 added an operation history inspector backed by the authenticated runtime history API. It displays persisted events and attribution; it does not claim agent execution.
 PR #63 added a venture overview built from actual operations, agent profiles and task records, plus a scoped request-intake composer that registers durable operations. PR #64 replaced the multi-field venture creation form with guided conversational intake and automatic identifier generation. Neither claims model responses or agent execution.
-PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. The current operation-inspector branch has not yet received local typecheck, tests, build or native visual verification.
+PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 is documentation-only and has not received local build/test verification.
 
 Before further implementation:
 1. Complete one comprehensive local verification pass on the founder's Zorin OS after the current experience slice, without discarding local changes.
