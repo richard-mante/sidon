@@ -588,7 +588,6 @@ fn nvidia_bnr_enhance(
         return Err("The BNR audio upload or intensity setting is outside SIDON's supported limits.".to_string());
     }
     require_founder(&state)?;
-    require_founder(&state)?;
     let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
     let request_context = {
         let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
