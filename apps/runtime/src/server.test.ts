@@ -857,3 +857,25 @@ test("NVIDIA PII detection rejects unknown models and duplicate labels before ne
   assert.equal(duplicateLabels.ok, false);
   assert.equal(duplicateLabels.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("Ising Calibration analysis requires explicit cloud consent and native credentials", async () => {
+  const missingConsent = await request("models.nvidia.scientific.analyze", {
+    modelId: "nvidia/ising-calibration-1.5-31b",
+    prompt: "Analyze this plot.",
+    imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789",
+    cloudConsent: false
+  });
+  assert.equal(missingConsent.ok, false);
+  assert.equal(missingConsent.error?.code, "VALIDATION_FAILED");
+
+  const missingKey = await request("models.nvidia.scientific.analyze", {
+    modelId: "nvidia/ising-calibration-1.5-31b",
+    prompt: "Analyze this plot.",
+    imageDataUrl: "data:image/png;base64,aGVsbG8=",
+    cloudConsent: true
+  });
+  assert.equal(missingKey.ok, false);
+  assert.equal(missingKey.error?.code, "VALIDATION_FAILED");
+});

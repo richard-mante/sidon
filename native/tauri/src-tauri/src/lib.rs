@@ -570,6 +570,49 @@ fn nvidia_detect_pii(
 }
 
 #[tauri::command]
+fn nvidia_analyze_ising_plot(
+    state: State<'_, AppState>,
+    prompt: String,
+    image_data_url: String,
+    max_tokens: u32,
+    temperature: f64,
+    top_p: f64,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    if !cloud_consent {
+        return Err("Confirm that this calibration image and prompt may be sent to NVIDIA.".to_string());
+    }
+    if prompt.trim().is_empty()
+        || prompt.chars().count() > 8_000
+        || image_data_url.len() < 32
+        || image_data_url.len() > 256 * 1024
+        || !(image_data_url.starts_with("data:image/png;base64,")
+            || image_data_url.starts_with("data:image/jpeg;base64,")
+            || image_data_url.starts_with("data:image/jpg;base64,"))
+        || !(1..=32_768).contains(&max_tokens)
+        || !temperature.is_finite()
+        || !(0.0..=1.0).contains(&temperature)
+        || !top_p.is_finite()
+        || !(0.0..=1.0).contains(&top_p)
+    {
+        return Err("The Ising Calibration request is outside SIDON's supported limits.".to_string());
+    }
+    require_founder(&state)?;
+    let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("models.nvidia.scientific.analyze", json!({
+        "modelId": "nvidia/ising-calibration-1.5-31b",
+        "prompt": prompt,
+        "imageDataUrl": image_data_url,
+        "maxTokens": max_tokens,
+        "temperature": temperature,
+        "topP": top_p,
+        "apiKey": api_key,
+        "cloudConsent": true
+    }))
+}
+
+#[tauri::command]
 fn nvidia_structured_prediction(
     state: State<'_, AppState>,
     model_id: String,
@@ -968,6 +1011,7 @@ pub fn run() {
             nvidia_analyze_image,
             nvidia_classify_content_safety,
             nvidia_detect_pii,
+            nvidia_analyze_ising_plot,
             nvidia_structured_prediction,
             list_tasks,
             create_task,

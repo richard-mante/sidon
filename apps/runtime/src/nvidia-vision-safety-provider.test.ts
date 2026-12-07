@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   analyzeNvidiaImage,
+  analyzeNvidiaIsingCalibrationPlot,
   classifyNvidiaContentSafety,
   NvidiaSpecialistProviderError,
   parseNvidiaDocumentPage
@@ -122,4 +123,92 @@ test("Nemotron Content Safety rejects unrecognized classification output", async
     ),
     (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_CLASSIFICATION_FAILED"
   );
+});
+
+
+test("Ising Calibration 1.5 uses its documented multimodal chat endpoint and bounded generation settings", async () => {
+  let url = "";
+  let headers: Headers | undefined;
+  let body: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (input, init) => {
+    url = String(input);
+    headers = new Headers(init?.headers);
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return mockResponse({ choices: [{ message: { role: "assistant", content: "The plot shows two resonance dips; expert review is required." } }] });
+  };
+  const result = await analyzeNvidiaIsingCalibrationPlot(
+    "nvidia/ising-calibration-1.5-31b",
+    "Analyze the calibration plot and identify the main features.",
+    pngDataUrl,
+    apiKey,
+    { maxTokens: 8192, temperature: 0.2, topP: 1 },
+    fetcher
+  );
+  assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+  assert.equal(headers?.get("authorization"), `Bearer ${apiKey}`);
+  assert.equal(body?.model, "nvidia/ising-calibration-1.5-31b");
+  assert.equal(body?.max_tokens, 8192);
+  assert.equal(body?.temperature, 0.2);
+  assert.equal(body?.top_p, 1);
+  assert.equal(body?.stream, false);
+  const messages = body?.messages as Array<{ role: string; content: Array<{ type: string; text?: string; image_url?: { url: string } }> }>;
+  assert.equal(messages[0]?.role, "user");
+  assert.equal(messages[0]?.content[0]?.type, "image_url");
+  assert.equal(messages[0]?.content[1]?.text, "Analyze the calibration plot and identify the main features.");
+  assert.equal(result.content, "The plot shows two resonance dips; expert review is required.");
+});
+
+test("Ising Calibration rejects inline images that require the unimplemented NVCF asset upload flow", async () => {
+  const largePng = Buffer.concat([
+    pngBytes,
+    Buffer.alloc(180 * 1024)
+  ]);
+  const largeDataUrl = `data:image/png;base64,${largePng.toString("base64")}`;
+  let called = false;
+  const fetcher: typeof fetch = async () => { called = true; return mockResponse({}); };
+  await assert.rejects(
+    () => analyzeNvidiaIsingCalibrationPlot(
+      "nvidia/ising-calibration-1.5-31b",
+      "Analyze this calibration plot.",
+      largeDataUrl,
+      apiKey,
+      { maxTokens: 8192, temperature: 0.2, topP: 1 },
+      fetcher
+    ),
+    (error: unknown) => error instanceof NvidiaSpecialistProviderError && error.code === "NVIDIA_SPECIALIST_INVALID_IMAGE"
+  );
+  assert.equal(called, false);
+});
+
+
+test("Ising Calibration polls NVIDIA's documented asynchronous status endpoint after HTTP 202", async () => {
+  const requestId = "00000000-0000-4000-8000-000000000001";
+  const calls: Array<{ url: string; method: string }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    calls.push({ url, method });
+    if (method === "POST") {
+      return new Response(JSON.stringify({ requestId }), {
+        status: 202,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    return mockResponse({
+      choices: [{ message: { role: "assistant", content: "Calibration plot analysis completed." } }]
+    });
+  };
+  const result = await analyzeNvidiaIsingCalibrationPlot(
+    "nvidia/ising-calibration-1.5-31b",
+    "Analyze this calibration plot.",
+    pngDataUrl,
+    apiKey,
+    { maxTokens: 8192, temperature: 0.2, topP: 1 },
+    fetcher
+  );
+  assert.deepEqual(calls, [
+    { url: "https://integrate.api.nvidia.com/v1/chat/completions", method: "POST" },
+    { url: `https://integrate.api.nvidia.com/v1/status/${requestId}`, method: "GET" }
+  ]);
+  assert.equal(result.content, "Calibration plot analysis completed.");
 });
