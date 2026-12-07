@@ -1,0 +1,22 @@
+# ADR 0012 — Knowledge Universe and provenance-aware knowledge architecture
+
+- **Status:** Accepted direction; implementation technology selections remain open.
+- **Date:** 2026-12-07
+- **Decision owners:** Founder
+- **Context:** SIDON needs a durable way to acquire, organize, retrieve, inspect and improve knowledge across research, software delivery, agents, skills, procedures and independent ventures. The founder also wants a first-class interactive graph interface inspired by Obsidian's graph view.
+- **Options considered:**
+  - Treat Markdown notes alone as the knowledge system.
+  - Use a vector database as the sole knowledge store.
+  - Adopt a dedicated graph database, vector database and note application immediately.
+  - Build a modular, provenance-aware knowledge capability with a Markdown-compatible vault, canonical records/relationships, replaceable retrieval indexes and an interactive graph UI.
+- **Decision:** Adopt the fourth option, named **Knowledge Universe**. It is a first-class SIDON capability, not a decorative dashboard. The graph visualizes persisted, authorized, evidence-backed records. Markdown-compatible files provide a human-readable source vault and may be opened with Obsidian, but SIDON does not require the Obsidian application. Canonical records and graph relationships are the source of truth; embeddings and vector search are derived indexes. The agent harness consumes knowledge through scoped retrieval APIs.
+- **Rationale:** This preserves human-readable ownership and portability while supporting exact search, semantic retrieval and explicit relationships. It avoids coupling SIDON to a note-taking app or premature infrastructure, and keeps evidence, licensing, correction history and venture isolation central.
+- **Consequences:**
+  - Knowledge records, graph nodes and edges require stable IDs, provenance, evidence, scope, confidence/review status and history.
+  - Ingestion treats all source content as untrusted data and cannot execute instructions or grant permissions.
+  - Organization/venture/project authorization is enforced in the runtime/data layer, not just the UI.
+  - SQLite remains the initial local persistence candidate; the final graph and vector storage technologies are not selected by this ADR.
+  - Vector indexing is replaceable and rebuildable. Evaluate local and remote options on actual workloads and Zorin OS hardware before selection.
+  - Desktop receives full graph exploration; mobile receives focused responsive exploration over the same APIs.
+  - The polished graph UI follows the canonical data, provenance and query layer.
+- **Revisit triggers:** measured graph/query scale, retrieval quality, local hardware constraints, offline requirements, privacy or licensing needs, and evidence that a dedicated graph/vector service materially improves outcomes.
