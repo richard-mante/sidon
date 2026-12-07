@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Phase 0 toolchain and verification guidance
+
+- Aligned the Phase 0 guide and GitHub Actions with the repository-pinned pnpm 12.26.0 and frozen-lockfile installation.
+- Added `pkg-config` to Tauri Linux prerequisites and clarified browser-only versus native desktop development commands.
+- Marked the Phase 0 implementation as present while keeping acceptance verification explicitly outstanding.
+- No application tests or builds were run for this correction.
+
+
 ## 2026-12-07 — Project-wide implementation blueprint
 
 - Added the founder-approved project-wide implementation blueprint, with 13 ordered phases, cross-cutting dependencies, delivery procedure, immediate backlog and explicit deferrals.
