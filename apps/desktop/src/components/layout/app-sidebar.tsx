@@ -1,6 +1,6 @@
 import { NavLink } from "react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, SparklesIcon, Task01Icon, User02Icon, ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { Activity01Icon, BookOpen01Icon, Home01Icon, Layers01Icon, Shield01Icon, SparklesIcon, Task01Icon, User02Icon } from "@hugeicons/core-free-icons";
 import { appRoutes } from "@/app/routes";
 
 type AppSidebarProps = {
@@ -34,7 +34,7 @@ export function AppSidebar({ identityName, ventureName }: AppSidebarProps) {
           </div>
         </div>
         <NavLink to="/ventures" end className="sidon-back-link">
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.7} aria-hidden="true" />
+          <HugeiconsIcon icon={Layers01Icon} size={16} strokeWidth={1.7} aria-hidden="true" />
           <span>All ventures</span>
         </NavLink>
         <div className="sidon-current-venture">
