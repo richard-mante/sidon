@@ -3,7 +3,7 @@ import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/a
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppIcon } from "@/components/ui/app-icon";
-import { nvidiaFreeEndpoints, type NvidiaModelCategory } from "./nvidia-free-endpoints";
+import { nvidiaFreeEndpoints, type NvidiaModelCategory, type NvidiaIntegrationStatus } from "@sidon/contracts";
 
 type ModelHubPageProps = {
   ollamaStatus: OllamaStatus | null;
@@ -26,6 +26,12 @@ const categoryLabels: Record<NvidiaModelCategory, string> = {
   "safety-science": "Safety & science",
   "vision-audio": "Vision, audio & media",
   autonomy: "Autonomous systems"
+};
+
+const integrationStatusLabels: Record<NvidiaIntegrationStatus, string> = {
+  chat_api_verified: "Chat API verified",
+  specialist_api_pending: "Specialist API pending",
+  catalogue_only: "Catalogue only"
 };
 
 function formatBytes(bytes?: number): string {
@@ -51,7 +57,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
     const query = search.trim().toLowerCase();
     return nvidiaFreeEndpoints.filter(model => {
       const matchesCategory = category === "all" || model.category === category;
-      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor].some(value => value.toLowerCase().includes(query));
+      const matchesSearch = !query || [model.name, model.publisher, model.description, model.bestFor, model.apiModelId ?? ""].some(value => value.toLowerCase().includes(query));
       return matchesCategory && matchesSearch;
     });
   }, [category, search]);
@@ -149,8 +155,10 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {visibleNvidiaModels.map(model => (
               <article key={model.id} className="flex min-h-52 flex-col rounded-xl border border-white/10 bg-white/[0.025] p-4">
                 <div className="flex items-start justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{categoryLabels[model.category]}</span><span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200">{model.access}</span></div>
+                <div className="mt-2"><span className={model.integrationStatus === "chat_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
                 <h4 className="mt-3 text-sm font-semibold text-white">{model.name}</h4>
                 <p className="mt-1 text-[11px] text-white/35">{model.publisher}</p>
+                {model.apiModelId && <p className="mt-1 break-all font-mono text-[10px] text-white/35">{model.apiModelId}</p>}
                 <p className="mt-3 text-xs leading-5 text-white/55">{model.description}</p>
                 <div className="mt-auto border-t border-white/[0.07] pt-3"><div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-sky-200/60">Best for</div><p className="mt-1 text-xs leading-5 text-white/65">{model.bestFor}</p></div>
               </article>
