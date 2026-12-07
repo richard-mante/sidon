@@ -94,6 +94,8 @@ test("NVIDIA Rerank returns passage indexes ordered by descending relevance logi
   );
   assert.equal(url, "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking");
   assert.equal(body?.model, "nvidia/nemotron-3.5-rerank-8b");
+  assert.equal(body?.truncate, "END");
+  assert.equal(JSON.stringify(body).includes(apiKey), false);
   assert.deepEqual(body?.query, { text: "Which passage describes the project?" });
   assert.deepEqual(result.rankings.map(item => item.index), [1, 0]);
   assert.equal(result.rankings[0]?.logit, 4.2);
