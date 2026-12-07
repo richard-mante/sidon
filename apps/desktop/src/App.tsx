@@ -860,7 +860,7 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={setSelectedScope}
+          onScopeChange={scope => { setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
           showScopeSelector={activePath !== "/ventures"}
         />
@@ -879,9 +879,7 @@ export default function App() {
           )}
 
           {activePath === "/ventures" && <VenturesPage
-            busy={busy}
-            health={health}
-              scopes={scopes}
+            scopes={scopes}
             selectedScope={selectedScope}
             busy={busy}
             health={health}
