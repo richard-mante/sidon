@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateOllamaChat, getOllamaStatus, listOllamaModels, normalizeOllamaChatMessages, OllamaProviderError } from "./ollama-provider.js";
+import { generateOllamaChat, generateOllamaEmbeddings, getOllamaStatus, listOllamaModels, normalizeOllamaChatMessages, OllamaProviderError } from "./ollama-provider.js";
 
 const mockResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -168,4 +168,62 @@ test("chat context merges consecutive messages into valid alternating turns", ()
     { role: "assistant", content: "Response" },
     { role: "user", content: "Follow-up" }
   ]);
+});
+
+
+test("Ollama embeddings use the local /api/embed endpoint with installed model verification", async () => {
+  const calls: Array<{ url: string; body?: Record<string, unknown> }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/api/tags")) {
+      calls.push({ url });
+      return mockResponse({ models: [{ name: "nomic-embed-text:latest", model: "nomic-embed-text:latest" }] });
+    }
+    calls.push({ url, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+    return mockResponse({
+      model: "nomic-embed-text:latest",
+      embeddings: [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+    });
+  };
+  const result = await generateOllamaEmbeddings(
+    "ollama/nomic-embed-text:latest",
+    ["First knowledge passage", "Second knowledge passage"],
+    fetcher
+  );
+  assert.equal(calls[0]?.url, "http://127.0.0.1:11434/api/tags");
+  assert.equal(calls[1]?.url, "http://127.0.0.1:11434/api/embed");
+  assert.equal(calls[1]?.body?.model, "nomic-embed-text:latest");
+  assert.deepEqual(calls[1]?.body?.input, ["First knowledge passage", "Second knowledge passage"]);
+  assert.equal(calls[1]?.body?.truncate, true);
+  assert.equal(result.provider, "ollama");
+  assert.equal(result.dimensions, 3);
+  assert.deepEqual(result.embeddings, [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]);
+});
+
+test("Ollama embeddings refuse an uninstalled model before generation", async () => {
+  let embedRequested = false;
+  const fetcher: typeof fetch = async input => {
+    if (String(input).endsWith("/api/tags")) return mockResponse({ models: [] });
+    embedRequested = true;
+    return mockResponse({});
+  };
+  await assert.rejects(
+    () => generateOllamaEmbeddings("nomic-embed-text", ["Hello"], fetcher),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_MODEL_NOT_INSTALLED"
+  );
+  assert.equal(embedRequested, false);
+});
+
+test("Ollama embeddings reject malformed dimensions and oversized input", async () => {
+  const inventory: typeof fetch = async input => String(input).endsWith("/api/tags")
+    ? mockResponse({ models: [{ name: "nomic-embed-text" }] })
+    : mockResponse({ model: "nomic-embed-text", embeddings: [[1, 2], [3]] });
+  await assert.rejects(
+    () => generateOllamaEmbeddings("nomic-embed-text", ["one", "two"], inventory),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_INVALID_RESPONSE"
+  );
+  await assert.rejects(
+    () => generateOllamaEmbeddings("nomic-embed-text", [""], inventory),
+    (error: unknown) => error instanceof OllamaProviderError && error.code === "OLLAMA_EMBEDDING_FAILED"
+  );
 });
