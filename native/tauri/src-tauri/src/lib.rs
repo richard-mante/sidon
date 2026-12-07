@@ -648,6 +648,9 @@ fn index_knowledge_source(
     if provider_type != "ollama" && provider_type != "nvidia-nim" {
         return Err("Choose a supported embedding provider.".to_string());
     }
+    if model_id.trim().is_empty() || model_id.len() > 256 {
+        return Err("Choose a valid embedding model.".to_string());
+    }
     let mut payload = json!({
         "scope": { "organizationId": organization_id, "ventureId": venture_id },
         "sourceId": source_id,
@@ -679,6 +682,15 @@ fn search_knowledge(
     let provider = provider_type.as_deref().unwrap_or("");
     let consent = cloud_consent.unwrap_or(false);
     let rerank_consent = rerank_cloud_consent.unwrap_or(false);
+    if !provider.is_empty() && provider != "ollama" && provider != "nvidia-nim" {
+        return Err("Choose a supported semantic search provider.".to_string());
+    }
+    if !provider.is_empty() && model_id.as_deref().unwrap_or("").trim().is_empty() {
+        return Err("Choose an embedding model for semantic search.".to_string());
+    }
+    if provider.is_empty() && model_id.is_some() {
+        return Err("Choose a semantic search provider before selecting its model.".to_string());
+    }
     if provider == "nvidia-nim" && !consent {
         return Err("Confirm that this query may be sent to NVIDIA for semantic search.".to_string());
     }
