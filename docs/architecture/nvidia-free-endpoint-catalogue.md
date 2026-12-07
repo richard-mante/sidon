@@ -86,3 +86,6 @@ Free Endpoint is a time-sensitive catalog label, not a promise of unlimited usag
 - [NVIDIA NIM API Quickstart](https://docs.api.nvidia.com/nim/docs/api-quickstart) — hosted endpoint access and API usage.
 - [NVIDIA NIM product FAQ](https://docs.api.nvidia.com/nim/docs/product) — NVIDIA Developer Program access and prototyping terms.
 - [Kumo Tabular model card](https://build.nvidia.com/nvidia/kumo-tabular) and [Kumo Relational model card](https://build.nvidia.com/nvidia/kumo-relational) — structured-data task descriptions.
+
+
+**GLiNER2 PII data-handling note:** the hosted trial service may retain request inputs and outputs. SIDON exposes only a synthetic/public-data evaluation and must not send real personal or confidential information to this endpoint.
