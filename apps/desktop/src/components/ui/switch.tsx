@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Switch as SwitchPrimitive } from "@animate-ui/react/primitives/radix-ui";
 import { cn } from "@/lib/utils";
 
