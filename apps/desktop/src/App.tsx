@@ -1190,7 +1190,7 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          showScopeSelector={activePath !== "/models"}
+          showScopeSelector={false}
         />}
 
         <div className="content sidon-content">
