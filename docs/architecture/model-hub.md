@@ -117,7 +117,7 @@ The curated NVIDIA catalogue should group entries by workload: general reasoning
 
 Every inference record should identify the provider, exact model, connection, task class, scope, timestamps, request/response IDs, latency, usage tokens/units where supplied, estimated cost where calculable, fallback events and sanitized errors. Store prompt/response content only under explicit retention policy; traces must not accidentally retain secrets.
 
-The founder can inspect which model handled a request and where data was sent. Usage and quota views distinguish provider-reported facts from SIDON estimates.
+The NVIDIA connection check currently uses a one-token probe against the documented NVIDIA LLM chat-completions endpoint; it validates the key and one model's access, not every specialist model. The founder can inspect which model handled a request and where data was sent. Usage and quota views distinguish provider-reported facts from SIDON estimates.
 
 ## Delivery slices
 
