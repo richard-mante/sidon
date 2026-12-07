@@ -653,6 +653,9 @@ export default function App() {
       void refreshOllama();
       void refreshNvidiaCredentialStatus();
     }
+    if (activePath === "/conversations" && authStatus?.authenticated) {
+      void refreshNvidiaCredentialStatus();
+    }
   }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
 
 
