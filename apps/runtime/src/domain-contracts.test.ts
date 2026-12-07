@@ -191,9 +191,7 @@ test("Nemotron 3.5 Rerank 1B catalogue entry links its exact hosted API referenc
   const model = nvidiaFreeEndpoints.find(entry => entry.id === "nemotron-3-5-rerank-1b");
   assert.equal(model?.integrationStatus, "specialist_api_integrated");
   assert.equal(model?.apiOperation, "reranking");
-  assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b",
-      "fastino/gliner2-pii",
-      "nvidia/ising-calibration-1.5-31b");
+  assert.equal(model?.apiModelId, "nvidia/nemotron-3.5-rerank-1b");
   assert.equal(model?.apiReferenceUrl, NVIDIA_NEMOTRON_RERANK_1B_API_URL);
 });
 
@@ -224,4 +222,15 @@ test("GLiNER2 PII result contract validates entity spans and confidence", () => 
     completedAt: timestamp
   });
   assert.equal(result.success, true);
+});
+
+test("GLiNER2 PII and Ising Calibration expose exact verified NVIDIA model IDs", () => {
+  const pii = nvidiaFreeEndpoints.find(model => model.id === "gliner2-pii");
+  const ising = nvidiaFreeEndpoints.find(model => model.id === "ising-calibration-1-5-31b");
+  assert.equal(pii?.integrationStatus, "specialist_api_integrated");
+  assert.equal(pii?.apiOperation, "pii_detection");
+  assert.equal(pii?.apiModelId, "fastino/gliner2-pii");
+  assert.equal(ising?.integrationStatus, "specialist_api_integrated");
+  assert.equal(ising?.apiOperation, "multimodal_chat");
+  assert.equal(ising?.apiModelId, "nvidia/ising-calibration-1.5-31b");
 });
