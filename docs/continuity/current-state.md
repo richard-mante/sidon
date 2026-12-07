@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 9f777529db058e6ba8fdc61892c5e901c86dd645  
-**Latest merged PR:** [#83 — Make NVIDIA Model Hub integration readiness explicit](https://github.com/richard-mante/sidon/pull/83)  
-**Current work:** PR #87 hardens the shared NVIDIA specialist transport with bounded response streaming and exact embedding dimensions. PR #86 was closed as a duplicate after the newer specialist adapters had already landed on main.
+**Latest verified main commit at this handoff:** 68c1f7c0e8db659c53399bd20bc533d7ac6c7ca4  
+**Latest merged PR:** [#87 — Harden NVIDIA specialist response handling](https://github.com/richard-mante/sidon/pull/87)  
+**Current work:** `feat/nvidia-pii-detection-adapter` adds the verified Fastino GLiNER2 PII hosted endpoint as a typed, consent-gated specialist capability. PR #87 hardened the shared specialist transport with bounded response streaming and exact embedding dimensions.
 
 ## Product direction
 
@@ -40,13 +40,13 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 
 ## Next implementation sequence
 
-1. Merge PR #87 only after reviewing its checks; then verify PRs #66–#87 locally on Zorin OS (runtime tests, desktop typecheck/build, Rust check and native visual review), preserving uncommitted changes.
+1. Review the GLiNER2 PII adapter and its cloud-consent boundary, then verify PRs #66–#88 locally on Zorin OS (runtime tests, desktop typecheck/build, Rust check and native visual review), preserving uncommitted changes.
 2. Wire embeddings and reranking into the Knowledge Universe retrieval/indexing pipeline with provenance, scope isolation and per-operation cloud consent.
 3. Build PDF-to-page rendering, attachment UX and document ingestion/review using Nemotron Parse.
 4. Add image attachments to multimodal chat and integrate PaliGemma into visual analysis workflows.
-5. Use Content Safety as an advisory signal within an explicit policy pipeline; it must not silently replace policy decisions or auto-block work.
+5. Use Content Safety as an advisory signal within an explicit policy pipeline; it must not silently replace policy decisions or auto-block work. GLiNER2 PII is detector-only and sends text to NVIDIA; it must never be called as an automatic preflight without explicit consent.
 6. Connect Kumo Tabular/Relational to actual structured business datasets with explicit schema mapping, data validation and user review.
-7. Verify the remaining 14 pending catalogue API references before implementing or marking them callable; leave the 4 catalogue-only entries clearly labelled.
+7. Verify the remaining 13 pending catalogue API references before implementing or marking them callable; leave the 4 catalogue-only entries clearly labelled.
 8. Add streaming/cancellation, inference usage records, evaluation harnesses, task routing and explicit fallback policies.
 9. Continue the Knowledge Universe and Operations Universe UI only when canonical records and event/query contracts support truthful visualizations.
 
