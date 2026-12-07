@@ -65,6 +65,7 @@ import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
+import { createKnowledgeSource, getKnowledgeSourceContent, KnowledgeStoreError, listKnowledgeSources, reviewKnowledgeSource, searchKnowledgeFullText } from "./knowledge-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
 import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
@@ -614,6 +615,56 @@ async function handle(
         return { ...base, ok: true, result };
       }
 
+
+      case "knowledge.sources.create": {
+        const input = knowledgeSourceCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createKnowledgeSource(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: outcome };
+      }
+
+      case "knowledge.sources.list": {
+        const input = knowledgeSourceListCommandSchema.parse(request.payload);
+        const sources = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listKnowledgeSources(db, input.scope, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { sources } };
+      }
+
+      case "knowledge.sources.get": {
+        const input = knowledgeSourceReviewCommandSchema.pick({ scope: true, sourceId: true }).parse(request.payload);
+        const result = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return getKnowledgeSourceContent(db, input.scope, input.sourceId);
+        }).deferred();
+        if (!result) return { ...base, ok: false, error: { code: "KNOWLEDGE_SOURCE_NOT_FOUND", message: "The knowledge source does not exist in this venture." } };
+        return { ...base, ok: true, result };
+      }
+
+      case "knowledge.sources.review": {
+        const input = knowledgeSourceReviewCommandSchema.parse(request.payload);
+        const source = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return reviewKnowledgeSource(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: { source } };
+      }
+
+      case "knowledge.search": {
+        const input = knowledgeSourceReviewCommandSchema.pick({ scope: true }).extend({
+          query: z.string().trim().min(1).max(8000),
+          limit: z.number().int().min(1).max(50).default(10)
+        }).strict().parse(request.payload);
+        const results = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return searchKnowledgeFullText(db, input.scope, input.query, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { fullTextResults: results, semanticResults: [] } };
+      }
+
       case "models.ollama.status": {
         z.object({}).strict().parse(request.payload ?? {});
         const status = await getOllamaStatus();
@@ -721,6 +772,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ModelGatewayError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof KnowledgeStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof ConversationStoreError) {
