@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
-**Latest merged PR:** [#75 — Connect verified NVIDIA models to SIDON conversations](https://github.com/richard-mante/sidon/pull/75)  
+**Latest merged PR:** [#77 — Refresh SIDON AI provider implementation handoff](https://github.com/richard-mante/sidon/pull/77)  
 **Repository history note:** the provider-neutral `model-gateway.ts` and NVIDIA adapter source were initially created through direct main commits rather than their feature PRs. PRs #73 and #75 complete the tested runtime, UI, credential and provider integration around those files.  
 **Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
 **Current work:** NVIDIA text embeddings and passage reranking are being added on feat/nvidia-retrieval-adapters.  
