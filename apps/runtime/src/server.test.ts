@@ -637,3 +637,46 @@ test("conversation history survives runtime server restarts", async () => {
   assert.equal(history.ok, true);
   assert.equal((history.result as { messages: Array<{ content: string }> }).messages[0]?.content, "This should survive a runtime restart.");
 });
+
+
+test("conversation reply requires a founder-authored message in the same conversation", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "central" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  const reply = await request("conversations.reply", {
+    providerType: "ollama",
+    conversationId,
+    userMessageId: randomUUID(),
+    modelId: "ollama/qwen3:8b"
+  });
+  assert.equal(reply.ok, false);
+  assert.equal(reply.error?.code, "CONVERSATION_MESSAGE_NOT_FOUND");
+  const history = await request("conversations.messages.list", { conversationId, limit: 10 });
+  assert.equal((history.result as { messages: unknown[] }).messages.length, 0);
+});
+
+test("conversation reply does not accept a renderer-selected hosted provider", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "central" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  const message = await request("conversations.messages.create", {
+    conversationId,
+    content: "Keep this local.",
+    idempotencyKey: randomUUID()
+  });
+  const userMessageId = (message.result as { message: { id: string } }).message.id;
+  const reply = await request("conversations.reply", {
+    providerType: "nvidia-nim",
+    conversationId,
+    userMessageId,
+    modelId: "nvidia/nemotron-3.5-bolt-e4b"
+  });
+  assert.equal(reply.ok, false);
+  assert.equal(reply.error?.code, "VALIDATION_FAILED");
+});

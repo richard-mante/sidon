@@ -38,7 +38,9 @@ import type {
   OllamaStatus,
   OllamaModelSummary,
   NvidiaCredentialStatus,
-  NvidiaConnectionTest
+  NvidiaConnectionTest,
+  Conversation,
+  ConversationMessage
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -49,6 +51,8 @@ import { VenturesPage } from "@/components/ventures/ventures-page";
 import { VentureOverviewPage } from "@/components/ventures/venture-overview-page";
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
+import { ConversationPage } from "@/components/conversations/conversation-page";
+import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
@@ -105,6 +109,14 @@ export default function App() {
   const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
   const [ollamaLoading, setOllamaLoading] = useState(false);
   const [ollamaError, setOllamaError] = useState("");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState("");
+  const [conversationMessages, setConversationMessages] = useState<ConversationMessage[]>([]);
+  const [conversationLoading, setConversationLoading] = useState(false);
+  const [conversationSending, setConversationSending] = useState(false);
+  const [conversationError, setConversationError] = useState("");
+  const [conversationDraft, setConversationDraft] = useState("");
+  const [selectedModelId, setSelectedModelId] = useState("");
   const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
   const [nvidiaBusy, setNvidiaBusy] = useState(false);
   const [nvidiaError, setNvidiaError] = useState("");
@@ -252,6 +264,116 @@ export default function App() {
     if (failures.length) setOllamaError("Ollama could not be reached. Start the local service and retry.");
     setOllamaLoading(false);
   }, []);
+
+
+  const refreshConversations = useCallback(async (scope: ScopeRef, preferredId?: string) => {
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversations: Conversation[] }>("list_conversations", {
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        limit: 50
+      });
+      setConversations(result.conversations);
+      const nextId = preferredId
+        ?? (result.conversations.some(item => item.id === activeConversationId) ? activeConversationId : result.conversations[0]?.id)
+        ?? "";
+      setActiveConversationId(nextId);
+      if (nextId) {
+        const history = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+          conversationId: nextId,
+          limit: 50
+        });
+        setConversationMessages(history.messages);
+      } else {
+        setConversationMessages([]);
+      }
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationLoading(false);
+    }
+  }, [activeConversationId]);
+
+  const openConversation = useCallback(async (conversationId: string) => {
+    setActiveConversationId(conversationId);
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+        conversationId,
+        limit: 50
+      });
+      setConversationMessages(result.messages);
+    } catch (error) {
+      setConversationError(String(error));
+      setConversationMessages([]);
+    } finally {
+      setConversationLoading(false);
+    }
+  }, []);
+
+  const createConversationThread = useCallback(async () => {
+    if (!selectedScope || conversationLoading || conversationSending) return;
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversation: Conversation }>("create_conversation", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        targetType: "central",
+        title: "New conversation",
+        idempotencyKey: crypto.randomUUID()
+      });
+      await refreshConversations(selectedScope, result.conversation.id);
+    } catch (error) {
+      setConversationError(String(error));
+    }
+  }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
+
+  async function sendConversationMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedScope || !activeConversationId || !selectedModelId || !conversationDraft.trim() || conversationSending) return;
+    const content = conversationDraft.trim();
+    setConversationSending(true);
+    setConversationError("");
+    try {
+      const created = await invoke<{ message: ConversationMessage }>("create_conversation_message", {
+        conversationId: activeConversationId,
+        content,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setConversationMessages(previous => [...previous, created.message]);
+      setConversationDraft("");
+      let replyError = "";
+      try {
+        const reply = await invoke<{ message: ConversationMessage; providerType: string; modelId: string }>("reply_to_conversation", {
+          conversationId: activeConversationId,
+          userMessageId: created.message.id,
+          modelId: selectedModelId
+        });
+        setConversationMessages(previous => [...previous, reply.message]);
+      } catch (error) {
+        replyError = String(error);
+      }
+      await refreshConversations(selectedScope, activeConversationId);
+      if (replyError) setConversationError(replyError);
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!ollamaModels.length) {
+      setSelectedModelId("");
+      return;
+    }
+    if (!ollamaModels.some(model => model.id === selectedModelId)) {
+      setSelectedModelId(ollamaModels[0]!.id);
+    }
+  }, [ollamaModels, selectedModelId]);
 
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
@@ -523,6 +645,42 @@ export default function App() {
       void refreshNvidiaCredentialStatus();
     }
   }, [activePath, authStatus?.authenticated, refreshOllama, refreshNvidiaCredentialStatus]);
+
+
+  useEffect(() => {
+    if (activePath !== "/conversations" || !authStatus?.authenticated || !selectedScope) return;
+    let active = true;
+    setConversationMessages([]);
+    setActiveConversationId("");
+    setConversationError("");
+    setConversationLoading(true);
+    void (async () => {
+      await refreshOllama();
+      const result = await invoke<{ conversations: Conversation[] }>("list_conversations", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        limit: 50
+      });
+      if (!active) return;
+      setConversations(result.conversations);
+      const first = result.conversations[0];
+      if (first) {
+        setActiveConversationId(first.id);
+        const history = await invoke<{ messages: ConversationMessage[] }>("list_conversation_messages", {
+          conversationId: first.id,
+          limit: 50
+        });
+        if (active) setConversationMessages(history.messages);
+      } else {
+        setActiveConversationId("");
+      }
+    })().catch(error => {
+      if (active) setConversationError(String(error));
+    }).finally(() => {
+      if (active) setConversationLoading(false);
+    });
+    return () => { active = false; };
+  }, [activePath, authStatus?.authenticated, selectedScope?.organizationId, selectedScope?.ventureId, refreshOllama]);
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1021,7 +1179,7 @@ export default function App() {
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
           <div className="sidon-page-heading">
-            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
+            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : activePath === "/conversations" ? "SIDON / CONVERSATIONS" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
           </div>
           {activePath === "/dashboard" && <VentureOverviewPage
@@ -1053,6 +1211,8 @@ export default function App() {
             onScopeSelect={openVenture}
           />}
 
+          {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}
+
           {activePath === "/work" && <TaskWorkspace
             activePath={activePath}
             tasks={tasks}
@@ -1072,6 +1232,26 @@ export default function App() {
             onRestartRuntime={() => void restart()}
             onDiagnosticsToggle={() => setDiagnostics(value => !value)}
             onCrashRuntime={() => void crash()}
+          />}
+
+
+          {activePath === "/conversations" && <ConversationWorkspace
+            scope={selectedScope}
+            conversations={conversations}
+            messages={conversationMessages}
+            activeConversationId={activeConversationId}
+            models={ollamaModels}
+            selectedModelId={selectedModelId}
+            loading={conversationLoading}
+            sending={conversationSending}
+            error={conversationError}
+            draft={conversationDraft}
+            onDraftChange={setConversationDraft}
+            onCreateConversation={() => void createConversationThread()}
+            onSelectConversation={conversationId => void openConversation(conversationId)}
+            onModelChange={setSelectedModelId}
+            onSend={sendConversationMessage}
+            onOpenModelHub={() => navigate("/models")}
           />}
 
           {activePath === "/models" && <ModelHubPage

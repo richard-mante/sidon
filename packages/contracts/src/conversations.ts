@@ -33,7 +33,7 @@ export const conversationMessageSchema = z.object({
   conversationId: z.string().uuid(),
   role: z.enum(["user", "assistant", "agent", "system"]),
   content: z.string().min(1).max(16000),
-  authorId: z.string().trim().min(1).max(128),
+  authorId: z.string().trim().min(1).max(384),
   createdAt: z.string().datetime()
 }).strict();
 
@@ -67,3 +67,10 @@ export const conversationMessageCreateCommandSchema = z.object({
 export type ConversationTarget = z.infer<typeof conversationTargetSchema>;
 export type ConversationRecord = z.infer<typeof conversationRecordSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+
+export const conversationReplyCommandSchema = z.object({
+  providerType: z.literal("ollama").default("ollama"),
+  conversationId: z.string().uuid(),
+  userMessageId: z.string().uuid(),
+  modelId: z.string().trim().min(1).max(256)
+}).strict();

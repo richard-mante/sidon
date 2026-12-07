@@ -3,6 +3,7 @@ import App from "../App";
 
 const appElements = [
   "/dashboard",
+  "/conversations",
   "/work",
   "/operations",
   "/ventures",

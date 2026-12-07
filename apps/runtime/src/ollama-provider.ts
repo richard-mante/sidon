@@ -26,7 +26,7 @@ const tagsResponseSchema = z.object({
 }).passthrough();
 
 export class OllamaProviderError extends Error {
-  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED", message: string) {
+  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED" | "OLLAMA_MODEL_NOT_INSTALLED" | "OLLAMA_GENERATION_FAILED" | "OLLAMA_GENERATION_TIMEOUT", message: string) {
     super(message);
     this.name = "OllamaProviderError";
   }
@@ -137,4 +137,105 @@ export async function listOllamaModels(fetcher: Fetcher = fetch): Promise<{ mode
   }));
 
   return { models, checkedAt: new Date().toISOString() };
+}
+
+
+const chatResponseSchema = z.object({
+  message: z.object({
+    role: z.literal("assistant"),
+    content: z.string().max(16000)
+  }).passthrough(),
+  done: z.boolean()
+}).passthrough();
+
+export type OllamaChatMessage = { role: "user" | "assistant"; content: string };
+
+const SIDON_SYSTEM_PROMPT = [
+  "You are SIDON, a private AI operating environment for a founder building and operating software ventures.",
+  "Be clear, practical, thoughtful and honest. Ask concise clarifying questions when essential information is missing.",
+  "You do not have tools, repository access, external browsing or execution capability in this conversation.",
+  "Never claim that you changed files, ran commands, deployed software, contacted people or executed an operation.",
+  "When a request requires an action, help the founder clarify the intended outcome and explain that execution must be performed by an explicitly connected and authorized SIDON capability.",
+  "Respect privacy: do not ask the founder to disclose API keys, passwords or other secrets in chat."
+].join(" ");
+
+export async function generateOllamaChat(
+  modelId: string,
+  messages: OllamaChatMessage[],
+  fetcher: Fetcher = fetch
+): Promise<{ provider: "ollama"; model: string; content: string; completedAt: string }> {
+  const normalizedModel = modelId.startsWith("ollama/") ? modelId.slice("ollama/".length) : modelId;
+  if (!normalizedModel || normalizedModel.length > 256) {
+    throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "Select an installed Ollama model before sending a message.");
+  }
+  const inventory = await listOllamaModels(fetcher);
+  const installed = inventory.models.find(model => model.model === normalizedModel || model.name === normalizedModel);
+  if (!installed) {
+    throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "The selected model is not installed in the local Ollama library. Pull it before using it.");
+  }
+  if (messages.length < 1 || messages.length > 50 || messages.some(message => !message.content.trim() || message.content.length > 16000)) {
+    throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The conversation context is outside the supported size limits.");
+  }
+
+  const selectedContext: OllamaChatMessage[] = [];
+  let contextCharacters = 0;
+  for (const message of [...messages].reverse()) {
+    if (contextCharacters + message.content.length > 32_000) break;
+    selectedContext.unshift(message);
+    contextCharacters += message.content.length;
+  }
+
+  let response: Response;
+  try {
+    response = await fetcher(`${OLLAMA_BASE_URL}/api/chat`,{
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: installed.model,
+        stream: false,
+        messages: [
+          { role: "system", content: SIDON_SYSTEM_PROMPT },
+          ...selectedContext
+        ],
+        options: { num_predict: 1024 }
+      }),
+      signal: AbortSignal.timeout(120_000),
+      redirect: "error"
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new OllamaProviderError("OLLAMA_GENERATION_TIMEOUT", "The local model took too long to respond. Try a smaller model or a shorter request.");
+    }
+    throw new OllamaProviderError("OLLAMA_UNAVAILABLE", "SIDON could not reach the local Ollama model. Check that Ollama is running.");
+  }
+
+  if (!response.ok) {
+    throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", `Ollama could not generate a response (HTTP ${response.status}).`);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an unexpected model response type.");
+  }
+
+  let body: unknown;
+  try {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
+      throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "The local model response exceeded the allowed size.");
+    }
+    body = JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof OllamaProviderError) throw error;
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an invalid model response.");
+  }
+  const parsed = chatResponseSchema.safeParse(body);
+  if (!parsed.success || !parsed.data.message.content.trim()) {
+    throw new OllamaProviderError("OLLAMA_INVALID_RESPONSE", "Ollama returned an incomplete assistant response.");
+  }
+  return {
+    provider: "ollama",
+    model: installed.model,
+    content: parsed.data.message.content.trim(),
+    completedAt: new Date().toISOString()
+  };
 }

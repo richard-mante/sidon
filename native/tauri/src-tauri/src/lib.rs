@@ -350,6 +350,23 @@ fn create_conversation_message(
     }))
 }
 
+
+#[tauri::command]
+fn reply_to_conversation(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    user_message_id: String,
+    model_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("conversations.reply", json!({
+        "providerType": "ollama",
+        "conversationId": conversation_id,
+        "userMessageId": user_message_id,
+        "modelId": model_id
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -717,6 +734,7 @@ pub fn run() {
             get_conversation,
             list_conversation_messages,
             create_conversation_message,
+            reply_to_conversation,
             list_tasks,
             create_task,
             create_workspace,

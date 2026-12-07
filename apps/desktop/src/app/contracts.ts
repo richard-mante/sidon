@@ -169,3 +169,24 @@ export type NvidiaConnectionTest = {
   testedAtUnixSeconds: number;
   probeTokens: number;
 };
+
+export type Conversation = {
+  id: string;
+  scope: ScopeRef;
+  target: { type: "central" | "venture" | "department" | "agent"; targetId?: string };
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  lastMessageAt?: string;
+  lastMessagePreview?: string;
+};
+export type ConversationMessage = {
+  id: string;
+  conversationId: string;
+  role: "user" | "assistant" | "agent" | "system";
+  content: string;
+  authorId: string;
+  createdAt: string;
+};

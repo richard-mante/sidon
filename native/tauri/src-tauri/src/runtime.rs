@@ -131,7 +131,8 @@ impl RuntimeManager {
         }
         let mut stream = UnixStream::connect(&self.socket_path)
             .map_err(|e| format!("Could not connect to the local runtime: {e}"))?;
-        stream.set_read_timeout(Some(Duration::from_secs(3))).map_err(|e| e.to_string())?;
+        let request_timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
+        stream.set_read_timeout(Some(request_timeout)).map_err(|e| e.to_string())?;
         stream.set_write_timeout(Some(Duration::from_secs(3))).map_err(|e| e.to_string())?;
 
         let hello = json!({
