@@ -80,3 +80,13 @@ body{min-width:320px;background:#0c0d11;color:#eeedf2}
 .sidon-breadcrumb{display:flex;align-items:center;gap:10px;color:#777682;font-size:10px}
 .sidon-breadcrumb strong{color:#e6e3ec;font-weight:550}
 .sidon-breadcrumb>span:nth-child(2){color:#4d4c57}
+
+.sidon-shell .task-row-button{width:100%;border:0;border-bottom:1px solid #ffffff0b;background:transparent;text-align:left;cursor:pointer}
+.sidon-shell .task-row-button:hover{background:#ffffff05}
+.sidon-task-detail{display:grid;max-width:780px;gap:14px}
+.sidon-task-detail>div,.sidon-task-detail>section{display:grid;gap:7px;padding:16px;border:1px solid #ffffff10;border-radius:8px;background:#ffffff04}
+.sidon-task-detail>div>span,.sidon-task-detail>section>span{color:#777582;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.12em}
+.sidon-task-detail>div>strong{color:#e9e5f1;font-size:12px}
+.sidon-task-detail code{overflow-wrap:anywhere;color:#c6b7f6;font-size:11px}
+.sidon-task-detail>section>p{margin:0;color:#c3bfca;font-size:12px;line-height:1.8;white-space:pre-wrap}
+.sidon-task-note{color:#85828e;font-size:11px;line-height:1.7}
