@@ -130,6 +130,24 @@ export function ConversationWorkspace({
           </div>
         </header>
 
+
+        {conversations.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto border-b border-white/[0.06] px-4 py-2 md:hidden">
+            {conversations.map(conversation => (
+              <button
+                key={conversation.id}
+                type="button"
+                onClick={() => onSelectConversation(conversation.id)}
+                className={activeConversationId === conversation.id
+                  ? "shrink-0 rounded-full border border-emerald-100/20 bg-emerald-100/[0.08] px-3 py-1.5 text-[10px] text-emerald-50"
+                  : "shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-white/50"}
+              >
+                {conversation.title}
+              </button>
+            ))}
+          </div>
+        )}
+
         {!models.length && (
           <div className="mx-5 mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200/15 bg-amber-100/[0.04] p-4 sm:mx-7 sm:flex-row sm:items-center sm:justify-between">
             <div>
