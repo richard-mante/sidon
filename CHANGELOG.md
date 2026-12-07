@@ -188,4 +188,5 @@
 - Kept SQLite as the active local application database. PostgreSQL is not connected to the current runtime and Docker is not required for the native desktop application.
 - Added Zorin OS setup guidance, safe lifecycle commands, local credential override guidance and criteria for introducing future supporting services.
 - Added ADR 0011, root package scripts for the optional PostgreSQL profile, and ignored local `.env` configuration.
+- PR #34 was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`.
 - No Docker/Compose runtime, application build or test suite was executed as part of this documentation/infrastructure change.
