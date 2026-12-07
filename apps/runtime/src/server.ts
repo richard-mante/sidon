@@ -34,6 +34,8 @@ import {
   conversationReplyCommandSchema,
   nvidiaEmbeddingsCommandSchema,
   nvidiaRerankCommandSchema,
+  nvidiaContentSafetyCommandSchema,
+  nvidiaContentSafetyResultSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
   scopeMembershipChangeSchema,
@@ -62,7 +64,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
+import { classifyNvidiaContentSafety, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
@@ -567,6 +569,14 @@ async function handle(
           input.inputs,
           input.inputType,
           input.apiKey
+        );
+        return { ...base, ok: true, result };
+      }
+
+      case "models.nvidia.content-safety": {
+        const input = nvidiaContentSafetyCommandSchema.parse(request.payload);
+        const result = nvidiaContentSafetyResultSchema.parse(
+          await classifyNvidiaContentSafety(input.prompt, input.response, input.apiKey)
         );
         return { ...base, ok: true, result };
       }
