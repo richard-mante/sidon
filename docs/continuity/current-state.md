@@ -5,10 +5,10 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Latest verified main commit at this handoff:** 2ae2a5a3b06849e47a9e04744c3a697dc0175c5a  
-**Latest merged PR:** [#73 — Connect SIDON conversations to local Ollama inference](https://github.com/richard-mante/sidon/pull/73)  
-**Additional main commit:** `nvidia-provider.ts` was added directly to main while updating its shared system-prompt import. Until PR #75 merges, the file references the not-yet-exported prompt symbol; PR #75 adds the matching export and completes the provider implementation.  
+**Latest merged PR:** [#75 — Connect verified NVIDIA models to SIDON conversations](https://github.com/richard-mante/sidon/pull/75)  
+**Repository history note:** the provider-neutral `model-gateway.ts` and NVIDIA adapter source were initially created through direct main commits rather than their feature PRs. PRs #73 and #75 complete the tested runtime, UI, credential and provider integration around those files.  
 **Additional main commit:** the provider-neutral `model-gateway.ts` entry-point file was committed directly to main while updating its test seam; the complete Ollama adapter, runtime integration, UI and tests are in PR #73.  
-**Current work:** NVIDIA NIM conversation inference, explicit cloud consent and provider switching are being implemented on feat/nvidia-conversation-inference.  
+**Current work:** NVIDIA chat inference is merged. Next work should add task-specific specialist model adapters and local model lifecycle/streaming.  
 **Verification:** PRs #68–#70 include authored tests and native/desktop code, but no local runtime tests, desktop typecheck/build, Rust check or native visual verification have been run in this environment. GitHub Actions jobs repeatedly failed before runner steps were allocated.
 
 ## Product direction
@@ -83,9 +83,10 @@ PR #63 added a venture overview built from actual operations, agent profiles and
 PR #63 Actions jobs failed before execution steps were allocated; no source test failure was demonstrated. PR #64 did not surface workflow runs in the connector. PR #66 was documentation-only. PR #67 adds contract/domain source and authored tests; PR #68 adds Ollama runtime discovery and the desktop Model Hub; PR #69 adds Linux keyring-backed NVIDIA credential handling and a connection probe. PR #70 centralizes model registry metadata and adds catalogue tests. Local execution and native visual verification are still required.
 
 Before further implementation:
-1. Complete local typecheck, runtime tests, desktop build, Rust check and native visual verification for PRs #68–#73 and the NVIDIA inference branch on Zorin OS, preserving uncommitted changes.
-2. Verify both local Ollama and hosted NVIDIA chat experiences, including consent and key isolation.
+1. Complete local typecheck, runtime tests, desktop build, Rust check and native visual verification for PRs #68–#75 on Zorin OS, preserving uncommitted changes.
+2. Verify local Ollama and hosted NVIDIA chat on the founder machine, including key isolation, cloud-consent behavior and current model availability/quotas.
 3. Add native streaming transport and Ollama model pull/progress.
 4. Implement task-specific adapters for the 11 verified NVIDIA specialist APIs and verify the remaining 15 specialist endpoints plus 4 catalogue-only entries before claiming the full catalogue is integrated.
+5. Add other hosted providers only after provider connection records, explicit data policies, usage tracking and per-provider credential handling are in place.
 4. Implement Ollama model pull/progress and streaming; then add specialist NVIDIA adapters for the 11 verified non-chat endpoints and verify the remaining 15 specialist endpoints plus 4 catalogue-only entries.
 5. Add OpenAI-compatible and native OpenAI/Anthropic/Gemini adapters after the first provider gateway is stable. Build Knowledge and Operations graph experiences only after canonical records and event/query contracts support truthful visualizations.
