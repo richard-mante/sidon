@@ -384,6 +384,18 @@ export default function App() {
     }
   }, [ollamaModels, selectedModelId]);
 
+  const runNvidiaEmbeddings = useCallback(async (modelId: string, inputs: string[], inputType: "passage" | "query") => {
+    return invoke<{ model: string; embeddings: number[][]; completedAt: string }>("nvidia_embed_texts", {
+      modelId, inputs, inputType, cloudConsent: true
+    });
+  }, []);
+
+  const runNvidiaReranking = useCallback(async (modelId: string, query: string, passages: string[]) => {
+    return invoke<{ model: string; rankings: Array<{ index: number; relevanceScore?: number; logit?: number }>; completedAt: string }>("nvidia_rerank_passages", {
+      modelId, query, passages, cloudConsent: true
+    });
+  }, []);
+
   const refreshNvidiaCredentialStatus = useCallback(async () => {
     try {
       const status = await invoke<NvidiaCredentialStatus>("nvidia_api_key_status");
@@ -1285,6 +1297,8 @@ export default function App() {
             onSaveNvidiaApiKey={saveNvidiaApiKey}
             onTestNvidiaConnection={testNvidiaConnection}
             onRemoveNvidiaApiKey={removeNvidiaApiKey}
+            onRunNvidiaEmbeddings={runNvidiaEmbeddings}
+            onRunNvidiaReranking={runNvidiaReranking}
             onRefresh={() => void refreshOllama()}
           />}
 
