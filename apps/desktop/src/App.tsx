@@ -43,6 +43,7 @@ import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { OperationsPage } from "@/components/operations/operations-page";
 import { VenturesPage } from "@/components/ventures/ventures-page";
 import { AgentsPage } from "@/components/agents/agents-page";
+import type { AgentTemplate } from "@/components/agents/agent-library";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -95,6 +96,7 @@ export default function App() {
   const [agentRole, setAgentRole] = useState("");
   const [agentBudgetPolicyRef, setAgentBudgetPolicyRef] = useState("");
   const [agentLearningObjectives, setAgentLearningObjectives] = useState("");
+  const [agentTemplateRef, setAgentTemplateRef] = useState<{ id: string; version: string } | null>(null);
   const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
@@ -722,6 +724,16 @@ export default function App() {
     }
   }
 
+  function useAgentTemplate(template: AgentTemplate) {
+    setAgentTemplateRef({ id: template.id, version: template.version });
+    setAgentId(`sidon:${template.id}`);
+    setAgentName(template.name);
+    setAgentRole(template.role);
+    setAgentBudgetPolicyRef("");
+    setAgentLearningObjectives(template.learningObjectives.join("\\n"));
+    setAgentFormOpen(true);
+  }
+
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !selectedScope) return;
@@ -896,6 +908,7 @@ export default function App() {
             role={agentRole}
             budgetPolicyRef={agentBudgetPolicyRef}
             learningObjectives={agentLearningObjectives}
+            onUseTemplate={useAgentTemplate}
             onFormOpenChange={setAgentFormOpen}
             onAgentIdChange={setAgentId}
             onNameChange={setAgentName}
