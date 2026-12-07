@@ -508,3 +508,13 @@ test("rejects agent creation outside a scope the founder can access",async()=>{
  assert.equal(response.ok,false);
  assert.equal(response.error?.code,"SCOPE_FORBIDDEN");
 });
+
+test("Ollama discovery is authenticated and rejects caller-supplied endpoints", async () => {
+  const unauthenticated = await requestWithoutSession("models.ollama.list", {});
+  assert.equal(unauthenticated.ok, false);
+  assert.equal(unauthenticated.error?.code, "AUTHENTICATION_REQUIRED");
+
+  const injectedEndpoint = await request("models.ollama.list", { baseUrl: "http://169.254.169.254" });
+  assert.equal(injectedEndpoint.ok, false);
+  assert.equal(injectedEndpoint.error?.code, "VALIDATION_FAILED");
+});
