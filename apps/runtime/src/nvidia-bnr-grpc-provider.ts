@@ -225,6 +225,22 @@ function float32ToPcm16(float32Audio: Buffer, expectedSampleCount: number): Buff
   return pcm16;
 }
 
+function bnrGrpcFailure(status: string | undefined): NvidiaSpecialistProviderError {
+  if (status === "16" || status === "7") {
+    return new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_AUTHENTICATION_FAILED", "NVIDIA rejected the BNR credentials or function access.");
+  }
+  if (status === "8") {
+    return new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_QUOTA_OR_ACCESS", "NVIDIA BNR quota or account access is unavailable.");
+  }
+  if (status === "4") {
+    return new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_TIMEOUT", "NVIDIA BNR exceeded its request deadline.");
+  }
+  if (status === "14") {
+    return new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA BNR is temporarily unavailable.");
+  }
+  return new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA BNR did not complete the gRPC stream successfully.");
+}
+
 async function callNvidiaBnr(
   apiKey: string,
   functionId: string,
@@ -273,15 +289,19 @@ async function callNvidiaBnr(
     }
 
     stream.on("response", headers => {
+      if (settled) return;
       responseStatus = Number(headers[":status"] ?? 0);
       const initialGrpcStatus = headers["grpc-status"];
       if (initialGrpcStatus !== undefined) grpcStatus = String(initialGrpcStatus);
       if (responseStatus !== 200) {
-        fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", `NVIDIA BNR returned HTTP ${responseStatus}.`));
+        if (responseStatus === 401 || responseStatus === 403) fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_AUTHENTICATION_FAILED", "NVIDIA rejected the BNR credentials or function access."));
+        else if (responseStatus === 429) fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_RATE_LIMITED", "NVIDIA rate-limited BNR audio enhancement."));
+        else fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", `NVIDIA BNR returned HTTP ${responseStatus}.`));
       }
     });
 
     stream.on("trailers", trailers => {
+      if (settled) return;
       const status = trailers["grpc-status"];
       if (status !== undefined) grpcStatus = String(status);
     });
@@ -322,7 +342,7 @@ async function callNvidiaBnr(
     stream.on("end", () => {
       if (settled) return;
       if (responseStatus !== 200 || grpcStatus !== "0" || responseBuffer.length !== 0) {
-        fail(new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_REQUEST_FAILED", "NVIDIA BNR did not complete the gRPC stream successfully."));
+        fail(bnrGrpcFailure(grpcStatus));
         return;
       }
       settled = true;
