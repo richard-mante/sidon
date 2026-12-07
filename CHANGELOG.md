@@ -4,6 +4,7 @@
 
 - Add NVIDIA Nemotron 3.5 Embed 1B and 8B adapters for text query and passage embeddings.
 - Add NVIDIA Nemotron 3.5 Rerank 8B adapter for passage relevance scoring and ordered ranking.
+- Enable three verified multimodal chat models (Kimi K3.1 Pro, Mistral Large 4 and MiniMax M3.1 Flash) for text conversations through the chat-completions adapter; image payload support remains pending.
 - Add scoped runtime operations and native-host commands that require founder authorization and explicit cloud consent before transmitting venture text.
 - Keep the API key in Linux Secret Service and pass it ephemerally from the native host to the authenticated runtime; never persist or log it.
 - Validate model allowlists, vector dimensions, ranking indexes, response sizes, quotas and provider errors.
