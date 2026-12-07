@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Select as SelectPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { Select as SelectPrimitive } from "radix-ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, Tick01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
