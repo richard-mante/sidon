@@ -33,25 +33,21 @@ import {
   type RuntimeResponse,
   type Task
 } from "@sidon/contracts";
-import { classifyOperation, createOperation, getOperation, initializeOperationStore, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
-import { initializeAgentRegistry } from "./agent-registry.js";
-import { getProcedureVersion, initializeProcedureRegistry, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication, listProcedurePublicationEvents } from "./procedure-registry.js";
-import { initializePolicyStore } from "./policy-store.js";
-import { initializeControlStore } from "./control-store.js";
+import { classifyOperation, createOperation, getOperation, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
+import { getProcedureVersion, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication, listProcedurePublicationEvents } from "./procedure-registry.js";
 import {
   assertScopeAccess,
   createOrganization,
   createWorkspaceWithVenture,
   createVenture,
-  initializeOrganizationStore,
   listAccessibleScopeDetails,
   resolveDefaultScope,
   OrganizationStoreError,
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
-import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, initializeIdentityStore, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
-import { initializeTaskStore } from "./task-store.js";
+import { openRuntimeDatabase } from "./database.js";
+import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
 
@@ -63,21 +59,7 @@ function equalSecret(candidate: string, expected: Buffer): boolean {
   return value.length === expected.length && timingSafeEqual(value, expected);
 }
 
-function openDb(path: string): Database.Database {
-  const db = new Database(path);
-  chmodSync(path, 0o600);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  initializeOrganizationStore(db);
-  initializeTaskStore(db);
-  initializeOperationStore(db);
-  initializeAgentRegistry(db);
-  initializeProcedureRegistry(db);
-  initializePolicyStore(db);
-  initializeControlStore(db);
-  initializeIdentityStore(db);
-  return db;
-}
+
 
 
 function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id: string } {
@@ -598,7 +580,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
 }
 
 export async function startRuntimeServer(options: Options): Promise<Server> {
-  const db = openDb(options.databasePath);
+  const db = openRuntimeDatabase(options.databasePath);
   const capability = Buffer.from(options.capability);
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));
