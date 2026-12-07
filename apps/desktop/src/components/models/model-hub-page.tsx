@@ -30,6 +30,7 @@ const categoryLabels: Record<NvidiaModelCategory, string> = {
 
 const integrationStatusLabels: Record<NvidiaIntegrationStatus, string> = {
   chat_api_verified: "Chat API verified",
+  specialist_api_integrated: "Specialist API integrated",
   specialist_api_verified: "Specialist API verified",
   specialist_api_pending: "Specialist API pending",
   catalogue_only: "Catalogue only"
@@ -55,6 +56,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
   }
 
   const verifiedChatCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "chat_api_verified").length;
+  const specialistIntegratedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_integrated").length;
   const specialistVerifiedCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_verified").length;
   const specialistPendingCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "specialist_api_pending").length;
   const catalogueOnlyCount = nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length;
@@ -133,7 +135,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
           <div className="rounded-xl border border-sky-300/15 bg-sky-300/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium text-white">NVIDIA API Catalog snapshot</div><span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2.5 py-1 text-[10px] text-sky-100">37 Free Endpoint entries</span></div>
             <p className="mt-2 text-xs leading-5 text-white/50">Catalogue checked 7 December 2026. Free NVIDIA Developer Program endpoints are for prototyping, research and development; production use requires an NVIDIA AI Enterprise license. Access is subject to account eligibility, quotas, availability and model terms.</p>
-            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat API IDs verified · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist adapters pending · {catalogueOnlyCount} entries need API verification</p>
+            <p className="mt-2 text-[11px] text-white/40">{verifiedChatCount} chat APIs verified · {specialistIntegratedCount} specialist adapters integrated · {specialistVerifiedCount} specialist APIs verified · {specialistPendingCount} specialist pending · {catalogueOnlyCount} catalogue-only</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -162,7 +164,7 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             {visibleNvidiaModels.map(model => (
               <article key={model.id} className="flex min-h-52 flex-col rounded-xl border border-white/10 bg-white/[0.025] p-4">
                 <div className="flex items-start justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{categoryLabels[model.category]}</span><span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200">{model.access}</span></div>
-                <div className="mt-2"><span className={model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
+                <div className="mt-2"><span className={model.integrationStatus === "chat_api_verified" || model.integrationStatus === "specialist_api_integrated" || model.integrationStatus === "specialist_api_verified" ? "rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2 py-1 text-[9px] text-emerald-200" : model.integrationStatus === "specialist_api_pending" ? "rounded-full border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-[9px] text-sky-200/80" : "rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[9px] text-white/45"}>{integrationStatusLabels[model.integrationStatus]}</span></div>
                 <h4 className="mt-3 text-sm font-semibold text-white">{model.name}</h4>
                 <p className="mt-1 text-[11px] text-white/35">{model.publisher}</p>
                 {model.apiModelId && <p className="mt-1 break-all font-mono text-[10px] text-white/35">{model.apiModelId}</p>}
