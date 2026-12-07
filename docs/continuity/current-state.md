@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit:** 21a0ff7e43c37d399233df9e23e7b2314b6afb7b  
-**Latest merged implementation PR:** [#96 — Refine SIDON portfolio and venture workspace shell](https://github.com/richard-mante/sidon/pull/96)  
-**Recently merged foundation PRs:** [#95 — Desktop startup dependency and NVIDIA catalogue fixes](https://github.com/richard-mante/sidon/pull/95); [#96 — Portfolio and venture workspace shell](https://github.com/richard-mante/sidon/pull/96).  
+**Latest main commit:** c9da627776a0fb8e0777ba1ba4fa7aab82f79fc8  
+**Latest merged implementation PR:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
+**Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
@@ -25,12 +25,13 @@ SIDON is a private, founder-first, AI-powered operating environment for a portfo
 
 Authoritative product references: [ADR 0017](../decisions/0017-founder-experience-and-conversational-interaction.md), [Founder Experience Architecture](../product/experience-architecture.md), [ADR 0018](../decisions/0018-provider-neutral-model-hub.md), and [Model Hub Architecture](../architecture/model-hub.md).
 
-## Current Jarvis redesign work (open PR #97)
+## Current Jarvis experience (merged PR #97)
 
-- Founder-approved decisions are recorded in [ADR 0019](../decisions/0019-jarvis-like-immersive-assistant-experience.md): immersive visual personality, minimal navigation and equal voice/text interaction.
-- The open Jarvis foundation branch replaces the placeholder orb/orbit with a canvas particle formation and changes the venture sidebar to a compact icon rail. These changes are committed but not merged.
-- Voice capture, speech transcription/synthesis, persistent portfolio-wide conversation context and durable background execution remain unimplemented. No microphone control is presented until a real audio pipeline exists.
-- The latest GitHub Actions Phase 0 run failed with empty job-step lists; it provided no build/test output. Local typecheck, tests, desktop build, Rust checks and visual review remain unverified.
+- ADR 0019 is implemented as the current experience direction: immersive particle presence, minimal navigation and equal voice/text interaction.
+- The conversation-first home, compact navigation rail, Base UI + Animate UI desktop primitives and evidence-based particle states are merged to main.
+- The particle presence currently reflects ready/thinking/unavailable states; it is not yet connected to real microphone capture, speech transcription, speech synthesis or execution lifecycle signals.
+- No always-on listening or nonfunctional microphone control is presented. Voice remains a next implementation milestone using explicit push-to-talk.
+- Local frozen install, typecheck, tests, desktop build, Rust checks and native visual review remain unverified.
 
 ## Verified implementation state
 
@@ -44,10 +45,10 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ### Recently merged desktop foundation
 
-- PR #95 added the desktop workspace contract dependency and corrected several runtime/desktop issues reported during the founder's local verification attempt. The PR's NVIDIA catalogue documentation aliases were explicitly marked provisional and still require individual verification or correction; do not treat those aliases as verified model-specific references.
-- PR #96 made the portfolio the initial authenticated landing surface, simplified the venture workspace shell and constrained side drawers to a 30rem maximum width. PR #97 changes the proposed landing route to the conversation-first assistant home while keeping Portfolio and venture selection accessible.
-- On `main`, PR #96 still uses the previous Radix-based wrappers. The open PR #97 branch replaces the desktop's direct Radix dependency with Base UI + Animate UI and migrates the interaction wrappers. This branch work is not merged or build-verified yet.
-- Neither merge is evidence of a passing workspace test suite or successful Zorin native visual review. Founder-machine verification after these merges remains unconfirmed.
+- PR #95 added the desktop workspace contract dependency and corrected several runtime/desktop issues reported during founder verification.
+- PR #96 refined the portfolio and venture workspace shell, including constrained side drawers.
+- PR #97 is now merged: the authenticated home opens the central conversation workspace, the navigation rail is compact, and desktop interaction wrappers use Base UI + Animate UI instead of a direct Radix dependency.
+- Merging these changes is not evidence of a passing workspace test suite or successful Zorin native visual review. Founder-machine verification remains unconfirmed.
 
 ### Model Hub and inference
 
@@ -60,8 +61,8 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - PR #87 bounded specialist response reads to 8 MiB and enforced exact embedding dimensions.
 - PR #88 integrated GLiNER2 PII detection. It sends submitted text to NVIDIA only with explicit cloud consent, validates returned spans, and is detector-only—not automatic redaction or a compliance guarantee.
 - PR #89 integrated Ising Calibration 1.5 as a task-specific vision capability. It accepts one PNG/JPEG within the documented 180 kB inline limit, requires explicit cloud consent and uses bounded asynchronous polling. It is not a general chat model.
-- PR #90 records exact endpoint URLs, NVCF function IDs and REST/gRPC transport metadata for eight additional specialist APIs. They are verified but not callable through SIDON.
-- Current 37-entry NVIDIA snapshot readiness: **7 chat models integrated; 14 specialist models integrated; 8 specialist APIs verified but not integrated; 4 specialist APIs awaiting endpoint verification; 4 catalogue-only entries.** These states are mutually exclusive. Do not imply all 37 entries are callable through one chat endpoint.
+- PR #90 records exact endpoint URLs, NVCF function IDs and REST/gRPC transport metadata for additional specialist APIs. PR #92 integrates NVIDIA Background Noise Removal over NVCF gRPC with PCM16 WAV validation, explicit cloud consent, founder-only native invocation, private managed artifacts and a runtime request context that avoids holding the manager mutex during long inference. The voice capture UI is not yet wired to invoke BNR.
+- Current 37-entry NVIDIA snapshot readiness: **7 chat models integrated; 15 specialist models integrated; 7 specialist APIs verified but not integrated; 4 specialist APIs awaiting endpoint verification; 4 catalogue-only entries.** These states are mutually exclusive. Do not imply all 37 entries are callable through one chat endpoint.
 - NVIDIA Free Endpoint access is subject to account eligibility, quotas, availability and model-specific terms. Verify current terms before production use.
 
 ### Not yet implemented or not yet connected end-to-end
@@ -72,7 +73,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - Image/video attachment UX in Conversations; existing multimodal adapters are task-specific and do not make the composer multimodal.
 - PDF rendering, multi-page ingestion, artifact management and document review UX.
 - Embedding/reranking connected to a complete Knowledge Universe indexing and retrieval pipeline.
-- Canonical provenance-aware Knowledge Universe records, ingestion/review workflow and evidence-backed graph experience.
+- The complete Knowledge Universe remains unfinished: file-backed Markdown vault/export, source versioning, entities, claims, evidence, relationships, review queues, exact/full-text search, embeddings/vector index, retrieval and graph UI remain outstanding.
 - Durable workflow orchestrator, leases, checkpoints, retries, cancellation and recovery.
 - A secure tool broker and bounded agent execution. Agent templates/profiles are not proof of executing agents.
 - Department routing, real-time Operations Universe graph and autonomous venture operations.
@@ -81,19 +82,18 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 ## Next implementation sequence
 
-1. **Verification gate:** verify merged PRs #95/#96 and open PR #97 on the founder's Zorin machine with frozen install, workspace typecheck/tests, desktop typecheck/build, Rust checks and interaction/visual review. Preserve uncommitted local changes. Record each check as passed, failed, blocked or not run; a merged PR is not verification.
-2. **Jarvis-like experience foundation:** the Base UI + Animate UI primitive migration and conversation-first SIDON home are implemented on the open Jarvis branch. They still require a successful frozen install, desktop typecheck/build, native visual review and merge. Add voice only through explicit push-to-talk and a real audio pipeline; do not add decorative or nonfunctional microphone controls.
-3. **Governance/control plane:** audit the actual implementation against the blueprint. Complete the missing identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls, and atomic policy/budget/emergency checks before enabling any side effects.
-4. **Durable runtime and workflow engine:** define and test versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
-5. **Knowledge Universe vertical slice:** build canonical source/document/chunk/entity/concept/claim/evidence/provenance records, Markdown-compatible source vault, idempotent ingestion and review, exact/full-text search and scope-safe retrieval. Then connect the already-integrated embedding/reranking adapters with explicit per-task cloud consent and evaluation.
-6. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output; add side effects only behind explicit grants and approval.
+1. **Verification gate:** verify merged PRs #92, #94 and #97 on the founder's Zorin machine with frozen install, workspace tests/typecheck, desktop build/typecheck, Rust checks and visual review. Preserve uncommitted local changes and record each check honestly.
+2. **Complete Knowledge Universe:** extend the merged source/document/chunk ingestion foundation with a Markdown-compatible file-backed vault, source versioning, entities, claims, evidence, provenance-backed relationships, review workflow, full-text search and scope-safe retrieval. Then connect embeddings/reranking with explicit per-task cloud consent and evaluation.
+3. **Real voice pipeline:** benchmark local STT/TTS candidates on the founder's hardware, implement explicit push-to-talk, transcription, spoken responses, interruption/replay and shared conversation context. Connect particle states only to real audio/runtime signals. BNR is integrated as a backend capability but not yet wired to voice capture.
+4. **Governance/control plane:** complete identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls and atomic policy/budget/emergency checks before enabling side effects.
+5. **Durable runtime and workflow engine:** implement versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
+6. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output.
 7. **Operations Universe:** derive visualizations from canonical operations, workflow events, agent runs, dependencies and evidence. No synthetic graph activity.
-8. **Multimodal and provider expansion:** add document attachments/PDF rendering, image input, streaming/cancellation, usage accounting and additional provider adapters as separately verified vertical slices.
-9. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
+8. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
 
 ## Verification evidence
 
-The latest inspected push workflow for main commit 66d9c0395a829e8a97f4baaf85b5403fe8aa60e2 is run [#618](https://github.com/richard-mante/sidon/actions/runs/47815767626), reported as **completed / failure**. Both runtime and desktop jobs expose no steps and their log downloads return BlobNotFound, so the cause cannot be diagnosed from available evidence. PR #91's pull-request workflow #616 had the same missing-step/log condition. No local Zorin verification of this commit has been confirmed.
+The latest inspected push workflow for main commit c9da627776a0fb8e0777ba1ba4fa7aab82f79fc8 is run [#?](https://github.com/richard-mante/sidon/actions). It reports completed/failure; both runtime and desktop jobs expose no steps or downloadable logs, so the cause is unknown. No local Zorin verification of the merged PRs has been confirmed.
 
 Do not claim a build, test suite, Rust check or native visual review passed unless it was actually executed successfully. A merged PR and authored tests are not verification.
 
@@ -106,7 +106,7 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Preserve the founder-approved graph-driven, conversation-first, software-first and agent-only product identity.
 
 
-## 2026-12-07 — Base UI + Animate UI and central assistant home (open PR #97)
+## 2026-12-07 — Base UI + Animate UI and central assistant home (merged PR #97)
 
 - Replaced desktop Radix-based wrappers with Animate UI's Base UI-backed primitives for dialogs, alert dialogs, sheets, menus, popovers, selects, checkboxes, switches, tabs and tooltips. Scroll areas and separators use Base UI directly because Animate UI does not currently provide those primitives.
 - Removed the desktop `radix-ui` dependency, added `@base-ui/react` and `@animate-ui/react`, and updated the pnpm lockfile for their resolved peer/runtime dependencies.
@@ -114,3 +114,11 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Removed the embedded 280px conversation sidebar. Recent threads now appear as a compact horizontal history strip, with provider/model controls in a restrained toolbar and the composer anchored at the bottom.
 - The first venture-scoped conversation is created when the central workspace is opened and the selected venture has no conversation history. The workspace header exposes the existing venture selector so scope remains explicit.
 - This remains a source change on an open PR. GitHub Actions has previously failed before steps were allocated; no local typecheck, build, tests or Zorin visual review have been run. Do not treat the lockfile or API migration as verified until the frozen install and desktop checks pass.
+
+
+## 2026-12-07 — Knowledge Universe ingestion (merged PR #94)
+
+- Added scoped Zod contracts and SQLite migration 3 for immutable knowledge sources, documents and chunks.
+- Added bounded, local-only, idempotent Markdown/plain-text ingestion with SHA-256 digests and deterministic overlapping chunks.
+- Added authenticated runtime create/list/get operations with venture-scope enforcement and not-found masking for unauthorized document details.
+- Source metadata records origin, owner, license, usage constraints and acquisition time. The complete vault, evidence graph, search and retrieval remain future work.
