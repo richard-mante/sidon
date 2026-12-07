@@ -16,7 +16,7 @@ Accepted direction includes controlled autonomy, explicit permissions and budget
 
 ## Merged repository work
 
-PRs #1–#16, #18–#31 and #33 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval. PR #32 is not included in this verified merge list.
+PRs #1–#16, #18–#31 and #33 are merged. PR #17 was closed without merging because PR #18 carried the rebased implementation. PR #33 adds trusted exact-payload SOP publication approval.
 
 | PR | Work | Merge commit |
 |---|---|---|
