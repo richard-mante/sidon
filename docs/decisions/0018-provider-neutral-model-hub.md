@@ -36,7 +36,7 @@ A provider may expose more than one protocol. Do not force incompatible APIs int
 ## Trust and security boundaries
 
 - The desktop renderer never reads back stored provider secrets and never calls model APIs directly. A one-time credential input may pass through the UI when the founder saves or replaces a key; it must be cleared immediately after successful storage and must never be persisted in renderer state, logs or local storage.
-- Provider credentials are stored through the native host's OS-backed secure storage and are only made available to the trusted runtime for the specific provider connection.
+- Provider credentials are stored through the native host's OS-backed secure storage. Linux is the first implementation target and uses the desktop Secret Service; Windows and macOS stores are future adapters. Stored secrets are never returned to the renderer.
 - Local endpoints are treated as untrusted network services. Validate endpoint schemes/hosts, prevent SSRF and unsafe redirects, and make remote-host access an explicit configuration.
 - The runtime authenticates and authorizes every request, validates scope and task policy, and records model/provider identity for each inference.
 - Model output is untrusted data. It cannot grant permissions, change scope, approve actions, bypass policy or call tools directly.
