@@ -6,6 +6,22 @@ Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aw
 
 The graph is not a decorative visualization and must never be populated with fabricated relationships merely to look dense. It is connected to Operations Universe through stable references, while knowledge claims and operational state remain separate canonical domains. Every displayed node and edge must resolve to stored records, evidence and access scope.
 
+
+## Current implementation status
+
+The first source-vault and retrieval slice is now being implemented on top of the runtime's SQLite database:
+
+- Venture-scoped source records retain source type, title, original URI, license/usage note, SHA-256 content digest, creator and review status.
+- Original Markdown/text is stored immutably. Deterministic overlapping chunks preserve exact character offsets back to the original document.
+- Full-text retrieval uses SQLite FTS5 and returns source title, license, chunk text and source offsets. Only founder-approved sources are searchable.
+- Indexing is a separate operation and is blocked until the source is approved. Index events record provider, model, dimensions and chunk count.
+- Embeddings are stored as replaceable derived records in SQLite, not as canonical knowledge. The first semantic index uses JSON vectors and cosine similarity; this is a deliberately simple initial implementation, not a commitment to a dedicated vector database.
+- Local Ollama embeddings use the local `/api/embed` endpoint. Hosted NVIDIA Embed 1B/8B is available only after explicit per-operation cloud consent. Search must use the same provider/model used to index the source; there is no automatic provider fallback.
+- The Model Hub's NVIDIA reranker, Nemotron Parse, PaliGemma, Content Safety and Kumo adapters are available through task-specific runtime/native operations, but are not yet orchestrated into Knowledge ingestion/retrieval. Content Safety remains advisory.
+- A bounded 20 MiB local runtime frame supports multimodal/document payloads; operation schemas impose tighter per-task limits.
+
+**Not implemented yet:** canonical concepts/entities/claims/relationships, graph traversal, automated extraction and entity resolution, PDF/file import and page rendering, source deletion/retention workflow, hybrid result reranking, retrieval-use trace events and graph visualization. The current UI is a source vault and retrieval workspace, not the finished graph. Never fabricate graph nodes or edges to fill the space.
+
 ## Product experience
 
 The desktop experience should provide a navigable knowledge universe with:
@@ -75,10 +91,9 @@ A model's answer is not itself proof that a retrieved claim is true. Record whic
 
 ## Delivery sequence and acceptance
 
-**Stage A — contracts and local source vault**
-- Define versioned schemas and stable identifiers for sources, documents, chunks, entities, relationships, evidence and provenance.
-- Define scope and authorization rules, source lifecycle, correction and deletion semantics.
-- Establish a Markdown-compatible vault format and import/export contract.
+**Stage A — contracts and local source vault (in progress)**
+- Implemented first slice: scoped source records, immutable Markdown/text, content hashes, chunk offsets, review lifecycle, append-only source events and FTS5 search.
+- Remaining: typed entity/relationship/evidence contracts, import/export, deletion/retention semantics and file-backed original storage.
 - Acceptance: every record is attributable, scoped, exportable and traceable to an original source or an explicitly labeled internal artifact.
 
 **Stage B — canonical graph and search**
@@ -86,9 +101,9 @@ A model's answer is not itself proof that a retrieved claim is true. Record whic
 - Add exact/full-text search and graph traversal before introducing embeddings.
 - Acceptance: graph queries are scope-safe; every visible edge opens its supporting evidence; contradictory and superseded claims remain inspectable.
 
-**Stage C — semantic index and retrieval**
-- Benchmark embedding models and local/remote vector backends on representative SIDON research tasks and the founder's Zorin OS hardware.
-- Add re-indexing, versioning, deletion propagation and retrieval evaluation.
+**Stage C — semantic index and retrieval (initial slice in progress)**
+- Implemented first slice: local Ollama and consent-gated NVIDIA embeddings, SQLite vector records and cosine-similarity search tied to the exact provider/model used for indexing.
+- Remaining: evaluate embedding quality on SIDON tasks and Zorin hardware, add the NVIDIA reranker to hybrid search, re-indexing/version management, deletion propagation and retrieval evaluation.
 - Acceptance: semantic search improves measured task retrieval quality without weakening privacy, provenance or offline behavior.
 
 **Stage D — ingestion and learning pipeline**
