@@ -1202,16 +1202,13 @@ export default function App() {
           {activePath === "/dashboard" && <VentureOverviewPage
             scope={selectedScope}
             health={health}
-            tasks={tasks}
             operations={operations}
-            agents={agents}
             busy={busy}
             requestText={ventureRequestText}
             onRequestTextChange={setVentureRequestText}
             onSubmitRequest={submitVentureRequest}
             onOpenOperations={() => navigate("/operations")}
-            onOpenAgents={() => navigate("/agents")}
-            onOpenWork={() => navigate("/work")}
+            onOpenConversations={() => navigate("/conversations")}
           />}
 
           {activePath === "/ventures" && <VenturesPage
