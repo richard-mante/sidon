@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertNvidiaSpecialistModel } from "./nvidia-specialist-provider.js";
 import {
   nvidiaPiiDetectionResultSchema,
   nvidiaPiiLabelSchema,
@@ -47,6 +48,7 @@ export async function detectNvidiaPii(
   } = {},
   fetcher: typeof fetch = fetch
 ): Promise<NvidiaPiiDetectionResult> {
+  assertNvidiaSpecialistModel("fastino/gliner2-pii", "pii_detection");
   if (apiKey.length < 24 || apiKey.length > 512 || !apiKey.startsWith("nvapi-") || !/^[A-Za-z0-9_-]+$/.test(apiKey)) {
     throw new NvidiaPiiProviderError("NVIDIA_PII_CREDENTIAL_INVALID", "SIDON could not validate the stored NVIDIA API credential.");
   }
