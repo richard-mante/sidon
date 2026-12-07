@@ -1171,12 +1171,17 @@ export default function App() {
     />;
   }
 
+  const isPortfolio = activePath === "/ventures";
+
   return (
-    <main className="sidon-shell">
-      <AppSidebar identityName={authStatus.identity?.displayName ?? "Authenticated identity"} />
+    <main className={isPortfolio ? "sidon-shell is-portfolio" : "sidon-shell is-venture"}>
+      {!isPortfolio && <AppSidebar
+        identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+        ventureName={selectedScope?.ventureName ?? "Venture"}
+      />}
 
       <section className="workspace">
-        <WorkspaceHeader
+        {!isPortfolio && <WorkspaceHeader
           title={getRouteTitle(activePath)}
           health={health}
           scopes={scopes}
@@ -1185,28 +1190,25 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          showScopeSelector={activePath !== "/ventures" && activePath !== "/models"}
-        />
+          showScopeSelector={false}
+        />}
 
         <div className="content sidon-content">
           <PageTransition routeKey={activePath}>
-          <div className="sidon-page-heading">
-            <div><span className="sidon-page-eyebrow">{activePath === "/ventures" ? "SIDON / PORTFOLIO" : activePath === "/models" ? "SIDON / INTELLIGENCE" : activePath === "/conversations" ? "SIDON / CONVERSATIONS" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
+          {!isPortfolio && <div className="sidon-page-heading">
+            <div><span className="sidon-page-eyebrow">{activePath === "/models" ? "SIDON / INTELLIGENCE" : activePath === "/conversations" ? "SIDON / AI WORKSPACE" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
             <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
-          </div>
+          </div>}
           {activePath === "/dashboard" && <VentureOverviewPage
             scope={selectedScope}
             health={health}
-            tasks={tasks}
             operations={operations}
-            agents={agents}
             busy={busy}
             requestText={ventureRequestText}
             onRequestTextChange={setVentureRequestText}
             onSubmitRequest={submitVentureRequest}
             onOpenOperations={() => navigate("/operations")}
-            onOpenAgents={() => navigate("/agents")}
-            onOpenWork={() => navigate("/work")}
+            onOpenConversations={() => navigate("/conversations")}
           />}
 
           {activePath === "/ventures" && <VenturesPage
@@ -1221,6 +1223,7 @@ export default function App() {
             onVentureNameChange={setVentureName}
             onCreateVenture={createVenture}
             onScopeSelect={openVenture}
+            onOpenAssistant={() => navigate("/conversations")}
           />}
 
           {activePath === "/chat" && <ConversationPage scope={selectedScope} models={ollamaModels} modelsLoading={ollamaLoading} />}

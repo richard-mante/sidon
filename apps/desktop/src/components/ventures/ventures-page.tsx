@@ -20,6 +20,7 @@ type VenturesPageProps = {
   onVentureNameChange: (value: string) => void;
   onCreateVenture: (event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) => void;
   onScopeSelect: (scope: Scope) => void;
+  onOpenAssistant: () => void;
 };
 
 const atmosphere = [
@@ -40,7 +41,8 @@ export function VenturesPage({
   onFormOpenChange,
   onVentureNameChange,
   onCreateVenture,
-  onScopeSelect
+  onScopeSelect,
+  onOpenAssistant
 }: VenturesPageProps) {
   const suggestedSlug = ventureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
   const organizations = useMemo(() => {
@@ -64,61 +66,32 @@ export function VenturesPage({
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-9">
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/[0.09] bg-[#10151a] px-7 py-8 sm:px-10 sm:py-10">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-36 -z-10 h-[30rem] w-[30rem] rounded-full bg-emerald-400/[0.09] blur-[100px]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 left-[35%] -z-10 h-72 w-72 rounded-full bg-cyan-400/[0.07] blur-[90px]" />
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-5">
-            <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.24em] text-emerald-200/75">
-              <span className="h-px w-7 bg-emerald-200/60" />
-              SIDON / Portfolio
-            </div>
-            <div className="space-y-3">
-              <h1 className="max-w-xl text-4xl font-medium tracking-[-0.065em] text-white sm:text-5xl lg:text-6xl">
-                Your ventures.<br />
-                <span className="bg-gradient-to-r from-emerald-200 via-teal-100 to-cyan-200 bg-clip-text text-transparent">One connected universe.</span>
-              </h1>
-              <p className="max-w-xl text-sm leading-7 text-white/55 sm:text-base">
-                Enter any venture to explore its intelligence, knowledge and operations. Each one has its own context and its own world.
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col lg:items-end">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/[0.09] bg-white/[0.035] px-4 py-3">
-              <span className={health ? "h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(110,231,183,0.65)]" : "h-2 w-2 rounded-full bg-amber-300"} />
-              <div>
-                <div className="text-xs font-medium text-white/85">{health ? "Local runtime connected" : "Runtime unavailable"}</div>
-                <div className="mt-0.5 text-[10px] text-white/40">{health ? "Private instance ready" : "Reconnect to access venture data"}</div>
-              </div>
-            </div>
-            <Button className="h-11 rounded-xl bg-emerald-200 px-5 text-sm font-semibold text-[#10201b] shadow-[0_8px_32px_rgba(110,231,183,0.12)] hover:bg-emerald-100" onClick={() => onFormOpenChange(true)} disabled={busy || !canCreateVenture || organizations.length === 0}>
-              <AppIcon name="plus" /> Create venture
-            </Button>
-          </div>
+      <section className="sidon-portfolio-hero">
+        <div className="sidon-portfolio-intro">
+          <span className="sidon-portfolio-eyebrow"><span /> SIDON / YOUR PORTFOLIO</span>
+          <h1>What are we<br /><span>building today?</span></h1>
+          <p>Your ventures, their intelligence and the work happening across them — all in one place.</p>
         </div>
-        <div className="mt-10 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-3">
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Your portfolio</div>
-            <div className="mt-1 text-2xl font-medium tracking-tight text-white">{scopes.length.toString().padStart(2, "0")} <span className="text-xs font-normal text-white/40">ventures</span></div>
+        <div className="sidon-portfolio-actions">
+          <div className="sidon-runtime-state">
+            <span className={health ? "is-online" : "is-offline"} />
+            <span>{health ? "SIDON is ready" : "Runtime unavailable"}</span>
           </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Organizations</div>
-            <div className="mt-1 text-2xl font-medium tracking-tight text-white">{organizations.length.toString().padStart(2, "0")}</div>
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">Selected environment</div>
-            <div className="mt-1 truncate text-sm font-medium text-white/80">{selectedScope?.ventureName ?? "Choose a venture to enter"}</div>
-          </div>
+          <Button className="sidon-ai-entry" onClick={onOpenAssistant} disabled={!selectedScope || busy}>
+            <AppIcon name="spark" /> Talk to SIDON <AppIcon name="arrow" />
+          </Button>
+          <Button className="sidon-create-entry" onClick={() => onFormOpenChange(true)} disabled={busy || !canCreateVenture || organizations.length === 0}>
+            <AppIcon name="plus" /> Create venture
+          </Button>
         </div>
       </section>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="text-[10px] uppercase tracking-[0.2em] text-white/35">Explore your portfolio</div>
-            <h2 className="mt-1 text-xl font-medium tracking-tight text-white">Venture environments <span className="ml-1 text-sm font-normal text-white/35">{scopes.length}</span></h2>
+            <h2 className="text-xl font-medium tracking-tight text-white">Your ventures <span className="ml-1 text-sm font-normal text-white/35">{scopes.length}</span></h2>
+            <p className="mt-1 text-xs text-white/40">Choose a venture to enter its workspace</p>
           </div>
-          <div className="text-xs text-white/35">Select a venture to enter its environment</div>
         </div>
 
         {scopes.length === 0 ? (
@@ -131,7 +104,6 @@ export function VenturesPage({
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {scopes.map((scope, index) => {
-              const selected = scopeKey(scope) === scopeKey(selectedScope);
               return (
                 <button
                   key={scopeKey(scope)}
@@ -147,11 +119,7 @@ export function VenturesPage({
                     <div className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-black/20 text-lg font-semibold text-white/85 shadow-inner">
                       {scope.ventureName.trim().slice(0, 1).toUpperCase()}
                     </div>
-                    {selected ? (
-                      <span className="rounded-full border border-emerald-200/25 bg-emerald-200/10 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-emerald-100">Selected</span>
-                    ) : (
-                      <span className="rounded-full border border-white/10 bg-black/15 px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-white/40">Available</span>
-                    )}
+                    <span className="rounded-full border border-white/10 bg-black/15 px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-white/45">Open</span>
                   </div>
                   <div className="mt-8 space-y-1">
                     <div className="text-[10px] uppercase tracking-[0.16em] text-white/35">{scope.organizationName}</div>
@@ -159,7 +127,7 @@ export function VenturesPage({
                     <p className="text-xs text-white/40">{scope.ventureSlug} · {scope.organizationSlug}</p>
                   </div>
                   <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4">
-                    <span className="text-xs text-white/45">Enter venture</span>
+                    <span className="text-xs text-white/45">Open workspace</span>
                     <span className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/55 transition group-hover:border-emerald-200/30 group-hover:bg-emerald-200 group-hover:text-[#10201b]"><AppIcon name="arrow" /></span>
                   </div>
                 </button>

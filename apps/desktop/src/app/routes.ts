@@ -1,15 +1,13 @@
 export const appRoutes = [
-  { path: "/ventures", label: "Portfolio", group: "Portfolio" },
-  { path: "/models", label: "Model Hub", group: "Platform" },
-  { path: "/chat", label: "Conversations", group: "Venture" },
-  { path: "/dashboard", label: "Overview", group: "Venture" },
-  { path: "/conversations", label: "Conversations", group: "Venture" },
-  { path: "/work", label: "My work", group: "Venture" },
-  { path: "/operations", label: "Operations", group: "Venture" },
-  { path: "/agents", label: "Agents", group: "Venture" },
-  { path: "/procedures", label: "Procedures", group: "Governance" },
-  { path: "/approvals", label: "Approvals", group: "Governance" },
-  { path: "/identity", label: "Identity", group: "Governance" }
+  { path: "/dashboard", label: "Overview", group: "Workspace" },
+  { path: "/conversations", label: "AI workspace", group: "Workspace" },
+  { path: "/work", label: "Projects", group: "Workspace" },
+  { path: "/operations", label: "Operations", group: "Workspace" },
+  { path: "/agents", label: "Agents", group: "Management" },
+  { path: "/procedures", label: "Procedures", group: "Management" },
+  { path: "/approvals", label: "Approvals", group: "Management" },
+  { path: "/models", label: "Model Hub", group: "System" },
+  { path: "/identity", label: "Access & identity", group: "System" }
 ] as const;
 
 export type AppRoutePath = (typeof appRoutes)[number]["path"];
