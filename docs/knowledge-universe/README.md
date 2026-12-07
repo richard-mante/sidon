@@ -121,3 +121,8 @@ Do not begin the polished graph visualization before the canonical graph, proven
 - Import/export formats and connector priorities.
 
 These choices should be recorded in follow-up ADRs after small, representative benchmarks. See [ADR 0012](../decisions/0012-knowledge-universe.md).
+
+
+## Local full-text search
+
+SQLite FTS5 indexes immutable knowledge chunks. Queries are tokenized and quoted before they reach the FTS parser, results are ranked by BM25, and every query is constrained by the authenticated organization/venture scope. Snippets use visible text markers rather than HTML. This is exact lexical retrieval; it does not claim semantic understanding or use paid inference.

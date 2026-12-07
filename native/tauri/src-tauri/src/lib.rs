@@ -407,6 +407,23 @@ fn list_knowledge_sources(
     }))
 }
 
+
+#[tauri::command]
+fn search_knowledge(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    query: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.search", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "query": query,
+        "limit": limit.unwrap_or(20)
+    }))
+}
+
 #[tauri::command]
 fn get_knowledge_document(
     state: State<'_, AppState>,
@@ -1133,6 +1150,7 @@ pub fn run() {
             create_conversation_message,
             create_knowledge_document,
             list_knowledge_sources,
+            search_knowledge,
             get_knowledge_document,
             reply_to_conversation,
             nvidia_embed_texts,

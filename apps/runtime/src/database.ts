@@ -10,6 +10,7 @@ import { initializeProcedureRegistry } from "./procedure-registry.js";
 import { initializeTaskStore } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
+import { initializeKnowledgeSearch } from "./knowledge-search.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -31,6 +32,9 @@ const migrations: Record<number, Migration> = {
   },
   3(db) {
     initializeKnowledgeStore(db);
+  },
+  4(db) {
+    initializeKnowledgeSearch(db);
   }
 };
 

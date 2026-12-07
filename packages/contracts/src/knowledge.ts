@@ -112,3 +112,35 @@ export type KnowledgeSourceRecord = z.infer<typeof knowledgeSourceRecordSchema>;
 export type KnowledgeDocumentRecord = z.infer<typeof knowledgeDocumentRecordSchema>;
 export type KnowledgeChunkRecord = z.infer<typeof knowledgeChunkRecordSchema>;
 export type KnowledgeDocumentCreateCommand = z.infer<typeof knowledgeDocumentCreateCommandSchema>;
+
+
+export const knowledgeSearchCommandSchema = z.object({
+  scope: principalScopeSchema,
+  query: z.string().trim().min(1).max(200)
+    .refine(value => /[\p{L}\p{N}]/u.test(value), "Search query must contain at least one letter or number.")
+    .refine(value => (value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) <= 12, "Search query may contain at most 12 terms."),
+  limit: z.number().int().min(1).max(50).default(20)
+}).strict();
+
+export const knowledgeSearchResultSchema = z.object({
+  sourceId: z.string().uuid(),
+  documentId: z.string().uuid(),
+  chunkId: z.string().uuid(),
+  sourceTitle: z.string().min(1).max(200),
+  documentTitle: z.string().min(1).max(200),
+  sourceType: knowledgeSourceTypeSchema,
+  mediaType: knowledgeDocumentMediaTypeSchema,
+  chunkOrdinal: z.number().int().nonnegative(),
+  snippet: z.string().min(1).max(2400),
+  startOffset: z.number().int().nonnegative(),
+  endOffset: z.number().int().positive(),
+  relevance: z.number(),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const knowledgeSearchResultListSchema = z.object({
+  results: z.array(knowledgeSearchResultSchema).max(50)
+}).strict();
+
+export type KnowledgeSearchCommand = z.infer<typeof knowledgeSearchCommandSchema>;
+export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchResultSchema>;
