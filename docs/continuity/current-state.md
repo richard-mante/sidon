@@ -4,7 +4,8 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit before this feature branch:** d16f6eabe4b1c89576e55a643ff7eee030618813  
+**Feature branch base commit:** e37ef78e22d020c63f8ee8f1a8f5d3813251fc15 (PR #62 merge)
+**Latest main commit during this work:** d16f6eabe4b1c89576e55a643ff7eee030618813  
 **Latest merged PR:** [#62 — Build SIDON's immersive venture portfolio entry](https://github.com/richard-mante/sidon/pull/62) (squash-merged; PR #61 established the product direction)  
 **Current work:** Portfolio and Venture Environment vertical slice on branch feat/venture-environment-v1.  
 **Verification:** this branch changes desktop experience code and continuity documentation. No local typecheck, tests, build or native visual verification have been run.
@@ -28,7 +29,7 @@ The authoritative delivery sequence is planning/implementation/PROJECT-BLUEPRINT
 
 ## Verified repository baseline on main
 
-Latest main commit before this feature branch: d16f6eabe4b1c89576e55a643ff7eee030618813. It includes PR #62, which makes Portfolio the application entry route and adds data-backed venture selection and creation. A VentureOverviewPage component was also added as a preparatory, currently unconnected component; this feature branch wires it into the authenticated venture route.
+The feature branch is based on PR #62 merge commit e37ef78. During this work, an unconnected VentureOverviewPage component was accidentally committed directly to main as d16f6eabe4b1c89576e55a643ff7eee030618813 while creating the file without an explicit branch. It does not change the running application by itself. The feature branch carries the matching component and wires it into the authenticated venture route. All subsequent changes are being made through reviewable PRs.
 
 Merged work includes:
 - Desktop UI foundation, navigation and design-system work through PRs #43–#54.
