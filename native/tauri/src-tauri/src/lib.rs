@@ -547,6 +547,98 @@ fn nvidia_structured_prediction(
     }))
 }
 
+
+#[tauri::command]
+fn create_knowledge_source(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    source_type: String,
+    title: String,
+    content: String,
+    uri: Option<String>,
+    license: Option<String>,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.sources.create", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "sourceType": source_type,
+        "title": title,
+        "content": content,
+        "uri": uri,
+        "license": license.unwrap_or_else(|| "unknown".to_string()),
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_knowledge_sources(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.sources.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn get_knowledge_source(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    source_id: String,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.sources.get", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "sourceId": source_id
+    }))
+}
+
+#[tauri::command]
+fn review_knowledge_source(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    source_id: String,
+    decision: String,
+    reason: String,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.sources.review", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "sourceId": source_id,
+        "decision": decision,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn search_knowledge(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    query: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    require_founder(&state)?;
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("knowledge.search", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "query": query,
+        "limit": limit.unwrap_or(10)
+    }))
+}
+
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
@@ -921,6 +1013,11 @@ pub fn run() {
             nvidia_analyze_image,
             nvidia_classify_content_safety,
             nvidia_structured_prediction,
+            create_knowledge_source,
+            list_knowledge_sources,
+            get_knowledge_source,
+            review_knowledge_source,
+            search_knowledge,
             list_tasks,
             create_task,
             create_workspace,
