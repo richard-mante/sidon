@@ -125,10 +125,17 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
-The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 13 specialist models integrated; 13 specialist entries with a typed intended operation but still awaiting endpoint verification; and 4 catalogue-only entries. The 13 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. Current readiness is: 7 chat models integrated; 14 specialist models integrated; 12 specialist entries with a typed intended operation but still awaiting endpoint verification; and 4 catalogue-only entries. The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models. These readiness states are mutually exclusive. The UI must show them distinctly and never imply all 37 are callable through one chat endpoint.
 
 The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
 
+
+
+### Ising Calibration 1.5
+
+Ising Calibration 1.5 is a task-specific vision-language model for quantum-computing calibration plots. SIDON sends one PNG/JPEG image and a focused analysis prompt to its hosted chat-completions endpoint, using conservative generation defaults and an explicit cloud-consent action. Its outputs can include experiment interpretation, fit-quality assessment and parameter extraction; they are not a substitute for expert validation.
+
+SIDON currently supports inline images up to 180 KiB. NVIDIA documents a separate NVCF asset-upload flow for larger images; SIDON does not yet implement that upload flow, so larger images are rejected rather than silently truncated or sent through an unsupported request path.
 
 ### GLiNER2 PII detection
 
