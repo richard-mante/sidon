@@ -24,6 +24,18 @@ See [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interac
 - Founder-controlled model selection and explicit fallback; never silently move data from local to cloud or from free to paid inference.
 - See [ADR 0018](docs/decisions/0018-provider-neutral-model-hub.md) and [Model Hub Architecture](docs/architecture/model-hub.md).
 
+## Current implementation status — 2026-12-07
+
+The roadmap below remains the dependency and target sequence, not a claim that earlier phases are all untouched. Several founder-experience and Model Hub vertical slices were deliberately delivered ahead of the original phase ordering.
+
+**Delivered slices:** Portfolio and initial Venture Environment (PRs #62–#65); provider-neutral Model Hub foundations and 37-entry NVIDIA catalogue (PRs #66–#71); persistent scoped conversations and local/NVIDIA inference (PRs #72, #73 and #75); specialist NVIDIA adapters (PRs #78, #79 and #81); specialist response hardening (PR #87); GLiNER2 PII detection (PR #88); Ising Calibration vision analysis (PR #89); and eight verified-but-not-integrated NVIDIA endpoint transport records (PR #90).
+
+**Current NVIDIA catalogue readiness:** 7 chat models integrated, 14 specialist models integrated, 8 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
+
+**Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice.
+
+**Immediate priority:** diagnose the latest failed Actions run and complete a real Zorin verification pass; reconcile overlapping open PRs #84 and #85 without duplicating merged work; then deliver the governance and durable-workflow foundations before enabling agent side effects. Use the current-state snapshot for the exact next sequence.
+
 ## Delivery sequence
 
 ### Phase 0 — Reconcile and verify the existing foundation
