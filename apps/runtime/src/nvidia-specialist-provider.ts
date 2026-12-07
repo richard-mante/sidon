@@ -225,9 +225,9 @@ export async function classifyNvidiaContentSafety(
   }, fetcher);
   const parsed = contentSafetyResponseSchema.safeParse(body);
   const rawText = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
-  const userSafety = rawText?.match(/User Safety:\\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
-  const responseSafety = rawText?.match(/Response Safety:\\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
-  const categoriesLine = rawText?.match(/Safety Categories:\\s*([^\\r\\n]+)/i)?.[1];
+  const userSafety = rawText?.match(/User Safety:\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
+  const responseSafety = rawText?.match(/Response Safety:\s*(safe|unsafe)/i)?.[1]?.toLowerCase();
+  const categoriesLine = rawText?.match(/Safety Categories:\s*([^\r\n]+)/i)?.[1];
   if (!rawText || (userSafety !== "safe" && userSafety !== "unsafe") ||
       (responseSafety !== undefined && responseSafety !== "safe" && responseSafety !== "unsafe")) {
     throw new NvidiaSpecialistProviderError("NVIDIA_SPECIALIST_INVALID_RESPONSE", "NVIDIA returned a content-safety result that SIDON could not interpret.");
