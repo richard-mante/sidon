@@ -65,8 +65,9 @@ import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
-import { createKnowledgeSource, getKnowledgeSourceContent, KnowledgeStoreError, listKnowledgeSources, reviewKnowledgeSource, searchKnowledgeFullText } from "./knowledge-store.js";
+import { createKnowledgeSource, getApprovedKnowledgeChunks, getKnowledgeSourceContent, KnowledgeStoreError, listKnowledgeSources, reviewKnowledgeSource, saveKnowledgeEmbeddings, searchKnowledgeFullText, searchKnowledgeSemantic } from "./knowledge-store.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
+import { generateOllamaEmbeddings } from "./ollama-provider.js";
 import { generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { analyzeNvidiaImage, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
@@ -653,16 +654,52 @@ async function handle(
         return { ...base, ok: true, result: { source } };
       }
 
+      case "knowledge.index": {
+        const input = knowledgeIndexCommandSchema.parse(request.payload);
+        const chunks = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return getApprovedKnowledgeChunks(db, input.scope, input.sourceId);
+        })();
+        const vectors: Array<{ chunkId: string; vector: number[] }> = [];
+        let dimensions = 0;
+        for (let offset = 0; offset < chunks.length; offset += 32) {
+          const batch = chunks.slice(offset, offset + 32);
+          const generated = input.providerType === "ollama"
+            ? await generateOllamaEmbeddings(input.modelId, batch.map(chunk => chunk.content))
+            : await generateNvidiaEmbeddings(input.modelId, batch.map(chunk => chunk.content), "passage", input.apiKey ?? "");
+          dimensions = generated.dimensions;
+          vectors.push(...generated.embeddings.map((vector, index) => ({
+            chunkId: batch[index]!.id,
+            vector
+          })));
+        }
+        const indexedCount = db.transaction(() => saveKnowledgeEmbeddings(db, {
+          scope: input.scope,
+          sourceId: input.sourceId,
+          providerType: input.providerType,
+          modelId: input.modelId,
+          embeddings: vectors
+        }, principal.actor.id))();
+        return { ...base, ok: true, result: { sourceId: input.sourceId, providerType: input.providerType, modelId: input.modelId, indexedCount, dimensions } };
+      }
+
       case "knowledge.search": {
-        const input = knowledgeSourceReviewCommandSchema.pick({ scope: true }).extend({
-          query: z.string().trim().min(1).max(8000),
-          limit: z.number().int().min(1).max(50).default(10)
-        }).strict().parse(request.payload);
-        const results = db.transaction(() => {
+        const input = knowledgeSearchCommandSchema.parse(request.payload);
+        const fullTextResults = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
           return searchKnowledgeFullText(db, input.scope, input.query, input.limit);
         }).deferred();
-        return { ...base, ok: true, result: { fullTextResults: results, semanticResults: [] } };
+        let semanticResults = [] as ReturnType<typeof searchKnowledgeSemantic>;
+        if (input.providerType && input.modelId) {
+          const generated = input.providerType === "ollama"
+            ? await generateOllamaEmbeddings(input.modelId, [input.query])
+            : await generateNvidiaEmbeddings(input.modelId, [input.query], "query", input.apiKey ?? "");
+          semanticResults = db.transaction(() => {
+            assertScopeAccess(db, principal.actor.id, input.scope);
+            return searchKnowledgeSemantic(db, input.scope, input.providerType!, input.modelId!, generated.embeddings[0]!, input.limit);
+          }).deferred();
+        }
+        return { ...base, ok: true, result: { fullTextResults, semanticResults } };
       }
 
       case "models.ollama.status": {
