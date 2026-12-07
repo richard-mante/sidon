@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** 82609d8b9c73420657b4cff31ddc7a300ca55a8d  
-**Latest merged PR:** [#88 — Integrate NVIDIA GLiNER2 PII detection](https://github.com/richard-mante/sidon/pull/88)  
-**Current work:** `feat/nvidia-ising-calibration` adds the verified NVIDIA Ising Calibration 1.5 hosted vision-language endpoint as a task-specific scientific-design capability. PR #88 integrated GLiNER2 PII with explicit consent and validated Unicode-safe spans; PR #87 hardened shared specialist response reads and embedding dimensions.
+**Latest verified main commit at this handoff:** feb44a9ad21d3789aa88eef038de6b9eef7d026d  
+**Latest merged PR:** [#89 — Integrate NVIDIA Ising Calibration 1.5 vision analysis](https://github.com/richard-mante/sidon/pull/89)  
+**Current work:** `docs/nvidia-endpoint-transport-verification` records exact endpoint URLs, NVCF function IDs and REST/gRPC transports for eight specialist APIs that are verified but not yet integrated. PR #89 integrated Ising Calibration 1.5 as a task-specific vision capability; PR #88 integrated GLiNER2 PII; PR #87 hardened shared specialist response reads and embedding dimensions.
 
 ## Product direction
 
@@ -32,8 +32,9 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 - PR #78 added three verified multimodal chat models, Nemotron 3.5 Embed 1B/8B and Nemotron 3.5 Rerank 8B. The current conversation composer supports text turns; image/video input needs attachment support.
 - PR #79 adds Nemotron 3.5 Parse (one rendered page image per call), PaliGemma image question-answering, Nemotron 3.5 Content Safety classification, and Kumo Tabular/Relational structured prediction. These are task-specific adapters exposed through authenticated runtime and founder-only native commands with explicit cloud consent.
 - PR #81 added Nemotron 3.5 Rerank 1B as a second verified reranker.
-- PR #83 distinguishes integrated from merely verified catalogue entries. After the Ising Calibration adapter, the registry has 7 integrated chat models, 14 integrated specialist models, 12 specialist API references awaiting verification and 4 catalogue-only entries.
+- PR #83 distinguishes integrated from merely verified catalogue entries. After the Ising Calibration adapter, the registry has 7 integrated chat models, 14 integrated specialist models, 8 specialist APIs verified but not yet adapted, 4 specialist API references awaiting verification and 4 catalogue-only entries.
 - The 14 specialist adapters cover three multimodal chat models, two embeddings, two rerankers, document parsing, PaliGemma vision, content safety, GLiNER2 PII detection, Ising Calibration 1.5 and two Kumo structured-prediction models.
+- Eight further specialist endpoints have verified REST/gRPC invocation metadata but are not callable in SIDON yet; see the Model Hub architecture for transport, file and artifact constraints.
 - PR #87 hardened specialist response reads with an 8 MiB streaming cap and exact native embedding dimension checks for Embed 1B/8B.
 - PR #88 added GLiNER2 PII detection; original text is sent to NVIDIA only with explicit consent, and returned character spans are validated before being converted to JavaScript offsets.
 - The 37-entry catalogue already records each model's strengths and API readiness. Do not present catalogue-only or pending entries as callable.
@@ -48,7 +49,7 @@ The accepted direction, recorded in ADR 0017 and specified in `docs/product/expe
 4. Add image attachments to multimodal chat and integrate PaliGemma into visual analysis workflows.
 5. Use Content Safety as an advisory signal within an explicit policy pipeline; it must not silently replace policy decisions or auto-block work. GLiNER2 PII is detector-only and sends text to NVIDIA; it must never be called as an automatic preflight without explicit consent.
 6. Connect Kumo Tabular/Relational to actual structured business datasets with explicit schema mapping, data validation and user review.
-7. Verify the remaining 12 pending catalogue API references before implementing or marking them callable; leave the 4 catalogue-only entries clearly labelled.
+7. Verify the remaining 4 pending catalogue API references before implementing or marking them callable; keep the 8 verified-but-not-adapted models clearly distinguished from the 14 integrated specialists.
 8. Add streaming/cancellation, inference usage records, evaluation harnesses, task routing and explicit fallback policies.
 9. Continue the Knowledge Universe and Operations Universe UI only when canonical records and event/query contracts support truthful visualizations.
 
