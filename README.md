@@ -45,13 +45,14 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-The first Phase 0 implementation has been merged to `main`. It includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task queue, restart diagnostics and automated tests. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
+The first Phase 0 implementation and trusted exact-payload SOP publication workflow have been merged to `main`. The current implementation includes a Tauri desktop shell, Rust runtime supervisor, authenticated local socket, TypeScript/Node runtime, SQLite-backed task and domain persistence, restart diagnostics and automated tests. Local development keeps the desktop and runtime native; optional Docker Compose services are documented separately. It is an implementation spike, not a final technology-stack decision. CI runner execution and founder-machine testing are still unverified. Agent orchestration, model calls and production packaging are not implemented.
 
 ## Documentation
 
 - Product vision: [docs/vision/vision.md](docs/vision/vision.md)
 - Product strategy and lifecycle: [docs/product/product-strategy.md](docs/product/product-strategy.md)
 - System architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
+- Local development infrastructure (Zorin OS and optional Docker Compose): [docs/architecture/local-development-infrastructure.md](docs/architecture/local-development-infrastructure.md)
 - Desktop-first architecture: [docs/architecture/desktop-first.md](docs/architecture/desktop-first.md)
 - Technical foundation evaluation plan: [docs/architecture/technical-evaluation-plan.md](docs/architecture/technical-evaluation-plan.md)
 - Runtime boundary and local IPC contract: [docs/architecture/runtime-boundary-and-ipc.md](docs/architecture/runtime-boundary-and-ipc.md)
@@ -63,6 +64,7 @@ The first Phase 0 implementation has been merged to `main`. It includes a Tauri 
 - Agent workforce: [docs/agent-system/agent-workforce.md](docs/agent-system/agent-workforce.md)
 - Agent harness: [docs/agent-system/agent-harness.md](docs/agent-system/agent-harness.md)
 - Intelligence and learning: [docs/intelligence-and-learning/learning-system.md](docs/intelligence-and-learning/learning-system.md)
+- Knowledge Universe: [docs/knowledge-universe/README.md](docs/knowledge-universe/README.md)
 - SIDON Evolution Engine: [docs/intelligence-and-learning/evolution-engine.md](docs/intelligence-and-learning/evolution-engine.md)
 - Controlled autonomy: [docs/security-and-governance/controlled-autonomy.md](docs/security-and-governance/controlled-autonomy.md)
 - Security and governance: [docs/security-and-governance/governance.md](docs/security-and-governance/governance.md)
@@ -73,6 +75,7 @@ The first Phase 0 implementation has been merged to `main`. It includes a Tauri 
 - Roadmap: [ROADMAP.md](ROADMAP.md)
 - Open questions: [planning/open-questions/README.md](planning/open-questions/README.md)
 - Decision records: [docs/decisions/README.md](docs/decisions/README.md)
+- Knowledge Universe architecture decision: [ADR 0012](docs/decisions/0012-knowledge-universe.md)
 
 
 - Operating Framework: [docs/operating-framework/README.md](docs/operating-framework/README.md)

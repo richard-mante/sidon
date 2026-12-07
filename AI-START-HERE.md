@@ -41,22 +41,23 @@ SIDON is a founder-first, private AI agent operations platform and technical bac
 | Workforce | AI agents and software systems, not people | Accepted |
 | Final technology stack | Evidence-based evaluation required | Open |
 
-The Phase 0 stack is a technical proof, not a final architecture decision.
+The Phase 0 stack is a technical proof, not a final architecture decision. Local development keeps the desktop and runtime native on Linux; Docker Compose is optional supporting infrastructure, not a prerequisite.
 
 ## Current technical baseline
 
-PRs #1–#16 and #18–#31 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
+PRs #1–#16, #18–#31, #33 and #34 are merged to `main`; PR #17 was closed as superseded by #18. The repository includes:
 - Tauri 2 / React desktop shell and Rust native host.
 - Separate Node.js/TypeScript runtime with authenticated local Unix-socket IPC.
 - SQLite task and operation persistence, scoped workspace/venture registry, and runtime diagnostics.
+- Optional Docker Compose PostgreSQL profile for explicit server-database experiments; SQLite remains active local persistence and Docker is not required for desktop development.
 - Zod operation, agent-capability, procedure, policy, budget and organization contracts.
 - Pure operation, agent/skill, procedure and policy lifecycle/domain evaluators.
 - Immutable agent/skill registries, governed procedure registry, permission/approval storage, versioned budget/emergency-control ledgers, and append-only membership and operation history.
-- Authenticated runtime/Tauri commands for operations, procedure creation, retrieval, history, review and lifecycle transition. Human identities use scrypt password authentication and session-bound native IPC; the founder can provision, suspend and reactivate venture-scoped human identities, and reset their credentials. Suspension and credential reset revoke active sessions; reactivation and password reset require a fresh sign-in. Publication remains unavailable until a trusted exact-payload approval path is integrated.
+- Authenticated runtime/Tauri commands for operations, procedure creation, retrieval, history, review and lifecycle transition. Human identities use scrypt password authentication and session-bound native IPC; the founder can provision, suspend and reactivate venture-scoped human identities, and reset their credentials. Suspension and credential reset revoke active sessions; reactivation and password reset require a fresh sign-in. Trusted exact-payload procedure publication approval is implemented in PR #33 and requires an independent authenticated human decision.
 
-Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP drafting, independent review and separate approval sessions. The local founder remains the only workspace/venture/identity administrator; human identities receive venture-scoped access and cannot administer the portfolio. MFA, founder credential recovery, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver grants remain outstanding. Founder-controlled suspension/reactivation, human credential reset and active-session revocation are implemented. Procedure publication is blocked until trusted exact-payload human approval is integrated. Skill/agent administration, general permission/approval workflows, budgets and emergency controls are not yet fully connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
+Important boundary: the desktop supports workspace/venture selection, scoped task and operation intake, SOP drafting, independent review and separate approval sessions. The local founder remains the only workspace/venture/identity administrator; human identities receive venture-scoped access and cannot administer the portfolio. MFA, founder credential recovery, OS keychain integration, multiple simultaneous desktop sessions and fine-grained reviewer/approver grants remain outstanding. Founder-controlled suspension/reactivation, human credential reset and active-session revocation are implemented. Trusted exact-payload procedure publication approval is implemented in PR #33; the workflow requires an independent authenticated human decision. Skill/agent administration, general permission/approval workflows, budgets and emergency controls are not yet fully connected to founder screens or a tool broker. There is no tool broker, agent execution, model gateway, or durable workflow orchestrator.
 
-Read `docs/continuity/current-state.md` for exact PR/commit and verification details. GitHub Actions has repeatedly failed before source steps execute; CI and founder-machine build/test status remain unverified.
+Read `docs/continuity/current-state.md` for exact PR/commit and verification details. For Zorin OS setup and optional containers, read `docs/architecture/local-development-infrastructure.md` and ADR 0011. GitHub Actions has repeatedly failed before source steps execute; CI and founder-machine build/test status remain unverified.
 
 ## Trust and governance invariants
 
@@ -83,7 +84,7 @@ Read `docs/continuity/current-state.md` for exact PR/commit and verification det
 
 Complete the authenticated control plane without weakening the governance boundaries:
 1. Complete remaining identity controls: MFA, founder credential recovery, device/session administration and fine-grained reviewer/approver permission grants. Human credential reset, account suspension and active-session revocation are implemented.
-2. Integrate trusted exact-payload human approval for procedure publication; never accept renderer-supplied approval flags or actor claims.
+2. Verify the trusted exact-payload human approval workflow added in PR #33; never accept renderer-supplied approval flags or actor claims.
 3. Expose skill/agent registry administration and general permission/approval workflows through narrow runtime/Tauri commands and founder-facing screens.
 4. Add scope-aware append-only audit/outbox integration across operations, procedures, identities, permissions and approvals.
 5. Connect policy decisions to atomic budget reservations and persistent emergency-stop checks immediately before side effects; fail closed when any provider is unavailable.

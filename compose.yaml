@@ -1,0 +1,24 @@
+name: sidon
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sidon_dev
+      POSTGRES_USER: sidon
+      POSTGRES_PASSWORD: ${SIDON_POSTGRES_PASSWORD:-sidon-local-only}
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - sidon-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  sidon-postgres-data:

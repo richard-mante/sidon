@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — Knowledge Universe architecture
+
+- Accepted Knowledge Universe as a first-class SIDON capability: an Obsidian-compatible Markdown source vault, canonical provenance-aware records, explicit evidence-backed graph, replaceable semantic indexes and interactive graph exploration.
+- Added ADR 0012 and dedicated architecture/implementation documentation.
+- Added a foundational Knowledge Universe workstream and roadmap exit criteria covering ingestion, provenance, scope isolation, graph traversal, vector evaluation, harness retrieval and desktop/mobile experience.
+- Kept graph/vector technologies open; no graph database, Qdrant, Redis or Obsidian runtime dependency is introduced by this decision.
+- Documentation-only change; no application code, builds or tests were run.
+
+
 ## 2026-12-03
 - Hardened Phase 0 runtime startup cleanup and expanded protocol/idempotency/task-list integration coverage.
 - Updated continuity records with the latest PR state and diagnosed the Actions jobs failing before runner assignment; CI remains unverified.
@@ -180,3 +189,13 @@
 - Approval, publication lifecycle transition and append-only decision events are atomic. Direct lifecycle publication is blocked at the runtime boundary.
 - Added full-SOP review details, request/decision UI, Tauri/runtime commands and tests for digest binding, separation of duties, expiry and audit history.
 - Runtime tests and desktop/Rust builds remain unexecuted in this environment; CI runner execution remains unavailable.
+
+
+## 2026-12-07 — Local development infrastructure
+
+- Added an optional Docker Compose PostgreSQL profile for explicit server-database development and integration experiments; it binds to loopback, persists data in a named volume and includes a readiness health check.
+- Kept SQLite as the active local application database. PostgreSQL is not connected to the current runtime and Docker is not required for the native desktop application.
+- Added Zorin OS setup guidance, safe lifecycle commands, local credential override guidance and criteria for introducing future supporting services.
+- Added ADR 0011, root package scripts for the optional PostgreSQL profile, and ignored local `.env` configuration.
+- PR #34 was squash-merged to `main` as `639f661233bf25e0ed8af1768b594077530bc3e1`.
+- No Docker/Compose runtime, application build or test suite was executed as part of this documentation/infrastructure change.
