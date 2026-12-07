@@ -9,7 +9,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,7 @@ const identityInputSchema = z.object({
   confirmPassword: z.string().min(12).max(128)
 }).refine(value => value.password === value.confirmPassword, { path: ["confirmPassword"], message: "The identity passwords do not match." });
 const publicationDecisionSchema = z.object({ reason: z.string().trim().min(3, "Provide a decision reason.").max(500) });
+const publicationRequestSchema = z.object({ reason: z.string().trim().min(3, "Explain why this procedure is ready for publication.").max(500) });
 const credentialResetInputSchema = z.object({
   password: z.string().min(12).max(128),
   confirmPassword: z.string().min(12).max(128),
@@ -125,6 +126,8 @@ export default function App() {
   const [identityStatusTarget, setIdentityStatusTarget] = useState<Identity | null>(null);
   const [publicationDecisionTarget, setPublicationDecisionTarget] = useState<{ request: PublicationRequest; decision: "approved" | "rejected" } | null>(null);
   const [publicationDecisionReason, setPublicationDecisionReason] = useState("");
+  const [publicationRequestTarget, setPublicationRequestTarget] = useState<Procedure | null>(null);
+  const [publicationRequestReason, setPublicationRequestReason] = useState("");
   const [credentialResetPassword, setCredentialResetPassword] = useState("");
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
@@ -630,10 +633,10 @@ export default function App() {
     }
   }
 
-  async function requestProcedurePublication(procedure: Procedure) {
+  async function requestProcedurePublication(procedure: Procedure, reason: string) {
     if (busy || !selectedScope || procedure.definition.createdBy !== authStatus?.identity?.id) return;
-    const reason = window.prompt("Why is this approved procedure ready for publication?");
-    if (!reason || reason.trim().length < 3) return;
+    const parsed = publicationRequestSchema.safeParse({ reason });
+    if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a publication reason."); return; }
     setBusy(true);
     try {
       await invoke("request_procedure_publication", {
@@ -641,9 +644,11 @@ export default function App() {
         ventureId: selectedScope.ventureId,
         procedureId: procedure.definition.id,
         version: procedure.definition.version,
-        reason: reason.trim()
+        reason: parsed.data.reason
       });
       await refresh(selectedScope);
+      setPublicationRequestTarget(null);
+      setPublicationRequestReason("");
       setMessage("Publication request submitted. A different human must inspect and approve the exact procedure payload.");
     } catch (error) {
       setMessage(String(error));
@@ -1020,7 +1025,7 @@ export default function App() {
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
-                        : <button className="operation-review" onClick={() => void requestProcedurePublication(procedure)} disabled={busy}>Request publication</button>
+                        : <button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</button>
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <button className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</button>
@@ -1112,6 +1117,25 @@ export default function App() {
                 <DialogFooter>
                   <Button variant="outline" onClick={() => { setPublicationDecisionTarget(null); setPublicationDecisionReason(""); }}>Cancel</Button>
                   <Button type="submit" form="publication-decision-form" disabled={busy || publicationDecisionReason.trim().length < 3}>{busy ? "Recording…" : publicationDecisionTarget?.decision === "approved" ? "Confirm publication" : "Confirm rejection"}</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog open={Boolean(publicationRequestTarget)} onOpenChange={open => { if (!open) { setPublicationRequestTarget(null); setPublicationRequestReason(""); } }}>
+              <DialogContent>
+                <DialogHeader>
+                  <span className="section-kicker">PUBLICATION REQUEST</span>
+                  <DialogTitle>Request SOP publication</DialogTitle>
+                  <DialogDescription>Submit this approved immutable SOP version for an independent human to inspect and publish.</DialogDescription>
+                </DialogHeader>
+                <div className="sidon-decision-payload"><span>APPROVED VERSION</span><strong>{publicationRequestTarget?.definition.title} · v{publicationRequestTarget?.definition.version}</strong><code>SHA-256 · {publicationRequestTarget?.definition.contentDigest}</code></div>
+                <form id="publication-request-form" className="sidon-drawer-form" onSubmit={event => { event.preventDefault(); if (publicationRequestTarget) void requestProcedurePublication(publicationRequestTarget, publicationRequestReason); }}>
+                  <Label htmlFor="publication-request-reason">Why is this version ready?</Label>
+                  <Textarea id="publication-request-reason" value={publicationRequestReason} onChange={event => setPublicationRequestReason(event.target.value)} minLength={3} maxLength={500} rows={4} placeholder="Summarize the final verification and readiness evidence…" required />
+                </form>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setPublicationRequestTarget(null); setPublicationRequestReason(""); }}>Cancel</Button>
+                  <Button type="submit" form="publication-request-form" disabled={busy || publicationRequestReason.trim().length < 3}>{busy ? "Submitting…" : "Submit request"}</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
@@ -1218,7 +1242,7 @@ export default function App() {
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel className="quiet-button">Cancel</AlertDialogCancel>
-                        <AlertDialogAction className="primary-button" onClick={() => void changeIdentityStatus(identity)}>{identity.status === "active" ? "Suspend identity" : "Reactivate identity"}</AlertDialogAction>
+                        <Button onClick={() => void changeIdentityStatus(identity)} disabled={busy}>{identity.status === "active" ? "Suspend identity" : "Reactivate identity"}</Button>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
