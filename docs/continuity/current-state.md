@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-07  
 **Default branch:** main  
 **Latest main commit before this branch:** 3a989ef0bb2b14fa58bd09090bf88a90967597de  
-**Latest merged implementation PR:** [#105 — Knowledge graph exploration](https://github.com/richard-mante/sidon/pull/105)  
+**Latest merged implementation PR:** [#106 — Source-backed entity and claim authoring](https://github.com/richard-mante/sidon/pull/106)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
 **Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100); [#101 — Knowledge search workspace](https://github.com/richard-mante/sidon/pull/101); [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102); [#103 — Knowledge source library](https://github.com/richard-mante/sidon/pull/103); [#104 — Evidence-backed Knowledge graph foundation](https://github.com/richard-mante/sidon/pull/104).  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
@@ -173,3 +173,17 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added a venture-scoped document listing command with source provenance metadata, so the graph workspace can choose evidence documents without loading every document's full content.
 - The graph workspace now supports creating canonical entities and manual claims, selecting a source document/chunk, and citing an exact excerpt with validated source offsets.
 - New claims enter the proposed state and require explicit human acceptance or rejection before becoming graph edges. No model inference is used to author canonical claims.
+
+
+## 2026-12-07 — Knowledge claim authoring shipped
+
+- PR #106 adds a scoped document-summary API, including source license and usage metadata, without returning full document bodies in library queries.
+- The graph workspace now supports manual entity creation and claim authoring from a selected source document/chunk. Evidence excerpts must match the source chunk exactly; source-relative offsets are persisted.
+- Claims begin proposed and require a human review decision. Only accepted entity-to-entity claims become graph edges.
+- No model calls are used in the authoring workflow. Semantic retrieval, local model-assisted proposals, multiple evidence citations in the UI, source version history and a force-directed graph layout remain future work.
+
+## Verification checkpoint
+
+- GitHub Actions jobs for the recent PRs have failed before allocating job steps (steps: null, no logs), so there is no successful CI evidence yet.
+- Local frozen install, runtime tests, typecheck, desktop build, Rust check and visual review on the founder's Zorin machine remain outstanding.
+- No paid model APIs or hosted inference are part of the Knowledge implementation.
