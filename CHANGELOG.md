@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-07 — GLiNER2 PII and Ising Calibration
+
+- Integrate Fastino GLiNER2 PII through NVIDIA's hosted chat-completions endpoint with all 42 documented PII labels, configurable threshold/chunking and validated Unicode character spans.
+- Expose PII detection as a founder-authorized, venture-scoped native/runtime operation that requires explicit cloud consent; return detections only and do not automatically redact or persist source text.
+- Add Ising Calibration 1.5 31B to the NVIDIA text-chat model selector using its verified hosted model ID. Image inputs remain unsupported in the current conversation UI.
+- Update catalogue readiness and tests; twelve specialist entries remain pending endpoint verification and four remain catalogue-only.
+
 ## 2026-12-07 — Nemotron 3.5 Rerank 1B
 
 - Add the verified NVIDIA Nemotron 3.5 Rerank 1B endpoint alongside the existing 8B reranker.
