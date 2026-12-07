@@ -879,3 +879,103 @@ test("Ising Calibration analysis requires explicit cloud consent and native cred
   assert.equal(missingKey.ok, false);
   assert.equal(missingKey.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("Knowledge Universe ingests scoped Markdown documents with durable chunks and idempotent replay", async () => {
+  const payload = {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    source: {
+      title: "SIDON design notes",
+      type: "internal_artifact",
+      origin: "internal",
+      owner: "SIDON",
+      license: "original",
+      usageConstraints: "Private to this venture.",
+      acquiredAt: "2026-12-07T00:00:00.000Z"
+    },
+    document: { title: "Knowledge ingestion", mediaType: "text/markdown" },
+    content: "# Knowledge Universe\\n\\n" + "Every claim must retain provenance and evidence. ".repeat(90),
+    idempotencyKey: randomUUID()
+  };
+
+  const first = await request("knowledge.documents.create", payload);
+  assert.equal(first.ok, true);
+  const created = first.result as {
+    source: { id: string; documentCount: number };
+    document: { id: string; contentDigest: string; chunkCount: number };
+    chunks: Array<{ content: string; startOffset: number; endOffset: number }>;
+    replayed: boolean;
+  };
+  assert.equal(created.replayed, false);
+  assert.equal(created.source.documentCount, 1);
+  assert.ok(created.document.contentDigest.length === 64);
+  assert.ok(created.document.chunkCount > 1);
+  assert.equal(created.chunks.length, created.document.chunkCount);
+
+  const replay = await request("knowledge.documents.create", payload);
+  assert.equal(replay.ok, true);
+  assert.equal((replay.result as { replayed: boolean }).replayed, true);
+  assert.equal((replay.result as { document: { id: string } }).document.id, created.document.id);
+
+  const listed = await request("knowledge.sources.list", {
+    scope: payload.scope,
+    limit: 20
+  });
+  assert.equal(listed.ok, true);
+  const sources = (listed.result as { sources: Array<{ id: string; documentCount: number }> }).sources;
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0]?.id, created.source.id);
+
+  const detail = await request("knowledge.documents.get", { documentId: created.document.id });
+  assert.equal(detail.ok, true);
+  assert.equal((detail.result as { document: { id: string } }).document.id, created.document.id);
+});
+
+test("Knowledge Universe rejects invalid metadata and idempotency conflicts", async () => {
+  const payload = {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    source: {
+      title: "Unlicensed source",
+      type: "article",
+      origin: "external",
+      license: "",
+      usageConstraints: "Unknown; do not redistribute.",
+      acquiredAt: "2026-12-07T00:00:00.000Z"
+    },
+    document: { title: "Source text", mediaType: "text/plain" },
+    content: "A short source excerpt.",
+    idempotencyKey: randomUUID()
+  };
+  const invalid = await request("knowledge.documents.create", payload);
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.error?.code, "VALIDATION_FAILED");
+
+  const validPayload = {
+    ...payload,
+    source: { ...payload.source, license: "unknown" }
+  };
+  const first = await request("knowledge.documents.create", validPayload);
+  assert.equal(first.ok, true);
+  const changed = await request("knowledge.documents.create", {
+    ...validPayload,
+    content: "Changed content with the same idempotency key."
+  });
+  assert.equal(changed.ok, false);
+  assert.equal(changed.error?.code, "IDEMPOTENCY_CONFLICT");
+});
+
+test("Knowledge Universe runtime enforces venture scope and authentication", async () => {
+  const forbidden = await request("knowledge.sources.list", {
+    scope: { organizationId: "other-organization", ventureId: "other-venture" },
+    limit: 20
+  });
+  assert.equal(forbidden.ok, false);
+  assert.equal(forbidden.error?.code, "SCOPE_FORBIDDEN");
+
+  const unauthenticated = await requestWithoutSession("knowledge.sources.list", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    limit: 20
+  });
+  assert.equal(unauthenticated.ok, false);
+  assert.equal(unauthenticated.error?.code, "AUTHENTICATION_REQUIRED");
+});
