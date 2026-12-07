@@ -680,3 +680,66 @@ test("conversation reply does not accept a renderer-selected hosted provider", a
   assert.equal(reply.ok, false);
   assert.equal(reply.error?.code, "VALIDATION_FAILED");
 });
+
+
+test("NVIDIA reply context is authorized and trusted replies persist with provider attribution", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "central" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  const saved = await request("conversations.messages.create", {
+    conversationId,
+    content: "Compare the NVIDIA model options.",
+    idempotencyKey: randomUUID()
+  });
+  const userMessageId = (saved.result as { message: { id: string } }).message.id;
+
+  const context = await request("conversations.reply.context", { conversationId, userMessageId });
+  assert.equal(context.ok, true);
+  const contextResult = context.result as { existing: unknown; messages: Array<{ role: string; content: string }> };
+  assert.equal(contextResult.existing, null);
+  assert.equal(contextResult.messages.length, 1);
+  assert.equal(contextResult.messages[0]?.content, "Compare the NVIDIA model options.");
+
+  const payload = {
+    providerType: "nvidia-nim",
+    conversationId,
+    userMessageId,
+    modelId: "nvidia/nemotron-3.5-bolt-e4b",
+    content: "I can compare the models by their evaluated task strengths."
+  };
+  const first = await request("conversations.reply.persist", payload);
+  const replay = await request("conversations.reply.persist", payload);
+  assert.equal(first.ok, true);
+  assert.equal(replay.ok, true);
+  const firstMessage = (first.result as { message: { id: string; role: string; authorId: string }; replayed: boolean }).message;
+  const replayMessage = (replay.result as { message: { id: string }; replayed: boolean });
+  assert.equal(firstMessage.role, "assistant");
+  assert.equal(firstMessage.authorId, "model:nvidia-nim:nvidia/nemotron-3.5-bolt-e4b");
+  assert.equal((first.result as { replayed: boolean }).replayed, false);
+  assert.equal(replayMessage.replayed, true);
+  assert.equal(replayMessage.message.id, firstMessage.id);
+
+  const history = await request("conversations.messages.list", { conversationId, limit: 10 });
+  assert.equal((history.result as { messages: unknown[] }).messages.length, 2);
+});
+
+test("NVIDIA reply persistence rejects a message from another conversation or actor", async () => {
+  const created = await request("conversations.create", {
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    target: { type: "central" },
+    idempotencyKey: randomUUID()
+  });
+  const conversationId = (created.result as { conversation: { id: string } }).conversation.id;
+  const forged = await request("conversations.reply.persist", {
+    providerType: "nvidia-nim",
+    conversationId,
+    userMessageId: randomUUID(),
+    modelId: "nvidia/nemotron-3.5-bolt-e4b",
+    content: "This must not be persisted."
+  });
+  assert.equal(forged.ok, false);
+  assert.equal(forged.error?.code, "CONVERSATION_MESSAGE_NOT_FOUND");
+});
