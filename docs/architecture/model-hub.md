@@ -111,6 +111,8 @@ NVIDIA's official API Catalog is the source of truth for its free endpoint badge
 - Downloadable model weights with hosted API access.
 - A language model with specialist inference services.
 
+The shared registry lives in @sidon/contracts and contains all 37 entries in the 2026-12-07 snapshot. At this snapshot, 7 entries have exact chat-completions model identifiers verified against NVIDIA's [LLM API reference](https://docs.api.nvidia.com/nim/reference/llm-apis), 23 specialist entries have a typed intended operation but still need their endpoint schemas verified, and 7 entries remain catalogue-only until their model API references are verified. The UI must show these readiness states and never imply all 37 are already callable through one chat endpoint.
+
 The curated NVIDIA catalogue should group entries by workload: general reasoning/chat, coding/agentic work, multimodal understanding, document parsing/OCR, embeddings, reranking, speech recognition, translation, safety/PII, image/video generation and specialist scientific/structured-data models. Each entry needs an individual use-case note grounded in its official model description and docs.
 
 ## Usage, privacy and audit
