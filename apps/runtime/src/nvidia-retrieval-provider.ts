@@ -95,10 +95,28 @@ async function postJson(
   }
 
   try {
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
+    const declaredLength = Number(response.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_RESPONSE_BYTES) {
       throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_INVALID_RESPONSE", "NVIDIA's retrieval response exceeded the allowed size.");
     }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_INVALID_RESPONSE", "NVIDIA returned an empty retrieval response.");
+    }
+    const decoder = new TextDecoder();
+    let text = "";
+    let receivedBytes = 0;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      receivedBytes += chunk.value.byteLength;
+      if (receivedBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_INVALID_RESPONSE", "NVIDIA's retrieval response exceeded the allowed size.");
+      }
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
     return JSON.parse(text) as unknown;
   } catch (error) {
     if (error instanceof NvidiaRetrievalProviderError) throw error;
@@ -117,9 +135,6 @@ export async function generateNvidiaEmbeddings(
   assertNvidiaKey(apiKey);
   if (input.length < 1 || input.length > 8 || input.some(value => !value.trim() || value.length > 10000)) {
     throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_REQUEST_FAILED", "Embedding input is outside the supported size limits.");
-  }
-  if (inputType === "query" && input.length !== 1) {
-    throw new NvidiaRetrievalProviderError("NVIDIA_RETRIEVAL_REQUEST_FAILED", "Query embedding mode accepts one query at a time.");
   }
 
   const body = await postJson(NVIDIA_EMBEDDINGS_URL, apiKey, {
