@@ -14,7 +14,11 @@ import {
   NVIDIA_NEMOTRON_EMBED_1B_API_URL,
   NVIDIA_NEMOTRON_EMBED_8B_API_URL,
   NVIDIA_NEMOTRON_RERANK_8B_API_URL,
-  NVIDIA_NEMOTRON_PARSE_API_URL
+  NVIDIA_NEMOTRON_PARSE_API_URL,
+  nvidiaEmbeddingCommandSchema,
+  nvidiaRerankCommandSchema,
+  nvidiaEmbeddingResultSchema,
+  nvidiaRerankResultSchema
 } from "@sidon/contracts";
 
 const timestamp = "2026-12-05T00:00:00.000Z";
@@ -199,4 +203,60 @@ test("NVIDIA specialist models without verified endpoint references remain pendi
   assert.equal(specialists.length, 16);
   assert.ok(specialists.every(model => Boolean(model.apiOperation)));
   assert.equal(nvidiaFreeEndpoints.filter(model => model.integrationStatus === "catalogue_only").length, 4);
+});
+
+
+test("NVIDIA embedding contract requires venture scope, an allowed model and one query", () => {
+  const valid = nvidiaEmbeddingCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    input: ["What is SIDON?"],
+    inputType: "query",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(valid.success, true);
+  const invalid = nvidiaEmbeddingCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    input: ["one", "two"],
+    inputType: "query",
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(invalid.success, false);
+});
+
+test("NVIDIA rerank contract requires the native credential and bounded passages", () => {
+  const missingKey = nvidiaRerankCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    modelId: "nvidia/nemotron-3.5-rerank-8b",
+    query: "What is SIDON?",
+    passages: ["SIDON is a founder AI operating environment."]
+  });
+  assert.equal(missingKey.success, false);
+  const valid = nvidiaRerankCommandSchema.safeParse({
+    scope: { organizationId: "founder", ventureId: "sandbox" },
+    modelId: "nvidia/nemotron-3.5-rerank-8b",
+    query: "What is SIDON?",
+    passages: ["SIDON is a founder AI operating environment."],
+    apiKey: "nvapi-abcdefghijklmnopqrstuvwxyz0123456789"
+  });
+  assert.equal(valid.success, true);
+});
+
+test("NVIDIA retrieval result contracts validate vectors and relevance scores", () => {
+  const embeddings = nvidiaEmbeddingResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "nvidia/nemotron-3.5-embed-1b",
+    inputType: "query",
+    embeddings: [{ index: 0, vector: Array.from({ length: 2048 }, () => 0.1) }],
+    completedAt: timestamp
+  });
+  const rankings = nvidiaRerankResultSchema.safeParse({
+    provider: "nvidia-nim",
+    modelId: "nvidia/nemotron-3.5-rerank-8b",
+    rankings: [{ index: 0, logit: 1.4 }],
+    completedAt: timestamp
+  });
+  assert.equal(embeddings.success, true);
+  assert.equal(rankings.success, true);
 });
