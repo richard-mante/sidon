@@ -35,5 +35,5 @@ Documentation-only planning change. No application code, build, typecheck, test 
 ## Branch and PR
 
 - Branch: `docs/project-wide-implementation-blueprint`.
-- PR: pending creation.
+- PR: [#38 — Founder-approved project-wide implementation blueprint](https://github.com/richard-mante/sidon/pull/38), open and not merged.
 - Base commit: `4783999289181f4a65bb625c47c837851da91787`.
