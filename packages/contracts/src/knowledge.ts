@@ -132,6 +132,6 @@ export type KnowledgeSearchResult = {
   content: string;
   startOffset: number;
   endOffset: number;
-  matchType: "full_text" | "semantic";
+  matchType: "full_text" | "semantic" | "reranked";
   score: number;
 };
