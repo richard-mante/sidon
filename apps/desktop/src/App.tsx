@@ -97,6 +97,8 @@ export default function App() {
   const [agentBudgetPolicyRef, setAgentBudgetPolicyRef] = useState("");
   const [agentLearningObjectives, setAgentLearningObjectives] = useState("");
   const [agentTemplateRef, setAgentTemplateRef] = useState<{ id: string; version: string } | null>(null);
+  const [agentMission, setAgentMission] = useState("");
+  const [agentResponsibilities, setAgentResponsibilities] = useState<string[]>([]);
   const [operationFormOpen, setOperationFormOpen] = useState(false);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
@@ -729,6 +731,8 @@ export default function App() {
     setAgentId(`sidon:${template.id}`);
     setAgentName(template.name);
     setAgentRole(template.role);
+    setAgentMission(template.summary);
+    setAgentResponsibilities(template.responsibilities);
     setAgentBudgetPolicyRef("");
     setAgentLearningObjectives(template.learningObjectives.join("\n"));
     setAgentFormOpen(true);
@@ -759,7 +763,9 @@ export default function App() {
         role: parsed.data.role,
         learningObjectives: parsed.data.learningObjectives,
         budgetPolicyRef: parsed.data.budgetPolicyRef || undefined,
-        templateRef: agentTemplateRef ?? undefined
+        templateRef: agentTemplateRef ?? undefined,
+        mission: agentMission || undefined,
+        responsibilities: agentResponsibilities.length ? agentResponsibilities : undefined
       });
       setAgentId("");
       setAgentName("");
@@ -767,6 +773,8 @@ export default function App() {
       setAgentBudgetPolicyRef("");
       setAgentLearningObjectives("");
       setAgentTemplateRef(null);
+      setAgentMission("");
+      setAgentResponsibilities([]);
       setAgentFormOpen(false);
       await refresh(selectedScope);
       setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
