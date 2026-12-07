@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 
 const Sheet = DialogPrimitive.Root;
@@ -20,6 +22,9 @@ function SheetContent({ className, children, side = "right", ...props }: React.C
         )}
         {...props}
       >
+        <DialogPrimitive.Close aria-label="Close drawer" className="absolute right-6 top-5 z-10 grid size-9 place-items-center rounded-md border border-border bg-background/80 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+          <HugeiconsIcon icon={Cancel01Icon} size={17} strokeWidth={1.7} />
+        </DialogPrimitive.Close>
         {children}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
