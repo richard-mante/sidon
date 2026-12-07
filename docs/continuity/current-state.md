@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest verified main commit at this handoff:** b99c2d6fe2b39fe371cffc012b5bfb51f7b74880  
-**Latest merged PR:** [#78 — Add NVIDIA multimodal chat and Knowledge retrieval adapters](https://github.com/richard-mante/sidon/pull/78)  
-**Current work:** `feat/nvidia-vision-safety-data-adapters` adds Nemotron Parse, PaliGemma, Content Safety and Kumo structured-prediction adapters.
+**Latest verified main commit at this handoff:** 1abaf95f7363840a5f139a230a92ed064892c81b  
+**Latest merged PR:** [#79 — Connect verified NVIDIA document, vision, safety and Kumo models](https://github.com/richard-mante/sidon/pull/79)  
+**Current work:** `feat/nvidia-rerank-1b` connects the newly verified Nemotron 3.5 Rerank 1B hosted endpoint. All 12 specialist entries with verified API references have task-specific adapters; 14 specialist endpoints remain unverified and four catalogue entries have no task API.
 
 ## Product direction
 
