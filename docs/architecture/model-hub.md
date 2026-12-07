@@ -135,7 +135,7 @@ The curated NVIDIA catalogue should group entries by workload: general reasoning
 
 Ising Calibration 1.5 is a task-specific vision-language model for quantum-computing calibration plots. SIDON sends one PNG/JPEG image and a focused analysis prompt to its hosted chat-completions endpoint, using conservative generation defaults and an explicit cloud-consent action. Its outputs can include experiment interpretation, fit-quality assessment and parameter extraction; they are not a substitute for expert validation.
 
-SIDON currently supports inline images up to 180 KiB. NVIDIA documents a separate NVCF asset-upload flow for larger images; SIDON does not yet implement that upload flow, so larger images are rejected rather than silently truncated or sent through an unsupported request path.
+SIDON currently supports inline images up to 180 kB. NVIDIA documents a separate NVCF asset-upload flow for larger images; SIDON does not yet implement that upload flow, so larger images are rejected rather than silently truncated or sent through an unsupported request path.
 
 ### GLiNER2 PII detection
 
