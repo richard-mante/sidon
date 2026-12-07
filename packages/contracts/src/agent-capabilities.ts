@@ -85,3 +85,15 @@ export type AgentLifecycle = z.infer<typeof agentLifecycleSchema>;
 export type SkillDefinition = z.infer<typeof skillDefinitionSchema>;
 export type AgentCapabilityProfile = z.infer<typeof agentCapabilityProfileSchema>;
 export type SkillEvaluationResult = z.infer<typeof skillEvaluationResultSchema>;
+
+
+export const agentListCommandSchema = z.object({
+  scope: z.object({ organizationId: z.string().trim().min(1).max(128), ventureId: z.string().trim().min(1).max(128) }).strict(),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const agentGetCommandSchema = z.object({
+  scope: z.object({ organizationId: z.string().trim().min(1).max(128), ventureId: z.string().trim().min(1).max(128) }).strict(),
+  agentId: z.string().trim().min(1).max(128),
+  profileVersion: z.number().int().min(1).optional()
+}).strict();
