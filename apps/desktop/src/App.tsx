@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 const taskInputSchema = z.object({ title: z.string().trim().min(1, "Enter a task title.").max(120, "Task titles must be 120 characters or fewer."), description: z.string().max(2000, "Task context must be 2,000 characters or fewer.") });
@@ -688,10 +690,10 @@ export default function App() {
           <h1>{authStatus.bootstrapRequired ? "Create your founder account" : "Welcome back"}</h1>
           <p>{authStatus.bootstrapRequired ? "Set up the owner identity for this private SIDON installation. This account controls workspaces and provisions additional governance identities." : "Sign in with an authenticated SIDON identity to access its assigned ventures and operating records."}</p>
           <form className="auth-form" onSubmit={submitAuthentication}>
-            {authStatus.bootstrapRequired && <label>Display name<input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></label>}
-            <label>Email<input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></label>
-            <label>Password<input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></label>
-            {authStatus.bootstrapRequired && <label>Confirm password<input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>}
+            {authStatus.bootstrapRequired && <Label>Display name<Input value={authDisplayName} onChange={event => setAuthDisplayName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required /></Label>}
+            <Label>Email<Input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} maxLength={254} autoComplete="username" required /></Label>
+            <Label>Password<Input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={12} maxLength={128} autoComplete={authStatus.bootstrapRequired ? "new-password" : "current-password"} required /></Label>
+            {authStatus.bootstrapRequired && <Label>Confirm password<Input type="password" value={authPasswordConfirm} onChange={event => setAuthPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>}
             <button className="primary-button auth-submit" type="submit" disabled={busy || !authEmail.trim() || authPassword.length < 12 || (authStatus.bootstrapRequired && (!authDisplayName.trim() || !authPasswordConfirm))}>{busy ? "Please wait…" : authStatus.bootstrapRequired ? "Create founder account" : "Sign in"}</button>
           </form>
           <div className="auth-security-note"><span className="owner-dot" /> Passwords are hashed locally. Session tokens remain in native-host memory and expire after 12 hours.</div>
@@ -714,20 +716,20 @@ export default function App() {
           <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{getRouteTitle(activePath)}</strong></div>
           <div className="topbar-right">
             <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
-            <label className="scope-control" htmlFor="active-venture">
+            <Label className="scope-control" htmlFor="active-venture">
               <span>ACTIVE VENTURE</span>
-              <select
-                id="active-venture"
+              <Select
                 value={scopeKey(selectedScope)}
                 disabled={!scopes.length || busy}
-                onChange={event => {
-                  const next = scopes.find(scope => scopeKey(scope) === event.target.value);
+                onValueChange={value => {
+                  const next = scopes.find(scope => scopeKey(scope) === value);
                   if (next) setSelectedScope(next);
                 }}
               >
-                {scopes.map(scope => <option key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</option>)}
-              </select>
-            </label>
+                <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
+                <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
+              </Select>
+            </Label>
             <div className="owner-chip"><span className="owner-dot" /> {authStatus.identity?.displayName ?? "Authenticated identity"}</div><button className="quiet-button sign-out-button" onClick={() => void logout()} disabled={busy}>Sign out</button>
           </div>
         </header>
@@ -768,10 +770,10 @@ export default function App() {
                 <p>Each venture gets its own task scope and membership checks.</p>
               </div>
               <div className="workspace-form-grid">
-                <label>Workspace name<input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></label>
-                <label>Workspace slug<input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
-                <label>First venture name<input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></label>
-                <label>First venture slug<input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></label>
+                <Label>Workspace name<Input value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Studio North" maxLength={120} required /></Label>
+                <Label>Workspace slug<Input value={workspaceSlug} onChange={event => setWorkspaceSlug(event.target.value)} placeholder="studio-north" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
+                <Label>First venture name<Input value={ventureName} onChange={event => setVentureName(event.target.value)} placeholder="e.g. Product One" maxLength={120} required /></Label>
+                <Label>First venture slug<Input value={ventureSlug} onChange={event => setVentureSlug(event.target.value)} placeholder="product-one" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} required /></Label>
               </div>
               <div className="form-footer">
                 <span>Workspace and first venture are created together.</span>
@@ -869,11 +871,11 @@ export default function App() {
               <SheetContent>
                 <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
                 <SheetBody>            <form className="sidon-drawer-form" onSubmit={createOperation}>
-              <label htmlFor="operation-objective">Register an operation</label>
-              <textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
+              <Label htmlFor="operation-objective">Register an operation</Label>
+              <Textarea id="operation-objective" value={objective} onChange={event => setObjective(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
               <div className="operation-form-row">
-                <label>Category<input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></label>
-                <label>Priority<select value={priority} onChange={event => setPriority(event.target.value as typeof priority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                <Label>Category<Input value={category} onChange={event => setCategory(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
+                <Label>Priority<Select value={priority} onValueChange={value => setPriority(value as typeof priority)}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
                 <button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || !objective.trim()}><Icon name="plus" /> Register operation</button>
               </div>
             </form></SheetBody>
@@ -910,29 +912,29 @@ export default function App() {
                 <SheetBody>
                   <form className="procedure-form" onSubmit={createProcedure}>
                 <div className="procedure-form-grid">
-                  <label>Procedure ID<input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></label>
-                  <label>Version<input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></label>
-                  <label>Title<input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></label>
-                  <label>Domain<input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></label>
-                  <label>Owner role<input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></label>
-                  <label>Trigger<input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></label>
+                  <Label>Procedure ID<Input value={procedureId} onChange={event => setProcedureId(event.target.value)} maxLength={128} required /></Label>
+                  <Label>Version<Input value={procedureVersion} onChange={event => setProcedureVersion(event.target.value)} maxLength={64} required /></Label>
+                  <Label>Title<Input value={procedureTitle} onChange={event => setProcedureTitle(event.target.value)} maxLength={200} required /></Label>
+                  <Label>Domain<Input value={procedureDomain} onChange={event => setProcedureDomain(event.target.value)} maxLength={120} required /></Label>
+                  <Label>Owner role<Input value={procedureOwnerRole} onChange={event => setProcedureOwnerRole(event.target.value)} maxLength={128} required /></Label>
+                  <Label>Trigger<Input value={procedureTrigger} onChange={event => setProcedureTrigger(event.target.value)} maxLength={1000} required /></Label>
                 </div>
-                <label>Purpose<textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></label>
-                <label>Scope<textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></label>
+                <Label>Purpose<Textarea value={procedurePurpose} onChange={event => setProcedurePurpose(event.target.value)} rows={2} maxLength={2000} required /></Label>
+                <Label>Scope<Textarea value={procedureScope} onChange={event => setProcedureScope(event.target.value)} rows={2} maxLength={2000} required /></Label>
                 <div className="procedure-form-grid">
-                  <label>Exclusions (one per line)<textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></label>
-                  <label>Required input contracts (one per line)<textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></label>
-                  <label>Preconditions (one per line)<textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></label>
-                  <label>Exception rules (one per line)<textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></label>
+                  <Label>Exclusions (one per line)<Textarea value={procedureExclusions} onChange={event => setProcedureExclusions(event.target.value)} rows={3} /></Label>
+                  <Label>Required input contracts (one per line)<Textarea value={procedureInputs} onChange={event => setProcedureInputs(event.target.value)} rows={3} /></Label>
+                  <Label>Preconditions (one per line)<Textarea value={procedurePreconditions} onChange={event => setProcedurePreconditions(event.target.value)} rows={3} /></Label>
+                  <Label>Exception rules (one per line)<Textarea value={procedureExceptions} onChange={event => setProcedureExceptions(event.target.value)} rows={3} /></Label>
                 </div>
-                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <label key={risk}><input type="checkbox" checked={procedureRiskClasses.includes(risk)} onChange={event => setProcedureRiskClasses(current => event.target.checked ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</label>)}</div>
+                <div className="procedure-risk-row"><span>Applicable risk classes</span>{(["low", "moderate", "high", "critical"] as const).map(risk => <Label key={risk}><Checkbox checked={procedureRiskClasses.includes(risk)} onCheckedChange={checked => setProcedureRiskClasses(current => checked === true ? [...current, risk] : current.filter(item => item !== risk))} /> {risk}</Label>)}</div>
                 <div className="procedure-json-grid">
-                  <label>Procedure steps (JSON)<textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></label>
-                  <label>Acceptance criteria (JSON)<textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></label>
+                  <Label>Procedure steps (JSON)<Textarea className="json-editor" value={procedureStepsJson} onChange={event => setProcedureStepsJson(event.target.value)} rows={13} spellCheck={false} required /></Label>
+                  <Label>Acceptance criteria (JSON)<Textarea className="json-editor" value={procedureCriteriaJson} onChange={event => setProcedureCriteriaJson(event.target.value)} rows={13} spellCheck={false} required /></Label>
                 </div>
                 <div className="procedure-form-grid">
-                  <label>Recovery plan<textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></label>
-                  <label>Evaluation suite reference<input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></label>
+                  <Label>Recovery plan<Textarea value={procedureRecoveryPlan} onChange={event => setProcedureRecoveryPlan(event.target.value)} rows={3} maxLength={4000} required /></Label>
+                  <Label>Evaluation suite reference<Input value={procedureEvaluationSuite} onChange={event => setProcedureEvaluationSuite(event.target.value)} maxLength={256} required /></Label>
                 </div>
                 <div className="form-footer"><span>Starter template only: replace and verify every step and criterion. Saved as an immutable draft; the server calculates its SHA-256 digest.</span><button className="primary-button" type="submit" disabled={busy || !health || !selectedScope || procedureRiskClasses.length === 0}><Icon name="plus" /> Save SOP draft</button></div>
               </form>
@@ -964,14 +966,14 @@ export default function App() {
                       <SheetHeader><span className="section-kicker">INDEPENDENT REVIEW</span><SheetTitle>Review procedure</SheetTitle><SheetDescription>Record evidence and an independent review decision for this immutable SOP version.</SheetDescription></SheetHeader>
                       <SheetBody><form className="sidon-drawer-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
                       <div className="procedure-form-grid">
-                        <label>Review decision<select value={reviewDecision} onChange={event => setReviewDecision(event.target.value as "approved" | "changes_requested" | "rejected")}><option value="approved">Approve review</option><option value="changes_requested">Request changes</option><option value="rejected">Reject procedure</option></select></label>
-                        <label>Evidence report reference<input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></label>
+                        <Label>Review decision<Select value={reviewDecision} onValueChange={value => setReviewDecision(value as "approved" | "changes_requested" | "rejected")}><SelectTrigger><SelectValue placeholder="Choose a decision" /></SelectTrigger><SelectContent><SelectItem value="approved">Approve review</SelectItem><SelectItem value="changes_requested">Request changes</SelectItem><SelectItem value="rejected">Reject procedure</SelectItem></SelectContent></Select></Label>
+                        <Label>Evidence report reference<Input value={reviewReportRef} onChange={event => setReviewReportRef(event.target.value)} placeholder="Reference to actual review evidence" maxLength={512} required /></Label>
                       </div>
                       <div className="procedure-review-checks">
-                        <label><input type="checkbox" checked={reviewChecklistPassed} onChange={event => setReviewChecklistPassed(event.target.checked)} /> Required checklist passed</label>
-                        <label><input type="checkbox" checked={reviewSecurityReviewPassed} onChange={event => setReviewSecurityReviewPassed(event.target.checked)} /> Security review passed (when required)</label>
+                        <Label><Checkbox checked={reviewChecklistPassed} onCheckedChange={checked => setReviewChecklistPassed(checked === true)} /> Required checklist passed</Label>
+                        <Label><Checkbox checked={reviewSecurityReviewPassed} onCheckedChange={checked => setReviewSecurityReviewPassed(checked === true)} /> Security review passed (when required)</Label>
                       </div>
-                      <label>Findings (one per line)<textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></label>
+                      <Label>Findings (one per line)<Textarea value={reviewFindings} onChange={event => setReviewFindings(event.target.value)} rows={3} maxLength={10000} /></Label>
                       <div className="form-footer"><span>Reviewer identity and timestamp are supplied by the authenticated runtime session.</span><div><button type="button" className="operation-history" onClick={() => setReviewFormKey("")}>Cancel</button> <button className="primary-button" type="submit" disabled={busy || !reviewReportRef.trim() || (reviewDecision === "approved" && (!reviewChecklistPassed || (procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical") && !reviewSecurityReviewPassed)))}>Record review</button></div></div>
                     </form></SheetBody>
                     </SheetContent>
@@ -1084,10 +1086,10 @@ export default function App() {
                 <SheetBody>
                   <form className="identity-form sidon-drawer-form" onSubmit={createIdentity}>
                     <div className="procedure-form-grid">
-                      <label>Display name<input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></label>
-                      <label>Login email<input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></label>
-                      <label>Initial password<input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                      <label>Confirm initial password<input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
+                      <Label>Display name<Input value={identityName} onChange={event => setIdentityName(event.target.value)} minLength={2} maxLength={120} required /></Label>
+                      <Label>Login email<Input type="email" value={identityEmail} onChange={event => setIdentityEmail(event.target.value)} maxLength={254} required /></Label>
+                      <Label>Initial password<Input type="password" value={identityPassword} onChange={event => setIdentityPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                      <Label>Confirm initial password<Input type="password" value={identityPasswordConfirm} onChange={event => setIdentityPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
                     </div>
                     <div className="form-footer"><span>Access granted to {selectedScope?.ventureName ?? "the selected venture"}. Use a unique password of at least 12 characters.</span><button className="primary-button" type="submit" disabled={busy || !selectedScope || identityPassword.length < 12 || identityPassword !== identityPasswordConfirm || !identityName.trim() || !identityEmail.trim()}>Create identity</button></div>
                   </form>
@@ -1113,9 +1115,9 @@ export default function App() {
                         <DialogDescription>Set a new password and record why this credential reset is required.</DialogDescription>
                       </DialogHeader>
                       <form className="sidon-drawer-form" onSubmit={event => void resetIdentityCredential(event, identity)}>
-                        <label>New password<input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Confirm new password<input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></label>
-                        <label>Reason<input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></label>
+                        <Label>New password<Input type="password" value={credentialResetPassword} onChange={event => setCredentialResetPassword(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                        <Label>Confirm new password<Input type="password" value={credentialResetPasswordConfirm} onChange={event => setCredentialResetPasswordConfirm(event.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required /></Label>
+                        <Label>Reason<Input type="text" value={credentialResetReason} onChange={event => setCredentialResetReason(event.target.value)} minLength={3} maxLength={500} required /></Label>
                         <div className="form-footer"><button className="primary-button" type="submit" disabled={busy || credentialResetPassword.length < 12 || credentialResetPassword !== credentialResetPasswordConfirm || credentialResetReason.trim().length < 3}>Reset credential</button></div>
                       </form>
                     </DialogContent>
