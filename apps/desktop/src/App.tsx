@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useLocation } from "react-router";
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { getRouteTitle } from "@/app/routes";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
@@ -35,6 +39,8 @@ function Icon({ name }: { name: "spark" | "plus" | "refresh" | "arrow" | "layers
 }
 
 export default function App() {
+  const location = useLocation();
+  const activePath = location.pathname === "/" ? "/dashboard" : location.pathname;
   const [health, setHealth] = useState<Health | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authDisplayName, setAuthDisplayName] = useState("");
@@ -52,6 +58,7 @@ export default function App() {
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequest[]>([]);
@@ -358,6 +365,7 @@ export default function App() {
       });
       setTitle("");
       setDescription("");
+      setTaskFormOpen(false);
       await refresh(selectedScope);
     } catch (error) {
       setMessage(String(error));
@@ -677,15 +685,8 @@ export default function App() {
   }
 
   return (
-    <main className="shell">
-      <aside className="rail">
-        <div className="brand-mark"><Icon name="spark" /></div>
-        <div className="rail-divider" />
-        <button className="rail-button active" aria-label="Workspace"><Icon name="layers" /></button>
-        <button className="rail-button" aria-label="Diagnostics" onClick={() => setDiagnostics(value => !value)}><Icon name="activity" /></button>
-        <div className="rail-spacer" />
-        <div className="rail-avatar">S</div>
-      </aside>
+    <main className="sidon-shell">
+      <AppSidebar identityName={authStatus.identity?.displayName ?? "Authenticated identity"} />
 
       <section className="workspace">
         <header className="topbar">
@@ -710,16 +711,21 @@ export default function App() {
           </div>
         </header>
 
-        <div className="content">
-          <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>
+        <div className="content sidon-content">
+          <div className="sidon-page-heading">
+            <div><span className="sidon-page-eyebrow">PRIVATE INSTANCE / WORKSPACE</span><h1>{getRouteTitle(activePath)}</h1></div>
+            <span className="sidon-page-context">LOCAL-FIRST · FOUNDER CONTROLLED</span>
+          </div>
+          {activePath === "/dashboard" && <div className="eyebrow"><span className="eyebrow-line" /> YOUR OPERATING SYSTEM</div>
           <section className="hero">
-            <div><h1>Good to have<br /><em>you back.</em></h1><p>One workspace for building, operating and improving your software ventures.</p></div>
+            <div><h1>Build deliberately.<br /><em>Operate intelligently.</em></h1><p>Your private command workspace for building, operating and improving independent software ventures.</p></div>
             <div className="hero-orbit" aria-hidden="true">
               <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core"><Icon name="spark" /></div>
               <span className="orbit-label label-top">LOCAL FIRST</span><span className="orbit-label label-bottom">CONTROLLED AUTONOMY</span>
             </div>
-          </section>
+          </section>}
 
+          {activePath === "/ventures" && (
           <div className="section-heading">
             <div><span className="section-kicker">PHASE 0 / FOUNDATION</span><h2>Workspace overview</h2></div>
             <div className="section-actions">
@@ -746,26 +752,43 @@ export default function App() {
               </div>
             </form>
           )}
+          )}
 
-          <div className="stat-grid">
+          {["/dashboard", "/ventures"].includes(activePath) && <div className="stat-grid">
             <article className="stat-card"><div className="stat-icon violet"><Icon name="layers" /></div><div className="stat-label">Persisted tasks</div><strong>{tasks.length.toString().padStart(2, "0")}</strong><span>Stored locally in SQLite</span></article>
             <article className="stat-card"><div className="stat-icon blue"><Icon name="activity" /></div><div className="stat-label">Runtime</div><strong className="stat-word">{health ? "Ready" : "Offline"}</strong><span>{health ? "Protocol v" + health.protocolVersion : "Waiting for connection"}</span></article>
             <article className="stat-card"><div className="stat-icon amber"><Icon name="shield" /></div><div className="stat-label">Accessible ventures</div><strong>{scopes.length.toString().padStart(2, "0")}</strong><span>Membership-checked scopes</span></article>
-          </div>
+          </div>}
 
-          <div className="main-grid">
+          {["/dashboard", "/work"].includes(activePath) && <div className={activePath === "/work" ? "main-grid sidon-work-grid" : "main-grid"}>
             <section className="panel task-panel">
-              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><span className="count-pill">{tasks.length}</span></div>
+              <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><button className="primary-button" type="button" onClick={() => setTaskFormOpen(true)} disabled={busy || !health || !selectedScope}><Icon name="plus" /> New task</button></div></div>
               <div className="active-scope-note">
                 <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
                 <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
               </div>
-              <form className="task-form" onSubmit={createTask}>
-                <label htmlFor="task-title">Create a foundation task</label>
-                <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should SIDON work on?" maxLength={120} />
-                <textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Add context (optional)" rows={2} maxLength={2000} />
-                <div className="form-footer"><span>Saved to the selected venture</span><button className="primary-button" type="submit" disabled={!title.trim() || busy || !health || !selectedScope}><Icon name="plus" /> Add task</button></div>
-              </form>
+              <Sheet open={taskFormOpen} onOpenChange={setTaskFormOpen}>
+                <SheetContent side="right">
+                  <SheetHeader>
+                    <span className="section-kicker">NEW WORK ITEM</span>
+                    <SheetTitle>Create a task</SheetTitle>
+                    <SheetDescription>Define the outcome and context. SIDON will persist this task in the selected venture.</SheetDescription>
+                  </SheetHeader>
+                  <SheetBody>
+                    <form id="task-create-form" className="sidon-drawer-form" onSubmit={createTask}>
+                      <label htmlFor="task-title">Task title</label>
+                      <input id="task-title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to be accomplished?" maxLength={120} required autoFocus />
+                      <label htmlFor="task-description">Context and expected outcome</label>
+                      <textarea id="task-description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Add relevant context, constraints or acceptance criteria…" rows={7} maxLength={2000} />
+                      <div className="sidon-form-context"><span>ACTIVE VENTURE</span><strong>{selectedScope?.ventureName ?? "No venture selected"}</strong><small>{selectedScope?.organizationName ?? "Select an accessible venture before creating work."}</small></div>
+                    </form>
+                  </SheetBody>
+                  <SheetFooter>
+                    <button className="quiet-button" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</button>
+                    <button className="primary-button" type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</button>
+                  </SheetFooter>
+                </SheetContent>
+              </Sheet>
               <div className="task-list">
                 {tasks.length === 0 ? (
                   <div className="empty-state"><div className="empty-icon"><Icon name="spark" /></div><strong>Your queue starts here</strong><p>Create a task to verify local persistence and runtime communication.</p></div>
@@ -777,7 +800,7 @@ export default function App() {
               </div>
             </section>
 
-            <aside className="side-column">
+            <aside className={activePath === "/work" ? "side-column sidon-work-hidden" : "side-column"}>
               <section className="panel principles-panel"><span className="section-kicker">BUILT ON PRINCIPLE</span><h3>Capability with boundaries.</h3><p>SIDON coordinates agents and software systems, never manages people. Autonomy stays inside explicit permissions.</p><div className="principle-rule" /><div className="principle-foot"><Icon name="shield" /> Human authority remains central.</div></section>
               <section className="panel runtime-panel">
                 <div className="panel-heading"><div><span className="section-kicker">LOCAL ENGINE</span><h3>Runtime controls</h3></div><span className={health ? "status-dot good" : "status-dot bad"} /></div>
@@ -787,10 +810,9 @@ export default function App() {
                 {diagnostics && <button className="danger-button" onClick={() => void crash()} disabled={busy}>Simulate runtime crash</button>}
               </section>
             </aside>
-          </div>
+          </div>}
 
-
-          <section className="panel operations-panel">
+          {activePath === "/operations" && <section className="panel operations-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
               <span className="count-pill">{operations.length}</span>
@@ -818,10 +840,9 @@ export default function App() {
                 </article>
               ))}
             </div>
-          </section>
+          </section>}
 
-
-          <section className="panel procedures-panel">
+          {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>Standard operating procedures</h2></div>
               <div className="section-actions"><span className="count-pill">{procedures.length}</span><button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><Icon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</button></div>
@@ -980,9 +1001,9 @@ export default function App() {
                 )}
               </div>
             )}
-          </section>
+          </section>}
 
-          {authStatus.identity?.id === "founder:local" && (
+          {activePath === "/identity" && authStatus.identity?.id === "founder:local" && (
             <section className="panel identities-panel">
               <div className="panel-heading">
                 <div><span className="section-kicker">GOVERNANCE ACCESS</span><h2>Authenticated identities</h2></div>
@@ -1021,7 +1042,7 @@ export default function App() {
           )}
 
           {message && <div className="notice" role="status">{message}</div>}
-          <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>
+          {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
         </div>
       </section>
     </main>
