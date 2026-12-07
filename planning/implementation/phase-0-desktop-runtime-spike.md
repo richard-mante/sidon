@@ -1,6 +1,6 @@
 # Phase 0 — Desktop and Runtime Foundation Spike
 
-**Status:** Planned  
+**Status:** Implemented; acceptance verification outstanding  
 **Purpose:** prove the smallest secure, durable SIDON desktop-to-runtime connection before building the full product.
 
 ## Outcome
@@ -97,7 +97,7 @@ This is a hypothesis to test. Do not add a second language boundary inside the r
 
 ## Exit decision
 
-The spike ends with one of three outcomes:
+The spike's implementation exists in the repository, but its acceptance decision remains open until the required founder-machine and CI evidence is available. The verification outcomes are:
 
 - **Pass:** accept the tested boundary and proceed to the agent/tool-broker vertical slice.
 - **Conditional pass:** retain the architecture but revise the transport, packaging or process model and rerun failed tests.
