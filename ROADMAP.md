@@ -30,7 +30,7 @@ The roadmap below remains the dependency and target sequence, not a claim that e
 
 **Delivered slices:** Portfolio and initial Venture Environment (PRs #62–#65); provider-neutral Model Hub foundations and 37-entry NVIDIA catalogue (PRs #66–#71); persistent scoped conversations and local/NVIDIA inference (PRs #72, #73 and #75); specialist NVIDIA adapters (PRs #78, #79 and #81); specialist response hardening (PR #87); GLiNER2 PII detection (PR #88); Ising Calibration vision analysis (PR #89); and eight verified-but-not-integrated NVIDIA endpoint transport records (PR #90).
 
-**Current NVIDIA catalogue readiness:** 7 chat models integrated, 14 specialist models integrated, 8 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
+**Current NVIDIA catalogue readiness:** 7 chat models integrated, 15 specialist models integrated, 7 specialist APIs verified but not integrated, 4 specialist APIs awaiting endpoint verification and 4 catalogue-only entries. See [current project state](docs/continuity/current-state.md) and [Model Hub Architecture](docs/architecture/model-hub.md) for boundaries.
 
 **Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice.
 
