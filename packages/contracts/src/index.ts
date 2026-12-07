@@ -20,3 +20,5 @@ export * from "./nvidia-free-endpoints.js";
 export * from "./conversations.js";
 
 export * from "./knowledge.js";
+
+export * from "./voice.js";

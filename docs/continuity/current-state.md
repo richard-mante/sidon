@@ -4,10 +4,10 @@
 
 **Last updated:** 2026-12-07  
 **Default branch:** main  
-**Latest main commit:** ad8a8c7729af57a80a4531ecfac1dbd7f3547302  
+**Latest main commit before this branch:** 7f78ae42b1f109b1b4dc715a24d14822d19eb93e  
 **Latest merged implementation PR:** [#94 — Build the first Knowledge Universe ingestion vertical slice](https://github.com/richard-mante/sidon/pull/94)  
 **Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
-**Latest merged documentation PR:** [#91 — Reconcile SIDON documentation after PR #90](https://github.com/richard-mante/sidon/pull/91)  
+**Latest merged documentation PR:** [#98 — Local voice provider evaluation](https://github.com/richard-mante/sidon/pull/98). No open PRs were present at the start of this continuation.  
 **Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
 
 ## Product direction
@@ -84,7 +84,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 
 1. **Verification gate:** verify merged PRs #92, #94 and #97 on the founder's Zorin machine with frozen install, workspace tests/typecheck, desktop build/typecheck, Rust checks and visual review. Preserve uncommitted local changes and record each check honestly.
 2. **Complete Knowledge Universe:** extend the merged source/document/chunk ingestion foundation with a Markdown-compatible file-backed vault, source versioning, entities, claims, evidence, provenance-backed relationships, review workflow, full-text search and scope-safe retrieval. Then connect embeddings/reranking with explicit per-task cloud consent and evaluation.
-3. **Real voice pipeline:** benchmark local STT/TTS candidates on the founder's hardware, implement explicit push-to-talk, transcription, spoken responses, interruption/replay and shared conversation context. Connect particle states only to real audio/runtime signals. BNR is integrated as a backend capability but not yet wired to voice capture.
+3. **Real voice pipeline:** benchmark free local STT/TTS candidates on the founder's hardware, implement explicit push-to-talk, transcription, spoken responses, interruption/replay and shared conversation context. Connect particle states only to real audio/runtime signals. BNR is integrated as a backend capability but not yet wired to voice capture. ADR 0021 prohibits paid inference and hosted speech processing in the first release.
 4. **Governance/control plane:** complete identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls and atomic policy/budget/emergency checks before enabling side effects.
 5. **Durable runtime and workflow engine:** implement versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
 6. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output.
@@ -122,3 +122,11 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added bounded, local-only, idempotent Markdown/plain-text ingestion with SHA-256 digests and deterministic overlapping chunks.
 - Added authenticated runtime create/list/get operations with venture-scope enforcement and not-found masking for unauthorized document details.
 - Source metadata records origin, owner, license, usage constraints and acquisition time. The complete vault, evidence graph, search and retrieval remain future work.
+
+
+## 2026-12-07 — Free-model-only policy and local voice contracts
+
+- ADR 0021 establishes the free-model-only rule: no paid APIs, subscriptions, usage-based inference or paid fallback. Hosted model endpoints remain eligible only when their exact access terms are explicitly free and require no billing commitment.
+- Added provider-neutral local speech contracts and a runtime registry that accepts only local/free STT and TTS providers. Audio is represented as bounded in-memory bytes rather than serialized through the 64 KiB runtime IPC frame.
+- whisper.cpp and Kokoro 82M remain benchmark candidates only. No model weights or runtime were downloaded, installed, or benchmarked by this change.
+- The first voice experience remains explicit push-to-talk with no wake word or background capture.

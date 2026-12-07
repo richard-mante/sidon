@@ -77,12 +77,11 @@ SIDON should sound composed, intelligent, warm, concise and confident without pr
 
 ## Initial technical strategy
 
-Keep a provider-neutral voice-provider contract. Benchmark:
-- Realtime speech-to-speech for natural dialogue and interruption.
-- Chained STT + existing SIDON agent workflow + TTS for strict control, local options and transcript inspection.
-- Local speech components for offline/private commands where hardware permits.
+Keep a provider-neutral voice-provider contract. Benchmark only free, locally executable speech components:
+- Chained local STT + existing SIDON conversation workflow + local TTS for strict control and transcript inspection.
+- Keep STT/TTS behind replaceable provider contracts; no hosted speech provider or paid fallback.
 
-Use short-lived session credentials minted by a trusted gateway. Never embed provider API keys in the mobile or desktop client. Voice tools call the same typed SIDON APIs and policy-aware tool broker as other interfaces.
+Voice STT/TTS providers execute locally and receive no hosted API credentials. Voice text is submitted through the existing authenticated conversation path and the same policy-aware tool broker as other interfaces. Model selection must comply with ADR 0021: free access only, with local inference preferred and no paid fallback.
 
 ## Research references and lessons
 
@@ -108,7 +107,7 @@ Use short-lived session credentials minted by a trusted gateway. Never embed pro
 
 ## Local-first candidate assessment (research snapshot: 2026-12-07)
 
-No provider is selected yet. The first implementation should use replaceable local providers and remain able to switch to a hosted realtime provider later with explicit consent.
+No provider is selected yet. The first implementation is local-only. Hosted speech inference is out of scope; no paid model, subscription or metered inference fallback is permitted.
 
 | Capability | Candidate | Evidence and constraints | Decision |
 |---|---|---|---|
@@ -137,6 +136,10 @@ Do not upload recordings to a hosted service during the local benchmark. Do not 
 4. Synthesize assistant replies locally, with stop/interruption support and text always available as the canonical transcript.
 5. Connect the particle presence to actual capture, transcription, generation and playback lifecycle events. Never infer microphone activity from a UI toggle.
 6. Keep NVIDIA BNR optional and explicit; the existing backend integration is not yet invoked by voice capture.
+
+## Free-model-only constraint
+
+SIDON does not use paid model APIs, subscriptions or usage-metered inference. Local downloadable models are preferred. A hosted endpoint is eligible only if its exact access terms are explicitly free and do not require a paid plan or billing commitment; any free-tier quota exhaustion fails closed. The first voice implementation is local-only. See [ADR 0021](../decisions/0021-free-model-and-local-voice-policy.md).
 
 ## Research conclusion
 
