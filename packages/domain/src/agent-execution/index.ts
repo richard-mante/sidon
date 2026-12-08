@@ -2,10 +2,10 @@ import type { AgentAssignmentStatus, AgentRunStatus } from "@sidon/contracts";
 
 export type ExecutionTransitionCheck = {
   allowed: boolean;
-  code: "ALLOWED" | "VERSION_CONFLICT" | "STATE_MISMATCH" | "TRANSITION_NOT_ALLOWED" |
-    "FOUNDER_DECISION_REQUIRED" | "DEPENDENCIES_INCOMPLETE" | "CAPABILITIES_UNAVAILABLE" |
-    "BUDGET_UNAVAILABLE" | "EXECUTION_LEASE_REQUIRED" | "APPROVAL_REQUIRED" |
-    "VERIFICATION_REQUIRED" | "CANCELLATION_REQUIRED";
+  code: "ALLOWED" | "TRANSITION_NOT_ALLOWED" | "FOUNDER_DECISION_REQUIRED" |
+    "DEPENDENCIES_INCOMPLETE" | "CAPABILITIES_UNAVAILABLE" | "BUDGET_UNAVAILABLE" |
+    "EXECUTION_LEASE_REQUIRED" | "APPROVAL_REQUIRED" | "VERIFICATION_REQUIRED" |
+    "CANCELLATION_REQUIRED";
   message: string;
 };
 export type AssignmentTransitionGuards = {
@@ -15,6 +15,7 @@ export type AssignmentTransitionGuards = {
   budgetAvailable?: boolean;
   executionLeaseAcquired?: boolean;
   verificationPassed?: boolean;
+  cancellationRequested?: boolean;
 };
 export type RunTransitionGuards = {
   authorizationSatisfied?: boolean;
@@ -64,6 +65,9 @@ export function evaluateAssignmentTransition(
   }
   if (target === "completed" && !guards.verificationPassed) {
     return deny("VERIFICATION_REQUIRED", "Independent acceptance verification is required before completing an assignment.");
+  }
+  if (target === "cancelled" && !guards.cancellationRequested) {
+    return deny("CANCELLATION_REQUIRED", "An authorized cancellation request is required.");
   }
   return { allowed: true, code: "ALLOWED", message: "The assignment transition is valid for the supplied guards." };
 }
