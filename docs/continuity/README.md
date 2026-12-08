@@ -19,6 +19,8 @@ The Git repository is the canonical source of truth. Conversations are inputs to
 ## Canonical files
 
 - [AI entry point](../../AI-START-HERE.md): mandatory reading order and project invariants.
+- [Organization operating model](../product/organization-operating-model.md): canonical founder-confirmed product north star.
+- [AI handoff contract](AI-HANDOFF.md): mandatory guide for new assistants and contributors.
 - [Current state](current-state.md): authoritative snapshot of where work stands now.
 - [Session logs](session-log/): chronological summaries of meaningful work sessions.
 - [Decision records](../decisions/README.md): durable decisions and their status.
@@ -54,6 +56,8 @@ Update current-state.md and add or update a dated session log. Include:
 - Blockers, risks and next exact action.
 
 Update CHANGELOG.md when repository content materially changes.
+
+The founder's standing instruction is to merge reviewed, safe and mergeable PRs to main by default. Do not wait for a separate merge request. Do not merge through a known correctness, security, data-loss or conflict blocker. Record merge status separately from test/build verification.
 
 ## How much of each chat to preserve
 

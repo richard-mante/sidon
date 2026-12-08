@@ -1,3 +1,11 @@
+## 2026-12-08 — SIDON organization model and AI continuity handoff
+
+- Establish the founder-confirmed north star: one conversational executive interface for a real AI-operated organization coordinating multiple independent software ventures.
+- Specify departments, agents, venture lifecycle, feasibility, personas/use cases, repository onboarding, agent workspaces, Knowledge/Operations relationship and controlled autonomy.
+- Add a self-contained AI handoff contract so new assistants can continue without chat history.
+- Record the standing instruction to merge reviewed, safe PRs by default; merge status remains distinct from test/build verification.
+- PR #117 merged: runtime-owned SIDON identity and active venture context are injected into Ollama and NVIDIA inference. Local checks remain unverified.
+
 ## 2026-12-07 — Knowledge claim authoring
 
 - Add scoped document summaries to the runtime/native API, preserving source license and usage metadata.

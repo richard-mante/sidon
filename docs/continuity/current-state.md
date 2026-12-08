@@ -1,14 +1,25 @@
 # SIDON Current Project State
 
-> Live handoff snapshot. Verify GitHub, open PRs and CI again before relying on time-sensitive status.
+> Live handoff snapshot. Recheck GitHub, open PRs and CI before relying on time-sensitive status.
 
-**Last updated:** 2026-12-07  
-**Default branch:** main  
-**Latest main commit before this branch:** 3a989ef0bb2b14fa58bd09090bf88a90967597de  
-**Latest merged implementation PR:** [#106 — Source-backed entity and claim authoring](https://github.com/richard-mante/sidon/pull/106)  
-**Recently merged foundation PRs:** [#92 — NVIDIA Background Noise Removal gRPC integration](https://github.com/richard-mante/sidon/pull/92); [#97 — Jarvis home and Base UI foundation](https://github.com/richard-mante/sidon/pull/97); [#94 — Knowledge Universe ingestion](https://github.com/richard-mante/sidon/pull/94).  
-**Latest merged implementation PRs:** [#99 — Free local voice provider foundation](https://github.com/richard-mante/sidon/pull/99); [#100 — Knowledge Universe full-text search](https://github.com/richard-mante/sidon/pull/100); [#101 — Knowledge search workspace](https://github.com/richard-mante/sidon/pull/101); [#102 — Private note and Markdown ingestion](https://github.com/richard-mante/sidon/pull/102); [#103 — Knowledge source library](https://github.com/richard-mante/sidon/pull/103); [#104 — Evidence-backed Knowledge graph foundation](https://github.com/richard-mante/sidon/pull/104).  
-**Superseded PRs:** [#84](https://github.com/richard-mante/sidon/pull/84) and [#85](https://github.com/richard-mante/sidon/pull/85) were reviewed and closed without merging because their GLiNER2/Ising backend changes duplicate or are superseded by #88 and #89. PR #84's synthetic-data PII test UI/local preview remains a possible future, separately adapted improvement; it was not merged.
+**Last updated:** 2026-12-08
+**Default branch:** main
+**Latest main commit:** aed7c3033e817cf25a096d8e37f3937936983fc6
+**Latest merged PR:** [#117 — Give every SIDON model trusted organization and venture context](https://github.com/richard-mante/sidon/pull/117)
+**Canonical product north star:** [SIDON Organization Operating Model](../product/organization-operating-model.md)
+**Mandatory AI handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
+
+## Current reorientation — read before older historical status
+
+SIDON is a private AI-operated organization workspace. The founder is CEO; SIDON Central coordinates departments and specialized agents across multiple independent ventures. The chat is the front door; the organization is the product. The canonical product model defines the organization, venture lifecycle, repository onboarding, interactive agent workspaces and delivery slices.
+
+PR #117 merged runtime-owned identity and active organization/venture context into Ollama and NVIDIA inference. This fixes a foundational identity/context gap; it does not implement the organization runtime or executable agents. Its authored tests have not been run in this session.
+
+Preserve existing foundations: Tauri 2/React desktop and authenticated runtime boundary; SQLite organization/venture scopes; persistent conversations and Ollama/NVIDIA inference; Model Hub and specialist adapters; operation/task records and event history; agent profile/skill registry; Knowledge source/document/chunk ingestion, lexical search and evidence-backed entity/claim graph; Jarvis particle presence; Base UI + Animate UI.
+
+**SIDON is not yet a functioning autonomous organization.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces remain incomplete or not connected.
+
+**Verification:** no local frozen install, tests, typecheck, desktop build, Rust check or visual review ran in this session. Merge status is not verification evidence.
 
 ## Product direction
 
@@ -80,16 +91,19 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - Full identity hardening, founder MFA/recovery and device/session administration.
 - Background runtime lifecycle, unattended operation, Android companion and voice, including the Jarvis-like persistent assistant presence, push-to-talk, speech transcription and spoken responses.
 
-## Next implementation sequence
+## Next implementation sequence — reoriented 2026-12-08
 
-1. **Verification gate:** verify merged PRs #92, #94 and #97 on the founder's Zorin machine with frozen install, workspace tests/typecheck, desktop build/typecheck, Rust checks and visual review. Preserve uncommitted local changes and record each check honestly.
-2. **Complete Knowledge Universe:** extend the merged source/document/chunk ingestion and scoped FTS5 search with a Markdown-compatible file-backed vault, source versioning, entities, claims, evidence, provenance-backed relationships, review workflow and graph UI. Then benchmark local semantic retrieval before considering any hosted free endpoint.
-3. **Real voice pipeline:** benchmark free local STT/TTS candidates on the founder's hardware, implement explicit push-to-talk, transcription, spoken responses, interruption/replay and shared conversation context. Connect particle states only to real audio/runtime signals. BNR is integrated as a backend capability but not yet wired to voice capture. ADR 0021 prohibits paid inference and hosted speech processing in the first release.
-4. **Governance/control plane:** complete identity/session controls, scope-aware audit/outbox, founder-facing permissions/approvals/budget/emergency controls and atomic policy/budget/emergency checks before enabling side effects.
-5. **Durable runtime and workflow engine:** implement versioned workflow definitions, dependency execution, leases, checkpoints, retries, cancellation, approval waits, recovery and replayable events.
-6. **Agent harness and tool broker:** only after identity, policy, budget, emergency stop, audit and durable workflow enforcement are complete. Start with a bounded, read-only task and evidence-backed output.
-7. **Operations Universe:** derive visualizations from canonical operations, workflow events, agent runs, dependencies and evidence. No synthetic graph activity.
-8. **Pilot:** select an existing venture and one bounded software workflow; measure quality, cost, elapsed time, rework and human intervention.
+The organization operating model supersedes older immediate-priority sequencing. Work in small connected slices; preserve working foundations and avoid a large-bang rewrite.
+
+1. **Reconcile and verify:** map code, SQLite schema/migrations, runtime routes, desktop routes, agent/task/operation/knowledge stores, dependencies and open PRs. Establish a real founder-machine baseline; record pass/fail/blocked/not-run.
+2. **Canonical organization model:** reconcile existing records and define connected organization → venture → department → agent → assignment → run → workflow/event relationships. Do not create parallel tables or duplicate concepts.
+3. **One real execution slice:** founder request → durable operation/workflow → bounded agent assignment → policy-authorized tool execution → evidence/artifact → independent validation → executive report. Complete governance, budget, approval, audit, emergency-stop and recovery gates before side effects.
+4. **Knowledge-connected intelligence:** retrieve relevant scoped venture objectives, decisions, documents and source-backed claims in conversations and agent runs.
+5. **Repository onboarding:** begin read-only with bounded folder/repository scan, project map, file/line provenance, architecture report, test inventory, personas/use cases and backlog. Tool discovery/installation (including optional Graphify) and command execution require separate sandbox and approval controls.
+6. **Opportunity discovery and feasibility:** add explicitly scoped, scheduled and budgeted research, deduplicated evidence-backed opportunities, cross-functional feasibility assessments and CEO decision briefs.
+7. **Unified organization experience:** connect executive chat, living organization activity, venture/department/agent drill-downs, agent workspaces, Knowledge Universe and Operations Universe to canonical records and runtime events.
+8. **Continuous improvement:** measure outcomes and safely promote evaluated skills/procedures; later expand background operation, voice, Android and multi-venture automation.
+
 
 ## Verification evidence
 

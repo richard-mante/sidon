@@ -6,12 +6,14 @@
 
 1. README.md — product identity and principles.
 2. docs/continuity/current-state.md — latest implementation state, limitations, verification evidence and next sequence.
-3. docs/continuity/README.md — continuity protocol.
-4. docs/decisions/README.md — accepted, open and superseded decisions.
-5. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
-6. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
-7. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
-8. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
+3. docs/product/organization-operating-model.md — canonical organization product model.
+4. docs/continuity/AI-HANDOFF.md — mandatory self-contained AI handoff.
+5. docs/continuity/README.md — continuity protocol.
+6. docs/decisions/README.md — accepted, open and superseded decisions.
+7. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
+8. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
+9. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
+10. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
 
 The repository is the canonical project record. Verify current GitHub state; do not rely on chat history or this file alone.
 
@@ -73,7 +75,8 @@ Read docs/continuity/current-state.md for exact PRs, commit, open PRs, readiness
 
 ## How to continue
 
-1. Inspect latest main, open PRs, recent commits and CI.
+1. Read docs/continuity/AI-HANDOFF.md and docs/product/organization-operating-model.md.
+2. Inspect latest main, open PRs, recent commits and CI.
 2. Read relevant ADRs/specs and source before editing.
 3. Keep work focused on a branch and PR.
 4. Run checks in a real supported environment where possible; distinguish executed checks from authored tests.
@@ -82,7 +85,7 @@ Read docs/continuity/current-state.md for exact PRs, commit, open PRs, readiness
 
 ## Immediate engineering priority
 
-Follow planning/implementation/PROJECT-BLUEPRINT.md and the current-state sequence. First establish a verified baseline on the founder's Zorin machine and reconcile the current open PRs. Then complete the missing governance/control-plane gates and durable workflow foundation. Build Knowledge Universe as a real provenance-aware ingestion/retrieval vertical slice using the specialist adapters already integrated. Only after the required controls and durable orchestration are complete should SIDON execute bounded agent tasks through a secure tool broker.
+Follow docs/product/organization-operating-model.md and the reoriented sequence in docs/continuity/current-state.md. Establish a verified baseline and code/schema/API/UI map. Reconcile existing organization, venture, agent, task, operation, workflow and knowledge records before introducing new models. Then deliver one real end-to-end assignment through governed execution, connect scoped Knowledge retrieval, and build read-only repository onboarding. Opportunity discovery and the unified live organization interface follow on the same canonical runtime. Never enable unrestricted model-driven side effects ahead of identity, policy, budgets, approvals, emergency stop, audit and durable workflow controls.
 
 Do not start unrestricted model-driven tool execution ahead of these controls.
 

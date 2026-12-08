@@ -57,6 +57,9 @@ The latest push workflow for main commit `c9da627776a0fb8e0777ba1ba4fa7aab82f79f
 
 ## Documentation
 
+- Canonical organization operating model: [docs/product/organization-operating-model.md](docs/product/organization-operating-model.md)
+- Mandatory AI handoff contract: [docs/continuity/AI-HANDOFF.md](docs/continuity/AI-HANDOFF.md)
+
 - Product vision: [docs/vision/vision.md](docs/vision/vision.md)
 - Founder experience architecture: [docs/product/experience-architecture.md](docs/product/experience-architecture.md)
 - Founder experience decision: [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md)
