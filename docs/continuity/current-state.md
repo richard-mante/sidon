@@ -9,9 +9,12 @@
 **Recent foundation PR:** [#117 — Give every SIDON model trusted organization and venture context](https://github.com/richard-mante/sidon/pull/117)
 **Latest chat UX PR:** [#116 — Full-screen Jarvis chat workspace](https://github.com/richard-mante/sidon/pull/116)
 **Canonical product north star:** [SIDON Organization Operating Model](../product/organization-operating-model.md)
+**Latest source-level implementation audit:** [Runtime and organization implementation reconciliation](../architecture/implementation-reconciliation.md)
 **Mandatory AI handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
 
 ## Current reorientation — read before older historical status
+
+The 2026-12-08 source-level reconciliation confirms that the main foundations exist but are not yet joined into an executable organization. In particular, operation intake/history, agent profiles, policy/procedure registries, conversations and Knowledge are separate capabilities; there is no durable assignment → run → tool broker → evidence → independent validation chain. See the implementation reconciliation for the exact route/store map and next vertical slice.
 
 SIDON is a private AI-operated organization workspace. The founder is CEO; SIDON Central coordinates departments and specialized agents across multiple independent ventures. The chat is the front door; the organization is the product. The canonical product model defines the organization, venture lifecycle, repository onboarding, interactive agent workspaces and delivery slices.
 
