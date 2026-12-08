@@ -143,7 +143,7 @@ export function ConversationWorkspace(props: Props) {
               {error && <div role="alert" className="jarvis-error">{error}</div>}
               {providerMode === "nvidia-nim" && !nvidiaConfigured && <div className="jarvis-provider-note"><span>{nvidiaError || "Connect your NVIDIA key in Model Hub to use hosted inference."}</span><Button type="button" size="sm" variant="outline" onClick={onOpenModelHub}>Configure</Button></div>}
               <form onSubmit={submit} className="jarvis-message-composer">
-                <Textarea ref={composerRef} value={draft} onChange={event => onDraftChange(event.target.value)} placeholder="Message SIDON…" rows={3} maxLength={16000} disabled={!activeConversation || sending} className="jarvis-command-input" />
+                <Textarea ref={composerRef} value={draft} onChange={event => onDraftChange(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Message SIDON…" rows={3} maxLength={16000} disabled={!activeConversation || sending} className="jarvis-command-input" />
                 <div className="jarvis-command-footer">
                   <div className="jarvis-model-controls">
                     <div className="jarvis-provider-switch"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => onProviderModeChange("ollama")}>LOCAL</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => onProviderModeChange("nvidia-nim")}>NVIDIA</button></div>
