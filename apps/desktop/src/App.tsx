@@ -1185,14 +1185,14 @@ export default function App() {
   const isPortfolio = activePath === "/ventures";
 
   return (
-    <main className={isPortfolio ? "sidon-shell is-portfolio" : "sidon-shell is-venture"}>
+    <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
       {!isPortfolio && <AppSidebar
         identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
         ventureName={selectedScope?.ventureName ?? "Venture"}
       />}
 
       <section className="workspace">
-        {!isPortfolio && <WorkspaceHeader
+        {!isPortfolio && activePath !== "/conversations" && <WorkspaceHeader
           title={getRouteTitle(activePath)}
           health={health}
           scopes={scopes}
@@ -1262,6 +1262,8 @@ export default function App() {
 
           {activePath === "/conversations" && <ConversationWorkspace
             scope={selectedScope}
+            scopes={scopes}
+            onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
             conversations={conversations}
             messages={conversationMessages}
             activeConversationId={activeConversationId}

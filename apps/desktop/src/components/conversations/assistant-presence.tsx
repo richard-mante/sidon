@@ -43,7 +43,7 @@ void main() {
   p.xz = mat2(c, -s, s, c) * p.xz;
   float depth = 2.85 - p.z * 0.34;
   gl_Position = vec4(p.x * 1.04 / uAspect, p.y * 1.04, p.z * 0.16, depth);
-  gl_PointSize = uSize * uPixelRatio * (0.72 + aSeed * 0.95) * (2.85 / depth) * (aType > 0.5 ? 1.35 : 1.0);
+  gl_PointSize = uSize * uPixelRatio * 1.28 * (0.72 + aSeed * 0.95) * (2.85 / depth) * (aType > 0.5 ? 1.35 : 1.0);
   vSeed = aSeed;
   vHeat = clamp(0.35 + aEdge * 0.48 + waveA * 0.10 + waveC * 0.08 + aBright * 0.08, 0.0, 1.0);
   vEye = aType;
@@ -218,7 +218,7 @@ function ParticleFormation({ state }: { state: PresenceState }) {
       premultipliedAlpha: false
     });
     if (!canvas || !gl) {
-      if (canvas) canvas.dataset.renderer = "unavailable";
+      if (canvas) canvas.dataset.renderer = "fallback";
       return;
     }
 
@@ -238,7 +238,7 @@ function ParticleFormation({ state }: { state: PresenceState }) {
       }
       program = linked;
     } catch (error) {
-      canvas.dataset.renderer = "unavailable";
+      canvas.dataset.renderer = "fallback";
       canvas.dataset.error = error instanceof Error ? error.message : "Particle renderer failed";
       return;
     }
@@ -296,13 +296,13 @@ function ParticleFormation({ state }: { state: PresenceState }) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 
-      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.024);
-      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, 0.19);
+      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.034);
+      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, 0.32);
       if (uniforms.glow) gl.uniform1f(uniforms.glow, 1);
       gl.drawArrays(gl.POINTS, 0, particles.count);
 
-      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.011);
-      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, stateRef.current === "unavailable" ? 0.55 : 0.88);
+      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.016);
+      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, stateRef.current === "unavailable" ? 0.72 : 1.0);
       if (uniforms.glow) gl.uniform1f(uniforms.glow, 0);
       gl.drawArrays(gl.POINTS, 0, particles.count);
     };
