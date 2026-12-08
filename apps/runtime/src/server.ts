@@ -81,7 +81,7 @@ import {
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
-import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
+import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
@@ -365,8 +365,10 @@ async function handle(
         const input = agentAssignmentIdCommandSchema.parse(request.payload);
         const history = db.transaction(() => {
           assertScopeAccess(db, principal.actor.id, input.scope);
-          const assignments = listAgentAssignments(db, { scope: input.scope, limit: 100 });
-          if (!assignments.some(item => item.id === input.assignmentId)) {
+          const assignment = getAgentAssignment(db, input.assignmentId);
+          if (!assignment || assignment.scope.organizationId !== input.scope.organizationId ||
+              assignment.scope.ventureId !== input.scope.ventureId ||
+              (assignment.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
             throw new AgentExecutionError("ASSIGNMENT_NOT_FOUND", "The agent assignment does not exist in this venture.");
           }
           return listAgentAssignmentEvents(db, input.assignmentId);
