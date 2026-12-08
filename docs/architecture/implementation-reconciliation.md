@@ -115,3 +115,20 @@ For the first implementation, prefer a read-only or tightly sandboxed repository
 ## Verification boundary
 
 This audit inspected the current source and repository tree through GitHub. It did not run the app, SQLite migrations, tests, typecheck, desktop build, Rust checks, or visual review. The statements above describe source-level implementation and connection boundaries only. A successful merge or the presence of tests must not be reported as a passing test run.
+
+
+## First assignment/run domain boundary
+
+The next code slice adds a shared Zod contract module at `packages/contracts/src/agent-execution.ts` and a pure lifecycle evaluator at `packages/domain/src/agent-execution/`.
+
+The contracts now define bounded assignment inputs, explicit versioned agent profile references, operation/scope linkage, dependency and acceptance-criteria references, allowed tool and permission references, budget/time/attempt limits, assignment decisions, run records, idempotent run creation, run transitions and append-only execution-event envelopes.
+
+The pure state machines require:
+- an authenticated founder decision before an assignment is approved or rejected;
+- satisfied dependencies, available capabilities and a budget reservation before an assignment becomes ready;
+- a current execution lease before assignment activation or run execution;
+- a recorded approval before resuming an approval-waiting run;
+- independent verification before assignment/run completion;
+- an explicit cancellation request before cancelling an assignment or run.
+
+This is **implemented domain foundation only**. No assignment/run SQLite persistence, runtime IPC, native command, tool broker, run worker, lease implementation, artifact store or desktop execution workspace is added by this slice. The guards are domain requirements, not proof that a trusted runtime currently supplies them. Persistence must perform atomic optimistic-version checks and derive guard facts from trusted services rather than renderer/model payloads.

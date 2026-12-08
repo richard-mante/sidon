@@ -1,3 +1,10 @@
+## 2026-12-08 — Agent assignment and run domain contracts
+
+- Add scoped, versioned assignment and run contracts, bounded execution limits, dependencies, acceptance criteria, capability/permission references and event envelopes.
+- Add pure assignment/run lifecycle state machines requiring founder decisions, prerequisites, budget, leases, approvals, independent verification and explicit cancellation.
+- Add domain tests for guarded success and denied unsafe transitions.
+- This is not yet a persisted or executable agent runtime; no local tests or typecheck were run.
+
 ## 2026-12-08 — Organization runtime implementation reconciliation
 
 - Inspected current organization, venture, operation, task, agent/skill, procedure, policy/approval, conversation, Knowledge, runtime IPC and desktop surfaces.

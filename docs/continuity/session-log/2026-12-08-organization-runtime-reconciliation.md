@@ -21,3 +21,12 @@ Design and implement the smallest durable link from an existing operation to a b
 
 ## Verification
 Source inspection only. No local tests, typecheck, desktop build, Rust check, runtime migration test or visual review ran during this audit. Do not infer successful runtime behavior from source presence.
+
+
+## First assignment/run domain boundary
+
+- Added shared assignment/run Zod contracts in `packages/contracts/src/agent-execution.ts`.
+- Added pure assignment and run lifecycle evaluators with explicit founder authorization, dependency/capability/budget, execution-lease, approval, verification and cancellation guards.
+- Added domain tests for both rejected unsafe transitions and valid guarded transitions.
+- This does not yet persist assignments/runs, expose IPC, execute models/tools, reserve budgets, implement leases or create a desktop execution workspace.
+- Test files are authored but were not executed in this session.
