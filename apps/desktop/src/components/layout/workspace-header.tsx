@@ -13,7 +13,8 @@ type WorkspaceHeaderProps = {
   busy: boolean;
   onScopeChange: (scope: Scope) => void;
   onSignOut: () => void;
-  onOpenAssistant: () => void;
+  assistantPanelOpen: boolean;
+  onToggleAssistant: () => void;
   showScopeSelector?: boolean;
 };
 
@@ -26,7 +27,8 @@ export function WorkspaceHeader({
   busy,
   onScopeChange,
   onSignOut,
-  onOpenAssistant,
+  assistantPanelOpen,
+  onToggleAssistant,
   showScopeSelector = true
 }: WorkspaceHeaderProps) {
   return (
@@ -51,7 +53,7 @@ export function WorkspaceHeader({
             <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
           </Select>
         </Label>}
-        <Button type="button" className="jarvis-return-assistant" onClick={onOpenAssistant}><AppIcon name="spark" /> Open SIDON panel</Button>
+        <Button type="button" className="jarvis-return-assistant" onClick={onToggleAssistant}><AppIcon name="spark" /> {assistantPanelOpen ? "Hide SIDON panel" : "Open SIDON panel"}</Button>
         <div className="owner-chip jarvis-owner-chip"><span className="owner-dot" /> {identityName}</div>
         <Button className="quiet-button sign-out-button" onClick={onSignOut} disabled={busy}>Sign out</Button>
       </div>
