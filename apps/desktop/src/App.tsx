@@ -72,6 +72,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 
 
+function parseVersionRefLines(value: string): Array<{ id: string; version: string }> {
+  return value.split("\n").map(item => item.trim()).filter(Boolean).map((item, index) => {
+    const separator = item.lastIndexOf("@");
+    if (separator < 1 || separator === item.length - 1) {
+      throw new Error("Line " + (index + 1) + ": use id@version for each skill or procedure reference.");
+    }
+    return { id: item.slice(0, separator).trim(), version: item.slice(separator + 1).trim() };
+  });
+}
+
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -143,6 +153,9 @@ export default function App() {
   const [agentRole, setAgentRole] = useState("");
   const [agentBudgetPolicyRef, setAgentBudgetPolicyRef] = useState("");
   const [agentLearningObjectives, setAgentLearningObjectives] = useState("");
+  const [agentSkillsText, setAgentSkillsText] = useState("");
+  const [agentProcedureRefsText, setAgentProcedureRefsText] = useState("");
+  const [agentVersionTarget, setAgentVersionTarget] = useState<Agent | null>(null);
   const [agentTemplateRef, setAgentTemplateRef] = useState<{ id: string; version: string } | null>(null);
   const [agentMission, setAgentMission] = useState("");
   const [agentResponsibilities, setAgentResponsibilities] = useState<string[]>([]);
@@ -1101,14 +1114,20 @@ export default function App() {
 
   function handleAgentFormOpenChange(open: boolean) {
     if (open) {
+      setAgentVersionTarget(null);
       setAgentTemplateRef(null);
       setAgentMission("");
       setAgentResponsibilities([]);
+      setAgentSkillsText("");
+      setAgentProcedureRefsText("");
     }
     setAgentFormOpen(open);
   }
 
   function useAgentTemplate(template: AgentTemplate) {
+    setAgentVersionTarget(null);
+    setAgentSkillsText("");
+    setAgentProcedureRefsText("");
     setAgentTemplateRef({ id: template.id, version: template.version });
     setAgentId(`sidon:${template.id}`);
     setAgentName(template.name);
@@ -1120,14 +1139,42 @@ export default function App() {
     setAgentFormOpen(true);
   }
 
+  function configureAgentVersion(agent: Agent) {
+    setAgentVersionTarget(agent);
+    setAgentId(agent.profile.agentId);
+    setAgentName(agent.profile.name);
+    setAgentRole(agent.profile.role);
+    setAgentBudgetPolicyRef(agent.profile.budgetPolicyRef ?? "");
+    setAgentLearningObjectives(agent.profile.learningObjectives.join("\n"));
+    setAgentTemplateRef(agent.profile.templateRef ?? null);
+    setAgentMission(agent.profile.mission ?? "");
+    setAgentResponsibilities(agent.profile.responsibilities ?? []);
+    setAgentSkillsText(agent.profile.skills.map(skill => skill.skillId + "@" + skill.skillVersion).join("\n"));
+    setAgentProcedureRefsText(agent.profile.procedureRefs.map(procedure => procedure.id + "@" + procedure.version).join("\n"));
+    setAgentFormOpen(true);
+  }
+
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !selectedScope) return;
+    let skills: Array<{ skillId: string; skillVersion: string }>;
+    let procedureRefs: Array<{ id: string; version: string }>;
+    try {
+      skills = parseVersionRefLines(agentSkillsText).map(reference => ({ skillId: reference.id, skillVersion: reference.version }));
+      procedureRefs = parseVersionRefLines(agentProcedureRefsText);
+    } catch (error) {
+      setMessage(String(error));
+      return;
+    }
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
     const parsed = agentInputSchema.safeParse({
       agentId,
       name: agentName,
       role: agentRole,
+      mission: agentMission,
+      responsibilities: agentResponsibilities,
+      skills,
+      procedureRefs,
       budgetPolicyRef: agentBudgetPolicyRef,
       learningObjectives
     });
@@ -1137,18 +1184,33 @@ export default function App() {
     }
     setBusy(true);
     try {
-      await invoke("create_agent", {
-        organizationId: selectedScope.organizationId,
-        ventureId: selectedScope.ventureId,
+      const profileInput = {
         agentId: parsed.data.agentId,
         name: parsed.data.name,
         role: parsed.data.role,
+        skills: parsed.data.skills,
+        procedureRefs: parsed.data.procedureRefs,
         learningObjectives: parsed.data.learningObjectives,
         budgetPolicyRef: parsed.data.budgetPolicyRef || undefined,
         templateRef: agentTemplateRef ?? undefined,
-        mission: agentMission || undefined,
-        responsibilities: agentResponsibilities.length ? agentResponsibilities : undefined
-      });
+        mission: parsed.data.mission || undefined,
+        responsibilities: parsed.data.responsibilities
+      };
+      if (agentVersionTarget) {
+        await invoke("create_agent_profile_version", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          expectedProfileVersion: agentVersionTarget.profile.profileVersion,
+          reason: "Founder updated agent skills and procedure references",
+          profile: profileInput
+        });
+      } else {
+        await invoke("create_agent", {
+          organizationId: selectedScope.organizationId,
+          ventureId: selectedScope.ventureId,
+          ...profileInput
+        });
+      }
       setAgentId("");
       setAgentName("");
       setAgentRole("");
@@ -1157,9 +1219,14 @@ export default function App() {
       setAgentTemplateRef(null);
       setAgentMission("");
       setAgentResponsibilities([]);
+      setAgentSkillsText("");
+      setAgentProcedureRefsText("");
+      setAgentVersionTarget(null);
       setAgentFormOpen(false);
       await refresh(selectedScope);
-      setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
+      setMessage(agentVersionTarget
+        ? "A new immutable agent profile version was saved in proposed state. The previous version remains available."
+        : "Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
     } catch (error) {
       setMessage(String(error));
     } finally {
