@@ -38,6 +38,14 @@
 - Added Node built-in route resolver tests and wired them into the root test command; tests remain authored but not executed here.
 - PR #123 merged as `dc3110e8f387a7476dd1d772a5748fd4fcce2514`.
 
+## Navigation composer correction — PR #124
+
+- Kept the composer input active when no model is available, while preserving model gating for normal assistant messages.
+- Explicit route intents now change the submit affordance to Open and bypass NVIDIA consent only for the allowlisted local route transition.
+- Expanded the resolver tests to cover Portfolio/Ventures.
+- PR #124 merged as `c782f7f65df5490b44ccceb3d772695e519257bb`.
+- GitHub Actions push run `47982932479` reported both jobs failed but exposed no steps/logs; this is not actionable evidence of a code failure. Tests remain unexecuted locally.
+
 ## Verification
 
 Documentation and source inspection only. No local tests, typecheck, build, Rust checks, hardware telemetry or visual/end-to-end tests were run. The product document explicitly distinguishes target capability from current implementation.

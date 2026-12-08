@@ -1,3 +1,9 @@
+## 2026-12-08 — Navigation command composer and continuity (PR #124)
+
+- Keep the conversation composer available for recognized route commands even when no inference model is configured; recognized navigation bypasses model and NVIDIA cloud-consent gating only for the allowlisted route action.
+- Label recognized commands with an explicit Open action and retain existing model/consent requirements for ordinary conversation messages.
+- Expand route coverage for Portfolio/Ventures and update the canonical implementation state. Tests remain authored but not executed.
+
 ## 2026-12-08 — Explicit SIDON navigation commands (PR #123)
 
 - Add a deterministic allowlisted resolver for explicit navigation phrases to Portfolio, conversations, Work, Operations, Knowledge, Agents, Procedures, Approvals, Model Hub and Access & Identity.
