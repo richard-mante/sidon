@@ -2,6 +2,12 @@
 
 **Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017/0018, the blueprint and accepted ADRs govern.
 
+## Product reorientation — 2026-12-08
+
+The founder-confirmed north star is [SIDON Organization Operating Model](docs/product/organization-operating-model.md): SIDON is an AI-operated organization workspace for a founder/CEO running multiple independent ventures. The conversational executive interface is the front door; departments, agents, operations and knowledge form the organization behind it. This supersedes positioning SIDON primarily as a chatbot with separate feature modules.
+
+Immediate sequence: truthful code/schema/API/UI map and verified baseline → canonical organization/venture/department/agent/assignment/run model → one real governed execution workflow → scoped Knowledge retrieval → read-only repository onboarding → controlled opportunity discovery/feasibility → unified living organization interface. PR #117 merged runtime-owned SIDON identity and venture context into Ollama and NVIDIA inference; it is foundational, not agent execution. Local verification remains unconfirmed.
+
 ## Accepted product decisions
 
 - SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
