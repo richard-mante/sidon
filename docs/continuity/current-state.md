@@ -14,7 +14,7 @@
 
 ## Current reorientation — read before older historical status
 
-The 2026-12-08 source-level reconciliation confirms that the main foundations exist but are not yet joined into an executable organization. In particular, operation intake/history, agent profiles, policy/procedure registries, conversations and Knowledge are separate capabilities; there is no durable assignment → run → tool broker → evidence → independent validation chain. See the implementation reconciliation for the exact route/store map and next vertical slice.
+The 2026-12-08 source-level reconciliation confirms that the main foundations exist but are not yet joined into an executable organization. A first assignment/run contract and pure lifecycle state-machine layer has since been added; it is not yet persisted or exposed through runtime IPC. In particular, operation intake/history, agent profiles, policy/procedure registries, conversations and Knowledge are separate capabilities; there is no durable assignment → run → tool broker → evidence → independent validation chain. See the implementation reconciliation for the exact route/store map and next vertical slice.
 
 SIDON is a private AI-operated organization workspace. The founder is CEO; SIDON Central coordinates departments and specialized agents across multiple independent ventures. The chat is the front door; the organization is the product. The canonical product model defines the organization, venture lifecycle, repository onboarding, interactive agent workspaces and delivery slices.
 
