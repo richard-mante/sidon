@@ -23,6 +23,8 @@ import {
 } from "@/app/contracts";
 import type {
   Agent,
+  AgentAssignment,
+  AgentAssignmentEvent,
   AuthStatus,
   Health,
   Identity,
@@ -55,7 +57,7 @@ import { ConversationWorkspace } from "@/components/conversations/conversation-w
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
-import { nvidiaFreeEndpoints } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle, resolveNavigationCommand } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -107,6 +109,7 @@ export default function App() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentAssignments, setAgentAssignments] = useState<AgentAssignment[]>([]);
   const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
   const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
   const [ollamaLoading, setOllamaLoading] = useState(false);
@@ -210,7 +213,7 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
-        const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse, assignmentResponse] = await Promise.all([
           invoke<{ tasks: Task[] }>("list_tasks", {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId
@@ -233,6 +236,11 @@ export default function App() {
             organizationId: nextScope.organizationId,
             ventureId: nextScope.ventureId,
             limit: 100
+          }),
+          invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", {
+            organizationId: nextScope.organizationId,
+            ventureId: nextScope.ventureId,
+            limit: 100
           })
         ]);
         if (generation !== refreshGeneration.current) return;
@@ -241,12 +249,14 @@ export default function App() {
         setProcedures(procedureResponse.procedures);
         setPublicationRequests(publicationResponse.requests);
         setAgents(agentResponse.agents);
+        setAgentAssignments(assignmentResponse.assignments);
       } else {
         setTasks([]);
         setOperations([]);
         setProcedures([]);
         setPublicationRequests([]);
         setAgents([]);
+        setAgentAssignments([]);
       }
       setMessage("");
     } catch (error) {
@@ -528,6 +538,7 @@ export default function App() {
       setPublicationDecisionReason("");
       setOperations([]);
       setAgents([]);
+      setAgentAssignments([]);
       setProcedures([]);
       setPublicationRequests([]);
       setProcedureHistory(null);
@@ -1156,6 +1167,59 @@ export default function App() {
     }
   }
 
+  async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope">) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      const result = await invoke<{ assignment: AgentAssignment; replayed: boolean }>("create_agent_assignment", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        assignment: input
+      });
+      setAgentAssignments(previous => [result.assignment, ...previous.filter(item => item.id !== result.assignment.id)]);
+      setMessage(result.replayed ? "This assignment proposal was already recorded." : "Assignment proposal saved. It is awaiting your review; no agent run has started.");
+    } catch (error) {
+      setMessage(String(error));
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideAgentAssignment(assignmentId: string, expectedVersion: number, decision: "approve" | "reject", reason: string) {
+    if (busy || !selectedScope) return;
+    setBusy(true);
+    try {
+      const result = await invoke<{ assignment: AgentAssignment }>("decide_agent_assignment", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        assignmentId,
+        expectedVersion,
+        decision,
+        reason
+      });
+      setAgentAssignments(previous => previous.map(item => item.id === result.assignment.id ? result.assignment : item));
+      setMessage(decision === "approve"
+        ? "Assignment proposal approved. Execution is still unavailable until the governed worker runtime is connected."
+        : "Assignment proposal rejected and recorded.");
+    } catch (error) {
+      setMessage(String(error));
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadAgentAssignmentHistory(assignmentId: string): Promise<AgentAssignmentEvent[]> {
+    if (!selectedScope) return [];
+    const result = await invoke<{ events: AgentAssignmentEvent[] }>("list_agent_assignment_history", {
+      organizationId: selectedScope.organizationId,
+      ventureId: selectedScope.ventureId,
+      assignmentId
+    });
+    return result.events;
+  }
+
   async function restart() {
     setBusy(true);
     try {
@@ -1335,6 +1399,8 @@ export default function App() {
 
           {activePath === "/agents" && <AgentsPage
             agents={agents}
+            assignments={agentAssignments}
+            operations={operations}
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
@@ -1353,6 +1419,9 @@ export default function App() {
             onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
             onLearningObjectivesChange={setAgentLearningObjectives}
             onCreateAgent={createAgent}
+            onCreateAssignment={createAgentAssignment}
+            onDecideAssignment={decideAgentAssignment}
+            onLoadAssignmentHistory={loadAgentAssignmentHistory}
             onRefresh={() => void refresh()}
           />}
 

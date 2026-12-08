@@ -263,3 +263,12 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added SQLite migration 6 and runtime/store tests for persistence, idempotency, scope/criteria matching, capability reference bounds, founder decisions and immutable history.
 - An approved proposal does not create a run, reserve budget, acquire an execution lease, activate an assignment or imply agent execution. Worker/harness, budget reservation, capability availability and verification controls are still required.
 - Local typecheck, runtime test suite, Rust check and desktop build remain unverified in this environment.
+
+
+## 2026-12-08 — Agent assignment workspace UI
+
+- Connected the Agents route to the persisted assignment list and founder decision commands.
+- Added a proposal form that selects a registered agent and a classified operation with a published procedure and acceptance criteria; it captures objective, input references, tool/permission subsets and explicit attempt, duration and cost limits.
+- Added proposal inspection, approve/reject with a required reason, and a history view backed by append-only runtime events.
+- Approved proposals are labelled as awaiting worker/runtime support. The UI does not imply that an agent is running or that a budget has been reserved.
+- Local TypeScript, runtime tests, Rust check, desktop build and visual review remain outstanding.

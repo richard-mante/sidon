@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
-import type { Agent, Health } from "@/app/contracts";
+import type { Agent, AgentAssignment, AgentAssignmentEvent, Health, Operation } from "@/app/contracts";
+import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
+import { AgentAssignmentsPanel } from "@/components/agents/agent-assignments-panel";
 import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,8 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 
 type AgentsPageProps = {
   agents: Agent[];
+  assignments: AgentAssignment[];
+  operations: Operation[];
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
@@ -28,11 +32,14 @@ type AgentsPageProps = {
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
   onCreateAgent: (event: FormEvent<HTMLFormElement>) => void;
+  onCreateAssignment: (input: Omit<AgentAssignmentCreateCommand, "scope">) => Promise<void>;
+  onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
+  onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
   onRefresh: () => void;
 };
 
 export function AgentsPage(props: AgentsPageProps) {
-  const { agents, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const { agents, assignments, operations, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
   const [search, setSearch] = useState("");
   const [lifecycleFilter, setLifecycleFilter] = useState("all");
   const [familyFilter, setFamilyFilter] = useState("all");
@@ -66,6 +73,18 @@ export function AgentsPage(props: AgentsPageProps) {
         <article className="stat-card"><div className="stat-icon blue"><AppIcon name="layers" /></div><div className="stat-label">Published skill links</div><strong>{agents.reduce((total, agent) => total + agent.profile.skills.length, 0).toString().padStart(2, "0")}</strong><span>Versioned assignments</span></article>
         <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Active agents</div><strong>{agents.filter(agent => agent.currentLifecycle === "active").length.toString().padStart(2, "0")}</strong><span>Lifecycle-qualified profiles</span></article>
       </div>
+      <AgentAssignmentsPanel
+        agents={agents}
+        operations={operations}
+        assignments={assignments}
+        busy={busy}
+        health={Boolean(health)}
+        canManage={canManage}
+        hasScope={hasScope}
+        onCreate={props.onCreateAssignment}
+        onDecide={props.onDecideAssignment}
+        onLoadHistory={props.onLoadAssignmentHistory}
+      />
       <section className="agent-library-section">
         <div className="panel-heading"><div><span className="section-kicker">CURATED STARTING POINTS</span><h2>Agent library</h2></div><span className="count-pill">{agentLibrary.length} templates</span></div>
         <p className="agent-library-intro">Choose a specialist blueprint and add it to the selected venture. Each addition creates a real proposed profile you can configure further.</p>
