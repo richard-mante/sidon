@@ -12,6 +12,12 @@ Two entry paths share one lifecycle:
 
 Repository/folder onboarding is a core target: read-only end-to-end scan, architecture/code understanding with file/line provenance, safe tool discovery (Graphify is an example, not a required dependency), personas/use cases/backlog and delegated engineering work. Tool installation, scripts, network and file modification require separate policy/approval.
 
+## Organization documentation merged
+
+PR #118, [Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118), merged to main.
+Merge commit: 7af410ae128f11391413753c5d19a962c4733d7e.
+The canonical product model, mandatory AI handoff, updated entry points/current-state/roadmap/blueprint/README/changelog and dated session log are now on main.
+
 ## Runtime identity implementation merged
 
 PR #117, "Give every SIDON model trusted organization and venture context", merged to main.
