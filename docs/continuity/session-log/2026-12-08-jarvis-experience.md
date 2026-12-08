@@ -46,6 +46,11 @@
 - PR #124 merged as `c782f7f65df5490b44ccceb3d772695e519257bb`.
 - GitHub Actions push run `47982932479` reported both jobs failed but exposed no steps/logs; this is not actionable evidence of a code failure. Tests remain unexecuted locally.
 
+## Continuity update — PR #125
+
+- Updated the current-state snapshot, product boundary and changelog to record the merged route command slice and the remaining gaps.
+- PR #125 merged as `34e8c85977794ad7242f44a088a3a1f78a6388ff`.
+
 ## Verification
 
 Documentation and source inspection only. No local tests, typecheck, build, Rust checks, hardware telemetry or visual/end-to-end tests were run. The product document explicitly distinguishes target capability from current implementation.
