@@ -39,7 +39,7 @@ export function ConversationWorkspace(props: Props) {
   const [cloudConsent, setCloudConsent] = useState(false);
   const [query, setQuery] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyCollapsed, setHistoryCollapsed] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(true);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
@@ -49,16 +49,15 @@ export function ConversationWorkspace(props: Props) {
     ? nvidiaModels.find(item => item.apiModelId === selectedNvidiaModelId)?.name ?? "NVIDIA · choose model"
     : models.find(item => item.id === selectedModelId || item.model === selectedModelId)?.name ?? "Ollama · choose model";
   const modelReady = providerMode === "ollama" ? models.length > 0 : nvidiaConfigured && nvidiaModels.length > 0;
-  const disabled = !activeConversation || (providerMode === "ollama" ? !models.length : !nvidiaConfigured || !nvidiaModels.length) || sending;
-  const inputDisabled = !activeConversation || sending;
   const navigationIntent = resolveNavigationCommand(draft);
+  const disabled = !activeConversation || (providerMode === "ollama" ? !models.length : !nvidiaConfigured || !nvidiaModels.length) || sending;
 
   useEffect(() => {
     const thread = threadRef.current;
     if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: loading ? "auto" : "smooth" });
   }, [activeConversationId, loading, messages.length, sending]);
 
-  if (!scope) return <section className="sidon-assistant-no-scope"><AssistantPresence state="unavailable" provider="Venture context required" /><h2>Choose a venture to begin.</h2><p>SIDON keeps conversations and private knowledge within their authorized venture boundaries.</p><Link to="/ventures" className="sidon-assistant-link">Choose or create a venture <AppIcon name="arrow" /></Link></section>;
+  if (!scope) return <section className="jarvis-interface jarvis-no-scope"><div className="jarvis-no-scope-core"><AssistantPresence state="unavailable" provider="Venture context required" /><h1>Choose a venture to begin.</h1><p>SIDON keeps conversations and private knowledge within their authorized venture boundaries.</p><Link to="/ventures">Open ventures <AppIcon name="arrow" /></Link></div></section>;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     onSend(event, providerMode, providerMode === "ollama" ? selectedModelId : selectedNvidiaModelId, cloudConsent);
@@ -66,49 +65,106 @@ export function ConversationWorkspace(props: Props) {
   }
 
   return (
-    <section className="sidon-assistant-shell">
-      <div className="sidon-assistant-layout">
-        <aside className={["sidon-chat-history", historyOpen ? "is-open" : "", historyCollapsed ? "is-collapsed" : ""].filter(Boolean).join(" ")} aria-label="Conversation history">
-          <div className="sidon-chat-history-heading"><div><span className="sidon-chat-eyebrow">YOUR WORKSPACE</span><h2>Conversations</h2></div><Button type="button" size="sm" variant="ghost" className="sidon-chat-new" onClick={onCreateConversation} disabled={loading || sending} aria-label="New conversation"><AppIcon name="plus" /></Button></div>
-          <label className="sidon-chat-search"><span aria-hidden="true">⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search">×</button>}</label>
-          <div className="sidon-chat-history-list">
-            {loading && conversations.length === 0 && <p className="sidon-chat-history-empty">Loading your conversations…</p>}
-            {!loading && filtered.length === 0 && <p className="sidon-chat-history-empty">{query ? "No conversations match your search." : "Your conversations will appear here. Start a new one whenever you're ready."}</p>}
-            {filtered.map(item => <button key={item.id} type="button" onClick={() => { onSelectConversation(item.id); setHistoryOpen(false); }} aria-current={activeConversationId === item.id ? "page" : undefined} className={activeConversationId === item.id ? "sidon-chat-history-item is-active" : "sidon-chat-history-item"}><span className="sidon-chat-history-item-title">{item.title || "New conversation"}</span><span className="sidon-chat-history-item-preview">{item.lastMessagePreview || "No messages yet"}</span><time>{time(item.updatedAt)}</time></button>)}
-          </div>
-          <div className="sidon-chat-history-footer"><span className="sidon-chat-privacy-dot" />Private to {scope.ventureName}</div>
-        </aside>
-
-        <div className="sidon-assistant-main">
-          <header className="sidon-assistant-toolbar">
-            <div className="sidon-assistant-context"><Button type="button" size="sm" variant="ghost" className="sidon-chat-history-toggle" onClick={() => { if (window.matchMedia("(max-width: 760px)").matches) setHistoryOpen(value => !value); else setHistoryCollapsed(value => !value); }} aria-expanded={window.matchMedia("(max-width: 760px)").matches ? historyOpen : !historyCollapsed} aria-label="Toggle conversation history">☰</Button><span className="sidon-assistant-wordmark">SIDON</span><span className="sidon-assistant-context-divider" /><Select value={scopeKey(scope)} onValueChange={value => { const nextScope = scopes.find(item => scopeKey(item) === value); if (nextScope) onScopeChange(nextScope); }}><SelectTrigger aria-label="Active venture" className="sidon-chat-scope-trigger"><SelectValue /></SelectTrigger><SelectContent>{scopes.map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent></Select><span className="sidon-assistant-private">PRIVATE CONTEXT</span></div>
-            <div className="sidon-assistant-toolbar-right"><span className="sidon-assistant-model-indicator"><i />{modelLabel}</span><Button type="button" size="sm" variant="ghost" onClick={onCreateConversation} disabled={loading || sending} className="sidon-new-thread"><AppIcon name="plus" /><span>New chat</span></Button></div>
-          </header>
-          {historyOpen && <button type="button" className="sidon-chat-history-backdrop" aria-label="Close conversation history" onClick={() => setHistoryOpen(false)} />}
-          <section className="sidon-assistant-stage" aria-label="SIDON Jarvis interface">
-            <AssistantPresence state={sending ? "thinking" : modelReady ? "ready" : "unavailable"} provider={modelLabel} />
-            <div className="sidon-assistant-stage-copy"><span>SIDON CORE · {providerMode === "nvidia-nim" ? "NVIDIA INFERENCE" : "LOCAL INFERENCE"}</span><h1>{sending ? "Working through it." : activeConversation ? "I'm here." : "What are we working on?"}</h1><p>{sending ? "Your selected model is processing this conversation." : "Bring an idea, a question or a problem. Let's work through it together."}</p></div>
-          </section>
-          <div ref={threadRef} className="sidon-assistant-thread" aria-live="polite"><div className="sidon-assistant-messages">
-            {messages.map(message => <article key={message.id} className={message.role === "user" ? "sidon-message sidon-message-user" : "sidon-message sidon-message-assistant"}><div className="sidon-message-meta"><span>{message.role === "user" ? "You" : message.role === "assistant" ? "SIDON" : message.role}</span><time>{time(message.createdAt)}</time></div><p>{message.content}</p></article>)}
-            {sending && <AssistantPresence state="thinking" provider={modelLabel} />}{loading && <div className="sidon-assistant-loading">Loading conversation…</div>}
-          </div></div>
-          <footer className="sidon-assistant-composer">
-            {error && <div role="alert" className="sidon-assistant-error">{error}</div>}
-            <form onSubmit={submit}>
-              <Textarea value={draft} onChange={event => onDraftChange(event.target.value)} placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON…" : "Install a local model to begin…") : "Message SIDON through NVIDIA…"} rows={2} maxLength={16000} disabled={inputDisabled} className="sidon-assistant-input border-0 bg-transparent shadow-none focus-visible:ring-0" />
-              {providerMode === "nvidia-nim" && nvidiaConfigured && <label className="sidon-composer-consent"><input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} />Allow this conversation's recent history and next message to be sent to NVIDIA for this request.</label>}
-              {providerMode === "nvidia-nim" && !nvidiaConfigured && <div className="sidon-composer-provider-note"><span>{nvidiaError || "Connect your NVIDIA key in Model Hub to use hosted inference."}</span><Button type="button" size="sm" variant="outline" onClick={onOpenModelHub}>Open Model Hub</Button></div>}
-              <div className="sidon-assistant-composer-footer">
-                <div className="sidon-composer-model-controls"><div className="sidon-provider-switch" aria-label="Inference provider"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => { onProviderModeChange("ollama"); setCloudConsent(false); }}>Local</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => { onProviderModeChange("nvidia-nim"); setCloudConsent(false); }}>NVIDIA</button></div>
-                  <div className="sidon-model-select">{providerMode === "ollama" ? <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}><SelectTrigger aria-label="Choose local model" className="sidon-model-select-trigger"><SelectValue placeholder={models.length ? "Choose local model" : "No local models"} /></SelectTrigger><SelectContent>{models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}</SelectContent></Select> : <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}><SelectTrigger aria-label="Choose NVIDIA model" className="sidon-model-select-trigger"><SelectValue placeholder={nvidiaModels.length ? "Choose NVIDIA model" : "No NVIDIA models"} /></SelectTrigger><SelectContent>{nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}</SelectContent></Select>}</div>
-                  {providerMode === "ollama" && !models.length && <Button type="button" size="sm" variant="ghost" onClick={onOpenModelHub} className="sidon-composer-hub-link">Get models</Button>}
-                </div>
-                <Button type="submit" size="sm" disabled={(!navigationIntent && disabled) || (!navigationIntent && providerMode === "nvidia-nim" && !cloudConsent) || !draft.trim()} className="sidon-assistant-send">{sending ? "Thinking…" : navigationIntent ? "Open" : "Send"} <AppIcon name="arrow" /></Button>
-              </div>
-            </form>
-          </footer>
+    <section className="jarvis-interface" aria-label="SIDON JARVIS interface">
+      <aside className={historyOpen ? "jarvis-history is-open" : "jarvis-history"} aria-label="Conversation history">
+        <div className="jarvis-history-top">
+          <div className="jarvis-history-brand"><span className="jarvis-brand-glyph">S</span><div><strong>SIDON</strong><small>MEMORY STREAM</small></div></div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOpen(false)} aria-label="Close history">×</Button>
         </div>
+        <Button type="button" className="jarvis-new-session" onClick={onCreateConversation} disabled={loading || sending}><AppIcon name="plus" /> New session</Button>
+        <label className="jarvis-history-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search memory" aria-label="Search conversations" /></label>
+        <div className="jarvis-history-list">
+          {loading && conversations.length === 0 && <p className="jarvis-history-empty">Loading memory…</p>}
+          {!loading && filtered.length === 0 && <p className="jarvis-history-empty">{query ? "No matching sessions." : "Your conversations will appear here."}</p>}
+          {filtered.map(item => <button key={item.id} type="button" onClick={() => { onSelectConversation(item.id); setHistoryOpen(false); }} aria-current={activeConversationId === item.id ? "page" : undefined} className={activeConversationId === item.id ? "jarvis-history-item is-active" : "jarvis-history-item"}><strong>{item.title || "New session"}</strong><span>{item.lastMessagePreview || "No messages yet"}</span><time>{time(item.updatedAt)}</time></button>)}
+        </div>
+        <div className="jarvis-history-footer"><i /> Encrypted local workspace <span>{scope.ventureName}</span></div>
+      </aside>
+
+      {historyOpen && <button type="button" className="jarvis-history-backdrop" aria-label="Close history" onClick={() => setHistoryOpen(false)} />}
+
+      <div className="jarvis-main">
+        <header className="jarvis-topbar">
+          <div className="jarvis-topbar-left">
+            <Button type="button" variant="ghost" size="sm" className="jarvis-history-trigger" onClick={() => setHistoryOpen(true)} aria-label="Open conversation history">☰</Button>
+            <div className="jarvis-wordmark"><span className="jarvis-wordmark-icon">S</span><strong>SIDON</strong><small>INTELLIGENCE SYSTEM</small></div>
+            <span className="jarvis-topbar-divider" />
+            <Select value={scopeKey(scope)} onValueChange={value => { const next = scopes.find(item => scopeKey(item) === value); if (next) onScopeChange(next); }}>
+              <SelectTrigger aria-label="Active venture" className="jarvis-venture-select"><SelectValue /></SelectTrigger>
+              <SelectContent>{scopes.map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="jarvis-topbar-right">
+            <span className="jarvis-system-status"><i /> SYSTEM {modelReady ? "READY" : "STANDBY"}</span>
+            <Button type="button" variant="ghost" size="sm" className="jarvis-new-session-top" onClick={onCreateConversation} disabled={loading || sending}><AppIcon name="plus" /><span>New session</span></Button>
+          </div>
+        </header>
+
+        <main className="jarvis-cockpit">
+          <div className="jarvis-cockpit-grid" aria-hidden="true"><span /><span /><span /><span /></div>
+          <div className="jarvis-orbit-label jarvis-orbit-label-left"><i /> PERSONAL INTELLIGENCE <span>01 / CORE</span></div>
+          <div className="jarvis-orbit-label jarvis-orbit-label-right">LOCAL CONTEXT <span>{scope.ventureName.toUpperCase()}</span></div>
+
+          <section className="jarvis-presence-zone">
+            <div className="jarvis-presence-overline"><span className="jarvis-live-pulse" /> {sending ? "PROCESSING REQUEST" : modelReady ? "PRESENCE ONLINE" : "MODEL CONNECTION REQUIRED"}</div>
+            <div className="jarvis-presence-wrap">
+              <div className="jarvis-presence-backlight" />
+              <AssistantPresence state={sending ? "thinking" : modelReady ? "ready" : "unavailable"} provider={modelLabel} />
+              <div className="jarvis-presence-coordinate jarvis-coordinate-a">SIDON / 00{sending ? "2" : "1"}</div>
+              <div className="jarvis-presence-coordinate jarvis-coordinate-b">NEURAL FIELD · ACTIVE</div>
+            </div>
+            <div className="jarvis-presence-caption">
+              <span>{sending ? "PROCESSING" : "AT YOUR SERVICE"}</span>
+              <h1>{sending ? "I'm working on it." : activeConversation && messages.length ? "Continue the conversation." : "What shall we work on?"}</h1>
+              <p>{sending ? "Your selected model is processing this request." : "Speak naturally or send a message. Your work, knowledge and agents share one intelligence."}</p>
+            </div>
+          </section>
+
+          <section className={transcriptOpen ? "jarvis-transcript is-open" : "jarvis-transcript"} aria-label="Conversation transcript">
+            <div className="jarvis-transcript-heading">
+              <span><i /> LIVE SESSION TRANSCRIPT</span>
+              <button type="button" onClick={() => setTranscriptOpen(value => !value)}>{transcriptOpen ? "COLLAPSE" : "EXPAND"}</button>
+            </div>
+            {transcriptOpen && <div ref={threadRef} className="jarvis-transcript-scroll" aria-live="polite">
+              {messages.length === 0 && !loading && <p className="jarvis-transcript-empty">Your conversation will appear here. SIDON is ready when you are.</p>}
+              {messages.slice(-5).map(message => <article key={message.id} className={message.role === "user" ? "jarvis-message is-user" : "jarvis-message is-assistant"}><span>{message.role === "user" ? "YOU" : message.role === "assistant" ? "SIDON" : message.role.toUpperCase()}</span><p>{message.content}</p><time>{time(message.createdAt)}</time></article>)}
+              {sending && <div className="jarvis-processing-line"><i /><i /><i /> SIDON IS REASONING</div>}
+              {loading && <p className="jarvis-transcript-empty">Retrieving session…</p>}
+            </div>}
+          </section>
+
+          <section className="jarvis-command-deck" aria-label="Voice and text controls">
+            <div className="jarvis-voice-console">
+              <div className="jarvis-voice-console-label"><span>VOICE INTERFACE</span><span className="jarvis-coming-soon">ENGINE NOT CONNECTED</span></div>
+              <button type="button" className="jarvis-microphone" disabled aria-label="Voice input is not connected yet"><span className="jarvis-mic-halo" /><span className="jarvis-mic-symbol">◖</span><span className="jarvis-mic-bars"><i /><i /><i /><i /><i /><i /><i /></span></button>
+              <div className="jarvis-voice-caption"><strong>Voice input</strong><span>Push-to-talk · coming online</span></div>
+              <div className="jarvis-voice-actions"><button type="button" disabled>INTERRUPT</button><button type="button" disabled>STOP AUDIO</button></div>
+            </div>
+
+            <div className="jarvis-text-console">
+              {error && <div role="alert" className="jarvis-error">{error}</div>}
+              <form onSubmit={submit}>
+                <div className="jarvis-input-heading"><span>COMMAND CHANNEL</span><span>TEXT INPUT</span></div>
+                <Textarea value={draft} onChange={event => onDraftChange(event.target.value)} placeholder="Tell SIDON what you need…" rows={2} maxLength={16000} disabled={!activeConversation || sending} className="jarvis-command-input" />
+                {providerMode === "nvidia-nim" && nvidiaConfigured && <label className="jarvis-consent"><input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} />Allow this request's recent conversation and message to be sent to NVIDIA.</label>}
+                {providerMode === "nvidia-nim" && !nvidiaConfigured && <div className="jarvis-provider-note"><span>{nvidiaError || "Connect your NVIDIA key in Model Hub to use hosted inference."}</span><Button type="button" size="sm" variant="outline" onClick={onOpenModelHub}>Configure model</Button></div>}
+                <div className="jarvis-command-footer">
+                  <div className="jarvis-model-controls">
+                    <div className="jarvis-provider-switch"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => { onProviderModeChange("ollama"); setCloudConsent(false); }}>LOCAL</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => { onProviderModeChange("nvidia-nim"); setCloudConsent(false); }}>NVIDIA</button></div>
+                    {providerMode === "ollama" ? <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}><SelectTrigger aria-label="Choose local model" className="jarvis-model-select"><SelectValue placeholder={models.length ? "Choose local model" : "No local models"} /></SelectTrigger><SelectContent>{models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}</SelectContent></Select> : <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}><SelectTrigger aria-label="Choose NVIDIA model" className="jarvis-model-select"><SelectValue placeholder={nvidiaModels.length ? "Choose NVIDIA model" : "No NVIDIA models"} /></SelectTrigger><SelectContent>{nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}</SelectContent></Select>}
+                    {providerMode === "ollama" && !models.length && <Button type="button" size="sm" variant="ghost" onClick={onOpenModelHub}>Get models</Button>}
+                  </div>
+                  <Button type="submit" disabled={(!navigationIntent && disabled) || (!navigationIntent && providerMode === "nvidia-nim" && !cloudConsent) || !draft.trim()} className="jarvis-send-command">{sending ? "PROCESSING" : navigationIntent ? "NAVIGATE" : "TRANSMIT"} <AppIcon name="arrow" /></Button>
+                </div>
+              </form>
+              <div className="jarvis-command-footnote"><span><i /> SESSION PRIVATE TO {scope.ventureName.toUpperCase()}</span><span>ENTER ↵ TO SEND</span></div>
+            </div>
+          </section>
+
+          <footer className="jarvis-bottom-status">
+            <span><i /> SIDON CORE</span><span>MODEL · {modelLabel}</span><span>CONTEXT · {scope.ventureName}</span><span>VOICE · NOT CONNECTED</span>
+          </footer>
+        </main>
       </div>
     </section>
   );
