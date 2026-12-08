@@ -12,7 +12,7 @@ The primary experience is immersive, graph-driven and conversational; convention
 
 The implementation strategy is to connect a beautiful founder experience to a dependable technical backbone through end-to-end vertical slices. Do not postpone the product experience until after all backend systems are complete, and do not build a decorative shell disconnected from real domain/runtime behavior. Keep the system modular and replaceable without prematurely splitting it into microservices. The authoritative experience specification is docs/product/experience-architecture.md; ADR 0017 records the founder decision.
 
-The repository's existing Operating Framework, agent/skill governance, identity, policy, budgets, venture isolation, Knowledge Universe and Operations Universe decisions are foundations to consolidate—not reasons to start parallel systems.
+The repository's existing Operating Framework, agent/skill governance, identity, policy, budgets, venture isolation, Knowledge Universe and Operations Universe decisions are foundations to consolidate—not reasons to start parallel systems. The founder-confirmed product north star is [SIDON Organization Operating Model](../../docs/product/organization-operating-model.md); it governs the target organization experience and supersedes interpretations of SIDON as disconnected modules or a chatbot with add-on pages.
 
 ## 2. Founder-confirmed decisions
 
@@ -43,6 +43,10 @@ The repository's existing Operating Framework, agent/skill governance, identity,
 - Approval must be obtained before the side effect. A changed payload invalidates approval.
 - Background execution may wait durably for approval; it must never treat an unavailable founder or closed window as approval.
 - Emergency stop, revocation, expiry, budget exhaustion and policy changes are rechecked immediately before side effects.
+
+## Reoriented implementation priority — 2026-12-08
+
+The clarified vision changes immediate delivery order, not security/architecture invariants. Reconcile existing code/schema/routes first, then connect one real assignment end to end. Sequence: truthful baseline and implementation map → canonical organization/department/agent/assignment/run relationships → governed execution slice → scoped Knowledge retrieval → read-only repository onboarding → controlled opportunity discovery/feasibility → unified living organization UI. See the organization operating model for requirements and acceptance. Preserve working foundations; avoid a large-bang rewrite and duplicate domain models.
 
 ## 3. Product and architecture invariants
 
