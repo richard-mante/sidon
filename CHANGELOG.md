@@ -1,3 +1,9 @@
+## 2026-12-08 — Explicit SIDON navigation commands (PR #123)
+
+- Add a deterministic allowlisted resolver for explicit navigation phrases to Portfolio, conversations, Work, Operations, Knowledge, Agents, Procedures, Approvals, Model Hub and Access & Identity.
+- Execute recognized navigation directly through the existing router without model inference or hosted-provider consent; unsupported, ambiguous and compound commands remain ordinary conversation input.
+- Add route-resolution tests and include desktop tests in the root test command. Tests have not yet been executed in this environment.
+
 ## 2026-12-08 — JARVIS experience and computer operation direction
 
 - Accept the full JARVIS-style operating environment: living GPU presence, shared voice/text context, command execution, native navigation, scoped project/file access, governed external desktop control and read-only Linux system awareness.

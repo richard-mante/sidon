@@ -31,6 +31,13 @@
 6. Add a narrow, governed computer-use adapter and expand only after end-to-end safety tests.
 7. Connect all commands to durable agent execution and Operations Universe.
 
+## Implemented navigation slice — PR #123
+
+- Added an explicit phrase resolver for registered SIDON destinations, including Portfolio/Ventures, Work, Operations, Knowledge, Agents, Procedures, Approvals, Model Hub and Identity.
+- Conversation composer executes only exact single-destination navigation commands directly through the router, without requiring a configured inference model or cloud consent. Unsupported/compound commands are not treated as navigation.
+- Added Node built-in route resolver tests and wired them into the root test command; tests remain authored but not executed here.
+- PR #123 merged as `dc3110e8f387a7476dd1d772a5748fd4fcce2514`.
+
 ## Verification
 
 Documentation and source inspection only. No local tests, typecheck, build, Rust checks, hardware telemetry or visual/end-to-end tests were run. The product document explicitly distinguishes target capability from current implementation.
