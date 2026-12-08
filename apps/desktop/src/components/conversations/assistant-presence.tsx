@@ -235,8 +235,9 @@ function ParticleMorph({ state }: { state: PresenceState }) {
       const currentState = stateRef.current;
       targetShape = currentState === "thinking" ? 1.18 : currentState === "unavailable" ? 0.02 : 0.12;
       targetEnergy = currentState === "thinking" ? 0.92 : currentState === "unavailable" ? 0.12 : 0.24;
-      shape += (targetShape - shape) * 0.035;
-      energy += (targetEnergy - energy) * 0.045;
+      const transitionSpeed = reducedMotion.matches ? 1 : 0.035;
+      shape += (targetShape - shape) * transitionSpeed;
+      energy += (targetEnergy - energy) * (reducedMotion.matches ? 1 : 0.045);
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
