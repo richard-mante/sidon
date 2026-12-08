@@ -1,0 +1,49 @@
+# JARVIS Interface Rebuild
+
+**Status:** Founder-approved interface direction; first desktop cockpit implementation in progress.  
+**Scope:** Interface and visual system only. Existing authenticated runtime, conversation persistence, venture scope, model selection and inference paths remain in place. Voice, telemetry and agent execution backends are not part of this interface pass.
+
+## Product intent
+
+SIDON must feel like a present, intelligent operating environment—not a conventional chat application with a decorative animation. The founder has explicitly requested that the existing interface be replaced with a JARVIS-inspired experience designed from the ground up.
+
+The primary surface is the JARVIS cockpit. It is the entry point for conversation and the visual home of SIDON's presence. Other areas remain accessible through the application rail and should progressively become contextual views within the same visual language.
+
+## Experience architecture
+
+1. **Central presence:** Large, immersive GPU particle entity. It should feel volumetric and alive, not like an avatar, face, loading spinner or small ornament.
+2. **Particle morph language:** Use the ideas from [mmdalipour/particle-morph](https://github.com/mmdalipour/particle-morph)—multiple target forms, smooth GPU interpolation, depth, drift, glow and fluid transitions. Do not wholesale-import its React Three Fiber stack; SIDON already has a WebGL foundation and uses React 19. Retain a custom renderer unless a measured technical reason justifies a dependency change.
+3. **Voice console:** A first-class visible push-to-talk area, transcript, speaking/interrupt/stop affordances and clear microphone state. In the interface-only phase, controls must be visibly marked unavailable until real capture, STT, TTS and interruption are connected. Never simulate microphone capture or speech.
+4. **Text command channel:** Keep the existing authenticated conversation flow and model selection. Text and voice are two ways into one future shared conversation runtime.
+5. **Conversation transcript:** A compact, readable live transcript supporting the central presence rather than dominating the screen as a conventional chat layout.
+6. **Context and navigation:** Preserve venture scope and access to Portfolio, Operations, Knowledge, Agents, Work and Model Hub. Navigation should feel like part of one operating environment, not a separate product shell.
+7. **Operational awareness:** Future panels should show real agent runs, approvals, tasks, venture activity and supported system telemetry. Do not populate them with invented activity or placeholder metrics.
+
+## Visual direction
+
+- Dark, cinematic, technical environment with restrained cyan/ice/teal light, depth and atmospheric grid detail.
+- Large central morphing particle form with a clear visual hierarchy.
+- Compact application rail; quiet top context bar; command console anchored near the bottom.
+- Thin technical labels and coordinates are supporting detail, not the main content.
+- Strong responsive behavior for desktop and narrow screens.
+- Respect reduced-motion preferences and provide a graceful renderer-unavailable state.
+- Continue using Sora, Tailwind conventions, Base UI and Hugeicons. Avoid Lucide, duplicated styling, inline CSS and unnecessary dependencies.
+
+## Interface-only boundaries
+
+- Do not alter SQLite schemas, runtime IPC, policy, tools, agent lifecycle, voice provider contracts or inference behavior as part of this UI slice.
+- Existing conversation submission, navigation command resolution, venture scope and model/provider selection must continue to work.
+- Voice UI may be presented as a designed but unavailable capability. Do not claim listening, transcription, speech output or interruption works until the actual backend is integrated.
+- Presence animation may morph between visual forms, but semantic states such as listening, speaking and executing must only be driven by real runtime events once those integrations exist.
+- Existing non-conversation routes are not considered redesigned merely because the cockpit has changed. They must be brought into the same visual system in subsequent interface slices.
+
+## Acceptance criteria
+
+- The main conversation route no longer resembles a conventional chat page with a small particle header.
+- The central presence is visually dominant and uses multiple GPU-interpolated particle target forms.
+- Voice has a prominent, coherent place in the interface and honestly communicates that the engine is not connected.
+- Text conversation, venture selection, model/provider selection, cloud-consent gating and explicit navigation continue to use existing backend behavior.
+- Conversation history remains available without dominating the primary experience.
+- Layout adapts to desktop and mobile widths without clipping the command controls or presence.
+- Reduced-motion and WebGL-unavailable behavior remain graceful.
+- The contributor reports actual test/build/visual verification separately from code authored or PR merged.
