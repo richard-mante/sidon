@@ -4,8 +4,9 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** 634529660955590d6b42d1e371dc7618fb199b81
-**Latest merged PR:** [#121 — Define governed agent assignment and run domain contracts](https://github.com/richard-mante/sidon/pull/121)
+**Latest main commit:** dc3110e8f387a7476dd1d772a5748fd4fcce2514
+**Latest merged PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
+**Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
 **Latest chat UX PR:** [#116 — Full-screen Jarvis chat workspace](https://github.com/richard-mante/sidon/pull/116)
 **Canonical product north star:** [SIDON Organization Operating Model](../product/organization-operating-model.md)
@@ -31,7 +32,7 @@ Preserve existing foundations: Tauri 2/React desktop and authenticated runtime b
 
 The founder has confirmed that SIDON must become a full JARVIS-style operating environment. The accepted target includes a living GPU particle presence, equal voice/text interaction, typed command execution, in-app navigation, bounded project/file operations, separately permissioned external desktop computer use, read-only Linux system awareness and one shared conversation/runtime. Push-to-talk is the initial voice mode; wake word/always-on capture remain off. Computer operation is not an unrestricted shell or generic click executor: commands are typed, scoped, policy-checked, visible, cancellable and audited. See [JARVIS Experience](../product/jarvis-experience.md) for the full contract and acceptance criteria.
 
-**Current implementation remains partial:** WebGL presence has only ready/thinking/unavailable states; conversation is text-only; local STT/TTS contracts and registry are not an end-to-end audio pipeline; no typed command navigation layer, computer-use adapter or Linux telemetry service is connected. The new product spec is accepted direction, not shipped capability.
+**Current implementation remains partial:** WebGL presence has only ready/thinking/unavailable states; conversation is text-only; local STT/TTS contracts and registry are not an end-to-end audio pipeline; no computer-use adapter or Linux telemetry service is connected. PR #123 adds a deterministic, allowlisted text-command resolver for explicit in-app navigation; this is the first narrow command-execution slice, not general computer control. The new product spec is accepted direction, not shipped capability.
 
 ## Product direction
 
@@ -53,7 +54,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - ADR 0019 is implemented as the current experience direction: immersive particle presence, minimal navigation and equal voice/text interaction.
 - The conversation-first home, compact navigation rail, Base UI + Animate UI desktop primitives and evidence-based particle states are merged to main.
 - The particle presence currently reflects ready/thinking/unavailable states; it is not yet connected to real microphone capture, speech transcription, speech synthesis, audio-reactive playback or execution lifecycle signals.
-- The conversation workspace has no typed command/navigation action channel. Tauri routing and external computer operation are not yet controlled through natural-language commands.
+- The conversation workspace now recognizes explicit single-target navigation phrases (for example, “open Knowledge”, “go to Operations”, “show me Ventures”) and routes directly to registered SIDON pages without invoking inference. This initial command path is deterministic and allowlisted; arbitrary actions, compound commands and external computer control are not executed.
 - Linux telemetry and resource-aware model scheduling are not implemented.
 - No always-on listening or nonfunctional microphone control is presented. Voice remains a next implementation milestone using explicit push-to-talk.
 - Local frozen install, typecheck, tests, desktop build, Rust checks and native visual review remain unverified.

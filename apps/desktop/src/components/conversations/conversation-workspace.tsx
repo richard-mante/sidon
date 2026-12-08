@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { scopeKey, type Conversation, type ConversationMessage, type OllamaModelSummary, type Scope } from "@/app/contracts";
+import { resolveNavigationCommand } from "@/app/routes";
 import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { AssistantPresence } from "@/components/conversations/assistant-presence";
@@ -49,6 +50,8 @@ export function ConversationWorkspace(props: Props) {
     : models.find(item => item.id === selectedModelId || item.model === selectedModelId)?.name ?? "Ollama · choose model";
   const modelReady = providerMode === "ollama" ? models.length > 0 : nvidiaConfigured && nvidiaModels.length > 0;
   const disabled = !activeConversation || (providerMode === "ollama" ? !models.length : !nvidiaConfigured || !nvidiaModels.length) || sending;
+  const inputDisabled = !activeConversation || sending;
+  const navigationIntent = resolveNavigationCommand(draft);
 
   useEffect(() => {
     const thread = threadRef.current;
@@ -93,7 +96,7 @@ export function ConversationWorkspace(props: Props) {
           <footer className="sidon-assistant-composer">
             {error && <div role="alert" className="sidon-assistant-error">{error}</div>}
             <form onSubmit={submit}>
-              <Textarea value={draft} onChange={event => onDraftChange(event.target.value)} placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON…" : "Install a local model to begin…") : "Message SIDON through NVIDIA…"} rows={2} maxLength={16000} disabled={disabled} className="sidon-assistant-input border-0 bg-transparent shadow-none focus-visible:ring-0" />
+              <Textarea value={draft} onChange={event => onDraftChange(event.target.value)} placeholder={providerMode === "ollama" ? (models.length ? "Message SIDON…" : "Install a local model to begin…") : "Message SIDON through NVIDIA…"} rows={2} maxLength={16000} disabled={inputDisabled} className="sidon-assistant-input border-0 bg-transparent shadow-none focus-visible:ring-0" />
               {providerMode === "nvidia-nim" && nvidiaConfigured && <label className="sidon-composer-consent"><input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} />Allow this conversation's recent history and next message to be sent to NVIDIA for this request.</label>}
               {providerMode === "nvidia-nim" && !nvidiaConfigured && <div className="sidon-composer-provider-note"><span>{nvidiaError || "Connect your NVIDIA key in Model Hub to use hosted inference."}</span><Button type="button" size="sm" variant="outline" onClick={onOpenModelHub}>Open Model Hub</Button></div>}
               <div className="sidon-assistant-composer-footer">
@@ -101,7 +104,7 @@ export function ConversationWorkspace(props: Props) {
                   <div className="sidon-model-select">{providerMode === "ollama" ? <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}><SelectTrigger aria-label="Choose local model" className="sidon-model-select-trigger"><SelectValue placeholder={models.length ? "Choose local model" : "No local models"} /></SelectTrigger><SelectContent>{models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}</SelectContent></Select> : <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}><SelectTrigger aria-label="Choose NVIDIA model" className="sidon-model-select-trigger"><SelectValue placeholder={nvidiaModels.length ? "Choose NVIDIA model" : "No NVIDIA models"} /></SelectTrigger><SelectContent>{nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}</SelectContent></Select>}</div>
                   {providerMode === "ollama" && !models.length && <Button type="button" size="sm" variant="ghost" onClick={onOpenModelHub} className="sidon-composer-hub-link">Get models</Button>}
                 </div>
-                <Button type="submit" size="sm" disabled={disabled || (providerMode === "nvidia-nim" && !cloudConsent) || !draft.trim()} className="sidon-assistant-send">{sending ? "Thinking…" : "Send"} <AppIcon name="arrow" /></Button>
+                <Button type="submit" size="sm" disabled={(!navigationIntent && disabled) || (!navigationIntent && providerMode === "nvidia-nim" && !cloudConsent) || !draft.trim()} className="sidon-assistant-send">{sending ? "Thinking…" : navigationIntent ? "Open" : "Send"} <AppIcon name="arrow" /></Button>
               </div>
             </form>
           </footer>

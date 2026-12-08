@@ -7,6 +7,7 @@ test("resolves explicit navigation commands to registered destinations", () => {
   assert.equal(resolveNavigationCommand("take me to the model hub")?.path, "/models");
   assert.equal(resolveNavigationCommand("go to operations workspace")?.path, "/operations");
   assert.equal(resolveNavigationCommand("return to SIDON")?.path, "/conversations");
+  assert.equal(resolveNavigationCommand("show me the ventures")?.path, "/ventures");
 });
 
 test("does not treat arbitrary mentions or unsupported targets as navigation", () => {
