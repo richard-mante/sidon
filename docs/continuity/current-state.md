@@ -228,3 +228,10 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Preserved existing conversation, venture scope, history, provider selection and local navigation handlers. Voice is visibly not connected; no fake capture/playback is presented.
 - This is a primary-route UI implementation. Secondary route redesign, voice runtime, computer-use runtime and system-awareness runtime remain separate work.
 - Source changes merged status and verification must be recorded after PR review; builds and visual checks have not yet been run.
+
+
+## 2026-12-08 — Unified JARVIS workspace chrome
+
+- Updated the shared header for non-conversation routes to use the JARVIS visual language and expose a direct "Talk to SIDON" return action.
+- Kept existing runtime health, venture selection, identity and sign-out behavior wired to their original handlers.
+- Applied consistent JARVIS styling to secondary-route page headings and the workspace background. Individual route information architecture and richer contextual views remain future work.
