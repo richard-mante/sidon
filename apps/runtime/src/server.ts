@@ -83,6 +83,7 @@ import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, lis
 import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
+import { buildSidonSystemPrompt } from "./sidon-context.js";
 import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { enhanceNvidiaBnrAudio } from "./nvidia-bnr-grpc-provider.js";
 import { analyzeNvidiaImage, analyzeNvidiaIsingCalibrationPlot, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
@@ -665,14 +666,20 @@ async function handle(
           }
           const existing = getConversationReply(db, input.conversationId, input.userMessageId);
           if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }> };
-          const history = listConversationMessages(db, input.conversationId, 50);
+          const history = listConversationMessages(db, input.conversationId, 49);
           if (history[history.length - 1]?.id !== input.userMessageId) {
             throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_LATEST", "Only the latest founder message can request a model reply.");
           }
           const messages = history
             .filter(message => message.role === "user" || message.role === "assistant")
             .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
-          return { existing: null, messages };
+          const ventureContext = db.prepare(
+            "SELECT o.name AS organization_name, v.name AS venture_name FROM ventures v JOIN organizations o ON o.id = v.organization_id WHERE v.id = ? AND v.organization_id = ?"
+          ).get(conversation.scope.ventureId, conversation.scope.organizationId) as
+            { organization_name: string; venture_name: string } | undefined;
+          if (!ventureContext) throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation scope is unavailable.");
+          return { existing: null, messages, scope: conversation.scope, target: conversation.target,
+            organizationName: ventureContext.organization_name, ventureName: ventureContext.venture_name };
         }).deferred();
         if (!context) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
         if (context.existing) return { ...base, ok: true, result: { message: context.existing, replayed: true } };
@@ -680,7 +687,13 @@ async function handle(
         const generated = await generateModelResponse({
           providerType: input.providerType,
           modelId: input.modelId,
-          messages: context.messages,
+          messages: [
+            { role: "system" as const, content: buildSidonSystemPrompt({
+              organizationName: context.organizationName, ventureName: context.ventureName,
+              scope: context.scope, target: context.target
+            }) },
+            ...context.messages
+          ],
           ...(input.apiKey ? { apiKey: input.apiKey } : {})
         });
         const persisted = db.transaction(() => {
