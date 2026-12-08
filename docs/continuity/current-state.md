@@ -253,3 +253,13 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Template family is shown only when the persisted template reference resolves to a known library entry; otherwise profiles are marked Custom role. No department is inferred from arbitrary identifiers.
 - Profile creation remains separate from activation, assignments, execution, tool grants, permissions and spending. The UI does not simulate agent runs.
 - Product boundaries and follow-on work are documented in `docs/product/agents-universe.md`.
+
+
+## 2026-12-08 — Governed agent assignment runtime foundation
+
+- Added runtime persistence for venture/project-scoped agent assignment proposals and append-only assignment events.
+- Proposals are bound to a classified operation with a procedure and exact acceptance criteria, an immutable agent profile version, inputs, dependencies, bounded tool/permission references and execution limits.
+- Added idempotent proposal creation, founder-only approve/reject decisions, optimistic version checks, scope isolation and assignment history.
+- Added SQLite migration 6 and runtime/store tests for persistence, idempotency, scope/criteria matching, capability reference bounds, founder decisions and immutable history.
+- An approved proposal does not create a run, reserve budget, acquire an execution lease, activate an assignment or imply agent execution. Worker/harness, budget reservation, capability availability and verification controls are still required.
+- Local typecheck, runtime test suite, Rust check and desktop build remain unverified in this environment.

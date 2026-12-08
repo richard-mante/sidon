@@ -1233,6 +1233,78 @@ fn get_agent(
 }
 
 #[tauri::command]
+fn create_agent_assignment(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    mut assignment: Value,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let object = assignment.as_object_mut()
+        .ok_or_else(|| "Agent assignment details must be an object.".to_string())?;
+    object.insert("scope".to_string(), scope);
+    runtime.request("agents.assignments.create", assignment)
+}
+
+#[tauri::command]
+fn list_agent_assignments(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    operation_id: Option<String>,
+    agent_id: Option<String>,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let mut payload = json!({ "scope": scope, "limit": limit.unwrap_or(50) });
+    if let Some(operation_id) = operation_id { payload["operationId"] = json!(operation_id); }
+    if let Some(agent_id) = agent_id { payload["agentId"] = json!(agent_id); }
+    runtime.request("agents.assignments.list", payload)
+}
+
+#[tauri::command]
+fn list_agent_assignment_history(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    assignment_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.assignments.history", json!({
+        "scope": scope,
+        "assignmentId": assignment_id
+    }))
+}
+
+#[tauri::command]
+fn decide_agent_assignment(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    assignment_id: String,
+    expected_version: u32,
+    decision: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.assignments.decide", json!({
+        "scope": scope,
+        "assignmentId": assignment_id,
+        "expectedVersion": expected_version,
+        "decision": decision,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -1322,6 +1394,10 @@ pub fn run() {
             create_agent,
             list_agents,
             get_agent,
+            create_agent_assignment,
+            list_agent_assignments,
+            list_agent_assignment_history,
+            decide_agent_assignment,
             restart_runtime,
             simulate_runtime_crash
         ])

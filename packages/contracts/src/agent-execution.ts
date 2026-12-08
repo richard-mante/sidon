@@ -30,7 +30,7 @@ const agentAssignmentFieldsSchema = z.object({
   limits: agentExecutionLimitsSchema
 }).strict();
 
-export const agentAssignmentCreateCommandSchema = agentAssignmentFieldsSchema;
+export const agentAssignmentCreateCommandSchema = agentAssignmentFieldsSchema.extend({ idempotencyKey: z.string().uuid() }).strict();
 export const agentAssignmentRecordSchema = agentAssignmentFieldsSchema.extend({
   id: z.string().uuid(),
   status: agentAssignmentStatusSchema,
