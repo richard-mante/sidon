@@ -52,6 +52,7 @@ import { VentureOverviewPage } from "@/components/ventures/venture-overview-page
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
+import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
@@ -117,6 +118,7 @@ export default function App() {
   const [conversationSending, setConversationSending] = useState(false);
   const [conversationError, setConversationError] = useState("");
   const [conversationDraft, setConversationDraft] = useState("");
+  const [assistantPanelOpen, setAssistantPanelOpen] = useState(true);
   const [selectedModelId, setSelectedModelId] = useState("");
   const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("nvidia-nim");
   const [selectedNvidiaModelId, setSelectedNvidiaModelId] = useState("nvidia/nemotron-3.5-bolt-e4b");
@@ -1205,13 +1207,13 @@ export default function App() {
 
   return (
     <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
-      {!isPortfolio && <AppSidebar
+      <AppSidebar
         identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
         ventureName={selectedScope?.ventureName ?? "Venture"}
-      />}
+      />
 
       <section className="workspace">
-        {!isPortfolio && activePath !== "/conversations" && <WorkspaceHeader
+        {activePath !== "/conversations" && <WorkspaceHeader
           title={getRouteTitle(activePath)}
           health={health}
           scopes={scopes}
@@ -1220,11 +1222,12 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          onOpenAssistant={() => navigate("/conversations")}
+          assistantPanelOpen={assistantPanelOpen}
+          onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
           showScopeSelector={["/conversations", "/knowledge"].includes(activePath)}
         />}
 
-        <div className={activePath === "/conversations" ? "content sidon-content sidon-assistant-content" : "content sidon-content"}>
+        <div className={activePath === "/conversations" ? "content sidon-content sidon-assistant-content" : assistantPanelOpen ? "content sidon-content sidon-content-with-assistant" : "content sidon-content"}>
           <PageTransition routeKey={activePath}>
           {!isPortfolio && activePath !== "/conversations" && <div className="sidon-page-heading">
             <div><span className="sidon-page-eyebrow">{activePath === "/models" ? "SIDON / INTELLIGENCE" : activePath === "/conversations" ? "SIDON / AI WORKSPACE" : "VENTURE ENVIRONMENT"}</span><h1>{activePath === "/dashboard" ? selectedScope?.ventureName ?? "Venture overview" : getRouteTitle(activePath)}</h1></div>
@@ -1686,6 +1689,32 @@ export default function App() {
           {message && <div className="notice" role="status">{message}</div>}
           {activePath === "/dashboard" && <footer className="footer"><span>SIDON / FOUNDATION BUILD</span><span>LOCAL DATA · PRIVATE RUNTIME · OWNER CONTROL</span></footer>}
           </PageTransition>
+          {activePath !== "/conversations" && assistantPanelOpen && <JarvisConversationDock
+            scope={selectedScope}
+            conversations={conversations}
+            messages={conversationMessages}
+            activeConversationId={activeConversationId}
+            models={ollamaModels}
+            selectedModelId={selectedModelId}
+            nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_integrated" && model.apiOperation === "multimodal_chat"))}
+            nvidiaConfigured={nvidiaConfigured}
+            nvidiaError={nvidiaError}
+            providerMode={providerMode}
+            selectedNvidiaModelId={selectedNvidiaModelId}
+            loading={conversationLoading}
+            sending={conversationSending}
+            error={conversationError}
+            draft={conversationDraft}
+            onDraftChange={setConversationDraft}
+            onCreateConversation={() => void createConversationThread()}
+            onSelectConversation={conversationId => void openConversation(conversationId)}
+            onModelChange={setSelectedModelId}
+            onProviderModeChange={setProviderMode}
+            onNvidiaModelChange={setSelectedNvidiaModelId}
+            onSend={sendConversationMessage}
+            onOpenModelHub={() => navigate("/models")}
+            onClose={() => setAssistantPanelOpen(false)}
+          />}
         </div>
       </section>
     </main>
