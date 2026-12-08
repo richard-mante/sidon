@@ -1399,6 +1399,8 @@ export default function App() {
 
           {activePath === "/agents" && <AgentsPage
             agents={agents}
+            assignments={agentAssignments}
+            operations={operations}
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
@@ -1417,6 +1419,9 @@ export default function App() {
             onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
             onLearningObjectivesChange={setAgentLearningObjectives}
             onCreateAgent={createAgent}
+            onCreateAssignment={createAgentAssignment}
+            onDecideAssignment={decideAgentAssignment}
+            onLoadAssignmentHistory={loadAgentAssignmentHistory}
             onRefresh={() => void refresh()}
           />}
 
