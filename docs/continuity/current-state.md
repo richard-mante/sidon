@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** 6aaa829bc486038edbfea3420939fbe03c1672cd
+**Latest main commit:** dff271868e0d7d7740d6e4305cb46ccca0550bed
 **Latest merged PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
 **Recent implementation PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
@@ -28,7 +28,7 @@ Preserve existing foundations: Tauri 2/React desktop and authenticated runtime b
 
 **SIDON is not yet a functioning autonomous organization or computer-operating assistant.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces, general natural-language action planning, computer-use adapters, push-to-talk capture/STT/TTS playback, runtime-driven presence states and system telemetry remain incomplete or not connected.
 
-**Verification:** PR #127 merged. The upstream particle-morph integration branch has not been built or tested locally. GitHub Actions attempts on the branch failed before exposing any job steps or logs, including the lockfile-refresh attempt; no source-level failure cause can be inferred. The existing frozen lockfile has not yet been regenerated for the new Three.js / React Three Fiber / GSAP workspace dependencies, so this branch must not be merged until that is resolved. The cockpit and particle morph must be visually checked on the founder's Zorin Linux desktop.
+**Verification:** PR #127 merged. PR #128 has now been merged. It vendors the actual MIT-licensed `mmdalipour/particle-morph` engine and replaces the initial custom renderer. The package adds Three.js, React Three Fiber 9 and GSAP workspace dependencies, but `pnpm-lock.yaml` has not yet been regenerated. Therefore `pnpm install --frozen-lockfile` may fail until the lockfile is refreshed. No local install, typecheck, desktop build or visual review has been performed; GitHub Actions runner attempts failed before exposing job steps/logs, so no source-level CI diagnosis is available. The cockpit and particle morph must be visually checked on the founder's Zorin Linux desktop.
 
 ## Accepted JARVIS experience and command operation
 
