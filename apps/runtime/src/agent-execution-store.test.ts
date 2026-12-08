@@ -194,3 +194,16 @@ test("does not allow assignment creation before the linked operation is classifi
     db.close();
   }
 });
+
+
+test("assignment event history cannot be updated or deleted", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
+    const event = db.prepare("SELECT id FROM agent_assignment_events WHERE assignment_id = ?").get(assignment.id) as { id: string };
+    assert.throws(() => db.prepare("UPDATE agent_assignment_events SET event_type = 'rewritten' WHERE id = ?").run(event.id), /append-only/);
+    assert.throws(() => db.prepare("DELETE FROM agent_assignment_events WHERE id = ?").run(event.id), /append-only/);
+  } finally {
+    db.close();
+  }
+});
