@@ -10,6 +10,7 @@ import {
   type SkillLifecycle,
   type SkillEvaluationResult
 } from "@sidon/contracts";
+import { getProcedureVersion } from "./procedure-registry.js";
 import {
   evaluateAgentLifecycleTransition,
   evaluateSkillLifecycleTransition,
@@ -289,6 +290,13 @@ export function registerAgentProfile(
       const lifecycle = latestSkillLifecycle(db, assignment.skillId, assignment.skillVersion);
       if (lifecycle !== "published" && lifecycle !== "monitored") {
         throw new RegistryError("SKILL_NOT_PUBLISHED", "Agents may only be assigned published or monitored skill versions.");
+      }
+    }
+    for (const procedureRef of profile.procedureRefs) {
+      const procedure = getProcedureVersion(db, profile.scope.organizationId, procedureRef.id, procedureRef.version);
+      if (!procedure) throw new RegistryError("PROCEDURE_VERSION_NOT_FOUND", "An assigned procedure version does not exist in this organization.");
+      if (procedure.currentLifecycle !== "published" && procedure.currentLifecycle !== "monitored") {
+        throw new RegistryError("PROCEDURE_NOT_PUBLISHED", "Agents may only reference published or monitored procedures.");
       }
     }
     db.prepare(`
