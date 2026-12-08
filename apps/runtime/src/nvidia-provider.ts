@@ -51,9 +51,11 @@ export async function generateNvidiaChat(
     throw new NvidiaProviderError("NVIDIA_REQUEST_FAILED", "The conversation context is outside the supported size limits.");
   }
 
+  const systemMessages = messages.filter(message => message.role === "system");
+  const conversationMessages = messages.filter(message => message.role !== "system");
   const selectedContext: OllamaChatMessage[] = [];
   let contextCharacters = 0;
-  for (const message of [...messages].reverse()) {
+  for (const message of [...conversationMessages].reverse()) {
     if (contextCharacters + message.content.length > MAX_CONTEXT_CHARACTERS) break;
     selectedContext.unshift(message);
     contextCharacters += message.content.length;
@@ -71,7 +73,7 @@ export async function generateNvidiaChat(
       body: JSON.stringify({
         model: modelId,
         messages: [
-          { role: "system", content: SIDON_SYSTEM_PROMPT },
+          ...(systemMessages.length > 0 ? systemMessages : [{ role: "system" as const, content: SIDON_SYSTEM_PROMPT }]),
           ...normalizeOllamaChatMessages(selectedContext)
         ],
         max_tokens: MAX_OUTPUT_TOKENS,

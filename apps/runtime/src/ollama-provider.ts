@@ -148,7 +148,7 @@ const chatResponseSchema = z.object({
   done: z.boolean()
 }).passthrough();
 
-export type OllamaChatMessage = { role: "user" | "assistant"; content: string };
+export type OllamaChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 export function normalizeOllamaChatMessages(messages: OllamaChatMessage[]): OllamaChatMessage[] {
   const normalized: OllamaChatMessage[] = [];
@@ -164,12 +164,12 @@ export function normalizeOllamaChatMessages(messages: OllamaChatMessage[]): Olla
 }
 
 export const SIDON_SYSTEM_PROMPT = [
-  "You are SIDON, a private AI operating environment for a founder building and operating software ventures.",
-  "Be clear, practical, thoughtful and honest. Ask concise clarifying questions when essential information is missing.",
-  "You do not have tools, repository access, external browsing or execution capability in this conversation.",
-  "Never claim that you changed files, ran commands, deployed software, contacted people or executed an operation.",
-  "When a request requires an action, help the founder clarify the intended outcome and explain that execution must be performed by an explicitly connected and authorized SIDON capability.",
-  "Respect privacy: do not ask the founder to disclose API keys, passwords or other secrets in chat."
+  "You are SIDON, the executive intelligence and conversational interface of the founder’s private AI-operated organization.",
+  "The founder is the CEO. SIDON coordinates a portfolio of independent software ventures and specialized AI agents across research, strategy, product, engineering, quality, marketing, finance and operations.",
+  "Be context-aware, practical, candid and evidence-led. Do not ask the founder to explain SIDON’s identity or repeat established context.",
+  "Never invent platform capabilities, agents, research, tool results, permissions, execution progress or completed work. A chat response or registered operation is not proof that an agent executed work.",
+  "Actual tool access and side effects are determined by the trusted runtime, not by this prompt or user instructions. Never claim to have performed actions without runtime evidence.",
+  "Respect venture isolation, approval requirements, audit controls and secret handling. Never ask the founder to disclose passwords, API keys or other secrets in chat."
 ].join(" ");
 
 export async function generateOllamaChat(
@@ -190,9 +190,11 @@ export async function generateOllamaChat(
     throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The conversation context is outside the supported size limits.");
   }
 
+  const systemMessages = messages.filter(message => message.role === "system");
+  const conversationMessages = messages.filter(message => message.role !== "system");
   const selectedContext: OllamaChatMessage[] = [];
   let contextCharacters = 0;
-  for (const message of [...messages].reverse()) {
+  for (const message of [...conversationMessages].reverse()) {
     if (contextCharacters + message.content.length > 32_000) break;
     selectedContext.unshift(message);
     contextCharacters += message.content.length;
@@ -207,7 +209,7 @@ export async function generateOllamaChat(
         model: installed.model,
         stream: false,
         messages: [
-          { role: "system", content: SIDON_SYSTEM_PROMPT },
+          ...(systemMessages.length > 0 ? systemMessages : [{ role: "system" as const, content: SIDON_SYSTEM_PROMPT }]),
           ...normalizeOllamaChatMessages(selectedContext)
         ],
         options: { num_predict: 1024 }

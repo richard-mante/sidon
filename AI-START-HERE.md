@@ -8,7 +8,7 @@
 2. docs/continuity/current-state.md — latest implementation state, limitations, verification evidence and next sequence.
 3. docs/continuity/README.md — continuity protocol.
 4. docs/decisions/README.md — accepted, open and superseded decisions.
-5. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
+5. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
 6. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
 7. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
 8. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
