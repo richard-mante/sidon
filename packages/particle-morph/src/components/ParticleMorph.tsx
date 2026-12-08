@@ -300,7 +300,7 @@ export function ParticleMorph({
   className,
   progress: controlledProgress
 }: ParticleMorphConfig) {
-  const pageScrollProgress = useScrollProgress(true);
+  const pageScrollProgress = useScrollProgress(controlledProgress === undefined);
   const scrollProgress = controlledProgress ?? pageScrollProgress;
   const currentWidth = useResponsive();
   
