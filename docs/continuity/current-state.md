@@ -244,3 +244,12 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added open/close behavior through the dock and shared workspace header; responsive layouts place the dock below route content on narrow screens.
 - No parallel conversation store or backend behavior was introduced.
 - Verification remains pending: local install, typecheck, desktop build and visual review have not been run in this environment.
+
+
+## 2026-12-08 — Agents Universe registry increment
+
+- Added searchable and filterable views over the existing venture-scoped agent registry, using persisted profile fields and lifecycle values.
+- Added an agent profile inspector for mission, responsibilities, capability-reference counts, declared scope, learning objectives, budget policy reference and record timestamps.
+- Template family is shown only when the persisted template reference resolves to a known library entry; otherwise profiles are marked Custom role. No department is inferred from arbitrary identifiers.
+- Profile creation remains separate from activation, assignments, execution, tool grants, permissions and spending. The UI does not simulate agent runs.
+- Product boundaries and follow-on work are documented in `docs/product/agents-universe.md`.
