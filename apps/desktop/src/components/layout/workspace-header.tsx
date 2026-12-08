@@ -1,5 +1,6 @@
 import { scopeKey, type Health, type Scope } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -12,6 +13,8 @@ type WorkspaceHeaderProps = {
   busy: boolean;
   onScopeChange: (scope: Scope) => void;
   onSignOut: () => void;
+  assistantPanelOpen: boolean;
+  onToggleAssistant: () => void;
   showScopeSelector?: boolean;
 };
 
@@ -24,13 +27,18 @@ export function WorkspaceHeader({
   busy,
   onScopeChange,
   onSignOut,
+  assistantPanelOpen,
+  onToggleAssistant,
   showScopeSelector = true
 }: WorkspaceHeaderProps) {
   return (
-    <header className="topbar">
-      <div className="sidon-breadcrumb"><span>Workspace</span><span>/</span><strong>{title}</strong></div>
-      <div className="topbar-right">
-        <div className="connection"><i className={health ? "online" : "offline"} />{health ? "Runtime connected" : "Runtime unavailable"}</div>
+    <header className="topbar jarvis-workspace-header">
+      <div className="jarvis-workspace-heading">
+        <span className="jarvis-workspace-mark">S</span>
+        <div><span>SIDON / OPERATING ENVIRONMENT</span><strong>{title}</strong></div>
+      </div>
+      <div className="topbar-right jarvis-workspace-controls">
+        <div className="jarvis-runtime-indicator"><i className={health ? "online" : "offline"} />{health ? "CORE CONNECTED" : "CORE UNAVAILABLE"}</div>
         {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select
@@ -45,7 +53,8 @@ export function WorkspaceHeader({
             <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
           </Select>
         </Label>}
-        <div className="owner-chip"><span className="owner-dot" /> {identityName}</div>
+        <Button type="button" className="jarvis-return-assistant" onClick={onToggleAssistant}><AppIcon name="spark" /> {assistantPanelOpen ? "Hide SIDON panel" : "Open SIDON panel"}</Button>
+        <div className="owner-chip jarvis-owner-chip"><span className="owner-dot" /> {identityName}</div>
         <Button className="quiet-button sign-out-button" onClick={onSignOut} disabled={busy}>Sign out</Button>
       </div>
     </header>

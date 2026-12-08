@@ -218,3 +218,57 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - GitHub Actions jobs for the recent PRs have failed before allocating job steps (steps: null, no logs), so there is no successful CI evidence yet.
 - Local frozen install, runtime tests, typecheck, desktop build, Rust check and visual review on the founder's Zorin machine remain outstanding.
 - No paid model APIs or hosted inference are part of the Knowledge implementation.
+
+
+## 2026-12-08 — Full JARVIS primary cockpit
+
+- Reworked the main conversation route into a left navigation rail, large central upstream particle presence, and persistent right-side conversation panel.
+- Moved the complete message thread, composer, provider/model selection and voice availability status into the right panel. The center is reserved for SIDON's living presence and contextual status.
+- Added a hide/show conversation control so the presence can occupy the full stage; narrow layouts use a dismissible conversation overlay.
+- Preserved existing conversation, venture scope, history, provider selection and local navigation handlers. Voice is visibly not connected; no fake capture/playback is presented.
+- This is a primary-route UI implementation. Secondary route redesign, voice runtime, computer-use runtime and system-awareness runtime remain separate work.
+- PR #130 (primary center-presence/right-conversation cockpit), PR #131 (shared JARVIS chrome across secondary routes), and PR #132 (persistent conversation dock across non-conversation workspaces) are merged to main. Merge commits: `a43ac3537703544be1b620b481d313e8ebb554a8`, `05014369ddc5467195c9e3bc7ed8e0746c2e6044`, and `73cf01232a5e18eba6ae65f8229b7b634e2d0097`. No GitHub Actions runs were returned; local install, typecheck, desktop build and visual review remain outstanding.
+
+
+## 2026-12-08 — Unified JARVIS workspace chrome
+
+- Updated the shared header for non-conversation routes to use the JARVIS visual language and expose a direct "Talk to SIDON" return action.
+- Kept existing runtime health, venture selection, identity and sign-out behavior wired to their original handlers.
+- Applied consistent JARVIS styling to secondary-route page headings and the workspace background. Individual route information architecture and richer contextual views remain future work.
+
+
+## 2026-12-08 — Persistent JARVIS conversation dock
+
+- Added a shared conversation dock to non-conversation routes, backed by the same root-owned conversation state and authenticated handlers as the full cockpit.
+- The dock includes active messages, history search/selection, new conversation, provider/model selection, Enter-to-send and truthful voice-not-connected status.
+- Added open/close behavior through the dock and shared workspace header; responsive layouts place the dock below route content on narrow screens.
+- No parallel conversation store or backend behavior was introduced.
+- Verification remains pending: local install, typecheck, desktop build and visual review have not been run in this environment.
+
+
+## 2026-12-08 — Agents Universe registry increment
+
+- Added searchable and filterable views over the existing venture-scoped agent registry, using persisted profile fields and lifecycle values.
+- Added an agent profile inspector for mission, responsibilities, capability-reference counts, declared scope, learning objectives, budget policy reference and record timestamps.
+- Template family is shown only when the persisted template reference resolves to a known library entry; otherwise profiles are marked Custom role. No department is inferred from arbitrary identifiers.
+- Profile creation remains separate from activation, assignments, execution, tool grants, permissions and spending. The UI does not simulate agent runs.
+- Product boundaries and follow-on work are documented in `docs/product/agents-universe.md`.
+
+
+## 2026-12-08 — Governed agent assignment runtime foundation
+
+- Added runtime persistence for venture/project-scoped agent assignment proposals and append-only assignment events.
+- Proposals are bound to a classified operation with a procedure and exact acceptance criteria, an immutable agent profile version, inputs, dependencies, bounded tool/permission references and execution limits.
+- Added idempotent proposal creation, founder-only approve/reject decisions, optimistic version checks, scope isolation and assignment history.
+- Added SQLite migration 6 and runtime/store tests for persistence, idempotency, scope/criteria matching, capability reference bounds, founder decisions and immutable history.
+- An approved proposal does not create a run, reserve budget, acquire an execution lease, activate an assignment or imply agent execution. Worker/harness, budget reservation, capability availability and verification controls are still required.
+- Local typecheck, runtime test suite, Rust check and desktop build remain unverified in this environment.
+
+
+## 2026-12-08 — Agent assignment workspace UI
+
+- Connected the Agents route to the persisted assignment list and founder decision commands.
+- Added a proposal form that selects a registered agent and a classified operation with a published procedure and acceptance criteria; it captures objective, input references, tool/permission subsets and explicit attempt, duration and cost limits.
+- Added proposal inspection, approve/reject with a required reason, and a history view backed by append-only runtime events.
+- Approved proposals are labelled as awaiting worker/runtime support. The UI does not imply that an agent is running or that a budget has been reserved.
+- Local TypeScript, runtime tests, Rust check, desktop build and visual review remain outstanding.

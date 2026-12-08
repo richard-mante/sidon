@@ -1001,3 +1001,16 @@ test("Knowledge Universe runtime enforces venture scope and authentication", asy
   assert.equal(unauthenticated.ok, false);
   assert.equal(unauthenticated.error?.code, "AUTHENTICATION_REQUIRED");
 });
+
+
+test("lists agent assignments only inside an accessible venture scope",async()=>{
+ const scopes=await request("scopes.list");
+ assert.equal(scopes.ok,true);
+ const scope=(scopes.result as {defaultScope:{organizationId:string;ventureId:string}}).defaultScope;
+ const listed=await request("agents.assignments.list",{scope,limit:20});
+ assert.equal(listed.ok,true);
+ assert.deepEqual((listed.result as {assignments:unknown[]}).assignments,[]);
+ const denied=await request("agents.assignments.list",{scope:{organizationId:"not-owned",ventureId:"not-owned"},limit:20});
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"SCOPE_FORBIDDEN");
+});

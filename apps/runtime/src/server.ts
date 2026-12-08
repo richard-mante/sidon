@@ -8,6 +8,10 @@ import {
   agentCreateCommandSchema,
   agentGetCommandSchema,
   agentListCommandSchema,
+  agentAssignmentCreateCommandSchema,
+  agentAssignmentDecisionCommandSchema,
+  agentAssignmentListCommandSchema,
+  agentAssignmentIdCommandSchema,
   operationCreateCommandSchema,
   operationListCommandSchema,
   operationIdCommandSchema,
@@ -77,6 +81,7 @@ import {
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
+import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
@@ -335,6 +340,50 @@ async function handle(
         }).deferred();
         if (!agent) return { ...base, ok: false, error: { code: "AGENT_NOT_FOUND", message: "The agent does not exist in this venture." } };
         return { ...base, ok: true, result: { agent } };
+      }
+
+      case "agents.assignments.create": {
+        const input = agentAssignmentCreateCommandSchema.parse(request.payload);
+        requireFounderActor(principal);
+        const created = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return createAgentAssignment(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: created };
+      }
+
+      case "agents.assignments.list": {
+        const input = agentAssignmentListCommandSchema.parse(request.payload);
+        const assignments = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listAgentAssignments(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { assignments } };
+      }
+
+      case "agents.assignments.history": {
+        const input = agentAssignmentIdCommandSchema.parse(request.payload);
+        const history = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          const assignment = getAgentAssignment(db, input.assignmentId);
+          if (!assignment || assignment.scope.organizationId !== input.scope.organizationId ||
+              assignment.scope.ventureId !== input.scope.ventureId ||
+              (assignment.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
+            throw new AgentExecutionError("ASSIGNMENT_NOT_FOUND", "The agent assignment does not exist in this venture.");
+          }
+          return listAgentAssignmentEvents(db, input.assignmentId);
+        }).deferred();
+        return { ...base, ok: true, result: { events: history } };
+      }
+
+      case "agents.assignments.decide": {
+        const input = agentAssignmentDecisionCommandSchema.parse(request.payload);
+        requireFounderActor(principal);
+        const assignment = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return decideAgentAssignment(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: { assignment } };
       }
 
       case "procedures.create": {
@@ -937,7 +986,7 @@ async function handle(
     if (error instanceof IdentityStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
-    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError || error instanceof RegistryError) {
+    if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError || error instanceof RegistryError || error instanceof AgentExecutionError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OrganizationStoreError) {

@@ -1,5 +1,7 @@
-import type { FormEvent } from "react";
-import type { Agent, Health } from "@/app/contracts";
+import { useMemo, useState, type FormEvent } from "react";
+import type { Agent, AgentAssignment, AgentAssignmentEvent, Health, Operation } from "@/app/contracts";
+import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
+import { AgentAssignmentsPanel } from "@/components/agents/agent-assignments-panel";
 import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,8 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 
 type AgentsPageProps = {
   agents: Agent[];
+  assignments: AgentAssignment[];
+  operations: Operation[];
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
@@ -28,11 +32,32 @@ type AgentsPageProps = {
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
   onCreateAgent: (event: FormEvent<HTMLFormElement>) => void;
+  onCreateAssignment: (input: Omit<AgentAssignmentCreateCommand, "scope">) => Promise<void>;
+  onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
+  onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
   onRefresh: () => void;
 };
 
 export function AgentsPage(props: AgentsPageProps) {
-  const { agents, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const { agents, assignments, operations, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const [search, setSearch] = useState("");
+  const [lifecycleFilter, setLifecycleFilter] = useState("all");
+  const [familyFilter, setFamilyFilter] = useState("all");
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
+  const families = useMemo(() => [...new Set(agents.map(agent => {
+    const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+    return template?.category ?? "Custom";
+  }))].sort(), [agents]);
+  const filteredAgents = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return agents.filter(agent => {
+      const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+      const family = template?.category ?? "Custom";
+      const matchesSearch = !query || [agent.profile.name, agent.profile.role, agent.profile.agentId, agent.profile.mission ?? "", ...(agent.profile.responsibilities ?? [])].some(value => value.toLocaleLowerCase().includes(query));
+      return matchesSearch && (lifecycleFilter === "all" || agent.currentLifecycle === lifecycleFilter) && (familyFilter === "all" || family === familyFilter);
+    }).sort((a, b) => a.profile.name.localeCompare(b.profile.name));
+  }, [agents, search, lifecycleFilter, familyFilter]);
   return (
     <>
       <div className="section-heading">
@@ -48,6 +73,18 @@ export function AgentsPage(props: AgentsPageProps) {
         <article className="stat-card"><div className="stat-icon blue"><AppIcon name="layers" /></div><div className="stat-label">Published skill links</div><strong>{agents.reduce((total, agent) => total + agent.profile.skills.length, 0).toString().padStart(2, "0")}</strong><span>Versioned assignments</span></article>
         <article className="stat-card"><div className="stat-icon amber"><AppIcon name="shield" /></div><div className="stat-label">Active agents</div><strong>{agents.filter(agent => agent.currentLifecycle === "active").length.toString().padStart(2, "0")}</strong><span>Lifecycle-qualified profiles</span></article>
       </div>
+      <AgentAssignmentsPanel
+        agents={agents}
+        operations={operations}
+        assignments={assignments}
+        busy={busy}
+        health={Boolean(health)}
+        canManage={canManage}
+        hasScope={hasScope}
+        onCreate={props.onCreateAssignment}
+        onDecide={props.onDecideAssignment}
+        onLoadHistory={props.onLoadAssignmentHistory}
+      />
       <section className="agent-library-section">
         <div className="panel-heading"><div><span className="section-kicker">CURATED STARTING POINTS</span><h2>Agent library</h2></div><span className="count-pill">{agentLibrary.length} templates</span></div>
         <p className="agent-library-intro">Choose a specialist blueprint and add it to the selected venture. Each addition creates a real proposed profile you can configure further.</p>
@@ -92,29 +129,63 @@ export function AgentsPage(props: AgentsPageProps) {
         </SheetContent>
       </Sheet>}
       <section className="panel agent-list-panel">
-        <div className="panel-heading"><div><span className="section-kicker">PERSISTED REGISTRY</span><h2>Agents in this venture</h2></div><span className="count-pill">{agents.length}</span></div>
-        {agents.length === 0 ? <div className="empty-state compact-empty"><strong>No agents registered yet</strong><p>Create your first specialist profile. You can start with Research, Engineering, Marketing or another role.</p></div> : (
+        <div className="panel-heading"><div><span className="section-kicker">PERSISTED REGISTRY</span><h2>Agents in this venture</h2></div><span className="count-pill">{filteredAgents.length} / {agents.length}</span></div>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search agents, roles and responsibilities…" aria-label="Search agent registry" className="min-w-[220px] flex-1" />
+          <select value={familyFilter} onChange={event => setFamilyFilter(event.target.value)} aria-label="Filter by agent family" className="h-10 min-w-[150px] rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-300">
+            <option value="all">All role families</option>
+            {families.map(family => <option value={family} key={family}>{family}</option>)}
+          </select>
+          <select value={lifecycleFilter} onChange={event => setLifecycleFilter(event.target.value)} aria-label="Filter by lifecycle" className="h-10 min-w-[150px] rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-300">
+            <option value="all">All lifecycle states</option>
+            {[...new Set(agents.map(agent => agent.currentLifecycle))].sort().map(status => <option value={status} key={status}>{status.replaceAll("_", " ")}</option>)}
+          </select>
+          {(search || familyFilter !== "all" || lifecycleFilter !== "all") && <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setFamilyFilter("all"); setLifecycleFilter("all"); }}>Clear</Button>}
+        </div>
+        {agents.length === 0 ? <div className="empty-state compact-empty"><strong>No agents registered yet</strong><p>Create your first specialist profile. You can start with Research, Engineering, Marketing or another role.</p></div> : filteredAgents.length === 0 ? <div className="empty-state compact-empty"><strong>No matching agents</strong><p>Try a different search or clear the active filters.</p></div> : (
           <div className="agent-list">
-            {agents.map(agent => (
-              <article className="agent-card" key={agent.profile.agentId}>
+            {filteredAgents.map(agent => {
+              const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+              return <article className="agent-card" key={agent.profile.agentId}>
                 <div className="agent-card-main">
-                  <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="procedure-status agent-lifecycle">{agent.currentLifecycle}</span></div>
-                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? ` · Template ${agent.profile.templateRef.id} v${agent.profile.templateRef.version}` : ""}</div>
+                  <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="rounded-md border border-cyan-300/15 bg-cyan-300/[0.06] px-2 py-1 text-[9px] text-cyan-100/70">{template?.category ?? "Custom role"}</span><span className="procedure-status agent-lifecycle">{agent.currentLifecycle.replaceAll("_", " ")}</span></div>
+                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? " · Template " + agent.profile.templateRef.id + " v" + agent.profile.templateRef.version : ""}</div>
                   {agent.profile.mission && <div className="agent-card-objectives">{agent.profile.mission}</div>}
-                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.map(item => <span key={item}>{item}</span>)}</div>}
+                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.slice(0, 3).map(item => <span key={item}>{item}</span>)}</div>}
                   <div className="agent-card-stats">
                     <span>{agent.profile.skills.length} skill assignments</span>
                     <span>{agent.profile.toolRefs.length} tool references</span>
                     <span>{agent.profile.knowledgeCollectionRefs.length} knowledge collections</span>
                     <span>{agent.profile.permissionGrantRefs.length} permission references</span>
                   </div>
-                  {agent.profile.learningObjectives.length > 0 && <div className="agent-card-objectives"><strong>Learning objectives</strong><br />{agent.profile.learningObjectives.join(" · ")}</div>}
                 </div>
-                <div className="procedure-actions"><small>Created {new Date(agent.profile.createdAt).toLocaleDateString()}</small></div>
-              </article>
-            ))}
+                <div className="flex flex-col items-end justify-between gap-3"><small>Created {new Date(agent.profile.createdAt).toLocaleDateString()}</small><Button variant="outline" size="sm" onClick={() => setSelectedAgentId(agent.profile.agentId)}>Inspect profile</Button></div>
+              </article>;
+            })}
           </div>
         )}
+        <Sheet open={Boolean(selectedAgent)} onOpenChange={open => { if (!open) setSelectedAgentId(null); }}>
+          <SheetContent>
+            <SheetHeader>
+              <span className="section-kicker">AGENT / PROFILE INSPECTOR</span>
+              <SheetTitle>{selectedAgent?.profile.name ?? "Agent profile"}</SheetTitle>
+              <SheetDescription>Versioned profile information from the selected venture registry. This inspector does not imply an active execution.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              {selectedAgent && <div className="grid gap-4 py-2 text-sm text-slate-300">
+                <div className="flex items-center justify-between rounded-lg border border-cyan-200/15 bg-cyan-200/[0.04] px-3 py-3 text-xs uppercase tracking-wider text-cyan-100"><span>{selectedAgent.currentLifecycle.replaceAll("_", " ")}</span><small>PROFILE v{selectedAgent.profile.profileVersion}</small></div>
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">IDENTITY</span><strong>{selectedAgent.profile.agentId}</strong><p>{selectedAgent.profile.role}</p></section>
+                {selectedAgent.profile.mission && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">MISSION</span><p>{selectedAgent.profile.mission}</p></section>}
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">RESPONSIBILITIES</span>{selectedAgent.profile.responsibilities?.length ? <ul>{selectedAgent.profile.responsibilities.map(item => <li key={item}>{item}</li>)}</ul> : <p>No responsibilities recorded.</p>}</section>
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">CAPABILITY REFERENCES</span><div className="grid grid-cols-3 gap-2"><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.skills.length}</strong><small className="text-[9px] text-slate-500">Skills</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.toolRefs.length}</strong><small className="text-[9px] text-slate-500">Tools</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.knowledgeCollectionRefs.length}</strong><small className="text-[9px] text-slate-500">Knowledge</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.permissionGrantRefs.length}</strong><small className="text-[9px] text-slate-500">Permissions</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.procedureRefs.length}</strong><small className="text-[9px] text-slate-500">Procedures</small></div></div></section>
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">VENTURE SCOPE</span><p>{selectedAgent.profile.scope.ventureIds.length} venture references · {selectedAgent.profile.scope.projectIds.length} project references</p></section>
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">LEARNING OBJECTIVES</span>{selectedAgent.profile.learningObjectives.length ? <ul>{selectedAgent.profile.learningObjectives.map(item => <li key={item}>{item}</li>)}</ul> : <p>No learning objectives recorded.</p>}</section>
+                {selectedAgent.profile.budgetPolicyRef && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">BUDGET POLICY REFERENCE</span><strong>{selectedAgent.profile.budgetPolicyRef}</strong></section>}
+                <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">RECORD HISTORY</span><p>Created {new Date(selectedAgent.profile.createdAt).toLocaleString()}</p><p>Updated {new Date(selectedAgent.profile.updatedAt).toLocaleString()}</p><p>Created by {selectedAgent.profile.createdBy}</p></section>
+              </div>}
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
       </section>
     </>
   );

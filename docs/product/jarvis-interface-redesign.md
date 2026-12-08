@@ -1,6 +1,6 @@
 # JARVIS Interface Rebuild
 
-**Status:** Founder-approved interface direction; upstream particle-morph engine integration in progress.  
+**Status:** Founder-approved JARVIS cockpit implementation; center-presence/right-conversation layout implemented on the main conversation route.  
 **Scope:** Interface and visual system only. Existing authenticated runtime, conversation persistence, venture scope, model selection and inference paths remain in place. Voice, telemetry and agent execution backends are not part of this interface pass.
 
 ## Product intent
@@ -47,3 +47,31 @@ The primary surface is the JARVIS cockpit. It is the entry point for conversatio
 - Layout adapts to desktop and mobile widths without clipping the command controls or presence.
 - Reduced-motion and WebGL-unavailable behavior remain graceful.
 - The contributor reports actual test/build/visual verification separately from code authored or PR merged.
+
+
+## Full cockpit implementation — 2026-12-08
+
+The primary JARVIS route now uses a deliberate three-zone composition: the existing compact application rail on the left, an expansive particle presence in the center, and a persistent conversation workspace on the right. The conversation panel owns the full message history, composer, provider/model selection and session controls. It can be hidden to give the presence the full stage and reopened without losing the active session.
+
+The center presence is the actual vendored upstream `@sidon/particle-morph` component. Its current visual states remain limited to real UI-known states (ready, thinking while inference is pending, and unavailable). The right panel presents voice as a first-class future channel but clearly reports that the voice engine is not connected; no microphone capture, speech playback, fake waveform or interruption behavior is claimed.
+
+The desktop layout prioritizes the particle stage; narrow screens retain the presence underneath a dismissible conversation overlay. Conversation history, venture scope, local/NVIDIA provider selection, navigation intents, NVIDIA sharing preference and existing authenticated message submission remain wired to their existing application handlers.
+
+This is the first complete primary cockpit slice, not a claim that every secondary route has already been redesigned or that voice/computer-use/system-awareness backends are implemented.
+
+
+## Unified workspace chrome — 2026-12-08
+
+All non-conversation routes now share the same JARVIS operating-environment header language: SIDON identity, current workspace context, truthful runtime availability, venture scope selection where applicable, and a direct return to the central assistant. The compact left navigation remains the persistent way to move between operational environments. This is shared application chrome; each destination still renders its existing real records and workflows rather than fabricated agent/operation data.
+
+
+## Persistent conversation across workspaces — 2026-12-08
+
+The central SIDON conversation is now available as a persistent right-side dock while the founder explores non-conversation routes. The dock uses the same root-owned conversation, venture scope, history, model/provider selection, NVIDIA consent and authenticated send handlers as the primary cockpit. It can be hidden from its own header and reopened from the shared workspace header. On narrow screens it moves below the active workspace content rather than covering it.
+
+This keeps the assistant available while inspecting agents, tasks, operations, knowledge, ventures and model configuration. The dedicated conversation route remains the immersive full-size JARVIS cockpit.
+
+
+## Persistent assistant presence across routes
+
+The dedicated conversation route is the immersive center-presence cockpit. On all other authenticated workspaces, the same root-owned conversation is available in a persistent, hideable dock. This makes SIDON conversational while the founder explores Portfolio, tasks, agents, operations, Knowledge and Model Hub without introducing a second conversation state store. The dock preserves the selected venture, current conversation, provider/model and existing NVIDIA sharing preference.
