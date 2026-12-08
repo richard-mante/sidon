@@ -1,0 +1,37 @@
+name: Refresh particle-morph workspace lockfile
+
+on:
+  push:
+    branches:
+      - implementation/particle-morph-upstream-engine
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve workspace dependencies and refresh lockfile
+        run: pnpm install --no-frozen-lockfile
+      - name: Commit generated lockfile
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "Lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore: resolve particle morph workspace dependencies"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
