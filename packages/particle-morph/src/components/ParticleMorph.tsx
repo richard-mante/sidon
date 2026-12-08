@@ -281,14 +281,8 @@ export function ParticleMorph({
   targetParticleCount = 5000,
   particleColor = '#ffffff',
   particleSize = 3,
-  particleSizeRange = {
-    min: 0.2,
-    max: 2.0
-  },
-  camera = {
-    position: [0, 0, 10],
-    fov: 75
-  },
+  particleSizeRange = { min: 0.2, max: 2.0 },
+  camera = { position: [0, 0, 10], fov: 75 },
   interactive = false,
   rotation,
   particleAnimation = {
@@ -304,8 +298,7 @@ export function ParticleMorph({
     coverage: 0.25
   },
   className,
-  progress: controlledProgress,
-  className
+  progress: controlledProgress
 }: ParticleMorphConfig) {
   const pageScrollProgress = useScrollProgress(true);
   const scrollProgress = controlledProgress ?? pageScrollProgress;
