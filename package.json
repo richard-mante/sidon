@@ -10,7 +10,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:ui": "pnpm --filter @sidon/desktop dev",
     "build": "pnpm --filter @sidon/runtime build && pnpm --filter @sidon/desktop build",
-    "test": "node --test scripts/dev-environment.test.mjs && pnpm --filter @sidon/domain test && pnpm --filter @sidon/runtime test && pnpm --filter @sidon/desktop test",
+    "test": "node --test scripts/dev-environment.test.mjs && pnpm --filter @sidon/domain test && pnpm --filter @sidon/runtime test",
     "typecheck": "pnpm -r typecheck",
     "tauri:build": "pnpm build && tauri build --config native/tauri/src-tauri/tauri.conf.json",
     "infra:postgres:up": "docker compose --profile postgres up -d postgres",

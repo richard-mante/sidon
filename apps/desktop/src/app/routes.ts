@@ -1,5 +1,6 @@
 export const appRoutes = [
   { path: "/dashboard", label: "Overview", group: "Hidden" },
+  { path: "/ventures", label: "Ventures", group: "Hidden" },
   { path: "/conversations", label: "SIDON", group: "Core" },
   { path: "/work", label: "Work", group: "Work" },
   { path: "/operations", label: "Operations", group: "Work" },
@@ -19,7 +20,7 @@ export function getRouteTitle(pathname: string) {
 
 const navigationAliases: Record<string, AppRoutePath> = {
   sidon: "/conversations", assistant: "/conversations", chat: "/conversations", conversations: "/conversations", home: "/conversations",
-  overview: "/dashboard", dashboard: "/dashboard",
+  overview: "/dashboard", dashboard: "/dashboard", portfolio: "/ventures", ventures: "/ventures",
   work: "/work", tasks: "/work", projects: "/work", "my work": "/work",
   operations: "/operations", "operations universe": "/operations",
   knowledge: "/knowledge", "knowledge universe": "/knowledge",

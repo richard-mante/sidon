@@ -56,7 +56,7 @@ import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
-import { getRouteTitle, resolveNavigationCommand } from "@/app/routes";
+import { getRouteTitle } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -336,23 +336,12 @@ export default function App() {
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string, cloudConsent: boolean) {
     event.preventDefault();
-    const content = conversationDraft.trim();
-    if (!content || conversationSending) return;
-
-    const navigationIntent = resolveNavigationCommand(content);
-    if (navigationIntent) {
-      setConversationDraft("");
-      setConversationError("");
-      navigate(navigationIntent.path);
-      toast.success(`Opening ${navigationIntent.label}`);
-      return;
-    }
-
-    if (!selectedScope || !activeConversationId || !modelId) return;
+    if (!selectedScope || !activeConversationId || !modelId || !conversationDraft.trim() || conversationSending) return;
     if (provider === "nvidia-nim" && !cloudConsent) {
       setConversationError("Confirm cloud consent before sending this conversation to NVIDIA.");
       return;
     }
+    const content = conversationDraft.trim();
     setConversationSending(true);
     setConversationError("");
     try {
