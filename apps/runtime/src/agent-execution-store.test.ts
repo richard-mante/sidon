@@ -42,7 +42,7 @@ function setup() {
     requestedBy: founder.id,
     idempotencyKey: randomUUID()
   }, now);
-  db.prepare("UPDATE operations SET status = 'classified', acceptance_criteria_json = ? WHERE id = ?")
+  db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
     .run(JSON.stringify(criteria), created.operation.id);
   registerAgentProfile(db, {
     agentId: "agent:research",
