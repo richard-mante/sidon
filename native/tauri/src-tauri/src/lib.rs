@@ -1260,12 +1260,10 @@ fn list_agent_assignments(
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
-    runtime.request("agents.assignments.list", json!({
-        "scope": scope,
-        "operationId": operation_id,
-        "agentId": agent_id,
-        "limit": limit.unwrap_or(50)
-    }))
+    let mut payload = json!({ "scope": scope, "limit": limit.unwrap_or(50) });
+    if let Some(operation_id) = operation_id { payload["operationId"] = json!(operation_id); }
+    if let Some(agent_id) = agent_id { payload["agentId"] = json!(agent_id); }
+    runtime.request("agents.assignments.list", payload)
 }
 
 #[tauri::command]
