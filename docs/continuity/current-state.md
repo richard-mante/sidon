@@ -227,7 +227,7 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Added a hide/show conversation control so the presence can occupy the full stage; narrow layouts use a dismissible conversation overlay.
 - Preserved existing conversation, venture scope, history, provider selection and local navigation handlers. Voice is visibly not connected; no fake capture/playback is presented.
 - This is a primary-route UI implementation. Secondary route redesign, voice runtime, computer-use runtime and system-awareness runtime remain separate work.
-- Source changes merged status and verification must be recorded after PR review; builds and visual checks have not yet been run.
+- PR #130 (primary center-presence/right-conversation cockpit), PR #131 (shared JARVIS chrome across secondary routes), and PR #132 (persistent conversation dock across non-conversation workspaces) are merged to main. Merge commits: `a43ac3537703544be1b620b481d313e8ebb554a8`, `05014369ddc5467195c9e3bc7ed8e0746c2e6044`, and `73cf01232a5e18eba6ae65f8229b7b634e2d0097`. No GitHub Actions runs were returned; local install, typecheck, desktop build and visual review remain outstanding.
 
 
 ## 2026-12-08 — Unified JARVIS workspace chrome
