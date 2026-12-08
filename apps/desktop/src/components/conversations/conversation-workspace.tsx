@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import type { Conversation, ConversationMessage, OllamaModelSummary, Scope } from "@/app/contracts";
+import { scopeKey, type Conversation, type ConversationMessage, type OllamaModelSummary, type Scope } from "@/app/contracts";
 import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { AssistantPresence } from "@/components/conversations/assistant-presence";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Props = {
-  scope: Scope | null; conversations: Conversation[]; messages: ConversationMessage[];
+  scope: Scope | null; scopes: Scope[]; onScopeChange: (scope: Scope) => void; conversations: Conversation[]; messages: ConversationMessage[];
   activeConversationId: string; models: OllamaModelSummary[]; selectedModelId: string;
   nvidiaModels: NvidiaFreeEndpoint[]; nvidiaConfigured: boolean; nvidiaError: string;
   providerMode: "ollama" | "nvidia-nim"; selectedNvidiaModelId: string;
@@ -29,7 +29,7 @@ function time(value: string) {
 
 export function ConversationWorkspace(props: Props) {
   const {
-    scope, conversations, messages, activeConversationId, models, selectedModelId, nvidiaModels,
+    scope, scopes, onScopeChange, conversations, messages, activeConversationId, models, selectedModelId, nvidiaModels,
     nvidiaConfigured, nvidiaError, providerMode, selectedNvidiaModelId, loading, sending, error,
     draft, onDraftChange, onCreateConversation, onSelectConversation, onModelChange,
     onProviderModeChange, onNvidiaModelChange, onSend, onOpenModelHub
@@ -38,6 +38,7 @@ export function ConversationWorkspace(props: Props) {
   const [cloudConsent, setCloudConsent] = useState(false);
   const [query, setQuery] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
   const activeConversation = conversations.find(item => item.id === activeConversationId);
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
@@ -64,7 +65,7 @@ export function ConversationWorkspace(props: Props) {
   return (
     <section className="sidon-assistant-shell">
       <div className="sidon-assistant-layout">
-        <aside className={historyOpen ? "sidon-chat-history is-open" : "sidon-chat-history"} aria-label="Conversation history">
+        <aside className={["sidon-chat-history", historyOpen ? "is-open" : "", historyCollapsed ? "is-collapsed" : ""].filter(Boolean).join(" ")} aria-label="Conversation history">
           <div className="sidon-chat-history-heading"><div><span className="sidon-chat-eyebrow">YOUR WORKSPACE</span><h2>Conversations</h2></div><Button type="button" size="sm" variant="ghost" className="sidon-chat-new" onClick={onCreateConversation} disabled={loading || sending} aria-label="New conversation"><AppIcon name="plus" /></Button></div>
           <label className="sidon-chat-search"><span aria-hidden="true">⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search">×</button>}</label>
           <div className="sidon-chat-history-list">
@@ -77,7 +78,7 @@ export function ConversationWorkspace(props: Props) {
 
         <div className="sidon-assistant-main">
           <header className="sidon-assistant-toolbar">
-            <div className="sidon-assistant-context"><Button type="button" size="sm" variant="ghost" className="sidon-chat-history-toggle" onClick={() => setHistoryOpen(value => !value)} aria-expanded={historyOpen} aria-label="Toggle conversation history">☰</Button><span className="sidon-assistant-wordmark">SIDON</span><span className="sidon-assistant-context-divider" /><span className="sidon-assistant-venture">{scope.ventureName}</span><span className="sidon-assistant-private">PRIVATE CONTEXT</span></div>
+            <div className="sidon-assistant-context"><Button type="button" size="sm" variant="ghost" className="sidon-chat-history-toggle" onClick={() => { if (window.matchMedia("(max-width: 760px)").matches) setHistoryOpen(value => !value); else setHistoryCollapsed(value => !value); }} aria-expanded={window.matchMedia("(max-width: 760px)").matches ? historyOpen : !historyCollapsed} aria-label="Toggle conversation history">☰</Button><span className="sidon-assistant-wordmark">SIDON</span><span className="sidon-assistant-context-divider" /><Select value={scopeKey(scope)} onValueChange={value => { const nextScope = scopes.find(item => scopeKey(item) === value); if (nextScope) onScopeChange(nextScope); }}><SelectTrigger aria-label="Active venture" className="sidon-chat-scope-trigger"><SelectValue /></SelectTrigger><SelectContent>{scopes.map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent></Select><span className="sidon-assistant-private">PRIVATE CONTEXT</span></div>
             <div className="sidon-assistant-toolbar-right"><span className="sidon-assistant-model-indicator"><i />{modelLabel}</span><Button type="button" size="sm" variant="ghost" onClick={onCreateConversation} disabled={loading || sending} className="sidon-new-thread"><AppIcon name="plus" /><span>New chat</span></Button></div>
           </header>
           {historyOpen && <button type="button" className="sidon-chat-history-backdrop" aria-label="Close conversation history" onClick={() => setHistoryOpen(false)} />}
