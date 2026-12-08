@@ -1,6 +1,6 @@
 # JARVIS Interface Rebuild
 
-**Status:** Founder-approved interface direction; upstream particle-morph engine integration in progress.  
+**Status:** Founder-approved JARVIS cockpit implementation; center-presence/right-conversation layout implemented on the main conversation route.  
 **Scope:** Interface and visual system only. Existing authenticated runtime, conversation persistence, venture scope, model selection and inference paths remain in place. Voice, telemetry and agent execution backends are not part of this interface pass.
 
 ## Product intent
@@ -47,3 +47,14 @@ The primary surface is the JARVIS cockpit. It is the entry point for conversatio
 - Layout adapts to desktop and mobile widths without clipping the command controls or presence.
 - Reduced-motion and WebGL-unavailable behavior remain graceful.
 - The contributor reports actual test/build/visual verification separately from code authored or PR merged.
+
+
+## Full cockpit implementation — 2026-12-08
+
+The primary JARVIS route now uses a deliberate three-zone composition: the existing compact application rail on the left, an expansive particle presence in the center, and a persistent conversation workspace on the right. The conversation panel owns the full message history, composer, provider/model selection and session controls. It can be hidden to give the presence the full stage and reopened without losing the active session.
+
+The center presence is the actual vendored upstream `@sidon/particle-morph` component. Its current visual states remain limited to real UI-known states (ready, thinking while inference is pending, and unavailable). The right panel presents voice as a first-class future channel but clearly reports that the voice engine is not connected; no microphone capture, speech playback, fake waveform or interruption behavior is claimed.
+
+The desktop layout prioritizes the particle stage; narrow screens retain the presence underneath a dismissible conversation overlay. Conversation history, venture scope, local/NVIDIA provider selection, navigation intents, NVIDIA sharing preference and existing authenticated message submission remain wired to their existing application handlers.
+
+This is the first complete primary cockpit slice, not a claim that every secondary route has already been redesigned or that voice/computer-use/system-awareness backends are implemented.
