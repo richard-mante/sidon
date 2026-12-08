@@ -152,7 +152,7 @@ export function createAgentAssignment(
         (operation.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
       throw new AgentExecutionError("ASSIGNMENT_SCOPE_MISMATCH", "The assignment and operation must have exactly the same venture and project scope.");
     }
-    if (!["classified", "planning", "awaiting_approval", "ready"].includes(operation.status)) {
+    if (!["classified", "planning", "awaiting_approval", "ready"].includes(operation.status) || !operation.procedure) {
       throw new AgentExecutionError("OPERATION_NOT_CLASSIFIED", "Classify the operation and define its acceptance criteria before proposing agent work.");
     }
     if (!operation.acceptanceCriteria.length) {
@@ -227,6 +227,11 @@ export function createAgentAssignment(
     return { assignment, replayed: false };
   });
   return transaction();
+}
+
+export function getAgentAssignment(db: Database.Database, assignmentId: string): AgentAssignmentRecord | null {
+  const row = db.prepare("SELECT * FROM agent_assignments WHERE id = ?").get(assignmentId) as Row | undefined;
+  return row ? mapAssignment(row) : null;
 }
 
 export function listAgentAssignments(db: Database.Database, inputValue: unknown): AgentAssignmentRecord[] {
