@@ -1,3 +1,8 @@
+## 2026-12-08 — Navigation implementation state reconciled (PR #125)
+
+- Update the canonical state to distinguish the merged allowlisted SIDON route-navigation command from general natural-language action planning and external computer control.
+- Record the Actions run evidence accurately; CI jobs failed without returned steps/logs, and no local tests/builds are claimed.
+
 ## 2026-12-08 — Navigation command composer and continuity (PR #124)
 
 - Keep the conversation composer available for recognized route commands even when no inference model is configured; recognized navigation bypasses model and NVIDIA cloud-consent gating only for the allowlisted route action.

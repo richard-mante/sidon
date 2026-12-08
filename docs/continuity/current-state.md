@@ -4,8 +4,9 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** c782f7f65df5490b44ccceb3d772695e519257bb
-**Latest merged PR:** [#124 — Make navigation commands available without inference](https://github.com/richard-mante/sidon/pull/124)
+**Latest main commit:** 34e8c85977794ad7242f44a088a3a1f78a6388ff
+**Latest merged PR:** [#125 — Record SIDON navigation command implementation state](https://github.com/richard-mante/sidon/pull/125)
+**Recent implementation PR:** [#124 — Make navigation commands available without inference](https://github.com/richard-mante/sidon/pull/124)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
