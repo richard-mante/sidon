@@ -59,6 +59,7 @@ export const agentAssignmentListCommandSchema = z.object({
 export const agentAssignmentDecisionCommandSchema = z.object({
   scope: operationScopeSchema,
   assignmentId: z.string().uuid(),
+  expectedVersion: z.number().int().min(1),
   decision: z.enum(["approve", "reject"]),
   reason: z.string().trim().min(1).max(2000)
 }).strict();
@@ -116,7 +117,9 @@ export type AgentAssignmentStatus = z.infer<typeof agentAssignmentStatusSchema>;
 export type AgentRunStatus = z.infer<typeof agentRunStatusSchema>;
 export type AgentExecutionLimits = z.infer<typeof agentExecutionLimitsSchema>;
 export type AgentAssignmentCreateCommand = z.infer<typeof agentAssignmentCreateCommandSchema>;
+export type AgentAssignmentDecisionCommand = z.infer<typeof agentAssignmentDecisionCommandSchema>;
 export type AgentAssignmentRecord = z.infer<typeof agentAssignmentRecordSchema>;
 export type AgentRunCreateCommand = z.infer<typeof agentRunCreateCommandSchema>;
 export type AgentRunRecord = z.infer<typeof agentRunRecordSchema>;
+export type AgentRunTransitionCommand = z.infer<typeof agentRunTransitionCommandSchema>;
 export type AgentExecutionEvent = z.infer<typeof agentExecutionEventSchema>;
