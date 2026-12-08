@@ -4,8 +4,9 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** dc3110e8f387a7476dd1d772a5748fd4fcce2514
-**Latest merged PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
+**Latest main commit:** c782f7f65df5490b44ccceb3d772695e519257bb
+**Latest merged PR:** [#124 — Make navigation commands available without inference](https://github.com/richard-mante/sidon/pull/124)
+**Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
 **Latest chat UX PR:** [#116 — Full-screen Jarvis chat workspace](https://github.com/richard-mante/sidon/pull/116)
@@ -26,7 +27,7 @@ Preserve existing foundations: Tauri 2/React desktop and authenticated runtime b
 
 **SIDON is not yet a functioning autonomous organization or computer-operating assistant.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces, typed in-app navigation commands, computer-use adapters, push-to-talk capture/STT/TTS playback, runtime-driven presence states and system telemetry remain incomplete or not connected.
 
-**Verification:** no local frozen install, tests, typecheck, desktop build, Rust check or visual review ran in this session. Merge status is not verification evidence.
+**Verification:** route tests were authored and added to the root test command but were not executed in this session. The GitHub Actions push run for `c782f7f` completed with failed runtime/desktop jobs but returned no job steps or logs, so it provides no actionable source-level failure evidence. No local frozen install, tests, typecheck, desktop build, Rust check or visual review ran. Merge status is not verification evidence.
 
 ## Accepted JARVIS experience and command operation
 
@@ -54,7 +55,7 @@ Authoritative product references: [ADR 0017](../decisions/0017-founder-experienc
 - ADR 0019 is implemented as the current experience direction: immersive particle presence, minimal navigation and equal voice/text interaction.
 - The conversation-first home, compact navigation rail, Base UI + Animate UI desktop primitives and evidence-based particle states are merged to main.
 - The particle presence currently reflects ready/thinking/unavailable states; it is not yet connected to real microphone capture, speech transcription, speech synthesis, audio-reactive playback or execution lifecycle signals.
-- The conversation workspace now recognizes explicit single-target navigation phrases (for example, “open Knowledge”, “go to Operations”, “show me Ventures”) and routes directly to registered SIDON pages without invoking inference. This initial command path is deterministic and allowlisted; arbitrary actions, compound commands and external computer control are not executed.
+- The conversation workspace recognizes explicit single-target navigation phrases (for example, “open Knowledge”, “go to Operations”, “show me Ventures”) and routes directly to registered SIDON pages without invoking inference. The composer remains available for these commands even when no model is configured or NVIDIA consent is absent. This initial command path is deterministic and allowlisted; arbitrary actions, compound commands and external computer control are not executed.
 - Linux telemetry and resource-aware model scheduling are not implemented.
 - No always-on listening or nonfunctional microphone control is presented. Voice remains a next implementation milestone using explicit push-to-talk.
 - Local frozen install, typecheck, tests, desktop build, Rust checks and native visual review remain unverified.
