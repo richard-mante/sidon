@@ -38,7 +38,6 @@ export function AssistantPresence({ state, provider }: AssistantPresenceProps) {
           rotation={{ autoRotate: { enabled: true, dampingFactor: 0.035, speed: { y: 0.0015, x: 0.00025 } } }}
           particleAnimation={{ enabled: true, dampingFactor: 0.78, driftSpeed: 0.24, driftAmplitude: 0.28 }}
           glow={{ enabled: true, intensity: 2.1, frequency: 1.15, coverage: 0.42 }}
-          className="absolute inset-0"
         />
         <span className="sidon-presence-aura" aria-hidden="true" />
       </div>
