@@ -90,6 +90,6 @@ export interface ParticleMorphConfig {
     coverage?: number; // Percentage of particles that glow 0-1 (default: 0.25 = 25%)
   };
   className?: string;
-  style?: React.CSSProperties;
+  progress?: number; // Optional controlled morph progress (0-1); defaults to page scroll
 }
 
