@@ -1207,13 +1207,13 @@ export default function App() {
 
   return (
     <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
-      {!isPortfolio && <AppSidebar
+      <AppSidebar
         identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
         ventureName={selectedScope?.ventureName ?? "Venture"}
-      />}
+      />
 
       <section className="workspace">
-        {!isPortfolio && activePath !== "/conversations" && <WorkspaceHeader
+        {activePath !== "/conversations" && <WorkspaceHeader
           title={getRouteTitle(activePath)}
           health={health}
           scopes={scopes}
