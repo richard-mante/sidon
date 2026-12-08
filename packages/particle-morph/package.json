@@ -1,0 +1,25 @@
+{
+  "name": "@sidon/particle-morph",
+  "version": "1.5.0-sidon.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "SIDON integration of the particle-morph engine by Mohammad Alipour",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "gsap": "^3.12.0",
+    "three": "^0.185.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/three": "^0.183.1",
+    "typescript": "^5.8.3"
+  }
+}
