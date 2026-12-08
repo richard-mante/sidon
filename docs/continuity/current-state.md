@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** 34e8c85977794ad7242f44a088a3a1f78a6388ff
-**Latest merged PR:** [#125 — Record SIDON navigation command implementation state](https://github.com/richard-mante/sidon/pull/125)
-**Recent implementation PR:** [#124 — Make navigation commands available without inference](https://github.com/richard-mante/sidon/pull/124)
+**Latest main commit:** 63ec6870fe3aec9b206d873aa8c90298fee54c9f
+**Latest merged PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
+**Recent implementation PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
@@ -28,13 +28,13 @@ Preserve existing foundations: Tauri 2/React desktop and authenticated runtime b
 
 **SIDON is not yet a functioning autonomous organization or computer-operating assistant.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces, general natural-language action planning, computer-use adapters, push-to-talk capture/STT/TTS playback, runtime-driven presence states and system telemetry remain incomplete or not connected.
 
-**Verification:** route tests were authored and added to the root test command but were not executed in this session. The GitHub Actions push run for `c782f7f` completed with failed runtime/desktop jobs but returned no job steps or logs, so it provides no actionable source-level failure evidence. No local frozen install, tests, typecheck, desktop build, Rust check or visual review ran. Merge status is not verification evidence.
+**Verification:** PR #127 merged. No local frozen install, tests, typecheck, desktop build, Rust check or visual review ran. Its GitHub Actions pull-request run reported desktop/runtime failures but exposed no job steps or logs; the run completed within seconds and provides no actionable source-level failure evidence. Merge status is not verification evidence. The new cockpit and particle morph must be visually checked on the founder's Zorin Linux desktop.
 
 ## Accepted JARVIS experience and command operation
 
 The founder has confirmed that SIDON must become a full JARVIS-style operating environment. The accepted target includes a living GPU particle presence, equal voice/text interaction, typed command execution, in-app navigation, bounded project/file operations, separately permissioned external desktop computer use, read-only Linux system awareness and one shared conversation/runtime. Push-to-talk is the initial voice mode; wake word/always-on capture remain off. Computer operation is not an unrestricted shell or generic click executor: commands are typed, scoped, policy-checked, visible, cancellable and audited. See [JARVIS Experience](../product/jarvis-experience.md) for the full contract and acceptance criteria.
 
-**Current implementation remains partial:** WebGL presence has only ready/thinking/unavailable states; conversation is text-only; local STT/TTS contracts and registry are not an end-to-end audio pipeline; no computer-use adapter or Linux telemetry service is connected. PR #123 adds a deterministic, allowlisted text-command resolver for explicit in-app navigation; this is the first narrow command-execution slice, not general computer control. The new product spec is accepted direction, not shipped capability.
+**Current implementation remains partial:** PR #127 replaces the conventional conversation screen with a JARVIS cockpit and replaces the face-like particle field with a custom WebGL renderer that morphs between sphere, vortex and halo target buffers. The cockpit includes a voice console, but microphone capture, STT, TTS, playback, interruption and voice runtime integration are explicitly not implemented; the controls are marked unavailable. The presence still has only ready/thinking/unavailable semantic states, and these are not yet connected to voice or agent runtime events. No computer-use adapter or Linux telemetry service is connected. PR #123 adds a deterministic, allowlisted text-command resolver for explicit in-app navigation; this is the first narrow command-execution slice, not general computer control. See [JARVIS Interface Rebuild](../product/jarvis-interface-redesign.md).
 
 ## Product direction
 
