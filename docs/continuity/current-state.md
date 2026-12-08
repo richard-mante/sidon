@@ -235,3 +235,12 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - Updated the shared header for non-conversation routes to use the JARVIS visual language and expose a direct "Talk to SIDON" return action.
 - Kept existing runtime health, venture selection, identity and sign-out behavior wired to their original handlers.
 - Applied consistent JARVIS styling to secondary-route page headings and the workspace background. Individual route information architecture and richer contextual views remain future work.
+
+
+## 2026-12-08 — Persistent JARVIS conversation dock
+
+- Added a shared conversation dock to non-conversation routes, backed by the same root-owned conversation state and authenticated handlers as the full cockpit.
+- The dock includes active messages, history search/selection, new conversation, provider/model selection, Enter-to-send and truthful voice-not-connected status.
+- Added open/close behavior through the dock and shared workspace header; responsive layouts place the dock below route content on narrow screens.
+- No parallel conversation store or backend behavior was introduced.
+- Verification remains pending: local install, typecheck, desktop build and visual review have not been run in this environment.
