@@ -121,3 +121,8 @@ export const agentCreateCommandSchema = z.object({
   mission: z.string().trim().min(1).max(2000).nullish(),
   responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish()
 }).strict();
+
+export const agentProfileVersionCreateCommandSchema = agentCreateCommandSchema.extend({
+  expectedProfileVersion: z.number().int().min(1),
+  reason: z.string().trim().min(3).max(2000)
+}).strict();
