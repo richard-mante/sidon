@@ -120,6 +120,14 @@ export default function App() {
   const [selectedModelId, setSelectedModelId] = useState("");
   const [providerMode, setProviderMode] = useState<"ollama" | "nvidia-nim">("nvidia-nim");
   const [selectedNvidiaModelId, setSelectedNvidiaModelId] = useState("nvidia/nemotron-3.5-bolt-e4b");
+  const [nvidiaConversationSharingEnabled, setNvidiaConversationSharingEnabled] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem("sidon.nvidiaConversationSharingEnabled");
+      return stored === null ? true : stored === "true";
+    } catch {
+      return true;
+    }
+  });
   const [nvidiaConfigured, setNvidiaConfigured] = useState(false);
   const [nvidiaBusy, setNvidiaBusy] = useState(false);
   const [nvidiaError, setNvidiaError] = useState("");
@@ -334,7 +342,7 @@ export default function App() {
     }
   }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
 
-  async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string, cloudConsent: boolean) {
+  async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
     const content = conversationDraft.trim();
     if (!content || conversationSending) return;
@@ -349,8 +357,8 @@ export default function App() {
     }
 
     if (!selectedScope || !activeConversationId || !modelId) return;
-    if (provider === "nvidia-nim" && !cloudConsent) {
-      setConversationError("Confirm cloud consent before sending this conversation to NVIDIA.");
+    if (provider === "nvidia-nim" && !nvidiaConversationSharingEnabled) {
+      setConversationError("NVIDIA conversation sharing is disabled. Enable it in Model Settings to use hosted inference.");
       return;
     }
     setConversationSending(true);
@@ -370,7 +378,7 @@ export default function App() {
           userMessageId: created.message.id,
           modelId,
           providerType: provider,
-          cloudConsent
+          cloudConsent: nvidiaConversationSharingEnabled
         });
         setConversationMessages(previous => [...previous, reply.message]);
       } catch (error) {
@@ -1310,6 +1318,11 @@ export default function App() {
             nvidiaBusy={nvidiaBusy}
             nvidiaError={nvidiaError}
             nvidiaTestResult={nvidiaTestResult}
+            nvidiaConversationSharingEnabled={nvidiaConversationSharingEnabled}
+            onNvidiaConversationSharingChange={enabled => {
+              setNvidiaConversationSharingEnabled(enabled);
+              try { window.localStorage.setItem("sidon.nvidiaConversationSharingEnabled", String(enabled)); } catch { /* Keep the in-memory preference for this session. */ }
+            }}
             onSaveNvidiaApiKey={saveNvidiaApiKey}
             onTestNvidiaConnection={testNvidiaConnection}
             onRemoveNvidiaApiKey={removeNvidiaApiKey}
