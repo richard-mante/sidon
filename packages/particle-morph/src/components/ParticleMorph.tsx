@@ -341,12 +341,17 @@ export function ParticleMorph({
   const interactiveEnabled = interactive === true; // Default to false
 
   return (
-    <div className={`particle-morph-root ${className ?? ''}`}>
+    <div className={`relative h-full w-full min-h-0 min-w-0 ${className ?? ''}`}>
       <div
         ref={canvasRef}
-        className={isDragging ? 'particle-morph-canvas is-dragging' : 'particle-morph-canvas'}
+        className={interactiveEnabled
+          ? isDragging
+            ? 'absolute inset-0 z-0 h-full w-full cursor-grabbing touch-none overflow-hidden'
+            : 'absolute inset-0 z-0 h-full w-full cursor-grab touch-none overflow-hidden'
+          : 'absolute inset-0 z-0 h-full w-full overflow-hidden pointer-events-none'}
       >
         <Canvas
+          className="block h-full w-full"
           camera={{
             position: resolvedCameraPosition,
             fov: resolvedCameraFov
