@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AgentAssignmentRecord } from "@sidon/contracts";
 
 export type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 export const loginInputSchema = z.object({ email: z.string().trim().email("Enter a valid email address.").max(254), password: z.string().min(12, "Password must contain at least 12 characters.").max(128) });
@@ -69,7 +70,27 @@ export const procedureCriteriaSchema = z.array(z.object({
   verificationMethod: z.string().min(1),
   evidenceType: z.string().min(1)
 })).min(1);
-export type Operation = { id: string; objective: string; category: string; priority: "low" | "normal" | "high" | "urgent"; risk: string | null; status: string; createdAt: string; updatedAt: string; version: number };
+export type Operation = {
+  id: string;
+  objective: string;
+  category: string;
+  priority: "low" | "normal" | "high" | "urgent";
+  risk: string | null;
+  status: string;
+  procedure: { procedureId: string; version: string } | null;
+  acceptanceCriteria: Array<{
+    id: string;
+    description: string;
+    mandatory: boolean;
+    verificationMethod: "automated" | "independent_agent" | "human" | "external_confirmation";
+    evidenceType: string;
+  }>;
+  inputRefs: string[];
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+export type AgentAssignment = AgentAssignmentRecord;
 export type OperationHistory = {
   events: Array<{
     id: string;
