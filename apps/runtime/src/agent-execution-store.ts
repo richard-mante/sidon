@@ -188,8 +188,10 @@ export function createAgentAssignment(
     }
 
     const id = randomUUID();
+    const { idempotencyKey, ...assignmentFields } = input;
+    void idempotencyKey;
     const assignment = agentAssignmentRecordSchema.parse({
-      ...input,
+      ...assignmentFields,
       id,
       status: "proposed",
       createdBy: actorId,
