@@ -161,7 +161,12 @@ function createMorphTargets(count: number) {
 function ParticleMorph({ state }: { state: PresenceState }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
+  const redrawRef = useRef<(() => void) | null>(null);
   stateRef.current = state;
+
+  useEffect(() => {
+    redrawRef.current?.();
+  }, [state]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -246,6 +251,7 @@ function ParticleMorph({ state }: { state: PresenceState }) {
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
       gl.drawArrays(gl.POINTS, 0, count);
     };
+    redrawRef.current = () => draw(performance.now());
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
@@ -275,6 +281,7 @@ function ParticleMorph({ state }: { state: PresenceState }) {
 
     return () => {
       disposed = true;
+      redrawRef.current = null;
       observer.disconnect();
       document.removeEventListener("visibilitychange", resume);
       reducedMotion.removeEventListener("change", resume);
