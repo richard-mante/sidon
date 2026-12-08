@@ -158,8 +158,14 @@ export function createAgentAssignment(
     if (!operation.acceptanceCriteria.length) {
       throw new AgentExecutionError("ACCEPTANCE_CRITERIA_REQUIRED", "The linked operation must have acceptance criteria before agent work can be proposed.");
     }
-    const operationCriteria = new Map(operation.acceptanceCriteria.map(item => [item.id, JSON.stringify(item)]));
-    if (input.acceptanceCriteria.some(item => operationCriteria.get(item.id) !== JSON.stringify(item))) {
+    const operationCriteria = new Map(operation.acceptanceCriteria.map(item => [item.id, item]));
+    if (input.acceptanceCriteria.some(item => {
+      const recorded = operationCriteria.get(item.id);
+      return !recorded || recorded.description !== item.description ||
+        recorded.mandatory !== item.mandatory ||
+        recorded.verificationMethod !== item.verificationMethod ||
+        recorded.evidenceType !== item.evidenceType;
+    })) {
       throw new AgentExecutionError("ACCEPTANCE_CRITERIA_MISMATCH", "Assignment acceptance criteria must exactly match criteria recorded on the linked operation.");
     }
 
