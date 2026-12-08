@@ -7,13 +7,14 @@
 1. README.md — product identity and principles.
 2. docs/continuity/current-state.md — latest implementation state, limitations, verification evidence and next sequence.
 3. docs/product/organization-operating-model.md — canonical organization product model.
-4. docs/continuity/AI-HANDOFF.md — mandatory self-contained AI handoff.
-5. docs/continuity/README.md — continuity protocol.
-6. docs/decisions/README.md — accepted, open and superseded decisions.
-7. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
-8. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
-9. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
-10. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
+4. docs/product/jarvis-experience.md — canonical JARVIS presence, voice, computer-operation and system-awareness contract.
+5. docs/continuity/AI-HANDOFF.md — mandatory self-contained AI handoff.
+6. docs/continuity/README.md — continuity protocol.
+7. docs/decisions/README.md — accepted, open and superseded decisions.
+8. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
+9. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
+10. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
+11. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
 
 The repository is the canonical project record. Verify current GitHub state; do not rely on chat history or this file alone.
 
@@ -42,7 +43,10 @@ SIDON is a founder-first, private, AI-powered operating environment for a portfo
 | Deployment | Hybrid, local-first with optional cloud | Accepted |
 | Desktop | Linux first | Accepted direction |
 | Mobile | Android companion to the same runtime | Accepted direction |
-| Voice | Push-to-talk first; wake word deferred | Accepted direction |
+| Voice | Shared voice/text context; local push-to-talk first; wake word deferred | Accepted direction |
+| Computer operation | Typed commands, native navigation and governed external desktop control | Accepted direction |
+| Presence | Living GPU particle system driven by real runtime/audio events | Accepted direction |
+| System awareness | Bounded read-only Linux telemetry and resource-aware scheduling | Accepted direction |
 | Workforce | AI agents and software systems, not people | Accepted |
 | Commercial model | Founder-first; SaaS after proof | Accepted |
 | Final technology stack | Evidence-based evaluation | Open |
@@ -83,9 +87,13 @@ Read docs/continuity/current-state.md for exact PRs, commit, open PRs, readiness
 5. Update specifications, tests, changelog, current-state and session log with every meaningful change.
 6. Review actual diffs and trust boundaries; merge only when acceptance gates pass. A merged PR does not imply a green build.
 
+## JARVIS experience priority
+
+Read docs/product/jarvis-experience.md. Implement typed in-app navigation commands first, then the local push-to-talk → STT → shared conversation → TTS/playback/interruption path, runtime-driven presence states, read-only system telemetry, and finally narrow governed external computer-use adapters. Commands from voice/text/UI must share the same policy boundary. Do not expose unrestricted shell or arbitrary click execution.
+
 ## Immediate engineering priority
 
-Follow docs/product/organization-operating-model.md and the reoriented sequence in docs/continuity/current-state.md. Establish a verified baseline and code/schema/API/UI map. Reconcile existing organization, venture, agent, task, operation, workflow and knowledge records before introducing new models. Then deliver one real end-to-end assignment through governed execution, connect scoped Knowledge retrieval, and build read-only repository onboarding. Opportunity discovery and the unified live organization interface follow on the same canonical runtime. Never enable unrestricted model-driven side effects ahead of identity, policy, budgets, approvals, emergency stop, audit and durable workflow controls.
+Follow docs/product/organization-operating-model.md, docs/product/jarvis-experience.md and the reoriented sequence in docs/continuity/current-state.md. Establish a verified baseline and code/schema/API/UI map. Reconcile existing organization, venture, agent, task, operation, workflow and knowledge records before introducing new models. Then deliver one real end-to-end assignment through governed execution, connect scoped Knowledge retrieval, and build read-only repository onboarding. Opportunity discovery and the unified live organization interface follow on the same canonical runtime. Never enable unrestricted model-driven side effects ahead of identity, policy, budgets, approvals, emergency stop, audit and durable workflow controls.
 
 Do not start unrestricted model-driven tool execution ahead of these controls.
 

@@ -8,6 +8,12 @@ The founder-confirmed north star is [SIDON Organization Operating Model](docs/pr
 
 Immediate sequence: truthful code/schema/API/UI map and verified baseline → canonical organization/venture/department/agent/assignment/run model → one real governed execution workflow → scoped Knowledge retrieval → read-only repository onboarding → controlled opportunity discovery/feasibility → unified living organization interface. PR #117 merged runtime-owned SIDON identity and venture context into Ollama and NVIDIA inference; it is foundational, not agent execution. Local verification remains unconfirmed.
 
+## JARVIS experience priority — 2026-12-08
+
+The founder confirmed a full JARVIS-style operating environment, including a living GPU presence, shared voice/text conversation, natural-language command execution, in-app navigation, scoped project/file operations, separately permissioned external desktop control, read-only Linux telemetry and resource-aware scheduling. Push-to-talk first; no wake word or always-on microphone by default. The command path must be typed, scoped, cancellable, auditable and governed by the trusted runtime—not an unrestricted shell or generic click executor. See [JARVIS Experience](docs/product/jarvis-experience.md).
+
+Immediate sequence: typed native navigation intents → local push-to-talk/STT/shared conversation/TTS/interruption → real presence events/audio reactivity → read-only system telemetry → narrow governed computer-use adapters → integration with durable agent runs. This priority complements the organization operating model; it does not replace the underlying department/agent architecture.
+
 ## Accepted product decisions
 
 - SIDON opens into an interactive portfolio of ventures; selecting a venture enters its own coherent environment.
@@ -40,7 +46,7 @@ The roadmap below remains the dependency and target sequence, not a claim that e
 
 **Still outstanding:** a complete governance/control-plane gate for agent side effects; durable workflow orchestration; secure tool broker and bounded agent execution; Knowledge Universe canonical records, ingestion and retrieval integration; Operations Universe event-derived experience; streaming/cancellation and usage records; multimodal attachment UX; additional provider adapters; background runtime hardening; Android and voice.
 
-**Immediate priority:** diagnose the latest failed Actions run and complete a real Zorin verification pass; reconcile overlapping open PRs #84 and #85 without duplicating merged work; then deliver the governance and durable-workflow foundations before enabling agent side effects. Use the current-state snapshot for the exact next sequence.
+**Immediate priority:** deliver the accepted JARVIS vertical slice while preserving the governance and durable-workflow prerequisites: typed SIDON navigation, local push-to-talk pipeline, real presence events, read-only telemetry and then narrowly scoped computer-use adapters. Use current-state and JARVIS experience docs for exact implementation gaps. No unrestricted side effects before trusted authorization, audit, budgets and emergency stop are complete.
 
 ## Delivery sequence
 

@@ -37,18 +37,23 @@ SIDON is a private AI-operated organization workspace for a founder/CEO operatin
 - Preserve venture isolation, explicit cloud consent, free/open model preference, controlled autonomy, approvals, audit, budgets and emergency stop.
 - Never claim tests, builds, scans, research, installations or execution succeeded without evidence.
 
+## Accepted JARVIS and computer-operation experience
+
+Read [docs/product/jarvis-experience.md](../product/jarvis-experience.md) before changing presence, voice, navigation, computer-use, system-awareness or command execution. SIDON must be a full JARVIS-style operating environment: one living presence, shared voice/text conversation, typed command execution, native navigation, bounded project/file access, separately permissioned external desktop control and read-only Linux telemetry. Push-to-talk first; no wake word/always-on capture by default. Commands must pass the same trusted runtime policy as text/agent actions. No unrestricted shell, generic click executor, covert private-content access or fabricated state. Distinguish target capability from implemented/verified behavior.
+
 ## How to continue
 
 1. Refresh GitHub main, branches, open/merged PRs and CI.
 2. Inspect source, migrations, contracts, tests and docs; do not infer implementation from UI or roadmap.
-3. Map work to canonical records, owners, scopes, lifecycle, events and trust boundaries.
-4. Connect/refactor existing foundations; avoid duplicate models and large-bang rewrites.
-5. Implement vertical slices: contracts → domain rules → persistence → runtime → UI → tests → docs.
-6. Never create decorative activity or claim a capability is live before its runtime path exists.
-7. Use focused branches/PRs; inspect the complete diff and CI/check evidence.
-8. **Standing founder instruction: merge PRs to main by default.** Merge after review when mergeable and no known blocker remains. Do not wait for another merge request. If tests cannot be run, state that clearly; merge only when the diff is reviewed and no known blocker remains. Do not merge through real correctness, security, data-loss or conflict blockers.
-9. Verify the merge commit and update continuity docs. A merge is not a green build.
-10. Keep important decisions and state in the repository, never only in chat.
+3. Read the accepted JARVIS experience specification when relevant.
+4. Map work to canonical records, owners, scopes, lifecycle, events and trust boundaries.
+5. Connect/refactor existing foundations; avoid duplicate models and large-bang rewrites.
+6. Implement vertical slices: contracts → domain rules → persistence → runtime → UI → tests → docs.
+7. Never create decorative activity or claim a capability is live before its runtime path exists.
+8. Use focused branches/PRs; inspect the complete diff and CI/check evidence.
+9. **Standing founder instruction: merge PRs to main by default.** Merge after review when mergeable and no known blocker remains. Do not wait for another merge request. If tests cannot be run, state that clearly; merge only when the diff is reviewed and no known blocker remains. Do not merge through real correctness, security, data-loss or conflict blockers.
+10. Verify the merge commit and update continuity docs. A merge is not a green build.
+11. Keep important decisions and state in the repository, never only in chat.
 
 ## Status vocabulary
 
