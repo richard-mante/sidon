@@ -121,7 +121,8 @@ function createMorphTargets(count: number) {
     const y = 1 - 2 * t;
     const radial = Math.sqrt(Math.max(0, 1 - y * y));
     const angle = index * goldenAngle;
-    const shell = 0.56 + 0.44 * ((Math.sin(index * 12.9898) * 43758.5453) % 1 + 1) % 1;
+    const shellNoise = Math.sin(index * 12.9898) * 43758.5453;
+    const shell = 0.56 + 0.44 * (shellNoise - Math.floor(shellNoise));
     const sx = Math.cos(angle) * radial * shell;
     const sy = y * shell;
     const sz = Math.sin(angle) * radial * shell;
