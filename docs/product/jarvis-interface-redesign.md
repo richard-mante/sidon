@@ -58,3 +58,8 @@ The center presence is the actual vendored upstream `@sidon/particle-morph` comp
 The desktop layout prioritizes the particle stage; narrow screens retain the presence underneath a dismissible conversation overlay. Conversation history, venture scope, local/NVIDIA provider selection, navigation intents, NVIDIA sharing preference and existing authenticated message submission remain wired to their existing application handlers.
 
 This is the first complete primary cockpit slice, not a claim that every secondary route has already been redesigned or that voice/computer-use/system-awareness backends are implemented.
+
+
+## Unified workspace chrome — 2026-12-08
+
+All non-conversation routes now share the same JARVIS operating-environment header language: SIDON identity, current workspace context, truthful runtime availability, venture scope selection where applicable, and a direct return to the central assistant. The compact left navigation remains the persistent way to move between operational environments. This is shared application chrome; each destination still renders its existing real records and workflows rather than fabricated agent/operation data.
