@@ -1222,7 +1222,8 @@ export default function App() {
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
           onSignOut={() => void logout()}
-          onOpenAssistant={() => setAssistantPanelOpen(true)}
+          assistantPanelOpen={assistantPanelOpen}
+          onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
           showScopeSelector={["/conversations", "/knowledge"].includes(activePath)}
         />}
 
