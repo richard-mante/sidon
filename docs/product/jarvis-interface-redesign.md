@@ -1,6 +1,6 @@
 # JARVIS Interface Rebuild
 
-**Status:** Founder-approved interface direction; first desktop cockpit implementation in progress.  
+**Status:** Founder-approved interface direction; upstream particle-morph engine integration in progress.  
 **Scope:** Interface and visual system only. Existing authenticated runtime, conversation persistence, venture scope, model selection and inference paths remain in place. Voice, telemetry and agent execution backends are not part of this interface pass.
 
 ## Product intent
@@ -12,7 +12,7 @@ The primary surface is the JARVIS cockpit. It is the entry point for conversatio
 ## Experience architecture
 
 1. **Central presence:** Large, immersive GPU particle entity. It should feel volumetric and alive, not like an avatar, face, loading spinner or small ornament.
-2. **Particle morph language:** Use the ideas from [mmdalipour/particle-morph](https://github.com/mmdalipour/particle-morph)—multiple target forms, smooth GPU interpolation, depth, drift, glow and fluid transitions. Do not wholesale-import its React Three Fiber stack; SIDON already has a WebGL foundation and uses React 19. Retain a custom renderer unless a measured technical reason justifies a dependency change.
+2. **Particle morph engine:** Use the actual [mmdalipour/particle-morph](https://github.com/mmdalipour/particle-morph) engine as the sole particle implementation. SIDON vendors its MIT-licensed upstream component, shape generation, geometry hooks and GLSL shaders in `packages/particle-morph`, retaining the upstream particle engine rather than recreating it. The upstream package metadata targets React 18 / React Three Fiber 8, so SIDON adapts the integration to React 19 / React Three Fiber 9. The SIDON adapter adds controlled progress, damped state transitions and container-relative layout so the engine responds to real presence states instead of page scrolling.
 3. **Voice console:** A first-class visible push-to-talk area, transcript, speaking/interrupt/stop affordances and clear microphone state. In the interface-only phase, controls must be visibly marked unavailable until real capture, STT, TTS and interruption are connected. Never simulate microphone capture or speech.
 4. **Text command channel:** Keep the existing authenticated conversation flow and model selection. Text and voice are two ways into one future shared conversation runtime.
 5. **Conversation transcript:** A compact, readable live transcript supporting the central presence rather than dominating the screen as a conventional chat layout.
@@ -40,7 +40,7 @@ The primary surface is the JARVIS cockpit. It is the entry point for conversatio
 ## Acceptance criteria
 
 - The main conversation route no longer resembles a conventional chat page with a small particle header.
-- The central presence is visually dominant and uses multiple GPU-interpolated particle target forms.
+- The central presence is visually dominant and uses the upstream particle-morph engine's multi-stage GPU-interpolated particle target forms.
 - Voice has a prominent, coherent place in the interface and honestly communicates that the engine is not connected.
 - Text conversation, venture selection, model/provider selection, cloud-consent gating and explicit navigation continue to use existing backend behavior.
 - Conversation history remains available without dominating the primary experience.
