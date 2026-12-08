@@ -55,7 +55,8 @@ export function initializeAgentExecutionStore(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS agent_assignments_operation_idx
       ON agent_assignments(operation_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS agent_assignment_events (
-      id TEXT PRIMARY KEY,
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
       assignment_id TEXT NOT NULL REFERENCES agent_assignments(id),
       event_type TEXT NOT NULL,
       actor_id TEXT NOT NULL,
@@ -63,7 +64,7 @@ export function initializeAgentExecutionStore(db: Database.Database): void {
       occurred_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS agent_assignment_events_idx
-      ON agent_assignment_events(assignment_id, occurred_at);
+      ON agent_assignment_events(assignment_id, sequence);
     CREATE TRIGGER IF NOT EXISTS agent_assignment_events_no_update
       BEFORE UPDATE ON agent_assignment_events BEGIN
         SELECT RAISE(ABORT, 'agent assignment events are append-only');
@@ -175,6 +176,9 @@ export function createAgentAssignment(
         !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
       throw new AgentExecutionError("AGENT_NOT_FOUND", "The selected agent profile does not exist in this venture.");
     }
+    if (registered.currentLifecycle === "suspended" || registered.currentLifecycle === "retired") {
+      throw new AgentExecutionError("AGENT_NOT_ASSIGNABLE", "A suspended or retired agent profile cannot receive new assignments.");
+    }
     if (input.allowedToolRefs.some(ref => !registered.profile.toolRefs.includes(ref))) {
       throw new AgentExecutionError("TOOL_REFERENCE_NOT_GRANTED", "An assignment cannot request tools outside the agent profile's granted tool references.");
     }
@@ -282,7 +286,7 @@ export function decideAgentAssignment(
 }
 
 export function listAgentAssignmentEvents(db: Database.Database, assignmentId: string): AssignmentEvent[] {
-  const rows = db.prepare("SELECT * FROM agent_assignment_events WHERE assignment_id = ? ORDER BY occurred_at, id").all(assignmentId) as Row[];
+  const rows = db.prepare("SELECT * FROM agent_assignment_events WHERE assignment_id = ? ORDER BY sequence").all(assignmentId) as Row[];
   return rows.map(row => ({
     id: String(row.id),
     assignmentId: String(row.assignment_id),
