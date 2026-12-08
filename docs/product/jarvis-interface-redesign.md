@@ -70,3 +70,8 @@ All non-conversation routes now share the same JARVIS operating-environment head
 The central SIDON conversation is now available as a persistent right-side dock while the founder explores non-conversation routes. The dock uses the same root-owned conversation, venture scope, history, model/provider selection, NVIDIA consent and authenticated send handlers as the primary cockpit. It can be hidden from its own header and reopened from the shared workspace header. On narrow screens it moves below the active workspace content rather than covering it.
 
 This keeps the assistant available while inspecting agents, tasks, operations, knowledge, ventures and model configuration. The dedicated conversation route remains the immersive full-size JARVIS cockpit.
+
+
+## Persistent assistant presence across routes
+
+The dedicated conversation route is the immersive center-presence cockpit. On all other authenticated workspaces, the same root-owned conversation is available in a persistent, hideable dock. This makes SIDON conversational while the founder explores Portfolio, tasks, agents, operations, Knowledge and Model Hub without introducing a second conversation state store. The dock preserves the selected venture, current conversation, provider/model and existing NVIDIA sharing preference.
