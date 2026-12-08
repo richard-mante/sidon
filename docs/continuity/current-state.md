@@ -218,3 +218,13 @@ Do not claim a build, test suite, Rust check or native visual review passed unle
 - GitHub Actions jobs for the recent PRs have failed before allocating job steps (steps: null, no logs), so there is no successful CI evidence yet.
 - Local frozen install, runtime tests, typecheck, desktop build, Rust check and visual review on the founder's Zorin machine remain outstanding.
 - No paid model APIs or hosted inference are part of the Knowledge implementation.
+
+
+## 2026-12-08 — Full JARVIS primary cockpit
+
+- Reworked the main conversation route into a left navigation rail, large central upstream particle presence, and persistent right-side conversation panel.
+- Moved the complete message thread, composer, provider/model selection and voice availability status into the right panel. The center is reserved for SIDON's living presence and contextual status.
+- Added a hide/show conversation control so the presence can occupy the full stage; narrow layouts use a dismissible conversation overlay.
+- Preserved existing conversation, venture scope, history, provider selection and local navigation handlers. Voice is visibly not connected; no fake capture/playback is presented.
+- This is a primary-route UI implementation. Secondary route redesign, voice runtime, computer-use runtime and system-awareness runtime remain separate work.
+- Source changes merged status and verification must be recorded after PR review; builds and visual checks have not yet been run.
