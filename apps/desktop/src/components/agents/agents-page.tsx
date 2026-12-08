@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import type { Agent, Health } from "@/app/contracts";
 import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
 import { AppIcon } from "@/components/ui/app-icon";
@@ -33,6 +33,24 @@ type AgentsPageProps = {
 
 export function AgentsPage(props: AgentsPageProps) {
   const { agents, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const [search, setSearch] = useState("");
+  const [lifecycleFilter, setLifecycleFilter] = useState("all");
+  const [familyFilter, setFamilyFilter] = useState("all");
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
+  const families = useMemo(() => [...new Set(agents.map(agent => {
+    const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+    return template?.category ?? "Custom";
+  }))].sort(), [agents]);
+  const filteredAgents = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return agents.filter(agent => {
+      const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+      const family = template?.category ?? "Custom";
+      const matchesSearch = !query || [agent.profile.name, agent.profile.role, agent.profile.agentId, agent.profile.mission ?? "", ...(agent.profile.responsibilities ?? [])].some(value => value.toLocaleLowerCase().includes(query));
+      return matchesSearch && (lifecycleFilter === "all" || agent.currentLifecycle === lifecycleFilter) && (familyFilter === "all" || family === familyFilter);
+    }).sort((a, b) => a.profile.name.localeCompare(b.profile.name));
+  }, [agents, search, lifecycleFilter, familyFilter]);
   return (
     <>
       <div className="section-heading">
@@ -92,29 +110,63 @@ export function AgentsPage(props: AgentsPageProps) {
         </SheetContent>
       </Sheet>}
       <section className="panel agent-list-panel">
-        <div className="panel-heading"><div><span className="section-kicker">PERSISTED REGISTRY</span><h2>Agents in this venture</h2></div><span className="count-pill">{agents.length}</span></div>
-        {agents.length === 0 ? <div className="empty-state compact-empty"><strong>No agents registered yet</strong><p>Create your first specialist profile. You can start with Research, Engineering, Marketing or another role.</p></div> : (
+        <div className="panel-heading"><div><span className="section-kicker">PERSISTED REGISTRY</span><h2>Agents in this venture</h2></div><span className="count-pill">{filteredAgents.length} / {agents.length}</span></div>
+        <div className="agent-registry-toolbar">
+          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search agents, roles and responsibilities…" aria-label="Search agent registry" />
+          <select value={familyFilter} onChange={event => setFamilyFilter(event.target.value)} aria-label="Filter by agent family">
+            <option value="all">All role families</option>
+            {families.map(family => <option value={family} key={family}>{family}</option>)}
+          </select>
+          <select value={lifecycleFilter} onChange={event => setLifecycleFilter(event.target.value)} aria-label="Filter by lifecycle">
+            <option value="all">All lifecycle states</option>
+            {[...new Set(agents.map(agent => agent.currentLifecycle))].sort().map(status => <option value={status} key={status}>{status.replaceAll("_", " ")}</option>)}
+          </select>
+          {(search || familyFilter !== "all" || lifecycleFilter !== "all") && <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setFamilyFilter("all"); setLifecycleFilter("all"); }}>Clear</Button>}
+        </div>
+        {agents.length === 0 ? <div className="empty-state compact-empty"><strong>No agents registered yet</strong><p>Create your first specialist profile. You can start with Research, Engineering, Marketing or another role.</p></div> : filteredAgents.length === 0 ? <div className="empty-state compact-empty"><strong>No matching agents</strong><p>Try a different search or clear the active filters.</p></div> : (
           <div className="agent-list">
-            {agents.map(agent => (
-              <article className="agent-card" key={agent.profile.agentId}>
+            {filteredAgents.map(agent => {
+              const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
+              return <article className="agent-card" key={agent.profile.agentId}>
                 <div className="agent-card-main">
-                  <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="procedure-status agent-lifecycle">{agent.currentLifecycle}</span></div>
-                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? ` · Template ${agent.profile.templateRef.id} v${agent.profile.templateRef.version}` : ""}</div>
+                  <div className="agent-card-title"><strong>{agent.profile.name}</strong><span className="agent-family-tag">{template?.category ?? "Custom role"}</span><span className="procedure-status agent-lifecycle">{agent.currentLifecycle.replaceAll("_", " ")}</span></div>
+                  <div className="agent-card-meta">{agent.profile.role} · {agent.profile.agentId} · Profile v{agent.profile.profileVersion}{agent.profile.templateRef ? " · Template " + agent.profile.templateRef.id + " v" + agent.profile.templateRef.version : ""}</div>
                   {agent.profile.mission && <div className="agent-card-objectives">{agent.profile.mission}</div>}
-                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.map(item => <span key={item}>{item}</span>)}</div>}
+                  {agent.profile.responsibilities && agent.profile.responsibilities.length > 0 && <div className="agent-card-stats">{agent.profile.responsibilities.slice(0, 3).map(item => <span key={item}>{item}</span>)}</div>}
                   <div className="agent-card-stats">
                     <span>{agent.profile.skills.length} skill assignments</span>
                     <span>{agent.profile.toolRefs.length} tool references</span>
                     <span>{agent.profile.knowledgeCollectionRefs.length} knowledge collections</span>
                     <span>{agent.profile.permissionGrantRefs.length} permission references</span>
                   </div>
-                  {agent.profile.learningObjectives.length > 0 && <div className="agent-card-objectives"><strong>Learning objectives</strong><br />{agent.profile.learningObjectives.join(" · ")}</div>}
                 </div>
-                <div className="procedure-actions"><small>Created {new Date(agent.profile.createdAt).toLocaleDateString()}</small></div>
-              </article>
-            ))}
+                <div className="agent-card-inspect"><small>Created {new Date(agent.profile.createdAt).toLocaleDateString()}</small><Button variant="outline" size="sm" onClick={() => setSelectedAgentId(agent.profile.agentId)}>Inspect profile</Button></div>
+              </article>;
+            })}
           </div>
         )}
+        <Sheet open={Boolean(selectedAgent)} onOpenChange={open => { if (!open) setSelectedAgentId(null); }}>
+          <SheetContent>
+            <SheetHeader>
+              <span className="section-kicker">AGENT / PROFILE INSPECTOR</span>
+              <SheetTitle>{selectedAgent?.profile.name ?? "Agent profile"}</SheetTitle>
+              <SheetDescription>Versioned profile information from the selected venture registry. This inspector does not imply an active execution.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              {selectedAgent && <div className="agent-profile-inspector">
+                <div className="agent-profile-status"><span>{selectedAgent.currentLifecycle.replaceAll("_", " ")}</span><small>PROFILE v{selectedAgent.profile.profileVersion}</small></div>
+                <section><span>IDENTITY</span><strong>{selectedAgent.profile.agentId}</strong><p>{selectedAgent.profile.role}</p></section>
+                {selectedAgent.profile.mission && <section><span>MISSION</span><p>{selectedAgent.profile.mission}</p></section>}
+                <section><span>RESPONSIBILITIES</span>{selectedAgent.profile.responsibilities?.length ? <ul>{selectedAgent.profile.responsibilities.map(item => <li key={item}>{item}</li>)}</ul> : <p>No responsibilities recorded.</p>}</section>
+                <section><span>CAPABILITY REFERENCES</span><div className="agent-profile-reference-grid"><div><strong>{selectedAgent.profile.skills.length}</strong><small>Skills</small></div><div><strong>{selectedAgent.profile.toolRefs.length}</strong><small>Tools</small></div><div><strong>{selectedAgent.profile.knowledgeCollectionRefs.length}</strong><small>Knowledge</small></div><div><strong>{selectedAgent.profile.permissionGrantRefs.length}</strong><small>Permissions</small></div><div><strong>{selectedAgent.profile.procedureRefs.length}</strong><small>Procedures</small></div></div></section>
+                <section><span>VENTURE SCOPE</span><p>{selectedAgent.profile.scope.ventureIds.length} venture references · {selectedAgent.profile.scope.projectIds.length} project references</p></section>
+                <section><span>LEARNING OBJECTIVES</span>{selectedAgent.profile.learningObjectives.length ? <ul>{selectedAgent.profile.learningObjectives.map(item => <li key={item}>{item}</li>)}</ul> : <p>No learning objectives recorded.</p>}</section>
+                {selectedAgent.profile.budgetPolicyRef && <section><span>BUDGET POLICY REFERENCE</span><strong>{selectedAgent.profile.budgetPolicyRef}</strong></section>}
+                <section><span>RECORD HISTORY</span><p>Created {new Date(selectedAgent.profile.createdAt).toLocaleString()}</p><p>Updated {new Date(selectedAgent.profile.updatedAt).toLocaleString()}</p><p>Created by {selectedAgent.profile.createdBy}</p></section>
+              </div>}
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
       </section>
     </>
   );
