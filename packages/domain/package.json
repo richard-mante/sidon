@@ -9,7 +9,8 @@
     "./agent-capabilities": "./src/agent-capabilities/index.ts",
     "./procedures": "./src/procedures/index.ts",
     "./policy": "./src/policy/index.ts",
-    "./model-hub": "./src/model-hub/index.ts"
+    "./model-hub": "./src/model-hub/index.ts",
+    "./agent-execution": "./src/agent-execution/index.ts"
   },
   "scripts": {
     "test": "tsx --test src/**/*.test.ts",
