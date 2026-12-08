@@ -1,0 +1,36 @@
+# 2026-12-08 — JARVIS experience and computer operation
+
+## Founder-confirmed decisions
+
+- SIDON must feel like a full JARVIS-style AI operating environment, not a chatbot with decorative particles.
+- The living volumetric GPU particle presence is central and morphs in response to real voice, reasoning, speech and execution signals.
+- Voice and text share one conversation/runtime context. Push-to-talk is the initial voice mode; wake word and always-on capture remain off.
+- SIDON must accept commands and carry them out, including navigating its own workspaces and supported external desktop applications.
+- Computer operation must be real, scoped, visible, cancellable, audited and governed. No unrestricted shell, generic click executor or silent access to private content.
+- Read-only Linux system awareness is in scope: CPU, memory, GPU where supported, disk, network aggregate, battery where present, and SIDON inference/agent resource state.
+- Telemetry should inform resource-aware model/agent scheduling, with source and availability metadata; missing sensors are never fabricated.
+- One persistent conversation/presence experience connects Portfolio, ventures, departments, agents, projects, Knowledge Universe and Operations Universe.
+
+## Source inspection
+
+- Main inspected at `634529660955590d6b42d1e371dc7618fb199b81` (PR #121 merged).
+- `assistant-presence.tsx` has a WebGL particle renderer but only `ready | thinking | unavailable` states.
+- `conversation-workspace.tsx` is text-only and derives thinking from the send request; it has no voice capture or command/navigation action channel.
+- `packages/contracts/src/voice.ts` defines local STT/TTS interfaces and audio metadata; `apps/runtime/src/voice-provider.ts` is a registry, not an end-to-end audio pipeline.
+- `docs/voice/voice-experience.md` already describes voice goals; ADR 0021 requires local/free STT/TTS and explicit push-to-talk.
+- Native desktop is Tauri 2 with a Rust host and authenticated Node runtime over a Unix socket. No computer-use or system telemetry adapter was found in the inspected source tree.
+- Existing agent assignment/run Zod contracts and lifecycle evaluators are domain-only; no durable execution/tool broker is yet connected.
+
+## Implementation sequence
+
+1. Define the JARVIS experience and safety boundary in this document.
+2. Implement native SIDON route navigation as typed intents through the existing application router.
+3. Connect local push-to-talk capture, STT, shared conversation, local TTS, playback and interruption.
+4. Drive presence states and audio-reactive particle behavior from actual subsystem events.
+5. Add read-only Linux telemetry and resource-aware scheduling.
+6. Add a narrow, governed computer-use adapter and expand only after end-to-end safety tests.
+7. Connect all commands to durable agent execution and Operations Universe.
+
+## Verification
+
+Documentation and source inspection only. No local tests, typecheck, build, Rust checks, hardware telemetry or visual/end-to-end tests were run. The product document explicitly distinguishes target capability from current implementation.

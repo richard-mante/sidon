@@ -1,3 +1,11 @@
+## 2026-12-08 — JARVIS experience and computer operation direction
+
+- Accept the full JARVIS-style operating environment: living GPU presence, shared voice/text context, command execution, native navigation, scoped project/file access, governed external desktop control and read-only Linux system awareness.
+- Define push-to-talk as the initial voice mode; wake word and always-on capture remain disabled pending a separate founder decision.
+- Require typed action plans, explicit scopes/capability grants, risk-based approvals, visible execution, cancellation, audit and independent verification. No unrestricted shell or generic click executor.
+- Define the runtime-driven presence states, local STT/TTS and interruption path, telemetry provenance and resource-aware scheduling requirements.
+- Source inspection only; no local tests, typecheck, build, Rust checks, hardware metrics or visual/end-to-end verification were run.
+
 ## 2026-12-08 — Agent assignment and run domain contracts
 
 - Add scoped, versioned assignment and run contracts, bounded execution limits, dependencies, acceptance criteria, capability/permission references and event envelopes.

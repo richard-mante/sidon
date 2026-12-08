@@ -4,11 +4,12 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** 7af410ae128f11391413753c5d19a962c4733d7e
-**Latest merged PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
-**Recent foundation PR:** [#117 — Give every SIDON model trusted organization and venture context](https://github.com/richard-mante/sidon/pull/117)
+**Latest main commit:** 634529660955590d6b42d1e371dc7618fb199b81
+**Latest merged PR:** [#121 — Define governed agent assignment and run domain contracts](https://github.com/richard-mante/sidon/pull/121)
+**Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
 **Latest chat UX PR:** [#116 — Full-screen Jarvis chat workspace](https://github.com/richard-mante/sidon/pull/116)
 **Canonical product north star:** [SIDON Organization Operating Model](../product/organization-operating-model.md)
+**Accepted JARVIS experience:** [Presence, Voice, Computer Operation and Awareness](../product/jarvis-experience.md)
 **Latest source-level implementation audit:** [Runtime and organization implementation reconciliation](../architecture/implementation-reconciliation.md)
 **Mandatory AI handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
 
@@ -22,9 +23,15 @@ PR #117 merged runtime-owned identity and active organization/venture context in
 
 Preserve existing foundations: Tauri 2/React desktop and authenticated runtime boundary; SQLite organization/venture scopes; persistent conversations and Ollama/NVIDIA inference; Model Hub and specialist adapters; operation/task records and event history; agent profile/skill registry; Knowledge source/document/chunk ingestion, lexical search and evidence-backed entity/claim graph; Jarvis particle presence; Base UI + Animate UI.
 
-**SIDON is not yet a functioning autonomous organization.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces remain incomplete or not connected.
+**SIDON is not yet a functioning autonomous organization or computer-operating assistant.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces, typed in-app navigation commands, computer-use adapters, push-to-talk capture/STT/TTS playback, runtime-driven presence states and system telemetry remain incomplete or not connected.
 
 **Verification:** no local frozen install, tests, typecheck, desktop build, Rust check or visual review ran in this session. Merge status is not verification evidence.
+
+## Accepted JARVIS experience and command operation
+
+The founder has confirmed that SIDON must become a full JARVIS-style operating environment. The accepted target includes a living GPU particle presence, equal voice/text interaction, typed command execution, in-app navigation, bounded project/file operations, separately permissioned external desktop computer use, read-only Linux system awareness and one shared conversation/runtime. Push-to-talk is the initial voice mode; wake word/always-on capture remain off. Computer operation is not an unrestricted shell or generic click executor: commands are typed, scoped, policy-checked, visible, cancellable and audited. See [JARVIS Experience](../product/jarvis-experience.md) for the full contract and acceptance criteria.
+
+**Current implementation remains partial:** WebGL presence has only ready/thinking/unavailable states; conversation is text-only; local STT/TTS contracts and registry are not an end-to-end audio pipeline; no typed command navigation layer, computer-use adapter or Linux telemetry service is connected. The new product spec is accepted direction, not shipped capability.
 
 ## Product direction
 
@@ -41,11 +48,13 @@ SIDON is a private, founder-first, AI-powered operating environment for a portfo
 
 Authoritative product references: [ADR 0017](../decisions/0017-founder-experience-and-conversational-interaction.md), [Founder Experience Architecture](../product/experience-architecture.md), [ADR 0018](../decisions/0018-provider-neutral-model-hub.md), and [Model Hub Architecture](../architecture/model-hub.md).
 
-## Current Jarvis experience (merged PR #97)
+## Current Jarvis experience (merged PR #97 and #116)
 
 - ADR 0019 is implemented as the current experience direction: immersive particle presence, minimal navigation and equal voice/text interaction.
 - The conversation-first home, compact navigation rail, Base UI + Animate UI desktop primitives and evidence-based particle states are merged to main.
-- The particle presence currently reflects ready/thinking/unavailable states; it is not yet connected to real microphone capture, speech transcription, speech synthesis or execution lifecycle signals.
+- The particle presence currently reflects ready/thinking/unavailable states; it is not yet connected to real microphone capture, speech transcription, speech synthesis, audio-reactive playback or execution lifecycle signals.
+- The conversation workspace has no typed command/navigation action channel. Tauri routing and external computer operation are not yet controlled through natural-language commands.
+- Linux telemetry and resource-aware model scheduling are not implemented.
 - No always-on listening or nonfunctional microphone control is presented. Voice remains a next implementation milestone using explicit push-to-talk.
 - Local frozen install, typecheck, tests, desktop build, Rust checks and native visual review remain unverified.
 
