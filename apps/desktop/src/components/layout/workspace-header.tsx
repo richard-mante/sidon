@@ -51,7 +51,7 @@ export function WorkspaceHeader({
             <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
           </Select>
         </Label>}
-        <Button type="button" className="jarvis-return-assistant" onClick={onOpenAssistant}><AppIcon name="spark" /> Talk to SIDON</Button>
+        <Button type="button" className="jarvis-return-assistant" onClick={onOpenAssistant}><AppIcon name="spark" /> Open SIDON panel</Button>
         <div className="owner-chip jarvis-owner-chip"><span className="owner-dot" /> {identityName}</div>
         <Button className="quiet-button sign-out-button" onClick={onSignOut} disabled={busy}>Sign out</Button>
       </div>
