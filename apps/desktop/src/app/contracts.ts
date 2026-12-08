@@ -156,6 +156,10 @@ export const agentInputSchema = z.object({
   agentId: z.string().trim().min(3, "Enter an agent ID.").max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/, "Use letters, numbers, dots, underscores, colons or hyphens."),
   name: z.string().trim().min(2, "Enter an agent name.").max(160),
   role: z.string().trim().min(2, "Enter the agent's role.").max(120),
+  mission: z.string().trim().max(2000).optional().or(z.literal("")),
+  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30),
+  skills: z.array(z.object({ skillId: z.string().trim().min(1).max(128), skillVersion: z.string().trim().min(1).max(64) }).strict()).max(200),
+  procedureRefs: z.array(z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict()).max(200),
   budgetPolicyRef: z.string().trim().max(128).optional().or(z.literal("")),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100)
 });
