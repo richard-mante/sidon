@@ -4,8 +4,10 @@
 
 **Last updated:** 2026-12-08
 **Default branch:** main
-**Latest main commit:** aed7c3033e817cf25a096d8e37f3937936983fc6
-**Latest merged PR:** [#117 — Give every SIDON model trusted organization and venture context](https://github.com/richard-mante/sidon/pull/117)
+**Latest main commit:** 7af410ae128f11391413753c5d19a962c4733d7e
+**Latest merged PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
+**Recent foundation PR:** [#117 — Give every SIDON model trusted organization and venture context](https://github.com/richard-mante/sidon/pull/117)
+**Latest chat UX PR:** [#116 — Full-screen Jarvis chat workspace](https://github.com/richard-mante/sidon/pull/116)
 **Canonical product north star:** [SIDON Organization Operating Model](../product/organization-operating-model.md)
 **Mandatory AI handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
 
