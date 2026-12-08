@@ -12,6 +12,7 @@ const groupOrder = ["Core", "Work", "Agents", "System"] as const;
 
 const navigationIcons = {
   "/dashboard": Home01Icon,
+  "/ventures": Layers01Icon,
   "/conversations": SparklesIcon,
   "/work": Task01Icon,
   "/operations": Activity01Icon,
