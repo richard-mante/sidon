@@ -91,6 +91,7 @@ export type Operation = {
   version: number;
 };
 export type AgentAssignment = AgentAssignmentRecord;
+export type AgentAssignmentEvent = { id: string; assignmentId: string; eventType: string; actorId: string; payload: unknown; occurredAt: string };
 export type OperationHistory = {
   events: Array<{
     id: string;
