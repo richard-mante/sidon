@@ -729,3 +729,38 @@ body{min-width:320px}
 @media(max-width:760px){.sidon-shell.is-chat .sidon-sidebar{flex-basis:52px;width:52px;padding:12px 4px}.sidon-shell.is-chat .sidon-nav-link{width:42px;height:42px}.jarvis-topbar{min-height:54px;height:54px;padding:0 10px}.jarvis-topbar-left,.jarvis-topbar-right{gap:8px}.jarvis-wordmark{gap:6px}.jarvis-wordmark-icon{width:25px;height:25px}.jarvis-wordmark strong{font-size:10px}.jarvis-wordmark small,.jarvis-topbar-divider{display:none}.jarvis-venture-select{max-width:115px;height:30px;font-size:8px}.jarvis-system-status{font-size:7px;letter-spacing:.06em}.jarvis-new-session-top{width:31px;padding:0;justify-content:center}.jarvis-new-session-top span{display:none}.jarvis-cockpit{padding:8px 9px max(8px,env(safe-area-inset-bottom))}.jarvis-presence-zone{padding-top:16px}.jarvis-presence-wrap{width:100%;height:min(38vh,340px);min-height:190px}.jarvis-presence-wrap .sidon-presence-visual{width:100%}.jarvis-presence-caption{gap:5px}.jarvis-presence-caption h1{font-size:22px}.jarvis-presence-caption p{max-width:330px;font-size:9px}.jarvis-presence-overline{font-size:7px}.jarvis-presence-coordinate{display:none}.jarvis-transcript{max-height:105px;flex-basis:105px;margin:8px 0}.jarvis-transcript-heading{min-height:30px}.jarvis-transcript-scroll{gap:7px;padding:8px 10px}.jarvis-message{grid-template-columns:42px minmax(0,1fr);gap:7px}.jarvis-message time{display:none}.jarvis-message p{font-size:9px}.jarvis-command-deck{grid-template-columns:92px minmax(0,1fr);gap:7px}.jarvis-voice-console{gap:7px;padding:8px 5px}.jarvis-voice-console-label{flex-direction:column;align-items:center;gap:3px;font-size:6px}.jarvis-coming-soon{font-size:5px}.jarvis-microphone{width:48px;height:48px}.jarvis-voice-caption strong{font-size:8px}.jarvis-voice-caption span{font-size:6px}.jarvis-voice-actions{flex-direction:column;align-items:center;gap:3px}.jarvis-voice-actions button{font-size:5px}.jarvis-text-console{padding:9px}.jarvis-command-input{min-height:42px;font-size:10px!important}.jarvis-model-controls{flex-wrap:wrap;gap:5px}.jarvis-model-select{width:105px}.jarvis-provider-switch button{padding:0 6px}.jarvis-send-command{height:29px;padding:0 8px;font-size:7px}.jarvis-bottom-status{flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:6px}.jarvis-bottom-status span:nth-child(3){display:none}.jarvis-history{width:min(290px,calc(100vw - 52px))}}
 @media(max-height:760px) and (min-width:761px){.jarvis-cockpit{padding-top:8px}.jarvis-presence-wrap{height:min(42vh,390px);min-height:220px}.jarvis-presence-caption h1{font-size:25px}.jarvis-transcript{max-height:105px;flex-basis:105px}.jarvis-command-deck{max-width:800px}.jarvis-voice-console{padding:8px}.jarvis-microphone{width:48px;height:48px}}
 @media(prefers-reduced-motion:reduce){.jarvis-presence-backlight,.jarvis-processing-line i{animation:none}.jarvis-history{transition:none}}
+
+
+/* Upstream particle-morph engine container integration */
+.particle-morph-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.particle-morph-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.particle-morph-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.particle-morph-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.sidon-particle-morph {
+  position: absolute;
+  inset: 0;
+}
