@@ -922,3 +922,16 @@ body{min-width:320px}
  .sidon-content-with-assistant>.page-transition{padding:0 2px 12px}
  .jarvis-global-conversation{min-height:330px}
 }
+
+
+/* Apply the assistant workspace split to portfolio as well as venture-scoped routes. */
+.sidon-shell .workspace>.content.sidon-content-with-assistant{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,clamp(340px,31vw,440px));gap:18px;height:0;min-height:0;padding:18px clamp(14px,2vw,28px);overflow:hidden}
+.sidon-shell.is-portfolio .workspace{width:auto;flex:1;min-width:0}
+.sidon-shell.is-portfolio .workspace>.content.sidon-content-with-assistant{max-width:none;margin:0;padding:18px clamp(14px,2vw,28px)}
+@media(max-width:1100px){.sidon-shell .workspace>.content.sidon-content-with-assistant{grid-template-columns:minmax(0,1fr) minmax(300px,36%);gap:12px;padding:14px}}
+@media(max-width:760px){
+ .sidon-shell .workspace>.content.sidon-content-with-assistant{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(220px,1fr) minmax(330px,48%);gap:10px;padding:10px}
+ .sidon-content-with-assistant>.page-transition{padding:0 2px 12px}
+ .jarvis-global-conversation{min-height:330px}
+ .sidon-shell.is-portfolio .workspace>.content.sidon-content-with-assistant{padding:10px}
+}
