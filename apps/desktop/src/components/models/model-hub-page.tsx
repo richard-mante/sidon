@@ -3,6 +3,7 @@ import type { NvidiaConnectionTest, OllamaModelSummary, OllamaStatus } from "@/a
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppIcon } from "@/components/ui/app-icon";
+import { Switch } from "@/components/ui/switch";
 import { NVIDIA_CATALOGUE_SOURCE_URL, nvidiaFreeEndpoints, type NvidiaModelCategory, type NvidiaIntegrationStatus } from "@sidon/contracts";
 
 type ModelHubPageProps = {
@@ -14,6 +15,8 @@ type ModelHubPageProps = {
   nvidiaBusy: boolean;
   nvidiaError: string;
   nvidiaTestResult: NvidiaConnectionTest | null;
+  nvidiaConversationSharingEnabled: boolean;
+  onNvidiaConversationSharingChange: (enabled: boolean) => void;
   onSaveNvidiaApiKey: (apiKey: string) => Promise<boolean>;
   onTestNvidiaConnection: () => Promise<void>;
   onRemoveNvidiaApiKey: () => Promise<void>;
@@ -44,7 +47,7 @@ function formatBytes(bytes?: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
+export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidiaConfigured, nvidiaBusy, nvidiaError, nvidiaTestResult, nvidiaConversationSharingEnabled, onNvidiaConversationSharingChange, onSaveNvidiaApiKey, onTestNvidiaConnection, onRemoveNvidiaApiKey, onRefresh }: ModelHubPageProps) {
   const [activeProvider, setActiveProvider] = useState<"ollama" | "nvidia">("ollama");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<NvidiaModelCategory | "all">("all");
@@ -155,7 +158,17 @@ export function ModelHubPage({ ollamaStatus, ollamaModels, loading, error, nvidi
             </div>
             {nvidiaError && <p role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs text-amber-100">{nvidiaError}</p>}
             {nvidiaTestResult?.connected && <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] p-3 text-xs text-emerald-100">Connected to NVIDIA NIM. Test model: {nvidiaTestResult.model}. The test generated at most {nvidiaTestResult.probeTokens} token. Checked {new Date(nvidiaTestResult.testedAtUnixSeconds * 1000).toLocaleString()}.</div>}
-            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota. NVIDIA chat inference is available in the conversation workspace after you select NVIDIA and explicitly approve cloud use. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
+            <p className="mt-3 text-[11px] leading-5 text-white/40">Connection test sends a one-token probe to verify the key and one model's access; it consumes a small amount of quota. On Linux, SIDON uses the desktop Secret Service; if unavailable, install <span className="font-mono text-white/60">libsecret-tools</span> and unlock your keyring.</p>
+          </div>
+          <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <div className="text-sm font-medium text-white">Recent conversation sharing</div>
+              <p className="mt-1 text-xs leading-5 text-white/45">Allow SIDON to send your current message and relevant recent conversation context to NVIDIA when NVIDIA is the selected provider. This preference is on by default and can be changed here at any time. Local Ollama conversations remain on this device.</p>
+            </div>
+            <label className="flex shrink-0 items-center gap-3 text-xs text-white/65">
+              <span>{nvidiaConversationSharingEnabled ? "Enabled" : "Disabled"}</span>
+              <Switch checked={nvidiaConversationSharingEnabled} onCheckedChange={onNvidiaConversationSharingChange} aria-label="Allow recent conversation context to be sent to NVIDIA" />
+            </label>
           </div>
           <div className="flex flex-col gap-3 md:flex-row">
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search models, publishers or capabilities…" className="md:max-w-sm" />

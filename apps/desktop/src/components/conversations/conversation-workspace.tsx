@@ -19,7 +19,7 @@ type Props = {
   onSelectConversation: (id: string) => void; onModelChange: (id: string) => void;
   onProviderModeChange: (provider: "ollama" | "nvidia-nim") => void;
   onNvidiaModelChange: (id: string) => void;
-  onSend: (event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string, cloudConsent: boolean) => void;
+  onSend: (event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) => void;
   onOpenModelHub: () => void;
 };
 
@@ -36,7 +36,6 @@ export function ConversationWorkspace(props: Props) {
     onProviderModeChange, onNvidiaModelChange, onSend, onOpenModelHub
   } = props;
   const threadRef = useRef<HTMLDivElement>(null);
-  const [cloudConsent, setCloudConsent] = useState(false);
   const [query, setQuery] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(true);
@@ -60,8 +59,7 @@ export function ConversationWorkspace(props: Props) {
   if (!scope) return <section className="jarvis-interface jarvis-no-scope"><div className="jarvis-no-scope-core"><AssistantPresence state="unavailable" provider="Venture context required" /><h1>Choose a venture to begin.</h1><p>SIDON keeps conversations and private knowledge within their authorized venture boundaries.</p><Link to="/ventures">Open ventures <AppIcon name="arrow" /></Link></div></section>;
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    onSend(event, providerMode, providerMode === "ollama" ? selectedModelId : selectedNvidiaModelId, cloudConsent);
-    if (providerMode === "nvidia-nim") setCloudConsent(false);
+    onSend(event, providerMode, providerMode === "ollama" ? selectedModelId : selectedNvidiaModelId);
   }
 
   return (
@@ -146,15 +144,14 @@ export function ConversationWorkspace(props: Props) {
               <form onSubmit={submit}>
                 <div className="jarvis-input-heading"><span>COMMAND CHANNEL</span><span>TEXT INPUT</span></div>
                 <Textarea value={draft} onChange={event => onDraftChange(event.target.value)} placeholder="Tell SIDON what you need…" rows={2} maxLength={16000} disabled={!activeConversation || sending} className="jarvis-command-input" />
-                {providerMode === "nvidia-nim" && nvidiaConfigured && <label className="jarvis-consent"><input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} />Allow this request's recent conversation and message to be sent to NVIDIA.</label>}
                 {providerMode === "nvidia-nim" && !nvidiaConfigured && <div className="jarvis-provider-note"><span>{nvidiaError || "Connect your NVIDIA key in Model Hub to use hosted inference."}</span><Button type="button" size="sm" variant="outline" onClick={onOpenModelHub}>Configure model</Button></div>}
                 <div className="jarvis-command-footer">
                   <div className="jarvis-model-controls">
-                    <div className="jarvis-provider-switch"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => { onProviderModeChange("ollama"); setCloudConsent(false); }}>LOCAL</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => { onProviderModeChange("nvidia-nim"); setCloudConsent(false); }}>NVIDIA</button></div>
+                    <div className="jarvis-provider-switch"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => onProviderModeChange("ollama")}>LOCAL</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => onProviderModeChange("nvidia-nim")}>NVIDIA</button></div>
                     {providerMode === "ollama" ? <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}><SelectTrigger aria-label="Choose local model" className="jarvis-model-select"><SelectValue placeholder={models.length ? "Choose local model" : "No local models"} /></SelectTrigger><SelectContent>{models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}</SelectContent></Select> : <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}><SelectTrigger aria-label="Choose NVIDIA model" className="jarvis-model-select"><SelectValue placeholder={nvidiaModels.length ? "Choose NVIDIA model" : "No NVIDIA models"} /></SelectTrigger><SelectContent>{nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}</SelectContent></Select>}
                     {providerMode === "ollama" && !models.length && <Button type="button" size="sm" variant="ghost" onClick={onOpenModelHub}>Get models</Button>}
                   </div>
-                  <Button type="submit" disabled={(!navigationIntent && disabled) || (!navigationIntent && providerMode === "nvidia-nim" && !cloudConsent) || !draft.trim()} className="jarvis-send-command">{sending ? "PROCESSING" : navigationIntent ? "NAVIGATE" : "TRANSMIT"} <AppIcon name="arrow" /></Button>
+                  <Button type="submit" disabled={(!navigationIntent && disabled) || !draft.trim()} className="jarvis-send-command">{sending ? "PROCESSING" : navigationIntent ? "NAVIGATE" : "TRANSMIT"} <AppIcon name="arrow" /></Button>
                 </div>
               </form>
               <div className="jarvis-command-footnote"><span><i /> SESSION PRIVATE TO {scope.ventureName.toUpperCase()}</span><span>ENTER ↵ TO SEND</span></div>
