@@ -4,253 +4,191 @@ type PresenceState = "ready" | "thinking" | "unavailable";
 type AssistantPresenceProps = { state: PresenceState; provider: string };
 
 const copy = {
-  ready: { label: "Model selected", title: "I'm here.", detail: "Bring an idea, a question or a problem." },
-  thinking: { label: "Thinking", title: "Working through it.", detail: "The selected model is generating a response." },
-  unavailable: { label: "Model unavailable", title: "Let's get connected.", detail: "Choose or install an available model in Model Hub." }
+  ready: { label: "Presence online", title: "I'm here.", detail: "Ready for your next instruction." },
+  thinking: { label: "Processing", title: "Working through it.", detail: "The selected model is processing this request." },
+  unavailable: { label: "Model unavailable", title: "Connection required.", detail: "Choose or install an available model in Model Hub." }
 };
 
 const vertexShader = `
-attribute vec3 aPosition;
-attribute vec3 aRandom;
+attribute vec3 aSphere;
+attribute vec3 aVortex;
+attribute vec3 aHalo;
+attribute vec3 aDrift;
 attribute float aSeed;
-attribute float aEdge;
-attribute float aType;
-attribute float aBright;
+attribute float aScale;
 uniform float uTime;
-uniform float uThinking;
+uniform float uShape;
 uniform float uAspect;
 uniform float uPixelRatio;
-uniform float uSize;
+uniform float uPointSize;
+uniform float uEnergy;
 varying float vSeed;
-varying float vHeat;
-varying float vEye;
 varying float vDepth;
+varying float vEnergy;
 
 void main() {
-  float thinking = uThinking;
-  vec3 p = aPosition;
-  float waveA = sin(uTime * 0.72 + aSeed * 11.0 + p.y * 5.0);
-  float waveB = cos(uTime * 0.46 + aSeed * 17.0 + p.x * 4.0);
-  float waveC = sin(uTime * 0.31 + p.z * 8.0 + aSeed * 23.0);
-  vec3 flow = vec3(waveA, waveB, waveC);
-  float breath = 1.0 + sin(uTime * 0.8) * 0.018;
+  float vortexMix = clamp(uShape, 0.0, 1.0);
+  float haloMix = clamp(uShape - 1.0, 0.0, 1.0);
+  vec3 p = mix(aSphere, aVortex, vortexMix);
+  p = mix(p, aHalo, haloMix);
+
+  float slowWave = sin(uTime * 0.46 + aSeed * 17.0 + p.y * 4.0);
+  float fastWave = cos(uTime * 0.83 + aSeed * 31.0 + p.x * 5.0);
+  float breath = 1.0 + sin(uTime * 0.62) * (0.018 + uEnergy * 0.012);
   p *= breath;
-  p += flow * (0.012 + aEdge * 0.035 + thinking * 0.045);
-  p += aRandom * (0.006 + thinking * 0.018);
-  float rotation = sin(uTime * 0.12) * 0.12;
+  p += aDrift * (0.012 + uEnergy * 0.035);
+  p += vec3(slowWave, fastWave, slowWave * fastWave) * (0.009 + uEnergy * 0.018);
+
+  float rotation = uTime * (0.055 + uEnergy * 0.045);
   float c = cos(rotation);
   float s = sin(rotation);
   p.xz = mat2(c, -s, s, c) * p.xz;
-  float depth = 2.85 - p.z * 0.34;
-  gl_Position = vec4(p.x * 1.04 / uAspect, p.y * 1.04, p.z * 0.16, depth);
-  gl_PointSize = uSize * uPixelRatio * 1.28 * (0.72 + aSeed * 0.95) * (2.85 / depth) * (aType > 0.5 ? 1.35 : 1.0);
+
+  float depth = 3.2 - p.z * 0.42;
+  gl_Position = vec4(p.x * 1.28 / max(uAspect, 0.5), p.y * 1.28, p.z * 0.18, depth);
+  gl_PointSize = uPointSize * uPixelRatio * aScale * (3.2 / depth);
   vSeed = aSeed;
-  vHeat = clamp(0.35 + aEdge * 0.48 + waveA * 0.10 + waveC * 0.08 + aBright * 0.08, 0.0, 1.0);
-  vEye = aType;
   vDepth = p.z;
+  vEnergy = uEnergy;
 }`;
 
 const fragmentShader = `
 precision mediump float;
 uniform float uTime;
-uniform float uOpacity;
-uniform float uGlow;
-uniform float uThinking;
 varying float vSeed;
-varying float vHeat;
-varying float vEye;
 varying float vDepth;
+varying float vEnergy;
 
 void main() {
   vec2 point = gl_PointCoord - vec2(0.5);
-  float distanceFromCenter = length(point);
-  float core = exp(-distanceFromCenter * 22.0);
-  float halo = exp(-distanceFromCenter * 7.5);
-  float sparkle = 0.78 + 0.22 * sin(uTime * 1.7 + vSeed * 43.0);
-  vec3 deep = vec3(0.025, 0.22, 0.20);
-  vec3 mid = vec3(0.12, 0.68, 0.53);
-  vec3 hot = vec3(0.58, 1.0, 0.83);
-  vec3 color = mix(deep, mid, smoothstep(0.05, 0.72, vHeat));
-  color = mix(color, hot, smoothstep(0.68, 1.0, vHeat) * 0.72);
-  vec3 eyeColor = vec3(0.44, 0.96, 1.0) * (0.8 + 0.2 * sin(uTime * 1.4));
-  color = mix(color, eyeColor, vEye * 0.92);
-  float alpha = (core * 0.92 + halo * 0.26 * uGlow) * sparkle;
-  alpha *= uOpacity * (0.72 + (vDepth + 1.0) * 0.14);
-  alpha *= 1.0 + uThinking * 0.22;
-  gl_FragColor = vec4(color * alpha * (1.0 + uGlow * 0.7), alpha);
+  float radius = length(point);
+  float core = exp(-radius * 24.0);
+  float bloom = exp(-radius * 7.0);
+  float pulse = 0.82 + 0.18 * sin(uTime * 1.2 + vSeed * 39.0);
+  vec3 deep = vec3(0.035, 0.28, 0.38);
+  vec3 cyan = vec3(0.20, 0.82, 0.86);
+  vec3 ice = vec3(0.68, 1.0, 0.96);
+  vec3 color = mix(deep, cyan, clamp(0.46 + vDepth * 0.25 + vEnergy * 0.22, 0.0, 1.0));
+  color = mix(color, ice, core * 0.52);
+  float alpha = (core * 0.92 + bloom * 0.28) * pulse;
+  alpha *= 0.68 + (vDepth + 1.0) * 0.13;
+  gl_FragColor = vec4(color * alpha * 1.65, alpha);
 }`;
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
-  if (!shader) throw new Error("Unable to create particle shader");
+  if (!shader) throw new Error("Unable to create SIDON presence shader");
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const message = gl.getShaderInfoLog(shader) ?? "Particle shader compilation failed";
+    const message = gl.getShaderInfoLog(shader) ?? "SIDON presence shader compilation failed";
     gl.deleteShader(shader);
     throw new Error(message);
   }
   return shader;
 }
 
-function smoothstep(edge0: number, edge1: number, value: number) {
-  const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
+function createProgram(gl: WebGLRenderingContext) {
+  const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexShader);
+  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentShader);
+  const program = gl.createProgram();
+  if (!program) throw new Error("Unable to create SIDON presence program");
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const message = gl.getProgramInfoLog(program) ?? "SIDON presence program linking failed";
+    gl.deleteProgram(program);
+    throw new Error(message);
+  }
+  return program;
 }
 
-function createFaceParticles() {
-  const positions: number[] = [];
-  const randoms: number[] = [];
-  const seeds: number[] = [];
-  const edges: number[] = [];
-  const types: number[] = [];
-  const brightness: number[] = [];
-  const sx = 1;
-  const sy = 1.18;
-  const sz = 0.92;
-  const leftEye = [-0.33 * sx, 0.15 * sy, 0.93 * sz] as const;
-  const rightEye = [0.33 * sx, 0.15 * sy, 0.93 * sz] as const;
-  const eyeLength = Math.hypot(...leftEye);
-  const eyeL = leftEye.map(value => value / eyeLength);
-  const eyeR = rightEye.map(value => value / eyeLength);
-  const socketRadius = 0.30;
-
-  const relief = (x: number, y: number, z: number) => {
-    if (z <= 0.12) return 0;
-    let depth = 0;
-    depth += Math.exp(-(x * x) / 0.012) * Math.exp(-((y - 0.02) ** 2) / 0.06) * 0.13;
-    depth += Math.exp(-(x * x) / 0.006) * Math.exp(-((y + 0.06) ** 2) / 0.004) * 0.05;
-    depth += Math.exp(-((y - 0.34) ** 2) / 0.004) * Math.exp(-(x * x) / 0.12) * 0.05;
-    depth += Math.exp(-((Math.abs(x) - 0.42) ** 2) / 0.02) * Math.exp(-((y + 0.04) ** 2) / 0.05) * 0.045;
-    depth += Math.exp(-((y + 0.34) ** 2) / 0.006) * Math.exp(-(x * x) / 0.05) * 0.04;
-    depth += Math.exp(-((y + 0.62) ** 2) / 0.01) * Math.exp(-(x * x) / 0.04) * 0.05;
-    return depth * smoothstep(0.12, 0.4, z);
-  };
-
-  const addParticle = (x: number, y: number, z: number, type: number, bright: number, edge: number) => {
-    positions.push(x, y, z);
-    const radius = 0.6 + Math.random();
-    randoms.push((Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius);
-    seeds.push(Math.random());
-    edges.push(edge);
-    types.push(type);
-    brightness.push(bright);
-  };
-
-  const count = 9000;
+function createMorphTargets(count: number) {
+  const sphere = new Float32Array(count * 3);
+  const vortex = new Float32Array(count * 3);
+  const halo = new Float32Array(count * 3);
+  const drift = new Float32Array(count * 3);
+  const seeds = new Float32Array(count);
+  const scales = new Float32Array(count);
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
   for (let index = 0; index < count; index += 1) {
-    const unitY = 1 - (index / (count - 1)) * 2;
-    const ring = Math.sqrt(1 - unitY * unitY);
-    const angle = goldenAngle * index;
-    const unitX = Math.cos(angle) * ring;
-    const unitZ = Math.sin(angle) * ring;
-    const radius = Math.random() < 0.3 ? 0.45 + Math.random() * 0.5 : 1;
-    let x = unitX * radius * sx;
-    let y = unitY * radius * sy;
-    let z = unitZ * radius * sz;
-    const normalLength = Math.hypot(x, y, z) || 1;
-    const nx = x / normalLength;
-    const ny = y / normalLength;
-    const nz = z / normalLength;
-    const elevation = relief(x, y, z);
-    x += nx * elevation;
-    y += ny * elevation;
-    z += nz * elevation;
+    const offset = index * 3;
+    const t = (index + 0.5) / count;
+    const y = 1 - 2 * t;
+    const radial = Math.sqrt(Math.max(0, 1 - y * y));
+    const angle = index * goldenAngle;
+    const shell = 0.56 + 0.44 * ((Math.sin(index * 12.9898) * 43758.5453) % 1 + 1) % 1;
+    const sx = Math.cos(angle) * radial * shell;
+    const sy = y * shell;
+    const sz = Math.sin(angle) * radial * shell;
+    sphere.set([sx, sy, sz], offset);
 
-    const distance = Math.min(
-      Math.hypot(x - eyeL[0], y - eyeL[1], z - eyeL[2]),
-      Math.hypot(x - eyeR[0], y - eyeR[1], z - eyeR[2])
-    );
-    let bright = 0.8 + Math.random() * 0.25;
-    if (distance < socketRadius && z > 0.2) {
-      const socket = 1 - distance / socketRadius;
-      x -= nx * socket * socket * 0.30;
-      y -= ny * socket * socket * 0.30;
-      z -= nz * socket * socket * 0.30;
-      bright = 0.8 * (1 - socket * 0.95);
-    }
-    let edge = Math.pow(smoothstep(-0.6, 1.05, unitY), 1.05);
-    if (radius >= 1) edge = Math.max(edge, 0.32 * (0.5 + 0.5 * Math.abs(unitX)));
-    if (z > 0.35 && unitY < 0.4) edge *= 0.4;
-    addParticle(x, y, z, 0, bright, edge);
+    const vortexAngle = angle * 1.7 + y * 7.5;
+    const vortexRadius = 0.24 + (1 - Math.abs(y)) * 0.62;
+    vortex.set([
+      Math.cos(vortexAngle) * vortexRadius,
+      y * 0.92 + Math.sin(vortexAngle * 0.45) * 0.08,
+      Math.sin(vortexAngle) * vortexRadius
+    ], offset);
+
+    const haloAngle = angle * 1.15;
+    const ring = 0.72 + 0.13 * Math.sin(index * 0.17);
+    const tube = (t - 0.5) * 0.34;
+    halo.set([
+      Math.cos(haloAngle) * ring + Math.cos(haloAngle) * tube,
+      Math.sin(index * 0.31) * 0.13 + tube * 0.35,
+      Math.sin(haloAngle) * ring + Math.sin(haloAngle) * tube
+    ], offset);
+
+    const driftSeed = Math.sin(index * 78.233) * 43758.5453;
+    const randomA = driftSeed - Math.floor(driftSeed);
+    const randomBSeed = Math.sin((index + 17) * 39.425) * 9631.517;
+    const randomB = randomBSeed - Math.floor(randomBSeed);
+    const randomCSeed = Math.sin((index + 91) * 17.113) * 23121.631;
+    const randomC = randomCSeed - Math.floor(randomCSeed);
+    drift.set([(randomA - 0.5) * 2, (randomB - 0.5) * 2, (randomC - 0.5) * 2], offset);
+    seeds[index] = randomA;
+    scales[index] = 0.55 + randomB * 1.05;
   }
 
-  for (const eye of [eyeL, eyeR]) {
-    const center = eye.map(value => value * 0.8);
-    for (let index = 0; index < 160; index += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const radius = Math.sqrt(Math.random()) * 0.075;
-      addParticle(
-        center[0] + Math.cos(angle) * radius,
-        center[1] + Math.sin(angle) * radius * 0.9,
-        center[2] + (Math.random() - 0.5) * 0.04,
-        1,
-        2.4,
-        0
-      );
-    }
-  }
-
-  return {
-    positions: new Float32Array(positions),
-    randoms: new Float32Array(randoms),
-    seeds: new Float32Array(seeds),
-    edges: new Float32Array(edges),
-    types: new Float32Array(types),
-    brightness: new Float32Array(brightness),
-    count: positions.length / 3
-  };
+  return { sphere, vortex, halo, drift, seeds, scales };
 }
 
-function ParticleFormation({ state }: { state: PresenceState }) {
+function ParticleMorph({ state }: { state: PresenceState }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext("webgl", {
-      alpha: true,
-      antialias: false,
-      depth: false,
-      powerPreference: "high-performance",
-      premultipliedAlpha: false
-    });
-    if (!canvas || !gl) {
-      if (canvas) canvas.dataset.renderer = "fallback";
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance" });
+    if (!gl) {
+      canvas.dataset.renderer = "unavailable";
       return;
     }
 
     let program: WebGLProgram;
     try {
-      const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexShader);
-      const fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentShader);
-      const linked = gl.createProgram();
-      if (!linked) throw new Error("Unable to create particle program");
-      gl.attachShader(linked, vertex);
-      gl.attachShader(linked, fragment);
-      gl.linkProgram(linked);
-      gl.deleteShader(vertex);
-      gl.deleteShader(fragment);
-      if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(linked) ?? "Particle program link failed");
-      }
-      program = linked;
-    } catch (error) {
-      canvas.dataset.renderer = "fallback";
-      canvas.dataset.error = error instanceof Error ? error.message : "Particle renderer failed";
+      program = createProgram(gl);
+    } catch {
+      canvas.dataset.renderer = "unavailable";
       return;
     }
 
-    const particles = createFaceParticles();
+    const count = window.innerWidth < 760 ? 5200 : 14500;
+    const particles = createMorphTargets(count);
     const attributes = [
-      { name: "aPosition", data: particles.positions, size: 3 },
-      { name: "aRandom", data: particles.randoms, size: 3 },
+      { name: "aSphere", data: particles.sphere, size: 3 },
+      { name: "aVortex", data: particles.vortex, size: 3 },
+      { name: "aHalo", data: particles.halo, size: 3 },
+      { name: "aDrift", data: particles.drift, size: 3 },
       { name: "aSeed", data: particles.seeds, size: 1 },
-      { name: "aEdge", data: particles.edges, size: 1 },
-      { name: "aType", data: particles.types, size: 1 },
-      { name: "aBright", data: particles.brightness, size: 1 }
+      { name: "aScale", data: particles.scales, size: 1 }
     ];
     const buffers: WebGLBuffer[] = [];
     gl.useProgram(program);
@@ -268,12 +206,11 @@ function ParticleFormation({ state }: { state: PresenceState }) {
 
     const uniforms = {
       time: gl.getUniformLocation(program, "uTime"),
-      thinking: gl.getUniformLocation(program, "uThinking"),
+      shape: gl.getUniformLocation(program, "uShape"),
       aspect: gl.getUniformLocation(program, "uAspect"),
       pixelRatio: gl.getUniformLocation(program, "uPixelRatio"),
-      size: gl.getUniformLocation(program, "uSize"),
-      opacity: gl.getUniformLocation(program, "uOpacity"),
-      glow: gl.getUniformLocation(program, "uGlow")
+      pointSize: gl.getUniformLocation(program, "uPointSize"),
+      energy: gl.getUniformLocation(program, "uEnergy")
     };
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const startedAt = performance.now();
@@ -282,34 +219,37 @@ function ParticleFormation({ state }: { state: PresenceState }) {
     let height = 1;
     let pixelRatio = 1;
     let disposed = false;
+    let shape = 0.12;
+    let targetShape = 0.12;
+    let energy = 0.2;
+    let targetEnergy = 0.2;
     canvas.dataset.renderer = "webgl";
 
     const draw = (now: number) => {
       if (disposed) return;
+      const currentState = stateRef.current;
+      targetShape = currentState === "thinking" ? 1.18 : currentState === "unavailable" ? 0.02 : 0.12;
+      targetEnergy = currentState === "thinking" ? 0.92 : currentState === "unavailable" ? 0.12 : 0.24;
+      shape += (targetShape - shape) * 0.035;
+      energy += (targetEnergy - energy) * 0.045;
+
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(program);
       if (uniforms.time) gl.uniform1f(uniforms.time, reducedMotion.matches ? 0 : (now - startedAt) / 1000);
-      if (uniforms.thinking) gl.uniform1f(uniforms.thinking, stateRef.current === "thinking" ? 1 : 0);
+      if (uniforms.shape) gl.uniform1f(uniforms.shape, shape);
       if (uniforms.aspect) gl.uniform1f(uniforms.aspect, width / Math.max(1, height));
       if (uniforms.pixelRatio) gl.uniform1f(uniforms.pixelRatio, pixelRatio);
+      if (uniforms.pointSize) gl.uniform1f(uniforms.pointSize, Math.min(height * 0.019, 11));
+      if (uniforms.energy) gl.uniform1f(uniforms.energy, energy);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-
-      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.034);
-      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, 0.32);
-      if (uniforms.glow) gl.uniform1f(uniforms.glow, 1);
-      gl.drawArrays(gl.POINTS, 0, particles.count);
-
-      if (uniforms.size) gl.uniform1f(uniforms.size, height * 0.016);
-      if (uniforms.opacity) gl.uniform1f(uniforms.opacity, stateRef.current === "unavailable" ? 0.72 : 1.0);
-      if (uniforms.glow) gl.uniform1f(uniforms.glow, 0);
-      gl.drawArrays(gl.POINTS, 0, particles.count);
+      gl.drawArrays(gl.POINTS, 0, count);
     };
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
-      pixelRatio = Math.min(window.devicePixelRatio || 1, bounds.width < 420 ? 1.2 : 1.55);
+      pixelRatio = Math.min(window.devicePixelRatio || 1, bounds.width < 420 ? 1.25 : 1.65);
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
       canvas.width = Math.round(width * pixelRatio);
@@ -326,11 +266,10 @@ function ParticleFormation({ state }: { state: PresenceState }) {
       if (!document.hidden && !reducedMotion.matches) frame = requestAnimationFrame(animate);
       else draw(performance.now());
     };
-    const onMotionChange = () => resume();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     document.addEventListener("visibilitychange", resume);
-    reducedMotion.addEventListener("change", onMotionChange);
+    reducedMotion.addEventListener("change", resume);
     resize();
     if (!reducedMotion.matches) frame = requestAnimationFrame(animate);
 
@@ -338,7 +277,7 @@ function ParticleFormation({ state }: { state: PresenceState }) {
       disposed = true;
       observer.disconnect();
       document.removeEventListener("visibilitychange", resume);
-      reducedMotion.removeEventListener("change", onMotionChange);
+      reducedMotion.removeEventListener("change", resume);
       cancelAnimationFrame(frame);
       buffers.forEach(buffer => gl.deleteBuffer(buffer));
       gl.deleteProgram(program);
@@ -349,18 +288,17 @@ function ParticleFormation({ state }: { state: PresenceState }) {
 }
 
 export function AssistantPresence({ state, provider }: AssistantPresenceProps) {
-  const compact = state === "thinking";
   const status = copy[state];
   return (
-    <section className={compact ? "sidon-presence sidon-presence-compact" : "sidon-presence"} data-state={state} aria-label={`SIDON status: ${status.label}`}>
+    <section className="sidon-presence" data-state={state} aria-label={`SIDON status: ${status.label}`}>
       <div className="sidon-presence-visual">
-        <ParticleFormation state={state} />
+        <ParticleMorph state={state} />
         <span className="sidon-presence-aura" aria-hidden="true" />
       </div>
       <div className="sidon-presence-copy">
         <span className="sidon-presence-status"><i />{status.label} <span>·</span> {provider}</span>
         <h3>{status.title}</h3>
-        {!compact && <p>{status.detail}</p>}
+        <p>{status.detail}</p>
       </div>
     </section>
   );
