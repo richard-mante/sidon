@@ -63,3 +63,10 @@ This is the first complete primary cockpit slice, not a claim that every seconda
 ## Unified workspace chrome — 2026-12-08
 
 All non-conversation routes now share the same JARVIS operating-environment header language: SIDON identity, current workspace context, truthful runtime availability, venture scope selection where applicable, and a direct return to the central assistant. The compact left navigation remains the persistent way to move between operational environments. This is shared application chrome; each destination still renders its existing real records and workflows rather than fabricated agent/operation data.
+
+
+## Persistent conversation across workspaces — 2026-12-08
+
+The central SIDON conversation is now available as a persistent right-side dock while the founder explores non-conversation routes. The dock uses the same root-owned conversation, venture scope, history, model/provider selection, NVIDIA consent and authenticated send handlers as the primary cockpit. It can be hidden from its own header and reopened from the shared workspace header. On narrow screens it moves below the active workspace content rather than covering it.
+
+This keeps the assistant available while inspecting agents, tasks, operations, knowledge, ventures and model configuration. The dedicated conversation route remains the immersive full-size JARVIS cockpit.
