@@ -1269,6 +1269,22 @@ fn list_agent_assignments(
 }
 
 #[tauri::command]
+fn list_agent_assignment_history(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    assignment_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.assignments.history", json!({
+        "scope": scope,
+        "assignmentId": assignment_id
+    }))
+}
+
+#[tauri::command]
 fn decide_agent_assignment(
     state: State<'_, AppState>,
     organization_id: Option<String>,
@@ -1382,6 +1398,7 @@ pub fn run() {
             get_agent,
             create_agent_assignment,
             list_agent_assignments,
+            list_agent_assignment_history,
             decide_agent_assignment,
             restart_runtime,
             simulate_runtime_crash
