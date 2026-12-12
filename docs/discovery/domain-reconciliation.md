@@ -268,3 +268,24 @@ A further focused inspection covered `packages/domain/src/policy/engine.ts`, `ap
 - The current local SQLite stores are not evidence of safe concurrent multi-instance cloud execution.
 
 **Reconciliation conclusion:** retain the policy evaluator, grants, approval and control stores as valuable primitives. Do not expose them as standalone UI toggles and do not add isolated checks to provider routes. Build one broker boundary that consumes these primitives and records a durable, auditable invocation lifecycle. The target design is specified in [Governed execution broker architecture](../security-and-governance/execution-broker-architecture.md) and [SEC-01](../diagrams/drawio/SEC-01-governed-execution-broker.drawio).
+
+
+### 7.6 Outbound provider and integration boundary
+
+A focused inspection of the provider and integration source files found the following:
+
+| Area | Observed implementation | Classification and boundary |
+|---|---|---|
+| NVIDIA chat | `nvidia-provider.ts` sends bounded chat-completion requests to a fixed NVIDIA endpoint; validates catalogue model IDs and key shape; caps context/output/response; uses timeout and rejects redirects. | Outbound model inference; not an agent tool invocation or business side effect. |
+| NVIDIA specialist APIs | Embeddings, reranking, PII, document parsing, vision/safety, structured prediction and audio enhancement use fixed endpoints and validated request/response shapes. | Outbound model/data processing. Requires data classification, provider disclosure/consent, workspace-safe context and cost/quota governance. |
+| Ollama | Local HTTP provider for model status, model listing and chat. | Local inference adapter; its configured endpoint and network trust boundary need explicit deployment review. |
+| Native NVIDIA credentials | Linux implementation uses Secret Service via `secret-tool`; the native host passes a stored key to the local runtime for an inference request and does not return it to the renderer. Non-Linux credential operations currently return unsupported. | Provider credential bridge, not a general secret broker. Cross-platform storage, process boundary, runtime capability and rotation still require design. |
+| Local voice | `LocalVoiceProviderRegistry` accepts explicitly free local speech providers and does not fall back to hosted/paid speech. | Local capability registry; not durable agent execution. |
+| Integration model | Documentation describes API clients, webhooks, MCP-compatible tools, scheduled jobs and event bus patterns. | Design guidance, not proof those integrations or a tool broker are implemented. |
+
+The inspected runtime router exposes provider inference/specialist operations, but the repository paths reviewed do not establish a generic external business-tool adapter catalogue, tool invocation ledger, transactional outbox, durable execution coordinator or unified secret broker. No GitHub, CRM, payment, email, calendar or deployment tool adapter implementation was identified in the inspected runtime provider/tool path inventory; this is bounded to the paths inspected, not a claim that no prototype exists anywhere in the repository.
+
+**Important distinction:** a model-provider HTTP request can transmit user content and incur provider usage cost even though it is not an external business action. It therefore needs an explicit model-data policy, user/provider setting, workspace-safe prompt assembly, cost/quota controls, credential isolation and audit metadata. Do not route raw model prompts through the same approval UX as sending money or contacting a customer, but do not treat inference as risk-free.
+
+The proposed broker architecture is intended for user-authorised tools and external side effects. Model inference remains a separate governed provider gateway, with shared identity, tenant, data-classification, secret and cost controls. The model gateway must never become a general arbitrary-URL fetch primitive.
+
