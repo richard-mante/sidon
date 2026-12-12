@@ -1437,16 +1437,16 @@ test("revoking an identity session invalidates an already-open native-host conne
  await once(socket,"connect");
  let buffer="";
  const readLine=async()=>{
-  while(!buffer.includes("\\n")){
+  while(!buffer.includes("\n")){
    const [chunk]=await once(socket,"data") as [Buffer];
    buffer+=chunk.toString();
   }
-  const index=buffer.indexOf("\\n");
+  const index=buffer.indexOf("\n");
   const line=buffer.slice(0,index);
   buffer=buffer.slice(index+1);
   return line;
  };
- socket.write(JSON.stringify({type:"hello",version:1,capability,sessionToken:token})+"\\n");
+ socket.write(JSON.stringify({type:"hello",version:1,capability,sessionToken:token})+"\n");
  const handshake=JSON.parse(await readLine()) as RuntimeResponse;
  assert.equal(handshake.ok,true);
 
@@ -1456,7 +1456,7 @@ test("revoking an identity session invalidates an already-open native-host conne
  assert.equal(suspended.ok,true);
 
  const closed=once(socket,"close");
- socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{}})+"\\n");
+ socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{}})+"\n");
  const response=JSON.parse(await readLine()) as RuntimeResponse;
  assert.equal(response.ok,false);
  assert.equal(response.error?.code,"SESSION_INVALID");
