@@ -174,3 +174,6 @@ A diagram or mockup is complete only when:
 |---|---|---|---|
 | SEC-03 | [Workspace authorization model](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio) | Human and service principals, explicit workspace context, membership/role bindings, resource ownership, authorization, governed execution, explicit sharing, platform support and tenant enforcement across data planes. | Draft target architecture; not implemented. |
 | SEC-04 | [Workspace authorization specification](../security-and-governance/workspace-authorization.md) | Detailed identity, membership, resource authorization, service delegation, cross-workspace sharing, tenant isolation, support access, migration and test requirements. | Proposed; requires product/security review. |
+
+
+| SEC-05 | [Authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md) | Typed permission taxonomy, illustrative role presets, resource scope, risk overlays, decision semantics, reason codes, API guidance and adversarial acceptance tests. | Proposed; requires product/security review. |
