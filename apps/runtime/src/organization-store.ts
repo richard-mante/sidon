@@ -109,8 +109,7 @@ export function createOrganization(db: Database.Database, inputValue: unknown, a
   return transaction();
 }
 
-export function createVenture(db: Database.Database, inputValue: unknown, actor: FounderActor, now = new Date().toISOString()): VentureRecord {
-  requireFounder(actor);
+export function createVenture(db: Database.Database, inputValue: unknown, actor: WorkspaceCreator, now = new Date().toISOString()): VentureRecord {
   const input = ventureCreateSchema.parse(inputValue);
   const id = randomUUID();
   const transaction = db.transaction(() => {
