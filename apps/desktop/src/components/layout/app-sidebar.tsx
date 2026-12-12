@@ -21,6 +21,7 @@ const navigationIcons = {
   "/procedures": BookOpen01Icon,
   "/approvals": Shield01Icon,
   "/identity": User02Icon,
+  "/members": User02Icon,
   "/models": Activity01Icon
 } as const;
 
