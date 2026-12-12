@@ -1170,3 +1170,78 @@ test("rejects conversation and Knowledge Universe requests when explicit workspa
   assert.equal(response.error?.code,"VALIDATION_FAILED",operation);
  }
 });
+
+
+test("workspace invitation is accepted only by the matching authenticated account",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Invitee Home",slug:"invitee-home",
+  initialVenture:{name:"Home Project",slug:"home-project"}
+ });
+ assert.equal(workspace.ok,true);
+ const result=workspace.result as {organization:{id:string};venture:{id:string}};
+ const identity=await request("identities.create",{
+  displayName:"Invited Workspace Member",email:"invited-member@sidon.test",password:"Invited-Member-Password-2026",
+  scope:{organizationId:result.organization.id,ventureId:result.venture.id}
+ });
+ assert.equal(identity.ok,true);
+ const identityId=(identity.result as {identity:{id:string}}).identity.id;
+ const invitation=await request("workspace.invitations.create",{
+  email:"invited-member@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:48
+ });
+ assert.equal(invitation.ok,true);
+ const invitationResult=invitation.result as {invitation:{id:string;status:string};invitationToken:string};
+ assert.equal(invitationResult.invitation.status,"pending");
+ const login=await requestWithoutSession("auth.login",{
+  email:"invited-member@sidon.test",password:"Invited-Member-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const accepted=await requestWithSession("workspace.invitations.accept",{
+  token:invitationResult.invitationToken
+ },capability,token);
+ assert.equal(accepted.ok,true);
+ assert.equal((accepted.result as {invitation:{status:string}}).invitation.status,"accepted");
+ const scopes=await requestWithSession("scopes.list",{},capability,token);
+ assert.equal(scopes.ok,true);
+ assert.ok((scopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(scope=>scope.organizationId==="founder"));
+ const denied=await requestWithSession("workspace.invitations.create",{
+  email:"founder@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:24
+ },capability,token);
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"WORKSPACE_PERMISSION_DENIED");
+ assert.ok(identityId.startsWith("human:"));
+});
+
+test("workspace invitation can be revoked by an authorized workspace administrator",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Invitee Home Two",slug:"invitee-home-two",
+  initialVenture:{name:"Home Project Two",slug:"home-project-two"}
+ });
+ assert.equal(workspace.ok,true);
+ const result=workspace.result as {organization:{id:string};venture:{id:string}};
+ const identity=await request("identities.create",{
+  displayName:"Revoked Invitee",email:"revoked-invitee@sidon.test",password:"Revoked-Invitee-Password-2026",
+  scope:{organizationId:result.organization.id,ventureId:result.venture.id}
+ });
+ assert.equal(identity.ok,true);
+ const invitation=await request("workspace.invitations.create",{
+  email:"revoked-invitee@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"guest",expiresInHours:24
+ });
+ assert.equal(invitation.ok,true);
+ const created=(invitation.result as {invitation:{id:string};invitationToken:string});
+ const revoked=await request("workspace.invitations.revoke",{
+  invitationId:created.invitation.id,scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Access is no longer needed"
+ });
+ assert.equal(revoked.ok,true);
+ const login=await requestWithoutSession("auth.login",{
+  email:"revoked-invitee@sidon.test",password:"Revoked-Invitee-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const accepted=await requestWithSession("workspace.invitations.accept",{token:created.invitationToken},capability,token);
+ assert.equal(accepted.ok,false);
+ assert.equal(accepted.error?.code,"INVITATION_NOT_PENDING");
+});
