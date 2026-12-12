@@ -1245,3 +1245,69 @@ test("workspace invitation can be revoked by an authorized workspace administrat
  assert.equal(accepted.ok,false);
  assert.equal(accepted.error?.code,"INVITATION_NOT_PENDING");
 });
+
+
+test("workspace owner can list and remove members while administrators cannot remove owners",async()=>{
+ const home=await request("workspaces.create",{
+  name:"Member Home",slug:"member-home",
+  initialVenture:{name:"Home Venture",slug:"home-venture"}
+ });
+ assert.equal(home.ok,true);
+ const homeScope=home.result as {organization:{id:string};venture:{id:string}};
+ const member=await request("identities.create",{
+  displayName:"Workspace Member",email:"member-access@sidon.test",password:"Member-Access-Password-2026",
+  scope:{organizationId:homeScope.organization.id,ventureId:homeScope.venture.id}
+ });
+ assert.equal(member.ok,true);
+ const memberId=(member.result as {identity:{id:string}}).identity.id;
+ const invite=await request("workspace.invitations.create",{
+  email:"member-access@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:24
+ });
+ assert.equal(invite.ok,true);
+ const inviteToken=(invite.result as {invitationToken:string}).invitationToken;
+ const memberLogin=await requestWithoutSession("auth.login",{email:"member-access@sidon.test",password:"Member-Access-Password-2026"});
+ assert.equal(memberLogin.ok,true);
+ const memberSession=(memberLogin.result as {sessionToken:string}).sessionToken;
+ assert.equal((await requestWithSession("workspace.invitations.accept",{token:inviteToken},capability,memberSession)).ok,true);
+
+ const adminHome=await request("workspaces.create",{
+  name:"Administrator Home",slug:"administrator-home",
+  initialVenture:{name:"Administrator Venture",slug:"administrator-venture"}
+ });
+ assert.equal(adminHome.ok,true);
+ const adminScope=adminHome.result as {organization:{id:string};venture:{id:string}};
+ const adminIdentity=await request("identities.create",{
+  displayName:"Workspace Administrator",email:"workspace-admin@sidon.test",password:"Workspace-Admin-Password-2026",
+  scope:{organizationId:adminScope.organization.id,ventureId:adminScope.venture.id}
+ });
+ assert.equal(adminIdentity.ok,true);
+ const adminInvite=await request("workspace.invitations.create",{
+  email:"workspace-admin@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"administrator",expiresInHours:24
+ });
+ assert.equal(adminInvite.ok,true);
+ const adminToken=(adminInvite.result as {invitationToken:string}).invitationToken;
+ const adminLogin=await requestWithoutSession("auth.login",{email:"workspace-admin@sidon.test",password:"Workspace-Admin-Password-2026"});
+ assert.equal(adminLogin.ok,true);
+ const adminSession=(adminLogin.result as {sessionToken:string}).sessionToken;
+ assert.equal((await requestWithSession("workspace.invitations.accept",{token:adminToken},capability,adminSession)).ok,true);
+
+ const listed=await request("workspace.members.list",{scope:{organizationId:"founder",ventureId:"sandbox"}});
+ assert.equal(listed.ok,true);
+ assert.ok((listed.result as {members:Array<{actorId:string}>}).members.some(item=>item.actorId===memberId));
+
+ const adminCannotRemoveOwner=await requestWithSession("workspace.members.remove",{
+  actorId:"founder:local",scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Attempted owner removal"
+ },capability,adminSession);
+ assert.equal(adminCannotRemoveOwner.ok,false);
+ assert.equal(adminCannotRemoveOwner.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const removed=await request("workspace.members.remove",{
+  actorId:memberId,scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Membership ended"
+ });
+ assert.equal(removed.ok,true);
+ const scopes=await requestWithSession("scopes.list",{},capability,memberSession);
+ assert.equal(scopes.ok,true);
+ assert.equal((scopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(item=>item.organizationId==="founder"),false);
+});
