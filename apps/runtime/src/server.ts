@@ -253,8 +253,10 @@ async function handle(
         const input = operationIdCommandSchema.parse(request.payload);
         const operation = db.transaction(() => {
           const found = getOperation(db, input.operationId);
-          if (found) assertConversationVisible(db, principal.actor.id, found.scope);
-          assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.read");
+          if (found) {
+            assertConversationVisible(db, principal.actor.id, found.scope);
+            assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.read");
+          }
           return found;
         }).deferred();
         if (!operation) return { ...base, ok: false, error: { code: "OPERATION_NOT_FOUND", message: "The operation does not exist." } };
@@ -267,7 +269,7 @@ async function handle(
           const operation = getOperation(db, input.operationId);
           if (!operation) return null;
           assertOperationVisible(db, principal.actor.id, operation.scope);
-          assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.read");
+          assertWorkspacePermission(db, principal.actor.id, operation.scope.organizationId, "operation.read");
           return {
             events: listOperationEvents(db, input.operationId),
             transitions: listOperationTransitions(db, input.operationId)
@@ -283,7 +285,7 @@ async function handle(
           const operation = getOperation(db, input.operationId);
           if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
           assertOperationVisible(db, principal.actor.id, operation.scope);
-          assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.create");
+          assertWorkspacePermission(db, principal.actor.id, operation.scope.organizationId, "operation.create");
           return classifyOperation(db, {
             ...input,
             actorId: principal.actor.id,
@@ -572,7 +574,7 @@ async function handle(
           const found = getConversation(db, input.conversationId);
           if (!found) return null;
           assertOperationVisible(db, principal.actor.id, found.scope);
-          assertWorkspacePermission(db, principal.actor.id, conversation.scope.organizationId, "conversation.read");
+          assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "conversation.read");
           return found;
         }).deferred();
         if (!conversation) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The conversation does not exist." } };
