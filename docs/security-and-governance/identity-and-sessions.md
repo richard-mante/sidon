@@ -1,86 +1,72 @@
 # Local identity and authenticated sessions
 
-## Purpose
+## Purpose and authority boundary
 
-SIDON uses distinct authenticated human identities to attribute consequential actions and enforce separation of duties. These records are security principals and audit identities, not employee or personnel-management records.
+SIDON uses authenticated human identities to attribute consequential actions and enforce separation of duties. These identities are local to one runtime installation today; they are not yet globally portable platform accounts.
 
-A local founder identity provisions additional human identities. Each new identity receives membership in the currently selected venture only. The founder can later grant or revoke other scope memberships through the organization control plane.
+Authentication identifies the person acting. It does not, by itself, grant access to a workspace, venture, resource or consequential action. Workspace membership, roles and resource permissions are resolved separately by the workspace authorization layer.
 
-## First-run bootstrap
+The platform identity proposal and local-account migration boundary are documented in [Platform identity service and local account migration](platform-identity-service-and-local-migration.md).
+
+## First-run bootstrap and credentials
 
 - The first native-host-authenticated request may create exactly one founder account.
-- The founder account keeps the stable actor ID `founder:local`, preserving existing workspace and audit ownership.
-- Bootstrap is one-time and transactional. A second bootstrap attempt is rejected.
-- Email is normalized to lowercase and used as the login identifier.
-- Passwords must be 12–128 characters. Password material is never stored in plaintext.
+- The founder retains the stable actor ID `founder:local`, preserving existing workspace and audit ownership.
+- Bootstrap is one-time and transactional; subsequent bootstrap attempts are rejected.
+- Email is normalized to lowercase and used as the local login identifier. This is not email verification.
+- Passwords are constrained to 12–128 characters and hashed with Node scrypt using a fresh random 16-byte salt and a 64-byte derived digest.
+- Failed sign-in attempts are recorded append-only and limited to ten failures per normalized email in a rolling 15-minute window.
 
-## Credential and session handling
+## Session lifecycle
 
-- Passwords are hashed with Node's scrypt using a fresh random 16-byte salt and a 64-byte derived digest.
-- Failed sign-in attempts are recorded append-only and limited to ten failures per email in a rolling 15-minute window.
-- A successful login issues a 256-bit random session token with a 12-hour lifetime.
-- Only the SHA-256 digest of a session token is stored in SQLite. The raw token stays in the native host's memory and is not returned to the renderer or persisted to disk.
-- Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity at handshake and revalidates the same session before every subsequent request on that connection. A revoked, expired or suspended session receives `SESSION_INVALID` and the socket is closed.
-- Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at handshake and on every request over an already-open connection. A request already executing when revocation occurs is not pre-empted; subsequent requests are rejected.
-- Identity-status history, session records/events, login-attempt history and credential event metadata are append-only. The current password hash is replaceable; old hashes are not retained. Founder-controlled human credential reset and account suspension are implemented.
+- Successful login issues a random 256-bit session token with a 12-hour lifetime.
+- SQLite stores only the SHA-256 digest. The raw token remains in native-host process memory and is not returned to the renderer or persisted to disk.
+- Each native-host IPC connection presents the per-launch host capability and session token. The runtime resolves the token at handshake and revalidates the same session ID and identity before dispatching every subsequent request.
+- An expired, revoked or suspended session receives `SESSION_INVALID`; the socket is closed. A request already executing at the moment of revocation is not pre-empted.
+- Logout and graceful native-host shutdown append revocation events. After abrupt process termination, a session record can remain until expiry, but the raw token is lost with process memory.
+- Session records/events, identity-status history, login-attempt history and credential event metadata are append-only.
 
-## Runtime authorization
+## Account security controls
 
-- The runtime derives actor ID and actor type from the resolved session. Renderer payloads cannot select an actor, reviewer, approver or timestamp.
-- The local founder alone can create workspaces, administer memberships and provision additional human identities.
-- A newly provisioned human identity is granted membership only in the selected venture. Scope checks still run on every request.
-- Human identities cannot administer workspaces, memberships or other identities.
-- Human-initiated operations are attributed with source `human`; founder actions retain source `founder`.
-- Permission subjects support the human actor type so later policy grants can be scoped to authenticated users.
+The authenticated runtime exposes:
 
-## Separation of duties
+- `auth.sessions.list`: lists up to 100 sessions for the authenticated identity, including session ID, issue/expiry times, derived status and current-session marker. Token digests are never returned.
+- `auth.sessions.revoke`: revokes a selected session only after the store verifies that it belongs to the authenticated identity. Unknown and other-account IDs return the same non-enumerating not-found result. Revocation is append-only and idempotent.
+- `auth.password.change`: verifies the current password, rotates the credential version, appends metadata-only credential history and revokes other active sessions in one transaction. The current session remains active so the UI can confirm success.
+
+Founder-assisted credential reset and identity suspension remain separate administrative controls. Reset/suspension revokes the affected identity's active sessions transactionally. Reactivation does not revive old sessions; a fresh sign-in is required.
+
+The desktop Account Security surface lists session records and allows revocation of other active sessions. The current session ends through Sign out. The UI deliberately does not call sessions devices or invent device names.
+
+## Runtime principal and workspace authorization
+
+- Actor identity and actor type come from the resolved native-host session, not renderer payload fields.
+- A valid authenticated identity does not imply workspace access.
+- Workspace creation, membership, role assignment, venture administration and resource access are governed by workspace-scoped authorization and the effective role/permission model. Consult the workspace membership and authorization documents for the current permission matrix.
+- Requests must carry explicit scope where required; the runtime must not infer a user's authority from a stale default venture.
+- Identity authentication must not grant agent execution, tool access, budget authority, approvals or external side-effect permissions.
+
+## Separation of duties for procedure publication
 
 For a procedure version:
+
 1. The author cannot review or approve their own version.
 2. The reviewer cannot approve the same version.
-3. A separate authenticated identity may approve a reviewed version.
-4. Publication requires an author-created, expiring request bound to the immutable procedure content digest and a separate authenticated human decision. The author, requester and reviewer cannot approve. The runtime records the approval against the exact request digest and publishes atomically; the renderer cannot supply a `humanApproval` flag or actor claim.
+3. A separate authenticated human may approve a reviewed version.
+4. Publication requires an author-created, expiring request bound to the immutable procedure content digest and a separate authenticated human decision. The author, requester and reviewer cannot approve.
+5. The runtime records the approval against the exact request digest and publishes atomically. Renderer-supplied `humanApproval`, actor IDs or timestamps cannot satisfy the runtime guard.
 
-The desktop supports signing out and signing in as another identity to perform independent review and approval. The runtime is the authority; UI checks are only affordances.
+The approval queue exposes the complete procedure definition and its content/request digests before the human decision. Requests expire after 24 hours; expired or rejected requests require a new request. The ordinary lifecycle command cannot bypass the trusted publication path.
 
-## Current limitations and follow-up
+## Current limitations
 
-- Only one account is active in a desktop runtime at a time. Switching accounts requires sign-out and sign-in.
-- Initial credentials are provisioned by the founder and shared out of band; SIDON does not send invitations or email.
-- Multi-factor authentication, founder credential recovery, OS keychain integration and device/session administration are not yet implemented. Human credential reset, account suspension and active-session revocation are implemented.
-- Venture membership currently controls access to the operation and procedure surfaces. Fine-grained reviewer/approver permission grants must be integrated with the policy engine before external side effects or autonomous execution are enabled.
-- A compromise of the same operating-system user remains outside the current isolation boundary. The session token is protected from the renderer, but not from a fully compromised local account or native host.
-
-These limitations do not authorize bypassing approval or permission controls. Agent execution, tool side effects and model calls remain disabled until the broader control plane is integrated and tested.
-
-
-## Founder-controlled identity suspension
-
-The local founder may suspend or reactivate provisioned human identities. The local founder identity itself is protected from this operation.
-
-- Status changes are appended to the identity status event ledger; identity records are never updated or deleted.
-- Suspending an identity atomically appends revocation events for every session whose latest event is still `issued`.
-- Authentication rejects suspended identities, and session resolution rejects revoked sessions.
-- Reactivation changes only the identity status. It never restores revoked sessions; the user must sign in again to receive a new session.
-- The runtime derives the actor from the authenticated native-host session. Renderer-supplied actor IDs are not accepted.
-- Every status change requires a bounded, non-empty reason and is recorded with the founder actor and runtime timestamp.
-
-This control currently provides account-level suspension and revocation of persisted sessions. MFA, founder credential recovery, OS keychain integration, simultaneous desktop sessions and fine-grained reviewer/approver grants remain separate work.
-
-
-## Versioned credential reset and rotation
-
-The local founder can reset credentials for provisioned human identities. The founder credential is not reset through this administrative path.
-
-- The current credential is stored as a scrypt hash with an independent salt; plaintext passwords are never persisted. Reset replaces the current hash rather than retaining obsolete password hashes.
-- New identities receive credential version 1. Existing databases are migrated by copying the existing hash into version 1 and removing the legacy hash columns from the identity table.
-- Reset replaces the current credential, appends a metadata-only credential event for the next version and appends revocation events for every active session in the same transaction. Credential event history contains no password hashes or salts.
-- Authentication uses the current credential record. Previous password hashes are not retained; only non-secret version, actor, reason and timestamp metadata remains in the append-only credential event history.
-- Reactivation and credential reset are separate controls. Resetting a suspended identity does not reactivate it.
-- The founder supplies the new password out of band. SIDON does not currently provide invitation or secure password-delivery workflows.
-
-Credential reset is currently a founder-assisted recovery control, not self-service password change. MFA, founder credential recovery, OS keychain integration, device/session inventory and fine-grained reviewer/approver grants remain separate work.
-
+- Only one account is active in a desktop runtime at a time; switching accounts requires sign-out and sign-in.
+- Local identities and sessions are scoped to one SQLite runtime installation.
+- No public registration, verified-email flow, outbound transactional email, self-service account recovery, MFA or trusted device identity is implemented.
+- Founder credential recovery is not implemented.
+- OS-backed storage for durable device keys and a platform session authority remain future work.
+- A fully compromised local OS account or native host remains inside the local compromise boundary.
+- Fine-grained authorization for external side effects and autonomous agent execution remains a separate control-plane requirement. These account controls do not enable such execution.
 
 ## Trusted exact-payload procedure publication
 
@@ -89,26 +75,12 @@ Credential reset is currently a founder-assisted recovery control, not self-serv
 - Requests expire after 24 hours. An expired or rejected request cannot be approved; the author must submit a new request.
 - The approval queue exposes the complete SOP definition and both SHA-256 digests before the human decision.
 - The author/requester and independent reviewer cannot approve. A different authenticated human or founder must decide.
-- Approval, the lifecycle transition to `published`, and the append-only publication events are committed atomically. The decision event binds the exact request digest and approver identity.
+- Approval, the lifecycle transition to `published`, and append-only publication events are committed atomically. The decision event binds the exact request digest and approver identity.
 - The ordinary lifecycle command rejects direct publication. A renderer-supplied boolean or actor claim cannot satisfy the runtime guard.
 - Current authorization is venture-membership scoped. Fine-grained reviewer/approver grants remain future work and must be integrated before external side effects or autonomous execution.
 
+## Security limitations and operational notes
 
-## Live connection session revalidation
+The local runtime currently protects session tokens from renderer access, but this does not protect against a fully compromised OS user or native host. Abrupt process termination loses the in-memory raw token but may leave its database record until expiry. The local identity store is not a global revocation authority.
 
-The native runtime retains the session token only in its own process memory after a successful handshake. Before dispatching each authenticated request, it resolves that token again and verifies that the session ID and identity still match the principal established at handshake. If the session has expired, been revoked, or its identity has been suspended, the runtime returns `SESSION_INVALID` and closes the connection. This closes the gap where a long-lived native-host socket could otherwise outlive account suspension or credential-reset revocation.
-
-This check occurs before each request is dispatched. It does not interrupt a request that was already executing at the moment of revocation. Active request cancellation and immediate socket termination across all open connections remain separate runtime lifecycle work.
-
-
-## Account security controls
-
-The authenticated runtime exposes three account-scoped operations:
-
-- `auth.sessions.list` returns up to 100 sessions for the authenticated identity, with session ID, issue/expiry timestamps, derived status and current-session marker. It never returns token digests.
-- `auth.sessions.revoke` accepts only a session ID. The store verifies ownership against the authenticated identity, writes an append-only revocation event and returns the same not-found result for unknown and other-account session IDs.
-- `auth.password.change` verifies the current password, rotates the scrypt credential version, appends metadata-only credential history and revokes every other active session in one transaction. The current session remains active so the user can receive confirmation.
-
-The desktop Access & identity page includes a general account-security section for all authenticated users, including session inventory, revocation of other active sessions and self-service password change. Founder-only identity provisioning and suspension controls remain a separate section.
-
-Session inventory is capped at the most recent 100 records. Sessions are not presented as named devices because the runtime does not yet have a trustworthy device identity lifecycle.
+The platform identity proposal defines the future signed-assertion and bounded offline-lease model. Do not treat a local session as a platform session, a session record as a device, or successful authentication as current authorization for remote operations.
