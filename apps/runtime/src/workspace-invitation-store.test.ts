@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
 import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
-import { initializeOrganizationStore, assertScopeAccess } from "./organization-store.js";
+import { initializeOrganizationStore, assertScopeAccess, setScopeMembership } from "./organization-store.js";
 import { initializeWorkspaceAuthorization, getWorkspaceRole } from "./workspace-authorization.js";
 import {
   acceptWorkspaceInvitation,
@@ -99,6 +99,26 @@ test("invitation rejects unknown accounts, duplicate pending invitations and exi
       (error: unknown) => error instanceof WorkspaceInvitationError && error.code === "INVITATION_ALREADY_PENDING"
     );
     acceptWorkspaceInvitation(db, created.invitationToken, invitee.id);
+    assert.throws(
+      () => createWorkspaceInvitation(db, input, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceInvitationError && error.code === "INVITATION_ALREADY_MEMBER"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("invitation rejects an account with venture-only workspace membership", () => {
+  const { db, invitee } = setup();
+  try {
+    setScopeMembership(db, {
+      actorId: invitee.id,
+      organizationId: "founder",
+      ventureId: "sandbox",
+      state: "granted",
+      reason: "Existing venture access"
+    }, { type: "founder", id: "founder:local" });
+
     assert.throws(
       () => createWorkspaceInvitation(db, input, "founder:local"),
       (error: unknown) => error instanceof WorkspaceInvitationError && error.code === "INVITATION_ALREADY_MEMBER"
