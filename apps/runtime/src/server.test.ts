@@ -1014,3 +1014,19 @@ test("lists agent assignments only inside an accessible venture scope",async()=>
  assert.equal(denied.ok,false);
  assert.equal(denied.error?.code,"SCOPE_FORBIDDEN");
 });
+
+test("keeps an authenticated session valid after its final venture membership is revoked",async()=>{
+ const revoked=await request("scope.membership.set",{actorId:"founder:local",organizationId:"founder",ventureId:"sandbox",state:"revoked",reason:"Verify workspace-neutral authentication"});
+ assert.equal(revoked.ok,true);
+ const health=await request("health.get");
+ assert.equal(health.ok,true);
+ const me=await request("auth.me");
+ assert.equal(me.ok,true);
+ const identity=(me.result as {identity:{id:string};defaultScope:unknown;sessionId:string}).identity;
+ assert.equal(identity.id,"founder:local");
+ assert.equal((me.result as {defaultScope:unknown}).defaultScope,null);
+ const scopes=await request("scopes.list");
+ assert.equal(scopes.ok,true);
+ assert.deepEqual((scopes.result as {scopes:unknown[];defaultScope:unknown}).scopes,[]);
+ assert.equal((scopes.result as {defaultScope:unknown}).defaultScope,null);
+});
