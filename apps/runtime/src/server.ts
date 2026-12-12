@@ -80,6 +80,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
+import { assertWorkspacePermission, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -117,6 +118,16 @@ function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id
   return { type: "founder", id: "founder:local" };
 }
 
+function assertWorkspaceScopePermission(
+  db: Database.Database,
+  actorId: string,
+  scope: Parameters<typeof assertScopeAccess>[2],
+  permission: WorkspacePermission
+): void {
+  assertScopeAccess(db, actorId, scope);
+  assertWorkspacePermission(db, actorId, scope.organizationId, permission);
+}
+
 function assertOperationVisible(db: Database.Database, actorId: string, scope: Parameters<typeof assertScopeAccess>[2]): void {
   try {
     assertScopeAccess(db, actorId, scope);
@@ -133,6 +144,9 @@ function assertConversationVisible(db: Database.Database, actorId: string, scope
   try {
     assertScopeAccess(db, actorId, scope);
   } catch (error) {
+    if (error instanceof WorkspaceAuthorizationError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof OrganizationStoreError) {
       throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
     }
@@ -218,7 +232,7 @@ async function handle(
       case "operations.create": {
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "operation.create");
           return createOperation(db, {
             ...input,
             source: principal.actor.type,
@@ -232,7 +246,7 @@ async function handle(
         const input = operationListCommandSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
           const scope = input.scope;
-          assertScopeAccess(db, principal.actor.id, scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, scope, "operation.read");
           return listOperations(db, scope, input.limit);
         });
         return { ...base, ok: true, result: { operations: list.deferred() } };
@@ -303,7 +317,7 @@ async function handle(
         const actor = requireFounderActor(principal);
         const createdAt = new Date().toISOString();
         const profile = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           return registerAgentProfile(db, {
             agentId: input.agentId,
             profileVersion: 1,
@@ -332,7 +346,7 @@ async function handle(
       case "agents.list": {
         const input = agentListCommandSchema.parse(request.payload);
         const agents = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
           return listAgentProfiles(db, input.scope.organizationId, input.scope.ventureId, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { agents } };
@@ -355,7 +369,7 @@ async function handle(
         const input = agentAssignmentCreateCommandSchema.parse(request.payload);
         requireFounderActor(principal);
         const created = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           return createAgentAssignment(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: created };
@@ -364,7 +378,7 @@ async function handle(
       case "agents.assignments.list": {
         const input = agentAssignmentListCommandSchema.parse(request.payload);
         const assignments = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
           return listAgentAssignments(db, input);
         }).deferred();
         return { ...base, ok: true, result: { assignments } };
@@ -373,7 +387,7 @@ async function handle(
       case "agents.assignments.history": {
         const input = agentAssignmentIdCommandSchema.parse(request.payload);
         const history = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
           const assignment = getAgentAssignment(db, input.assignmentId);
           if (!assignment || assignment.scope.organizationId !== input.scope.organizationId ||
               assignment.scope.ventureId !== input.scope.ventureId ||
@@ -389,7 +403,7 @@ async function handle(
         const input = agentAssignmentDecisionCommandSchema.parse(request.payload);
         requireFounderActor(principal);
         const assignment = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           return decideAgentAssignment(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: { assignment } };
@@ -398,7 +412,7 @@ async function handle(
       case "procedures.create": {
         const input = procedureCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
           const content = { organizationId: input.scope.organizationId, ...input.definition };
           const contentDigest = createHash("sha256").update(JSON.stringify(content)).digest("hex");
           return registerProcedureVersion(db, {
@@ -415,7 +429,7 @@ async function handle(
       case "procedures.list": {
         const input = procedureListCommandSchema.parse(request.payload);
         const procedures = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.read");
           return listProcedureVersions(db, input.scope.organizationId, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { procedures } };
@@ -424,7 +438,7 @@ async function handle(
       case "procedures.get": {
         const input = procedureIdCommandSchema.parse(request.payload);
         const procedure = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.read");
           return getProcedureVersion(db, input.scope.organizationId, input.procedureId, input.version);
         }).deferred();
         if (!procedure) return { ...base, ok: false, error: { code: "PROCEDURE_VERSION_NOT_FOUND", message: "The procedure version does not exist in this organization." } };
@@ -434,7 +448,7 @@ async function handle(
       case "procedures.history": {
         const input = procedureIdCommandSchema.parse(request.payload);
         const history = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.read");
           const procedure = getProcedureVersion(db, input.scope.organizationId, input.procedureId, input.version);
           if (!procedure) return null;
           return {
@@ -450,7 +464,7 @@ async function handle(
       case "procedures.review": {
         const input = procedureReviewCommandSchema.parse(request.payload);
         db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
           recordProcedureReview(db, {
             organizationId: input.scope.organizationId,
             procedureId: input.procedureId,
@@ -470,7 +484,7 @@ async function handle(
       case "procedures.publication-requests": {
         const input = procedurePublicationRequestsListCommandSchema.parse(request.payload);
         const requests = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.read");
           return listPendingProcedurePublicationRequests(db, input.scope.organizationId, input.scope.ventureId, new Date().toISOString());
         }).deferred();
         return { ...base, ok: true, result: { requests } };
@@ -479,7 +493,7 @@ async function handle(
       case "procedures.publication-request": {
         const input = procedurePublicationRequestCommandSchema.parse(request.payload);
         const publicationRequest = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
           return createProcedurePublicationRequest(db, {
             organizationId: input.scope.organizationId,
             ventureId: input.scope.ventureId,
@@ -499,7 +513,7 @@ async function handle(
           throw new ProcedureRegistryError("HUMAN_APPROVER_REQUIRED", "Only an authenticated human may decide procedure publication.");
         }
         const outcome = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
           return decideProcedurePublication(db, {
             organizationId: input.scope.organizationId,
             ventureId: input.scope.ventureId,
@@ -520,7 +534,7 @@ async function handle(
           throw new ProcedureRegistryError("PUBLICATION_APPROVAL_REQUIRED", "Procedure publication must use the trusted exact-payload approval workflow.");
         }
         const procedure = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
           return transitionProcedureLifecycle(db, {
             organizationId: input.scope.organizationId,
             procedureId: input.procedureId,
@@ -538,7 +552,7 @@ async function handle(
       case "conversations.create": {
         const input = conversationCreateCommandSchema.parse(request.payload);
         const outcome = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "conversation.create");
           return createConversation(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: outcome };
@@ -547,7 +561,7 @@ async function handle(
       case "conversations.list": {
         const input = conversationListCommandSchema.parse(request.payload);
         const conversations = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "conversation.read");
           return listConversations(db, input.scope, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { conversations } };
@@ -596,7 +610,7 @@ async function handle(
         }
         const input = knowledgeDocumentCreateCommandSchema.parse(request.payload);
         const outcome = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.create");
           return createKnowledgeDocument(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: outcome };
@@ -605,7 +619,7 @@ async function handle(
       case "knowledge.sources.list": {
         const input = knowledgeSourcesListCommandSchema.parse(request.payload);
         const sources = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return listKnowledgeSources(db, input.scope, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { sources } };
@@ -614,7 +628,7 @@ async function handle(
       case "knowledge.search": {
         const input = knowledgeSearchCommandSchema.parse(request.payload);
         const results = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return searchKnowledgeChunks(db, input);
         }).deferred();
         return { ...base, ok: true, result: { results } };
@@ -626,7 +640,7 @@ async function handle(
         }
         const input = knowledgeEntityCreateCommandSchema.parse(request.payload);
         const entity = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.create");
           return createKnowledgeEntity(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: { entity } };
@@ -635,7 +649,7 @@ async function handle(
       case "knowledge.entities.list": {
         const input = knowledgeEntitiesListCommandSchema.parse(request.payload);
         const entities = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return listKnowledgeEntities(db, input);
         }).deferred();
         return { ...base, ok: true, result: { entities } };
@@ -647,7 +661,7 @@ async function handle(
         }
         const input = knowledgeClaimCreateCommandSchema.parse(request.payload);
         const outcome = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.create");
           return createKnowledgeClaim(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: outcome };
@@ -656,7 +670,7 @@ async function handle(
       case "knowledge.claims.list": {
         const input = knowledgeClaimsListCommandSchema.parse(request.payload);
         const claims = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return listKnowledgeClaims(db, input);
         }).deferred();
         return { ...base, ok: true, result: { claims } };
@@ -668,7 +682,7 @@ async function handle(
         }
         const input = knowledgeClaimReviewCommandSchema.parse(request.payload);
         const claim = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.create");
           return reviewKnowledgeClaim(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: { claim } };
@@ -677,7 +691,7 @@ async function handle(
       case "knowledge.graph.get": {
         const input = knowledgeGraphQueryCommandSchema.parse(request.payload);
         const graph = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return getKnowledgeGraph(db, input);
         }).deferred();
         return { ...base, ok: true, result: graph };
@@ -686,7 +700,7 @@ async function handle(
       case "knowledge.documents.list": {
         const input = knowledgeDocumentsListCommandSchema.parse(request.payload);
         const documents = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.read");
           return listKnowledgeDocuments(db, input);
         }).deferred();
         return { ...base, ok: true, result: { documents } };
@@ -890,7 +904,7 @@ async function handle(
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
           const scope = input.scope;
-          assertScopeAccess(db, principal.actor.id, scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, scope, "task.create");
           const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
             .get(input.idempotencyKey) as Record<string, unknown> | undefined;
           if (existing) {
@@ -918,7 +932,7 @@ async function handle(
         const input = taskListSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
           const scope = input.scope;
-          assertScopeAccess(db, principal.actor.id, scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, scope, "task.read");
           return db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
             .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
         });
