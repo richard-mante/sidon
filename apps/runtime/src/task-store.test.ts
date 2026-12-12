@@ -41,7 +41,7 @@ test("rejects a task whose organization and venture do not match", () => {
 
 test("migrates global task idempotency keys to organization-and-venture scope", () => {
   const db = createDatabase();
-  createWorkspaceWithVenture(db, {
+  const secondWorkspace = createWorkspaceWithVenture(db, {
     name: "Second Workspace",
     slug: "second-workspace",
     initialVenture: { name: "Second Venture", slug: "second-venture" }
@@ -67,7 +67,7 @@ test("migrates global task idempotency keys to organization-and-venture scope", 
 
   migrateTaskIdempotencyScope(db);
   db.prepare("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?)").run(
-    "task-new", "second-workspace-id", "second-venture-id", "New workspace task", "", "queued", "shared-key",
+    "task-new", secondWorkspace.organization.id, secondWorkspace.venture.id, "New workspace task", "", "queued", "shared-key",
     "2026-12-06T00:00:00.000Z", "2026-12-06T00:00:00.000Z"
   );
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS count FROM tasks WHERE idempotency_key='shared-key'").get() as { count: number }).count), 2);
