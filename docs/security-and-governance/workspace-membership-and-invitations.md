@@ -29,6 +29,8 @@ The desktop Members page supports:
 - A workspace must retain at least one active owner. The final owner cannot be removed or downgraded.
 - Administrators cannot remove owners or other administrators. Only an owner may remove those roles.
 - Removing a member appends revocation events for every currently active membership scope and revokes the workspace role. Subsequent scoped runtime requests are denied even if the user remains signed in.
+- The active-membership check considers both organization-level and venture-only grants, so an account that already has access through a venture cannot be invited as though it were a new workspace member.
+- Member removal reads the effective role and all active membership scopes inside the same write transaction that appends revocations, avoiding a gap between the membership snapshot and the revocation.
 
 ## Current limitations
 
