@@ -79,6 +79,7 @@ import { classifyOperation, createOperation, getOperation, listOperationEvents, 
 import { getProcedureVersion, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication, listProcedurePublicationEvents } from "./procedure-registry.js";
 import {
   assertScopeAccess,
+  assertOrganizationAccess,
   createOrganization,
   createWorkspaceWithVenture,
   createVenture,
@@ -968,7 +969,11 @@ async function handle(
 
       case "ventures.create": {
         const input = ventureCreateSchema.parse(request.payload);
-        const venture = createVenture(db, input, requireFounderActor(principal));
+        const venture = db.transaction(() => {
+          assertOrganizationAccess(db, principal.actor.id, input.organizationId);
+          assertWorkspacePermission(db, principal.actor.id, input.organizationId, "venture.manage");
+          return createVenture(db, input, principal.actor);
+        })();
         return { ...base, ok: true, result: { venture } };
       }
 
