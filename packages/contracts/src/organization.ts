@@ -61,7 +61,7 @@ export type WorkspaceCreate = z.infer<typeof workspaceCreateSchema>;
 export const workspaceRoleChangeSchema = z.object({
   actorId: z.string().trim().min(1).max(128),
   scope: principalScopeSchema,
-  role: z.enum(["owner", "administrator", "manager", "member", "guest"]),
+  role: z.enum(["administrator", "manager", "member", "guest"]),
   reason: z.string().trim().min(1).max(2000)
 }).strict();
 
