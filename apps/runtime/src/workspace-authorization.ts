@@ -10,7 +10,7 @@ export type WorkspacePermission =
   | "agent.read" | "agent.manage"
   | "procedure.read" | "procedure.create" | "procedure.review" | "procedure.publish.approve"
   | "knowledge.review"
-  | "workspace.members.manage" | "workspace.roles.assign";
+  | "workspace.members.manage" | "workspace.roles.assign" | "venture.manage";
 
 type Row = Record<string, unknown>;
 
@@ -19,13 +19,13 @@ const rolePermissions: Record<WorkspaceRole, ReadonlySet<WorkspacePermission>> =
     "task.read", "task.create", "operation.read", "operation.create",
     "conversation.read", "conversation.create", "knowledge.read", "knowledge.create",
     "agent.read", "agent.manage", "procedure.read", "procedure.create", "procedure.review", "procedure.publish.approve", "knowledge.review",
-    "workspace.members.manage", "workspace.roles.assign"
+    "workspace.members.manage", "workspace.roles.assign", "venture.manage"
   ]),
   administrator: new Set([
     "task.read", "task.create", "operation.read", "operation.create",
     "conversation.read", "conversation.create", "knowledge.read", "knowledge.create",
     "agent.read", "agent.manage", "procedure.read", "procedure.create", "procedure.review", "procedure.publish.approve", "knowledge.review",
-    "workspace.members.manage"
+    "workspace.members.manage", "venture.manage"
   ]),
   manager: new Set([
     "task.read", "task.create", "operation.read", "operation.create",
