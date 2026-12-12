@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
-import { initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
+import { createWorkspaceWithVenture, initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
 import {
   assertWorkspacePermission,
   getWorkspaceRole,
@@ -125,5 +125,19 @@ test("role records cannot grant access in a different workspace", () => {
     () => assertWorkspacePermission(db, "human:outside", "missing-workspace", "task.read"),
     WorkspaceAuthorizationError
   );
+  db.close();
+});
+
+test("new personal workspace creator receives owner role in the same creation flow", () => {
+  const db = database();
+  initializeWorkspaceAuthorization(db);
+  const creator = { type: "human" as const, id: "human:new-owner" };
+  const workspace = createWorkspaceWithVenture(db, {
+    name: "Personal Workspace",
+    slug: "personal-workspace",
+    initialVenture: { name: "First Project", slug: "first-project" }
+  }, creator);
+  assert.equal(getWorkspaceRole(db, creator.id, workspace.organization.id), "owner");
+  assert.doesNotThrow(() => assertWorkspacePermission(db, creator.id, workspace.organization.id, "workspace.roles.assign"));
   db.close();
 });
