@@ -56,7 +56,7 @@ Ownership is transferred through an explicit two-party handover, not through ord
 - The owner may have only one outstanding transfer request for a workspace at a time.
 - The nominated member must authenticate as themselves and explicitly accept the request before any role changes.
 - Acceptance promotes the recipient to owner first and then changes the initiating owner to administrator in the same database transaction. The transaction therefore never leaves the workspace without an active owner.
-- The initiating owner must still be an owner when acceptance occurs, and the recipient must still have an active workspace role.
+- The initiating owner must still be an owner with active workspace membership when acceptance occurs, and the recipient must still have an active workspace role and at least one active membership scope. The selected venture is also checked when proposing or cancelling a transfer.
 - Requests expire after a bounded period and may be cancelled by the initiating owner while still pending.
 - Transfer requests are immutable; acceptance/cancellation is recorded in append-only events. Expiry is derived from the request deadline and current status.
 - A transfer acceptance is attributed to the accepting recipient in role history. The transfer request preserves the initiating owner and nominated recipient.
