@@ -22,6 +22,8 @@ type WorkspaceRole = "owner" | Invitation["role"];
 type WorkspaceMember = { actorId: string; displayName: string; email: string; role: WorkspaceRole; joinedAt: string };
 type MemberListResponse = { members: WorkspaceMember[] };
 type WorkspaceAccess = { role: WorkspaceRole | null; permissions: string[] };
+type OwnerTransfer = { id: string; organizationId: string; fromActorId: string; fromDisplayName: string; toActorId: string; toDisplayName: string; expiresAt: string; createdAt: string; status: "pending" | "accepted" | "cancelled" | "expired" };
+type OwnerTransferListResponse = { transfers: OwnerTransfer[] };
 type InvitationCreateResponse = { invitation: Invitation; invitationToken: string };
 
 const roleLabels: Record<WorkspaceRole, string> = {
@@ -38,6 +40,8 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
   const [expiresInHours, setExpiresInHours] = useState("168");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [ownerTransfers, setOwnerTransfers] = useState<OwnerTransfer[]>([]);
+  const [transferTarget, setTransferTarget] = useState("");
   const [access, setAccess] = useState<WorkspaceAccess | null>(null);
   const canManageMembers = access?.permissions.includes("workspace.members.manage") ?? false;
   const canAssignRoles = access?.permissions.includes("workspace.roles.assign") ?? false;
@@ -52,6 +56,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
       setAccess(null);
       setInvitations([]);
       setMembers([]);
+      setOwnerTransfers([]);
       return;
     }
     const nextAccess = await invoke<WorkspaceAccess>("get_workspace_access", {
@@ -59,6 +64,11 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
       ventureId: scope.ventureId
     });
     setAccess(nextAccess);
+    const transferResult = await invoke<OwnerTransferListResponse>("list_workspace_owner_transfers", {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId
+    });
+    setOwnerTransfers(transferResult.transfers);
     if (!nextAccess.permissions.includes("workspace.members.manage")) {
       setInvitations([]);
       setMembers([]);
@@ -70,7 +80,10 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
     ]);
     setInvitations(invitationResult.invitations);
     setMembers(memberResult.members);
-  }, [scope?.organizationId, scope?.ventureId]);
+    if (!transferTarget || !memberResult.members.some(member => member.actorId === transferTarget && member.actorId !== currentActorId)) {
+      setTransferTarget(memberResult.members.find(member => member.actorId !== currentActorId)?.actorId ?? "");
+    }
+  }, [scope?.organizationId, scope?.ventureId, transferTarget, currentActorId]);
 
   useEffect(() => {
     setError("");
@@ -159,6 +172,68 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
         reason: "Workspace access removed by an authorized administrator"
       });
       setMessage(`${member.displayName} was removed from this workspace.`);
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createOwnerTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!scope || busy || access?.role !== "owner" || !transferTarget) return;
+    const target = members.find(member => member.actorId === transferTarget);
+    if (!target) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await invoke("create_workspace_owner_transfer", {
+        targetActorId: transferTarget,
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        expiresInHours: 72
+      });
+      setMessage(`Ownership transfer proposed to ${target.displayName}. They must sign in and accept before ownership changes.`);
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptOwnerTransfer(transferId: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await invoke("accept_workspace_owner_transfer", { transferId });
+      setMessage("Ownership transfer accepted. Your workspace role has been updated.");
+      await onAccepted();
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOwnerTransfer(transferId: string) {
+    if (!scope || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await invoke("cancel_workspace_owner_transfer", {
+        transferId,
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        reason: "Cancelled by the initiating workspace owner"
+      });
+      setMessage("Ownership transfer cancelled.");
       await refresh();
     } catch (reason) {
       setError(String(reason));
@@ -258,11 +333,57 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
             </form>
           </section>
 
+          {canManageMembers && access?.role === "owner" && (
+            <form onSubmit={createOwnerTransfer} className="space-y-4 rounded-2xl border border-border p-5">
+              <div className="space-y-1">
+                <h3 className="font-semibold">Transfer workspace ownership</h3>
+                <p className="text-sm text-muted-foreground">Choose an existing member. They must explicitly accept; until then, you remain the owner. After acceptance, they become owner and you become administrator.</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[240px] flex-1 space-y-2">
+                  <Label>New owner</Label>
+                  <Select value={transferTarget} onValueChange={setTransferTarget}>
+                    <SelectTrigger><SelectValue placeholder="Choose a workspace member" /></SelectTrigger>
+                    <SelectContent>
+                      {members.filter(member => member.actorId !== currentActorId).map(member => (
+                        <SelectItem key={member.actorId} value={member.actorId}>{member.displayName} · {roleLabels[member.role]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" variant="outline" disabled={busy || !transferTarget}>Propose ownership transfer</Button>
+              </div>
+            </form>
+          )}
+
           {invitationToken && (
             <section className="space-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
               <h3 className="font-semibold">One-time invitation token</h3>
               <p className="text-sm text-muted-foreground">Copy and deliver this securely to the invited person. SIDON stores only its digest and cannot display it again.</p>
               <code className="block select-all break-all rounded-xl bg-background p-3 text-xs leading-6">{invitationToken}</code>
+            </section>
+          )}
+
+          {ownerTransfers.some(transfer => transfer.status === "pending") && (
+            <section className="space-y-3 rounded-2xl border border-border p-5">
+              <div>
+                <h3 className="font-semibold">Ownership transfer requests</h3>
+                <p className="text-sm text-muted-foreground">Ownership changes only after the nominated member accepts. Pending requests expire automatically.</p>
+              </div>
+              <div className="divide-y divide-border rounded-xl border border-border">
+                {ownerTransfers.filter(transfer => transfer.status === "pending").map(transfer => (
+                  <div key={transfer.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">{transfer.fromActorId === currentActorId ? `You proposed ownership to ${transfer.toDisplayName}` : `${transfer.fromDisplayName} proposed ownership to you`}</p>
+                      <p className="text-xs text-muted-foreground">Expires {new Date(transfer.expiresAt).toLocaleString()}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {transfer.toActorId === currentActorId && <Button type="button" size="sm" disabled={busy} onClick={() => void acceptOwnerTransfer(transfer.id)}>Accept ownership</Button>}
+                      {transfer.fromActorId === currentActorId && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void cancelOwnerTransfer(transfer.id)}>Cancel</Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
 
