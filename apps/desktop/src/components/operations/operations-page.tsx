@@ -92,7 +92,7 @@ export function OperationsPage({
               <strong>{operation.objective}</strong>
               <span>{operation.category} · {operation.priority} priority · v{operation.version}</span>
             </div>
-            <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span><Button variant="ghost" size="sm" onClick={() => onInspectOperation(operation)} disabled={busy}>Inspect</Button>{operation.status === "received" && <Button variant="destructive" className="operation-cancel" onClick={() => onCancelTargetChange(operation)} disabled={busy}>Cancel</Button>}</div>
+            <div className="operation-actions"><span className={`operation-status status-${operation.status}`}>{operation.status.replaceAll("_", " ")}</span><Button variant="ghost" size="sm" onClick={() => onInspectOperation(operation)} disabled={busy}>Inspect</Button>{canCreateOperation && operation.status === "received" && <Button variant="destructive" className="operation-cancel" onClick={() => onCancelTargetChange(operation)} disabled={busy}>Cancel</Button>}</div>
           </article>
         ))}
       </div>
