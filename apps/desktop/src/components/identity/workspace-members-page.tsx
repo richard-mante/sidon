@@ -18,11 +18,13 @@ type Invitation = {
 };
 
 type InvitationListResponse = { invitations: Invitation[] };
-type WorkspaceMember = { actorId: string; displayName: string; email: string; role: "owner" | Invitation["role"]; joinedAt: string };
+type WorkspaceRole = "owner" | Invitation["role"];
+type WorkspaceMember = { actorId: string; displayName: string; email: string; role: WorkspaceRole; joinedAt: string };
 type MemberListResponse = { members: WorkspaceMember[] };
 type InvitationCreateResponse = { invitation: Invitation; invitationToken: string };
 
-const roleLabels: Record<Invitation["role"], string> = {
+const roleLabels: Record<WorkspaceRole, string> = {
+  owner: "Owner",
   administrator: "Administrator",
   manager: "Manager",
   member: "Member",
@@ -251,7 +253,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                   <div key={member.actorId} className="flex flex-wrap items-center justify-between gap-4 p-4">
                     <div className="min-w-0 space-y-1">
                       <p className="truncate text-sm font-medium">{member.displayName}</p>
-                      <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role === "owner" ? "member" : member.role]}</p>
+                      <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role]}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-xs text-muted-foreground">{member.role}</span>
