@@ -131,11 +131,15 @@ test("revoked and expired invitations cannot be accepted", () => {
 });
 
 test("invitation and invitation event records are immutable", () => {
-  const { db } = setup();
+  const { db, invitee } = setup();
   try {
     const created = createWorkspaceInvitation(db, input, "founder:local");
+    acceptWorkspaceInvitation(db, created.invitationToken, invitee.id);
+    const event = db.prepare("SELECT id FROM workspace_invitation_events WHERE invitation_id=?").get(created.invitation.id) as { id: string };
     assert.throws(() => db.prepare("UPDATE workspace_invitations SET email='attacker@sidon.test' WHERE id=?").run(created.invitation.id));
     assert.throws(() => db.prepare("DELETE FROM workspace_invitations WHERE id=?").run(created.invitation.id));
+    assert.throws(() => db.prepare("UPDATE workspace_invitation_events SET reason='tampered' WHERE id=?").run(event.id));
+    assert.throws(() => db.prepare("DELETE FROM workspace_invitation_events WHERE id=?").run(event.id));
   } finally {
     db.close();
   }
