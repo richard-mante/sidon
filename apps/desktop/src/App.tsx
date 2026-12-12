@@ -161,6 +161,7 @@ export default function App() {
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
+  const [workspacePermissions, setWorkspacePermissions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [objective, setObjective] = useState("");
@@ -217,35 +218,32 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
+        const access = await invoke<{ role: string | null; permissions: string[] }>("get_workspace_access", {
+          organizationId: nextScope.organizationId,
+          ventureId: nextScope.ventureId
+        });
+        if (generation !== refreshGeneration.current) return;
+        setWorkspacePermissions(access.permissions);
+        const permissions = new Set(access.permissions);
         const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse, assignmentResponse] = await Promise.all([
-          invoke<{ tasks: Task[] }>("list_tasks", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId
-          }),
-          invoke<{ operations: Operation[] }>("list_operations", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 50
-          }),
-          invoke<{ procedures: Procedure[] }>("list_procedures", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 50
-          }),
-          invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId
-          }),
-          invoke<{ agents: Agent[] }>("list_agents", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 100
-          }),
-          invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 100
-          })
+          permissions.has("task.read")
+            ? invoke<{ tasks: Task[] }>("list_tasks", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId })
+            : Promise.resolve({ tasks: [] as Task[] }),
+          permissions.has("operation.read")
+            ? invoke<{ operations: Operation[] }>("list_operations", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 50 })
+            : Promise.resolve({ operations: [] as Operation[] }),
+          permissions.has("procedure.read")
+            ? invoke<{ procedures: Procedure[] }>("list_procedures", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 50 })
+            : Promise.resolve({ procedures: [] as Procedure[] }),
+          permissions.has("procedure.read")
+            ? invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId })
+            : Promise.resolve({ requests: [] as PublicationRequest[] }),
+          permissions.has("agent.read")
+            ? invoke<{ agents: Agent[] }>("list_agents", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
+            : Promise.resolve({ agents: [] as Agent[] }),
+          permissions.has("agent.read")
+            ? invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
+            : Promise.resolve({ assignments: [] as AgentAssignment[] })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
@@ -255,6 +253,7 @@ export default function App() {
         setAgents(agentResponse.agents);
         setAgentAssignments(assignmentResponse.assignments);
       } else {
+        setWorkspacePermissions([]);
         setTasks([]);
         setOperations([]);
         setProcedures([]);
