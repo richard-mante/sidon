@@ -21,8 +21,10 @@ function recordInitialRoleIfAvailable(
 ): void {
   const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_role_events'").get();
   if (!table) return;
-  const existing = db.prepare("SELECT 1 FROM workspace_role_events WHERE actor_id=? AND organization_id=? LIMIT 1").get(actorId, organizationId);
-  if (existing) return;
+  const existing = db.prepare(
+    "SELECT event_type FROM workspace_role_events WHERE actor_id=? AND organization_id=? ORDER BY sequence DESC LIMIT 1"
+  ).get(actorId, organizationId) as Row | undefined;
+  if (existing?.event_type === "granted") return;
   db.prepare(`
     INSERT INTO workspace_role_events
       (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
