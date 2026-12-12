@@ -112,3 +112,6 @@ No major technology should be selected solely because it is popular, familiar or
 | A-032 | Remove implicit default scope from protected routes | Proposed | `tasks.create`, `tasks.list` and `operations.list` must require explicit context during compatibility; UI defaults must never grant server authority. |
 | A-033 | Route-level permission migration strategy | Proposed | Map legacy scope guards to typed workspace/resource permissions via a shared authorization service; migrate route groups incrementally and retain stricter legacy checks until parity. |
 | A-034 | Identity and provider utility authorization boundaries | Open | Review store-level identity administration checks and define workspace/data-class attribution, quotas and provider disclosure for model utilities. |
+
+
+| A-035 | Versioned client migration for workspace-neutral identity | Proposed | Desktop currently consumes `scopes.list.defaultScope` and legacy venture IDs; add a workspace-neutral discovery contract and zero-workspace onboarding before removing principal default scope. See the client compatibility section in the [route authorization audit](../security-and-governance/runtime-route-authorization-audit.md). |
