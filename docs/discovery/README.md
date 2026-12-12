@@ -45,6 +45,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Product requirements](product-requirements.md)
 - [Product capability map](capability-map.md)
 - [Canonical domain model](canonical-domain-model.md)
+- [Domain reconciliation](domain-reconciliation.md)
 - [Decision register](decision-register.md)
 - [Research plan](research-plan.md)
 - [Initial market and technology research](initial-research-findings.md)
