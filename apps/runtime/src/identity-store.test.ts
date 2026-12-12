@@ -5,12 +5,15 @@ import { initializeOrganizationStore } from "./organization-store.js";
 import {
   authenticateIdentity,
   bootstrapFounderIdentity,
+  changeAuthenticatedIdentityPassword,
   createHumanIdentity,
   identityBootstrapRequired,
   initializeIdentityStore,
   listHumanIdentities,
+  listAuthenticatedSessions,
   resolveAuthenticatedSession,
   revokeAuthenticatedSession,
+  revokeOwnedAuthenticatedSession,
   setHumanIdentityStatus,
   resetHumanIdentityCredential,
   IdentityStoreError
@@ -318,6 +321,72 @@ test("legacy identity password hashes migrate into immutable credential history 
     assert.equal(migrationEvent.version, 1);
     assert.match(migrationEvent.reason, /migrated/);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("session inventory is account-scoped and revocation is idempotent", () => {
+  const db = setup();
+  try {
+    const founder = bootstrapFounderIdentity(db, founderInput);
+    const second = authenticateIdentity(db, { email: founderInput.email, password: founderInput.password });
+    const sessions = listAuthenticatedSessions(db, founder.identity.id, founder.sessionId);
+    assert.equal(sessions.length, 2);
+    assert.equal(sessions.filter(session => session.status === "active").length, 2);
+    assert.equal(sessions.find(session => session.id === founder.sessionId)?.current, true);
+    assert.equal(sessions.some(session => "tokenDigest" in session), false);
+
+    revokeOwnedAuthenticatedSession(db, second.sessionId, founder.identity.id);
+    revokeOwnedAuthenticatedSession(db, second.sessionId, founder.identity.id);
+    assert.equal(resolveAuthenticatedSession(db, second.sessionToken), null);
+    const after = listAuthenticatedSessions(db, founder.identity.id, founder.sessionId);
+    assert.equal(after.find(session => session.id === second.sessionId)?.status, "revoked");
+
+    assert.throws(
+      () => revokeOwnedAuthenticatedSession(db, founder.sessionId, "human:someone-else"),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "SESSION_NOT_FOUND"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("self-service password change keeps the current session and revokes all other sessions", () => {
+  const db = setup();
+  try {
+    const founder = bootstrapFounderIdentity(db, founderInput);
+    const other = authenticateIdentity(db, { email: founderInput.email, password: founderInput.password });
+    const changed = changeAuthenticatedIdentityPassword(db, {
+      currentPassword: founderInput.password,
+      newPassword: "New-Founder-Password-2026"
+    }, founder.identity.id, founder.sessionId);
+
+    assert.equal(changed.id, founder.identity.id);
+    assert.ok(resolveAuthenticatedSession(db, founder.sessionToken));
+    assert.equal(resolveAuthenticatedSession(db, other.sessionToken), null);
+    assert.throws(
+      () => authenticateIdentity(db, { email: founderInput.email, password: founderInput.password }),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "INVALID_CREDENTIALS"
+    );
+    assert.ok(resolveAuthenticatedSession(db, authenticateIdentity(db, {
+      email: founderInput.email,
+      password: "New-Founder-Password-2026"
+    }).sessionToken));
+
+    assert.throws(
+      () => changeAuthenticatedIdentityPassword(db, {
+        currentPassword: founderInput.password,
+        newPassword: "Another-Founder-Password-2026"
+      }, founder.identity.id, founder.sessionId),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "INVALID_CURRENT_PASSWORD"
+    );
+    const events = db.prepare("SELECT version,reason FROM identity_credential_events WHERE identity_id=? ORDER BY version")
+      .all(founder.identity.id) as Array<{ version: number; reason: string }>;
+    assert.deepEqual(events.map(event => event.version), [1, 2]);
+    assert.match(events[1]!.reason, /self-service/i);
+    assert.equal(JSON.stringify(events).includes("New-Founder-Password-2026"), false);
   } finally {
     db.close();
   }
