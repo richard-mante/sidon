@@ -265,7 +265,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
           <section className="space-y-3">
             <div>
               <h3 className="font-semibold">Workspace members</h3>
-              <p className="text-sm text-muted-foreground">Access is enforced by the runtime. Owners can remove any member; administrators cannot remove owners or other administrators.</p>
+              <p className="text-sm text-muted-foreground">Access is enforced by the runtime. Owners can remove other members; administrators cannot remove owners or other administrators.</p>
             </div>
             {members.length === 0 ? (
               <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No active members were returned.</div>
