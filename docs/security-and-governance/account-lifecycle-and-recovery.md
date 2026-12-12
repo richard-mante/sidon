@@ -32,6 +32,38 @@ The desktop currently supports one signed-in identity at a time. Identity admini
 7. **No durable device identity.** Session rows do not yet provide a trustworthy device name, device key, or last-activity signal. A native-host connection must not invent these values.
 8. **No account deletion/deactivation lifecycle.** Suspension is reversible access control, not deletion or a complete privacy-retention workflow.
 
+## Local identity versus platform identity
+
+The current desktop runtime is a local-first application backed by a SQLite database on the device. Its founder bootstrap, human identities, password hashes and sessions are local to that runtime installation. They are not a shared identity authority across devices or installations.
+
+This distinction is a hard architectural gate for public registration:
+
+- A local account is an identity in one local SIDON runtime database. It can authenticate to that local runtime and its local workspaces.
+- A platform account must be a centrally managed identity that can authenticate across devices and installations, with a consistent account lifecycle and session revocation authority.
+- A local email-sending adapter does not turn local identities into platform accounts. It would also place provider credentials on individual user devices and would not provide a trustworthy global registration, recovery or revocation authority.
+- The local founder bootstrap must remain available for first-run local installation and must not become a public registration backdoor.
+- Platform account identity and workspace membership must remain separate. Signing up creates a personal account and personal workspace according to the platform's onboarding policy; it must not create organisation membership or elevated roles.
+
+### Required platform identity boundary
+
+Before public registration is implemented, define a platform identity service that owns:
+
+1. Globally unique account IDs and normalized email addresses.
+2. Verified-email state and email-version history.
+3. Registration and recovery challenges, challenge expiry, replay prevention and abuse throttling.
+4. Platform sessions, refresh/revocation semantics and account-wide security events.
+5. A signed, short-lived credential or session assertion that local runtimes can validate without becoming the global password authority.
+6. A secure local-to-platform account linking and offline-session policy.
+7. A migration path for existing local founder and human identities that preserves local workspace ownership and avoids duplicate account takeover.
+
+The platform identity service must not be introduced as an unprotected HTTP endpoint in the current local runtime. Its deployment, database, key management, abuse controls, availability and operational ownership must be designed as a separately governed service.
+
+### Email delivery boundary
+
+Transactional email belongs to the platform identity service, not the local desktop runtime. Provider credentials must be held by the service's secret manager. The provider adapter must support delivery submission, bounded retries, idempotency, failure/dead-letter handling and redacted delivery telemetry. Provider acceptance is not email verification; only successful use of a purpose-bound, one-time verification challenge can mark an address verified.
+
+The transactional email provider remains an explicit deployment decision. Do not add a fake local delivery adapter, hardcode a provider, or expose provider credentials through renderer or local runtime commands.
+
 ## Required implementation sequence
 
 ### A. Session inventory and revocation
