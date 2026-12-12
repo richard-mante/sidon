@@ -128,6 +128,15 @@ export function getWorkspaceRole(db: Database.Database, actorId: string, organiz
   return String(row.role) as WorkspaceRole;
 }
 
+export function listWorkspacePermissions(
+  db: Database.Database,
+  actorId: string,
+  organizationId: string
+): WorkspacePermission[] {
+  const role = getWorkspaceRole(db, actorId, organizationId);
+  return role ? [...rolePermissions[role]] : [];
+}
+
 export function assertWorkspacePermission(
   db: Database.Database,
   actorId: string,
