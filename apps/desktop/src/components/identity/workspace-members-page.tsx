@@ -218,8 +218,8 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                       <SelectContent>
                         <SelectItem value="guest">Guest</SelectItem>
                         <SelectItem value="member">Member</SelectItem>
-                        <SelectItem value="manager">Manager</SelectItem>
-                        <SelectItem value="administrator">Administrator</SelectItem>
+                        {canAssignRoles && <SelectItem value="manager">Manager</SelectItem>}
+                        {canAssignRoles && <SelectItem value="administrator">Administrator</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
