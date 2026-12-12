@@ -442,3 +442,66 @@ export function revokeAuthenticatedSession(
   transaction();
 }
 
+
+export type AuthSessionRecord = {
+  id: string;
+  issuedAt: string;
+  expiresAt: string;
+  status: "active" | "revoked" | "expired";
+  current: boolean;
+};
+
+export function listAuthenticatedSessions(
+  db: Database.Database,
+  identityId: string,
+  currentSessionId: string
+): AuthSessionRecord[] {
+  const rows = db.prepare(`
+    SELECT session.id, session.issued_at, session.expires_at,
+      (SELECT event_type FROM auth_session_events
+       WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1) AS latest_event
+    FROM auth_sessions AS session
+    WHERE session.identity_id=?
+    ORDER BY session.issued_at DESC, session.id DESC
+    LIMIT 100
+  `).all(identityId) as Row[];
+
+  const now = Date.now();
+  return rows.map(row => {
+    const expiresAt = String(row.expires_at);
+    const latestEvent = String(row.latest_event ?? "");
+    const status: AuthSessionRecord["status"] = latestEvent === "revoked"
+      ? "revoked"
+      : Date.parse(expiresAt) <= now ? "expired" : "active";
+    return {
+      id: String(row.id),
+      issuedAt: String(row.issued_at),
+      expiresAt,
+      status,
+      current: String(row.id) === currentSessionId
+    };
+  });
+}
+
+export function revokeOwnedAuthenticatedSession(
+  db: Database.Database,
+  sessionId: string,
+  identityId: string,
+  reason = "Session revoked by account owner"
+): void {
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT identity_id FROM auth_sessions WHERE id=?").get(sessionId) as Row | undefined;
+    if (!row || String(row.identity_id) !== identityId) {
+      throw new IdentityStoreError("SESSION_NOT_FOUND", "The requested session does not exist.");
+    }
+    const latest = db.prepare("SELECT event_type FROM auth_session_events WHERE session_id=? ORDER BY sequence DESC LIMIT 1")
+      .get(sessionId) as Row | undefined;
+    if (latest?.event_type === "revoked") return;
+    if (Date.parse(String((db.prepare("SELECT expires_at FROM auth_sessions WHERE id=?").get(sessionId) as Row).expires_at)) <= Date.now()) {
+      throw new IdentityStoreError("SESSION_NOT_ACTIVE", "The requested session has already expired.");
+    }
+    db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)")
+      .run(randomUUID(), sessionId, identityId, reason, new Date().toISOString());
+  });
+  transaction();
+}
