@@ -45,3 +45,19 @@ The desktop Members page supports:
 All list, create, revoke, role-change and removal operations are checked by the runtime. The desktop interface is not an authorization boundary. Membership checks, role checks, owner protections and token validation are repeated server-side.
 
 This feature does not replace action-specific policy, approval, budget, consent or execution-time checks for external side effects.
+
+
+## Workspace ownership transfer
+
+Ownership is transferred through an explicit two-party handover, not through ordinary role editing.
+
+- Only an active workspace owner may nominate an existing active workspace member.
+- A member who is already an owner cannot be nominated; the workflow is for handing over ownership to a non-owner.
+- The owner may have only one outstanding transfer request for a workspace at a time.
+- The nominated member must authenticate as themselves and explicitly accept the request before any role changes.
+- Acceptance promotes the recipient to owner first and then changes the initiating owner to administrator in the same database transaction. The transaction therefore never leaves the workspace without an active owner.
+- The initiating owner must still be an owner when acceptance occurs, and the recipient must still have an active workspace role.
+- Requests expire after a bounded period and may be cancelled by the initiating owner while still pending.
+- Transfer requests are immutable; acceptance/cancellation is recorded in append-only events. Expiry is derived from the request deadline and current status.
+- A transfer acceptance is attributed to the accepting recipient in role history. The transfer request preserves the initiating owner and nominated recipient.
+- If an initiating owner loses ownership before acceptance, the transfer cannot be accepted; a new owner must initiate a fresh transfer.
