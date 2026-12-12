@@ -90,3 +90,5 @@ No major technology should be selected solely because it is popular, familiar or
 | A-021 | Unified governed execution broker | Proposed | Existing policy, approval, budget and emergency-stop primitives are not connected to a general runtime tool-dispatch boundary. Adopt one broker as the only side-effect path; validate with adapter inventory, threat model and adversarial tests. |
 | A-022 | Durable invocation, idempotency and recovery | Open | Define invocation/attempt/lease/outbox records, provider idempotency and unknown-outcome reconciliation before enabling autonomous side effects. |
 | A-023 | Public workspace authority and dual control | Open | Generalise founder-only administration to workspace-scoped roles, delegated authority, step-up authentication and dual approval for selected high-impact actions. |
+
+| A-024 | Public platform threat model and security acceptance | Proposed | Initial STRIDE-style asset/threat register added. Validate trust boundaries and mitigations against chosen cloud/local architecture, then convert critical threats into release-blocking tests. |
