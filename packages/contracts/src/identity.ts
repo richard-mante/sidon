@@ -47,3 +47,25 @@ export type IdentityBootstrap = z.infer<typeof identityBootstrapSchema>;
 export type IdentityLogin = z.infer<typeof identityLoginSchema>;
 export type IdentityCreate = z.infer<typeof identityCreateSchema>;
 export type IdentityRecord = z.infer<typeof identityRecordSchema>;
+
+export const identitySessionRevokeSchema = z.object({
+  sessionId: z.string().uuid()
+}).strict();
+
+export const identityPasswordChangeSchema = z.object({
+  currentPassword: passwordSchema,
+  newPassword: passwordSchema
+}).strict().refine(value => value.currentPassword !== value.newPassword, {
+  path: ["newPassword"],
+  message: "Choose a password different from your current password."
+});
+
+export const identitySessionRecordSchema = z.object({
+  id: z.string().uuid(),
+  issuedAt: z.string().datetime(),
+  expiresAt: z.string().datetime(),
+  status: z.enum(["active", "revoked", "expired"]),
+  current: z.boolean()
+}).strict();
+
+export type IdentitySessionRecord = z.infer<typeof identitySessionRecordSchema>;
