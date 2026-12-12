@@ -30,6 +30,8 @@ import {
   identityCreateSchema,
   identityStatusChangeSchema,
   identityCredentialResetSchema,
+  identitySessionRevokeSchema,
+  identityPasswordChangeSchema,
   conversationCreateCommandSchema,
   conversationListCommandSchema,
   conversationIdCommandSchema,
@@ -112,7 +114,7 @@ import { analyzeNvidiaImage, analyzeNvidiaIsingCalibrationPlot, classifyNvidiaCo
 import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
-import { authenticateIdentity, bootstrapFounderIdentity, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
+import { authenticateIdentity, bootstrapFounderIdentity, changeAuthenticatedIdentityPassword, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listAuthenticatedSessions, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, revokeOwnedAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
 type Options = { socketPath: string; databasePath: string; capability: string };
 
@@ -207,6 +209,24 @@ async function handle(
       case "auth.logout":
         revokeAuthenticatedSession(db, principal.sessionId, principal.actor.id);
         return { ...base, ok: true, result: { loggedOut: true } };
+
+      case "auth.sessions.list": {
+        const sessions = listAuthenticatedSessions(db, principal.actor.id, principal.sessionId);
+        return { ...base, ok: true, result: { sessions } };
+      }
+
+      case "auth.sessions.revoke": {
+        const input = identitySessionRevokeSchema.parse(request.payload);
+        revokeOwnedAuthenticatedSession(db, input.sessionId, principal.actor.id);
+        const revokedCurrentSession = input.sessionId === principal.sessionId;
+        return { ...base, ok: true, result: { revoked: true, currentSession: revokedCurrentSession } };
+      }
+
+      case "auth.password.change": {
+        const input = identityPasswordChangeSchema.parse(request.payload);
+        const identity = changeAuthenticatedIdentityPassword(db, input, principal.actor.id, principal.sessionId);
+        return { ...base, ok: true, result: { identity, otherSessionsRevoked: true, currentSessionRetained: true } };
+      }
 
       case "identities.create": {
         const input = identityCreateSchema.parse(request.payload);
