@@ -21,6 +21,7 @@ type InvitationListResponse = { invitations: Invitation[] };
 type WorkspaceRole = "owner" | Invitation["role"];
 type WorkspaceMember = { actorId: string; displayName: string; email: string; role: WorkspaceRole; joinedAt: string };
 type MemberListResponse = { members: WorkspaceMember[] };
+type WorkspaceAccess = { role: WorkspaceRole | null; permissions: string[] };
 type InvitationCreateResponse = { invitation: Invitation; invitationToken: string };
 
 const roleLabels: Record<WorkspaceRole, string> = {
@@ -37,6 +38,9 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
   const [expiresInHours, setExpiresInHours] = useState("168");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [access, setAccess] = useState<WorkspaceAccess | null>(null);
+  const canManageMembers = access?.permissions.includes("workspace.members.manage") ?? false;
+  const canAssignRoles = access?.permissions.includes("workspace.roles.assign") ?? false;
   const [invitationToken, setInvitationToken] = useState("");
   const [acceptToken, setAcceptToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +49,17 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
 
   const refresh = useCallback(async () => {
     if (!scope) {
+      setAccess(null);
+      setInvitations([]);
+      setMembers([]);
+      return;
+    }
+    const nextAccess = await invoke<WorkspaceAccess>("get_workspace_access", {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId
+    });
+    setAccess(nextAccess);
+    if (!nextAccess.permissions.includes("workspace.members.manage")) {
       setInvitations([]);
       setMembers([]);
       return;
@@ -58,30 +73,13 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
   }, [scope?.organizationId, scope?.ventureId]);
 
   useEffect(() => {
-    let active = true;
-    if (!scope) {
-      setInvitations([]);
-      setMembers([]);
-      return;
-    }
-    void Promise.all([
-      invoke<InvitationListResponse>("list_workspace_invitations", { organizationId: scope.organizationId, ventureId: scope.ventureId }),
-      invoke<MemberListResponse>("list_workspace_members", { organizationId: scope.organizationId, ventureId: scope.ventureId })
-    ]).then(([invitationResult, memberResult]) => {
-      if (active) {
-        setInvitations(invitationResult.invitations);
-        setMembers(memberResult.members);
-        setError("");
-      }
-    }).catch(reason => {
-      if (active) setError(String(reason));
-    });
-    return () => { active = false; };
-  }, [scope?.organizationId, scope?.ventureId]);
+    setError("");
+    void refresh().catch(reason => setError(String(reason)));
+  }, [refresh]);
 
   async function createInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || busy) return;
+    if (!scope || busy || !canManageMembers) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -127,7 +125,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
   }
 
   async function changeMemberRole(member: WorkspaceMember, nextRole: WorkspaceRole) {
-    if (!scope || busy || member.actorId === currentActorId || member.role === nextRole) return;
+    if (!scope || busy || !canAssignRoles || member.actorId === currentActorId || member.role === nextRole) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -149,7 +147,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
   }
 
   async function removeMember(member: WorkspaceMember) {
-    if (!scope || busy || member.actorId === currentActorId) return;
+    if (!scope || busy || !canManageMembers || member.actorId === currentActorId) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -202,45 +200,51 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
       ) : (
         <>
           <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
-            <form onSubmit={createInvitation} className="space-y-5 rounded-2xl border border-border p-5">
-              <div className="space-y-1">
-                <h3 className="font-semibold">Invite someone</h3>
-                <p className="text-sm text-muted-foreground">The invited email must already belong to an active SIDON account.</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="workspace-invite-email">Account email</Label>
-                <Input id="workspace-invite-email" type="email" autoComplete="off" value={email} onChange={event => setEmail(event.target.value)} placeholder="person@example.com" maxLength={254} required />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Workspace role</Label>
-                  <Select value={role} onValueChange={value => setRole(value as Invitation["role"])}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="guest">Guest</SelectItem>
-                      <SelectItem value="member">Member</SelectItem>
-                      <SelectItem value="manager">Manager</SelectItem>
-                      <SelectItem value="administrator">Administrator</SelectItem>
-                    </SelectContent>
-                  </Select>
+            {canManageMembers ? (
+              <form onSubmit={createInvitation} className="space-y-5 rounded-2xl border border-border p-5">
+                <div className="space-y-1">
+                  <h3 className="font-semibold">Invite someone</h3>
+                  <p className="text-sm text-muted-foreground">The invited email must already belong to an active SIDON account.</p>
                 </div>
                 <div className="space-y-2">
-                  <Label>Expires after</Label>
-                  <Select value={expiresInHours} onValueChange={setExpiresInHours}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="24">24 hours</SelectItem>
-                      <SelectItem value="72">3 days</SelectItem>
-                      <SelectItem value="168">7 days</SelectItem>
-                      <SelectItem value="336">14 days</SelectItem>
-                      <SelectItem value="720">30 days</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="workspace-invite-email">Account email</Label>
+                  <Input id="workspace-invite-email" type="email" autoComplete="off" value={email} onChange={event => setEmail(event.target.value)} placeholder="person@example.com" maxLength={254} required />
                 </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Workspace role</Label>
+                    <Select value={role} onValueChange={value => setRole(value as Invitation["role"])}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="guest">Guest</SelectItem>
+                        <SelectItem value="member">Member</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                        <SelectItem value="administrator">Administrator</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Expires after</Label>
+                    <Select value={expiresInHours} onValueChange={setExpiresInHours}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="24">24 hours</SelectItem>
+                        <SelectItem value="72">3 days</SelectItem>
+                        <SelectItem value="168">7 days</SelectItem>
+                        <SelectItem value="336">14 days</SelectItem>
+                        <SelectItem value="720">30 days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button type="submit" disabled={busy || !email.trim()}>{busy ? "Working…" : "Create invitation"}</Button>
+              </form>
+            ) : (
+              <div className="flex flex-col justify-center rounded-2xl border border-border p-5">
+                <h3 className="font-semibold">Workspace access</h3>
+                <p className="mt-2 text-sm text-muted-foreground">Your current role is {access?.role ?? "not assigned"}. Only workspace owners and administrators can manage members and invitations.</p>
               </div>
-              <Button type="submit" disabled={busy || !email.trim()}>{busy ? "Working…" : "Create invitation"}</Button>
-            </form>
-
+            )}
             <form onSubmit={acceptInvitation} className="space-y-5 rounded-2xl border border-border p-5">
               <div className="space-y-1">
                 <h3 className="font-semibold">Accept an invitation</h3>
@@ -262,69 +266,72 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
             </section>
           )}
 
-          <section className="space-y-3">
-            <div>
-              <h3 className="font-semibold">Workspace members</h3>
-              <p className="text-sm text-muted-foreground">Access is enforced by the runtime. Owners can remove other members; administrators cannot remove owners or other administrators.</p>
-            </div>
-            {members.length === 0 ? (
-              <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No active members were returned.</div>
-            ) : (
-              <div className="divide-y divide-border rounded-2xl border border-border">
-                {members.map(member => (
-                  <div key={member.actorId} className="flex flex-wrap items-center justify-between gap-4 p-4">
-                    <div className="min-w-0 space-y-1">
-                      <p className="truncate text-sm font-medium">{member.displayName}</p>
-                      <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role]}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {member.actorId !== currentActorId ? (
-                        <Select value={member.role} onValueChange={value => void changeMemberRole(member, value as WorkspaceRole)}>
-                          <SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="owner" disabled>Owner (transfer separately)</SelectItem>
-                            <SelectItem value="administrator">Administrator</SelectItem>
-                            <SelectItem value="manager">Manager</SelectItem>
-                            <SelectItem value="member">Member</SelectItem>
-                            <SelectItem value="guest">Guest</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      ) : <span className="text-xs text-muted-foreground">{roleLabels[member.role]}</span>}
-                      {member.actorId !== currentActorId && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
+          {canManageMembers && (
+            <section className="space-y-3">
               <div>
-                <h3 className="font-semibold">Workspace invitations</h3>
-                <p className="text-sm text-muted-foreground">Pending invitations can be revoked at any time.</p>
+                <h3 className="font-semibold">Workspace members</h3>
+                <p className="text-sm text-muted-foreground">Access is enforced by the runtime. Owners can remove other members; administrators cannot remove owners or other administrators.</p>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void refresh()} disabled={busy}>Refresh</Button>
-            </div>
-            {invitations.length === 0 ? (
-              <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No invitations to display.</div>
-            ) : (
-              <div className="divide-y divide-border rounded-2xl border border-border">
-                {invitations.map(invitation => (
-                  <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
-                    <div className="min-w-0 space-y-1">
-                      <p className="truncate text-sm font-medium">{invitation.email}</p>
-                      <p className="text-xs text-muted-foreground">{roleLabels[invitation.role]} · Expires {new Date(invitation.expiresAt).toLocaleString()}</p>
+              {members.length === 0 ? (
+                <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No active members were returned.</div>
+              ) : (
+                <div className="divide-y divide-border rounded-2xl border border-border">
+                  {members.map(member => (
+                    <div key={member.actorId} className="flex flex-wrap items-center justify-between gap-4 p-4">
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate text-sm font-medium">{member.displayName}</p>
+                        <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role]}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {member.actorId !== currentActorId ? (
+                          <Select value={member.role} onValueChange={value => void changeMemberRole(member, value as WorkspaceRole)}>
+                            <SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="owner" disabled>Owner (transfer separately)</SelectItem>
+                              <SelectItem value="administrator">Administrator</SelectItem>
+                              <SelectItem value="manager">Manager</SelectItem>
+                              <SelectItem value="member">Member</SelectItem>
+                              <SelectItem value="guest">Guest</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : <span className="text-xs text-muted-foreground">{roleLabels[member.role]}</span>}
+                        {member.actorId !== currentActorId && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs capitalize text-muted-foreground">{invitation.status}</span>
-                      {invitation.status === "pending" && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void revokeInvitation(invitation.id)}>Revoke</Button>}
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </section>
+  
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">Workspace invitations</h3>
+                  <p className="text-sm text-muted-foreground">Pending invitations can be revoked at any time.</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => void refresh()} disabled={busy}>Refresh</Button>
               </div>
-            )}
-          </section>
+              {invitations.length === 0 ? (
+                <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No invitations to display.</div>
+              ) : (
+                <div className="divide-y divide-border rounded-2xl border border-border">
+                  {invitations.map(invitation => (
+                    <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate text-sm font-medium">{invitation.email}</p>
+                        <p className="text-xs text-muted-foreground">{roleLabels[invitation.role]} · Expires {new Date(invitation.expiresAt).toLocaleString()}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs capitalize text-muted-foreground">{invitation.status}</span>
+                        {invitation.status === "pending" && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void revokeInvitation(invitation.id)}>Revoke</Button>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
         </>
       )}
 
