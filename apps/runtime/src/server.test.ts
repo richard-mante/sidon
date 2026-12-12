@@ -568,6 +568,11 @@ test("workspace owners can create ventures while ordinary members cannot",async(
  const login=await requestWithoutSession("auth.login",{email:"venture-owner@sidon.test",password:"Venture-Owner-Password-2026"});
  assert.equal(login.ok,true);
  const token=(login.result as {sessionToken:string}).sessionToken;
+ const workspaceMembership=await request("scope.membership.set",{
+  actorId:(identity.result as {identity:{id:string}}).identity.id,
+  organizationId:"founder",state:"granted",reason:"Grant workspace-level membership for role test"
+ });
+ assert.equal(workspaceMembership.ok,true);
  const denied=await requestWithSession("ventures.create",{
   organizationId:"founder",name:"Unauthorized Venture",slug:"unauthorized-venture"
  },capability,token);
