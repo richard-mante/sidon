@@ -391,3 +391,34 @@ test("self-service password change keeps the current session and revokes all oth
     db.close();
   }
 });
+
+
+test("self-service password verification is rate-limited after repeated failures", () => {
+  const db = setup();
+  try {
+    const founder = bootstrapFounderIdentity(db, founderInput);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      assert.throws(
+        () => changeAuthenticatedIdentityPassword(db, {
+          currentPassword: "Incorrect-Founder-Password-2026",
+          newPassword: "New-Founder-Password-2026"
+        }, founder.identity.id, founder.sessionId),
+        (error: unknown) => error instanceof IdentityStoreError && error.code === "INVALID_CURRENT_PASSWORD"
+      );
+    }
+    assert.throws(
+      () => changeAuthenticatedIdentityPassword(db, {
+        currentPassword: "Incorrect-Founder-Password-2026",
+        newPassword: "New-Founder-Password-2026"
+      }, founder.identity.id, founder.sessionId),
+      (error: unknown) => error instanceof IdentityStoreError && error.code === "LOGIN_RATE_LIMITED"
+    );
+    assert.ok(resolveAuthenticatedSession(db, founder.sessionToken));
+    assert.ok(authenticateIdentity(db, {
+      email: founderInput.email,
+      password: founderInput.password
+    }) === undefined ? false : true);
+  } finally {
+    db.close();
+  }
+});
