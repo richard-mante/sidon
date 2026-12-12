@@ -58,6 +58,15 @@ export type AccessibleScope = z.infer<typeof accessibleScopeSchema>;
 export type OrganizationCreate = z.infer<typeof organizationCreateSchema>;
 export type VentureCreate = z.infer<typeof ventureCreateSchema>;
 export type WorkspaceCreate = z.infer<typeof workspaceCreateSchema>;
+export const workspaceRoleChangeSchema = z.object({
+  actorId: z.string().trim().min(1).max(128),
+  scope: principalScopeSchema,
+  role: z.enum(["owner", "administrator", "manager", "member", "guest"]),
+  reason: z.string().trim().min(1).max(2000)
+}).strict();
+
+export type WorkspaceRoleChange = z.infer<typeof workspaceRoleChangeSchema>;
+
 export const scopeMembershipChangeSchema = z.object({
   actorId: z.string().trim().min(1).max(128),
   organizationId: z.string().trim().min(1).max(128),
