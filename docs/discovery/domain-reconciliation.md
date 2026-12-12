@@ -21,7 +21,7 @@ SIDON has meaningful reusable foundations. The current implementation is not an 
 
 The main architectural mismatch is that the current domain assumes an organisation-plus-venture scope nearly everywhere. The proposed model requires a first-class workspace boundary that can be personal or organisational, with business/project/team/customer contexts below it. The current model also has a founder-centric actor and authority system.
 
-The largest execution gap remains important: contracts and state machines describe agent-run lifecycle states, but the inspected runtime database/store/router currently persist and expose assignment proposals rather than a complete agent-run execution lifecycle.
+The largest execution gap remains important: contracts and state machines describe agent-run lifecycle states and creation/record schemas, but the inspected runtime database/store/router currently persist and expose assignment proposals rather than a complete agent-run execution lifecycle.
 
 ## 2. Evidence and current-state inventory
 
@@ -58,7 +58,7 @@ Do not bulk rename current records or change foreign keys until every store, rou
 
 ### 3.2 Identity, membership and actor authority
 
-**Observed:** identity records have actor types `founder | human`; principal actor has the same types. Scope membership is a separate append-only event log, but it is not a general workspace-membership model. Workspace/organisation/venture creation and membership administration routes call founder-only guards. Agent assignment creation and decision routes are also founder-only.
+**Observed:** identity records have actor types `founder | human`; principal actor has the same types. Human identity records, password credential versions, token-digest session records and append-only session/status/credential events are present. The auth bootstrap creates the local founder identity. Scope membership is a separate append-only event log, but it is not a general workspace-membership model. Workspace/organisation/venture creation and membership administration routes call founder-only guards. Agent assignment creation and decision routes are also founder-only. The identity creation route checks the caller's requested scope, but provisions the new identity's initial membership through the local founder authority.
 
 **Target:** users can join multiple personal/organisation workspaces; actor types include human, AI worker, integration and system. Membership is explicit and revocable. AI workers act through constrained principals, not by impersonating the founder.
 
@@ -79,7 +79,7 @@ Do not bulk rename current records or change foreign keys until every store, rou
 
 ### 3.4 Governance and side effects
 
-**Observed:** policy evaluator and stores contain meaningful controls: scope-matched grants, action/tool/environment constraints, risk ceilings, approval payload digests, expiry, budget checks and emergency-stop state. However, the inspected server route case list contains no policy decision or approval management routes, and `server.ts` does not import the policy store/evaluator in the inspected source. The assignment route enforces a founder actor rather than an integrated per-action policy decision.
+**Observed:** policy evaluator and stores contain meaningful controls: scope-matched grants, action/tool/environment constraints, risk ceilings, approval payload digests, expiry, budget checks and emergency-stop state. The evaluator combines active grants, an optional approval snapshot, budget availability and emergency-stop state. However, the inspected server route case list contains no policy decision or approval management routes, and `server.ts` does not import the policy store/evaluator in the inspected source. The assignment route enforces a founder actor rather than an integrated per-action policy decision. This finding is limited to the inspected runtime request router; other possible execution entry points still need tracing.
 
 **Target:** all consequential tool side effects are authorised at the execution boundary using current policy, approval, budget and revocation state.
 
@@ -141,6 +141,7 @@ The following was not performed as part of this source review:
 - [ ] Test multiple human identities and multiple workspace memberships.
 - [ ] Test cross-workspace reads/writes across every store, FTS index and knowledge graph query.
 - [ ] Trace all policy engine call sites and all external side-effect paths.
+- [ ] Trace bootstrap and identity-provisioning flows, including who can create identities and grant initial memberships.
 - [ ] Confirm whether any worker/run execution implementation exists outside the inspected runtime path.
 - [ ] Validate backup, restore, deletion, export and retention semantics.
 
