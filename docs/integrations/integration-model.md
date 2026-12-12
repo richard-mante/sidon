@@ -27,3 +27,12 @@ Each integration declares owner, scope, authorized actions, credential reference
 
 ## Initial candidates
 GitHub, deployment platforms, product analytics, email, CRM/support, calendars, and payment providers. Prioritize based on the first vertical slice rather than building a large connector catalogue immediately.
+
+
+## Security and execution boundary
+
+Integration adapters that perform user-authorised actions must be invoked through the [governed execution broker](../security-and-governance/execution-broker-architecture.md), not directly by an agent, model or UI. The broker owns identity, workspace scope, action digest, policy/approval, budget reservation, idempotency, dispatch, verification and audit.
+
+Keep model inference as a distinct provider gateway. Inference still requires explicit data classification, workspace-safe prompt assembly, provider disclosure/consent, credential isolation, quota/cost controls and tenant-safe audit, but it is not automatically equivalent to sending a customer message, publishing content or moving funds.
+
+The current NVIDIA/Ollama provider modules are inference adapters. Their existence does not establish a general-purpose business-tool broker, and the integration patterns in this document are architectural guidance until each connector has a verified implementation and test suite.

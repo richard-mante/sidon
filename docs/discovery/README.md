@@ -3,7 +3,7 @@
 **Status:** Active discovery — not an implementation specification  
 **Baseline branch:** `main`  
 **Discovery branch:** `discovery/product-architecture-blueprint`  
-**Baseline commit inspected:** `7f9df28a8a08907af1c1424b2019f34baec67a07`  
+**Baseline commit inspected:** `696ebacdea4aaa2293f0015ef3bcec6cb6552f85` (expanded source evidence snapshot)  
 **Purpose:** establish an evidence-backed, founder-reviewed product and architecture baseline before implementation work resumes.
 
 ## Why this work exists
@@ -44,6 +44,8 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Repository audit](repository-audit.md)
 - [Product requirements](product-requirements.md)
 - [Product capability map](capability-map.md)
+- [Canonical domain model](canonical-domain-model.md)
+- [Domain reconciliation](domain-reconciliation.md) — expanded schema, router and CI evidence
 - [Decision register](decision-register.md)
 - [Research plan](research-plan.md)
 - [Initial market and technology research](initial-research-findings.md)
@@ -53,6 +55,15 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Technology options matrix](technology-options-matrix.md)
 - [SYS-01 system context diagram](../diagrams/drawio/SYS-01-system-context.drawio)
 - [UF-01 first-run onboarding flow](../diagrams/drawio/UF-01-first-run-onboarding.drawio)
+- [UF-02 goal-to-verified-execution flow](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio)
+- [SEC-01 governed execution broker](../diagrams/drawio/SEC-01-governed-execution-broker.drawio)
+- [DM-02 execution lifecycle](../diagrams/drawio/DM-02-execution-lifecycle.drawio)
+- [Governed execution broker architecture](../security-and-governance/execution-broker-architecture.md)
+- [Integration model](../integrations/integration-model.md)
+- [Policy decision and approval engine](../security-and-governance/policy-engine.md)
+- [Public platform threat model](../security-and-governance/threat-model.md)\n- [Workspace authorization architecture](../security-and-governance/workspace-authorization.md)\n- [Authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md)\n- [Runtime route authorization audit](../security-and-governance/runtime-route-authorization-audit.md)
+- [Workspace-neutral authentication implementation plan](../security-and-governance/workspace-neutral-authentication-plan.md)\n- [SEC-03 workspace authorization model](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio)
+- [DM-01 canonical domain model](../diagrams/drawio/DM-01-canonical-domain-model.drawio)
 
 Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan. The capability map is the canonical index connecting product outcomes, delivery priority, current-state evidence, dependencies and acceptance criteria.
 

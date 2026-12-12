@@ -148,3 +148,35 @@ A diagram or mockup is complete only when:
 - The linked user flows and implementation contracts agree.
 - The founder has reviewed the intended experience and architecture.
 - The source file and rendered export are committed together.
+
+
+## Added flow
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| UF-02 | [Goal to verified execution](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio) | End-to-end lifecycle from user intent through context, planning, policy, exact-payload approval, durable execution, live re-checks, idempotent tool invocation, independent verification, audit and notification. Includes denial/revocation and recovery branches. | Draft; proposed target flow, not current implementation. |
+
+
+## Added security architecture artefact
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| SEC-01 | [Governed execution broker](../diagrams/drawio/SEC-01-governed-execution-broker.drawio) | Trusted enforcement boundary joining identity, workspace authorization, typed action digest, policy, approval, budget, durable execution, live revocation checks, isolated adapters, verification, audit and notification. | Draft target architecture; not implemented. |
+
+| SEC-02 | [Public platform threat model](../security-and-governance/threat-model.md) | Assets, trust boundaries, 18 abuse/threat cases, required controls, high-risk scenarios and adversarial test programme for public multi-tenant autonomy. | Initial draft; requires security review. |
+
+| DM-02 | [Durable execution lifecycle](../diagrams/drawio/DM-02-execution-lifecycle.drawio) | Proposed action/invocation states from proposal and authorization through dispatch, provider reconciliation, verification, partial success, cancellation and compensation. | Draft target state machine; not implemented. |
+
+
+## Added workspace security artefact
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| SEC-03 | [Workspace authorization model](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio) | Human and service principals, explicit workspace context, membership/role bindings, resource ownership, authorization, governed execution, explicit sharing, platform support and tenant enforcement across data planes. | Draft target architecture; not implemented. |
+| SEC-04 | [Workspace authorization specification](../security-and-governance/workspace-authorization.md) | Detailed identity, membership, resource authorization, service delegation, cross-workspace sharing, tenant isolation, support access, migration and test requirements. | Proposed; requires product/security review. |
+
+
+| SEC-05 | [Authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md) | Typed permission taxonomy, illustrative role presets, resource scope, risk overlays, decision semantics, reason codes, API guidance and adversarial acceptance tests. | Proposed; requires product/security review. |
+
+
+| SEC-06 | [Runtime route authorization audit](../security-and-governance/runtime-route-authorization-audit.md) | Inventory of the current runtime route surface, authentication/principal coupling, legacy scope guards, implicit defaults, founder-only routes, model utility policy and P0–P3 migration sequence. | Source-inspected; proposed remediation. |
