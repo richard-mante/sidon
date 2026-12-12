@@ -148,3 +148,10 @@ A diagram or mockup is complete only when:
 - The linked user flows and implementation contracts agree.
 - The founder has reviewed the intended experience and architecture.
 - The source file and rendered export are committed together.
+
+
+## Added flow
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| UF-02 | [Goal to verified execution](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio) | End-to-end lifecycle from user intent through context, planning, policy, exact-payload approval, durable execution, live re-checks, idempotent tool invocation, independent verification, audit and notification. Includes denial/revocation and recovery branches. | Draft; proposed target flow, not current implementation. |
