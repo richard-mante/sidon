@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import type { WorkspaceInvitationCreate, WorkspaceInvitationRecord } from "@sidon/contracts";
-import { recordWorkspaceRole, type WorkspaceRole } from "./workspace-authorization.js";
+import { recordWorkspaceRole } from "./workspace-authorization.js";
 
 type Row = Record<string, unknown>;
 type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
@@ -29,7 +29,7 @@ function toInvitation(row: Row, status: InvitationStatus): WorkspaceInvitationRe
     id: String(row.id),
     email: String(row.email),
     organizationId: String(row.organization_id),
-    role: String(row.role) as WorkspaceRole,
+    role: String(row.role) as WorkspaceInvitationRecord["role"],
     invitedBy: String(row.invited_by),
     expiresAt: String(row.expires_at),
     createdAt: String(row.created_at),
@@ -109,7 +109,7 @@ export function createWorkspaceInvitation(
     SELECT event_type FROM scope_membership_events
     WHERE actor_id=? AND organization_id=? AND venture_id IS NULL
     ORDER BY sequence DESC LIMIT 1
-  `).get(String(identity.id), input.organizationId) as Row | undefined;
+  `).get(String(identity.id), input.scope.organizationId) as Row | undefined;
   if (membership?.event_type === "granted") {
     throw new WorkspaceInvitationError("INVITATION_ALREADY_MEMBER", "This account is already a member of the workspace.");
   }
@@ -121,7 +121,7 @@ export function createWorkspaceInvitation(
         WHERE event.invitation_id=invitation.id
         ORDER BY event.sequence DESC LIMIT 1
       )
-  `).get(email, input.organizationId, now.toISOString());
+  `).get(email, input.scope.organizationId, now.toISOString());
   if (duplicate) {
     throw new WorkspaceInvitationError("INVITATION_ALREADY_PENDING", "A pending invitation already exists for this email address.");
   }
@@ -132,7 +132,7 @@ export function createWorkspaceInvitation(
   db.prepare(`
     INSERT INTO workspace_invitations(id,token_digest,email,organization_id,role,invited_by,expires_at,created_at)
     VALUES(?,?,?,?,?,?,?,?)
-  `).run(id, digestToken(token), email, input.organizationId, input.role, invitedBy, expiresAt, now.toISOString());
+  `).run(id, digestToken(token), email, input.scope.organizationId, input.role, invitedBy, expiresAt, now.toISOString());
   const row = db.prepare("SELECT * FROM workspace_invitations WHERE id=?").get(id) as Row;
   return { invitation: toInvitation(row, "pending"), invitationToken: token };
 }
@@ -221,7 +221,7 @@ export function acceptWorkspaceInvitation(
     recordWorkspaceRole(db, {
       actorId,
       organizationId: String(row.organization_id),
-      role: String(row.role) as WorkspaceRole,
+      role: String(row.role) as WorkspaceInvitationRecord["role"],
       state: "granted",
       changedBy: String(row.invited_by),
       reason: "Workspace invitation accepted",
