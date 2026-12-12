@@ -276,6 +276,27 @@ fn set_scope_membership(
 
 
 #[tauri::command]
+fn set_workspace_member_role(
+    state: State<'_, AppState>,
+    actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    role: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.role.set", json!({
+        "actorId": actor_id,
+        "scope": {
+            "organizationId": organization_id,
+            "ventureId": venture_id
+        },
+        "role": role,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn create_conversation(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1370,6 +1391,7 @@ pub fn run() {
             create_organization,
             create_venture,
             set_scope_membership,
+            set_workspace_member_role,
             list_operations,
             create_operation,
             get_operation,
