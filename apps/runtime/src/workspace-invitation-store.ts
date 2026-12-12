@@ -193,41 +193,67 @@ export function acceptWorkspaceInvitation(
   if (!token || token.length > 256) {
     throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
   }
+
   const digest = digestToken(token);
-  const row = db.prepare(`
-    SELECT invitation.*, identity.email AS account_email,
-      (SELECT status FROM identity_status_events WHERE identity_id=identity.id ORDER BY sequence DESC LIMIT 1) AS identity_status
-    FROM workspace_invitations AS invitation
-    JOIN human_identities AS identity ON identity.email=invitation.email
-    WHERE invitation.token_digest=?
-  `).get(digest) as Row | undefined;
-  if (!row || String(row.account_email).toLowerCase() !== String(row.email).toLowerCase()) {
-    throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
-  }
-  if (row.identity_status !== "active") {
-    throw new WorkspaceInvitationError("INVITATION_ACCOUNT_MISMATCH", "This invitation belongs to a different or inactive account.");
-  }
-  const identity = db.prepare("SELECT email FROM human_identities WHERE id=?").get(actorId) as Row | undefined;
-  if (!identity || String(identity.email).toLowerCase() !== String(row.email).toLowerCase()) {
-    throw new WorkspaceInvitationError("INVITATION_ACCOUNT_MISMATCH", "Sign in with the email address this invitation was sent to.");
-  }
-  const status = latestStatus(db, String(row.id));
-  if (status !== "pending") {
-    throw new WorkspaceInvitationError("INVITATION_NOT_PENDING", "This invitation has already been used or revoked.");
-  }
-  if (Date.parse(String(row.expires_at)) <= now.getTime()) {
-    throw new WorkspaceInvitationError("INVITATION_EXPIRED", "This invitation has expired.");
-  }
-  const organization = db.prepare("SELECT status FROM organizations WHERE id=?").get(String(row.organization_id)) as Row | undefined;
-  if (!organization || organization.status !== "active") {
-    throw new WorkspaceInvitationError("WORKSPACE_UNAVAILABLE", "The workspace is no longer available.");
-  }
   const transaction = db.transaction(() => {
-    const current = db.prepare("SELECT event_type FROM workspace_invitation_events WHERE invitation_id=? ORDER BY sequence DESC LIMIT 1")
-      .get(String(row.id)) as Row | undefined;
-    if (current) throw new WorkspaceInvitationError("INVITATION_NOT_PENDING", "This invitation has already been used or revoked.");
+    // Resolve the invitation first, then bind it to the exact authenticated
+    // identity inside the same transaction as the membership grant.
+    const row = db.prepare(
+      "SELECT * FROM workspace_invitations WHERE token_digest=?"
+    ).get(digest) as Row | undefined;
+    if (!row) {
+      throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
+    }
+
+    const identity = db.prepare(`
+      SELECT identity.email,
+        (SELECT status FROM identity_status_events
+          WHERE identity_id=identity.id ORDER BY sequence DESC LIMIT 1) AS status
+      FROM human_identities AS identity
+      WHERE identity.id=?
+    `).get(actorId) as Row | undefined;
+    if (!identity || String(identity.email).toLowerCase() !== String(row.email).toLowerCase() ||
+        identity.status !== "active") {
+      throw new WorkspaceInvitationError("INVITATION_ACCOUNT_MISMATCH", "Sign in with the active account this invitation was sent to.");
+    }
+
+    const current = db.prepare(
+      "SELECT event_type FROM workspace_invitation_events WHERE invitation_id=? ORDER BY sequence DESC LIMIT 1"
+    ).get(String(row.id)) as Row | undefined;
+    if (current) {
+      throw new WorkspaceInvitationError("INVITATION_NOT_PENDING", "This invitation has already been used or revoked.");
+    }
+    if (Date.parse(String(row.expires_at)) <= now.getTime()) {
+      throw new WorkspaceInvitationError("INVITATION_EXPIRED", "This invitation has expired.");
+    }
+
+    const organization = db.prepare("SELECT status FROM organizations WHERE id=?")
+      .get(String(row.organization_id)) as Row | undefined;
+    if (!organization || organization.status !== "active") {
+      throw new WorkspaceInvitationError("WORKSPACE_UNAVAILABLE", "The workspace is no longer available.");
+    }
+
+    // Membership may have been granted by another path after the invitation
+    // was issued. Do not silently overwrite that membership's role.
+    const activeMembership = db.prepare(`
+      SELECT 1 FROM scope_membership_events AS event
+      WHERE event.actor_id=? AND event.organization_id=?
+        AND event.sequence=(
+          SELECT MAX(latest.sequence) FROM scope_membership_events AS latest
+          WHERE latest.actor_id=event.actor_id
+            AND latest.organization_id=event.organization_id
+            AND latest.venture_id IS event.venture_id
+        )
+        AND event.event_type='granted'
+      LIMIT 1
+    `).get(actorId, String(row.organization_id));
+    if (activeMembership) {
+      throw new WorkspaceInvitationError("INVITATION_ALREADY_MEMBER", "This account is already a member of the workspace.");
+    }
+
+    const occurredAt = now.toISOString();
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)")
-      .run(randomUUID(), actorId, String(row.organization_id), actorId, "Accepted workspace invitation", now.toISOString());
+      .run(randomUUID(), actorId, String(row.organization_id), actorId, "Accepted workspace invitation", occurredAt);
     recordWorkspaceRole(db, {
       actorId,
       organizationId: String(row.organization_id),
@@ -237,11 +263,13 @@ export function acceptWorkspaceInvitation(
       // inviter separately on the immutable invitation record.
       changedBy: actorId,
       reason: `Workspace invitation accepted; invited by ${String(row.invited_by)}`,
-      occurredAt: now.toISOString()
+      occurredAt
     });
     db.prepare("INSERT INTO workspace_invitation_events(id,invitation_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'accepted',?,'Invitation accepted by matching account',?)")
-      .run(randomUUID(), String(row.id), actorId, now.toISOString());
+      .run(randomUUID(), String(row.id), actorId, occurredAt);
+
+    return toInvitation(row, "accepted");
   });
-  transaction();
-  return toInvitation(row, "accepted");
+
+  return transaction();
 }
