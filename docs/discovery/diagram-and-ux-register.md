@@ -155,3 +155,10 @@ A diagram or mockup is complete only when:
 | ID | Artefact | Purpose | Status |
 |---|---|---|---|
 | UF-02 | [Goal to verified execution](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio) | End-to-end lifecycle from user intent through context, planning, policy, exact-payload approval, durable execution, live re-checks, idempotent tool invocation, independent verification, audit and notification. Includes denial/revocation and recovery branches. | Draft; proposed target flow, not current implementation. |
+
+
+## Added security architecture artefact
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| SEC-01 | [Governed execution broker](../diagrams/drawio/SEC-01-governed-execution-broker.drawio) | Trusted enforcement boundary joining identity, workspace authorization, typed action digest, policy, approval, budget, durable execution, live revocation checks, isolated adapters, verification, audit and notification. | Draft target architecture; not implemented. |
