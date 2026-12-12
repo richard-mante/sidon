@@ -1457,7 +1457,7 @@ export default function App() {
             onOpenModelHub={() => navigate("/models")}
           />}
 
-          {activePath === "/knowledge" && <KnowledgePage scope={selectedScope} />}
+          {activePath === "/knowledge" && (workspacePermissions.includes("knowledge.read") ? <KnowledgePage scope={selectedScope} /> : <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include Knowledge Universe access.</p></section>)}
           {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} currentActorId={authStatus.identity?.id ?? ""} onAccepted={() => refresh()} />}
 
           {activePath === "/models" && <ModelHubPage
@@ -1480,7 +1480,8 @@ export default function App() {
             onRefresh={() => void refreshOllama()}
           />}
 
-          {activePath === "/agents" && <AgentsPage
+          {activePath === "/agents" && !workspacePermissions.includes("agent.read") && <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include agent registry access.</p></section>}
+          {activePath === "/agents" && workspacePermissions.includes("agent.read") && <AgentsPage
             agents={agents}
             assignments={agentAssignments}
             operations={operations}
