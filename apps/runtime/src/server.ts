@@ -994,6 +994,13 @@ async function handle(
             throw new WorkspaceAuthorizationError("SELF_ROLE_CHANGE_FORBIDDEN", "You cannot change your own workspace role.");
           }
           assertScopeAccess(db, input.actorId, input.scope);
+          const currentWorkspaceMembership = db.prepare(
+            "SELECT event_type FROM scope_membership_events WHERE actor_id=? AND organization_id=? AND venture_id IS NULL ORDER BY sequence DESC LIMIT 1"
+          ).get(input.actorId, input.scope.organizationId) as Record<string, unknown> | undefined;
+          if (currentWorkspaceMembership?.event_type !== "granted") {
+            db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)")
+              .run(randomUUID(), input.actorId, input.scope.organizationId, principal.actor.id, "Workspace role assigned", new Date().toISOString());
+          }
           recordWorkspaceRole(db, {
             actorId: input.actorId,
             organizationId: input.scope.organizationId,
