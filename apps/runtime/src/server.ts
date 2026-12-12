@@ -928,7 +928,7 @@ async function handle(
 
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
-        const workspace = createWorkspaceWithVenture(db, input, requireFounderActor(principal));
+        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
         return { ...base, ok: true, result: workspace };
       }
 
