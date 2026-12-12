@@ -194,7 +194,7 @@ export function acceptWorkspaceInvitation(
   if (!row || String(row.account_email).toLowerCase() !== String(row.email).toLowerCase()) {
     throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
   }
-  if (row.identity_status !== "active" || String(row.account_email).toLowerCase() !== String(row.email).toLowerCase()) {
+  if (row.identity_status !== "active") {
     throw new WorkspaceInvitationError("INVITATION_ACCOUNT_MISMATCH", "This invitation belongs to a different or inactive account.");
   }
   const identity = db.prepare("SELECT email FROM human_identities WHERE id=?").get(actorId) as Row | undefined;
