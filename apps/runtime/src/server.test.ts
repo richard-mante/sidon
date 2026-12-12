@@ -1462,3 +1462,85 @@ test("revoking an identity session invalidates an already-open native-host conne
  assert.equal(response.error?.code,"SESSION_INVALID");
  await closed;
 });
+
+
+test("authenticated accounts can list and revoke only their own sessions",async()=>{
+ const secondLogin=await requestWithoutSession("auth.login",{
+  email:"founder@sidon.test",password:"Founder-Password-2026"
+ });
+ assert.equal(secondLogin.ok,true);
+ const secondToken=(secondLogin.result as {sessionToken:string}).sessionToken;
+ const listed=await request("auth.sessions.list");
+ assert.equal(listed.ok,true);
+ const sessions=(listed.result as {sessions:Array<{id:string;status:string;current:boolean}>}).sessions;
+ assert.equal(sessions.length,2);
+ assert.equal(sessions.filter(session=>session.status==="active").length,2);
+ assert.ok(sessions.some(session=>session.current));
+
+ const secondMe=await requestWithSession("auth.me",{},capability,secondToken);
+ assert.equal(secondMe.ok,true);
+ const secondSessionId=(secondMe.result as {sessionId:string}).sessionId;
+ const revoked=await request("auth.sessions.revoke",{sessionId:secondSessionId});
+ assert.equal(revoked.ok,true);
+ assert.equal((revoked.result as {revoked:boolean}).revoked,true);
+ const stale=await requestWithSession("health.get",{},capability,secondToken);
+ assert.equal(stale.ok,false);
+ assert.equal(stale.error?.code,"SESSION_INVALID");
+ const after=await request("auth.sessions.list");
+ assert.equal(after.ok,true);
+ assert.equal((after.result as {sessions:Array<{id:string;status:string}>}).sessions.find(session=>session.id===secondSessionId)?.status,"revoked");
+
+ const otherIdentity=await request("identities.create",{
+  displayName:"Separate Account",email:"separate-account@sidon.test",
+  password:"Separate-Account-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(otherIdentity.ok,true);
+ const otherLogin=await requestWithoutSession("auth.login",{
+  email:"separate-account@sidon.test",password:"Separate-Account-Password-2026"
+ });
+ assert.equal(otherLogin.ok,true);
+ const otherToken=(otherLogin.result as {sessionToken:string}).sessionToken;
+ const otherMe=await requestWithSession("auth.me",{},capability,otherToken);
+ assert.equal(otherMe.ok,true);
+ const otherSessionId=(otherMe.result as {sessionId:string}).sessionId;
+ const crossAccount=await request("auth.sessions.revoke",{sessionId:otherSessionId});
+ assert.equal(crossAccount.ok,false);
+ assert.equal(crossAccount.error?.code,"SESSION_NOT_FOUND");
+});
+
+test("self-service password change revokes other sessions but retains the current session",async()=>{
+ const secondLogin=await requestWithoutSession("auth.login",{
+  email:"founder@sidon.test",password:"Founder-Password-2026"
+ });
+ assert.equal(secondLogin.ok,true);
+ const secondToken=(secondLogin.result as {sessionToken:string}).sessionToken;
+
+ const wrong=await request("auth.password.change",{
+  currentPassword:"Incorrect-Founder-Password-2026",
+  newPassword:"New-Founder-Password-2026"
+ });
+ assert.equal(wrong.ok,false);
+ assert.equal(wrong.error?.code,"INVALID_CURRENT_PASSWORD");
+ assert.equal((await requestWithSession("health.get",{},capability,secondToken)).ok,true);
+
+ const changed=await request("auth.password.change",{
+  currentPassword:"Founder-Password-2026",
+  newPassword:"New-Founder-Password-2026"
+ });
+ assert.equal(changed.ok,true);
+ assert.equal((changed.result as {currentSessionRetained:boolean;otherSessionsRevoked:boolean}).currentSessionRetained,true);
+ assert.equal((changed.result as {otherSessionsRevoked:boolean}).otherSessionsRevoked,true);
+ assert.equal((await request("auth.me")).ok,true);
+ const oldSession=await requestWithSession("health.get",{},capability,secondToken);
+ assert.equal(oldSession.ok,false);
+ assert.equal(oldSession.error?.code,"SESSION_INVALID");
+ const oldPassword=await requestWithoutSession("auth.login",{
+  email:"founder@sidon.test",password:"Founder-Password-2026"
+ });
+ assert.equal(oldPassword.ok,false);
+ const newPassword=await requestWithoutSession("auth.login",{
+  email:"founder@sidon.test",password:"New-Founder-Password-2026"
+ });
+ assert.equal(newPassword.ok,true);
+});

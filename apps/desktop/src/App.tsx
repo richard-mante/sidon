@@ -58,6 +58,7 @@ import { ConversationWorkspace } from "@/components/conversations/conversation-w
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
+import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -1772,6 +1773,8 @@ export default function App() {
               </div>
             )}
           </section>}
+
+          {activePath === "/identity" && <SecuritySettingsPage />}
 
           {activePath === "/identity" && authStatus.identity?.id === "founder:local" && (
             <section className="panel identities-panel">

@@ -59,6 +59,31 @@ fn auth_logout(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn list_auth_sessions(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("auth.sessions.list", Value::Null)
+}
+
+#[tauri::command]
+fn revoke_auth_session(state: State<'_, AppState>, session_id: String) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("auth.sessions.revoke", json!({ "sessionId": session_id }))
+}
+
+#[tauri::command]
+fn change_own_password(
+    state: State<'_, AppState>,
+    current_password: String,
+    new_password: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("auth.password.change", json!({
+        "currentPassword": current_password,
+        "newPassword": new_password
+    }))
+}
+
+#[tauri::command]
 fn create_identity(
     state: State<'_, AppState>,
     display_name: String,
@@ -1495,6 +1520,9 @@ pub fn run() {
             auth_bootstrap,
             auth_login,
             auth_logout,
+            list_auth_sessions,
+            revoke_auth_session,
+            change_own_password,
             create_identity,
             list_identities,
             set_identity_status,
