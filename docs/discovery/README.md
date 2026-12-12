@@ -43,6 +43,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 
 - [Repository audit](repository-audit.md)
 - [Product requirements](product-requirements.md)
+- [Product capability map](capability-map.md)
 - [Decision register](decision-register.md)
 - [Research plan](research-plan.md)
 - [Initial market and technology research](initial-research-findings.md)
@@ -53,7 +54,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [SYS-01 system context diagram](../diagrams/drawio/SYS-01-system-context.drawio)
 - [UF-01 first-run onboarding flow](../diagrams/drawio/UF-01-first-run-onboarding.drawio)
 
-Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan.
+Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan. The capability map is the canonical index connecting product outcomes, delivery priority, current-state evidence, dependencies and acceptance criteria.
 
 ## Status vocabulary
 
