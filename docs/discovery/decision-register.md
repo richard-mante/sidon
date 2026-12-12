@@ -92,3 +92,14 @@ No major technology should be selected solely because it is popular, familiar or
 | A-023 | Public workspace authority and dual control | Open | Generalise founder-only administration to workspace-scoped roles, delegated authority, step-up authentication and dual approval for selected high-impact actions. |
 
 | A-024 | Public platform threat model and security acceptance | Proposed | Initial STRIDE-style asset/threat register added. Validate trust boundaries and mitigations against chosen cloud/local architecture, then convert critical threats into release-blocking tests. |
+
+
+## F. Workspace authorization architecture
+
+| ID | Topic | Status | Evidence / next action |
+|---|---|---|---|
+| A-025 | Workspace as the primary tenant and membership boundary | Proposed | Personal and organisation workspaces; organisation/business/project remain distinct concepts. Review the workspace authorization specification and SEC-03 before approving implementation. |
+| A-026 | Explicit workspace context for protected requests | Proposed | Remove implicit default-scope authorization; clients select context but server resolves membership, resource ownership and policy. |
+| A-027 | Human, worker and integration principal/delegation model | Open | Define principal credentials, delegation chain, scoped capabilities, expiry and revocation; prohibit impersonation and self-approval. |
+| A-028 | Cross-workspace sharing and platform support access | Open | Decide shareable resource types, onward-sharing policy, derived-data invalidation and just-in-time support access. |
+| A-029 | Organisation/venture to workspace migration | Open | Approve deterministic additive mapping, membership-event preservation, orphan quarantine, shadow parity, cutover and rollback. |
