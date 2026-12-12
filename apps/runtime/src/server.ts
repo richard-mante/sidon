@@ -231,7 +231,7 @@ async function handle(
       case "operations.list": {
         const input = operationListCommandSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           return listOperations(db, scope, input.limit);
         });
@@ -889,7 +889,7 @@ async function handle(
       case "tasks.create": {
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
             .get(input.idempotencyKey) as Record<string, unknown> | undefined;
@@ -917,7 +917,7 @@ async function handle(
       case "tasks.list": {
         const input = taskListSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           return db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
             .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
