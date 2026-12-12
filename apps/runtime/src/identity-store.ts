@@ -471,7 +471,7 @@ export function listAuthenticatedSessions(
   return rows.map(row => {
     const expiresAt = String(row.expires_at);
     const latestEvent = String(row.latest_event ?? "");
-    const status: AuthSessionRecord["status"] = latestEvent === "revoked"
+    const status: AuthSessionRecord["status"] = latestEvent !== "issued"
       ? "revoked"
       : Date.parse(expiresAt) <= now ? "expired" : "active";
     return {
