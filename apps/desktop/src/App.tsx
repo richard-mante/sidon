@@ -1319,7 +1319,7 @@ export default function App() {
             <div className="mb-5 flex items-center gap-3 text-xs font-semibold tracking-[0.24em] text-emerald-200"><span className="grid h-10 w-10 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-200/10 text-lg">S</span> SIDON</div>
             <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Your operating environment</span>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Let’s create your workspace.</h1>
-            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Start with a personal workspace and its first venture. You can add more ventures and invite collaborators as you grow.</p>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Start with a personal workspace and its first venture. You can add more ventures as your work grows.</p>
           </div>
           <form className="space-y-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8" onSubmit={createInitialWorkspace}>
             <div className="space-y-2">
@@ -1336,7 +1336,7 @@ export default function App() {
             <Button type="submit" disabled={busy || workspaceName.trim().length < 2 || firstVentureName.trim().length < 2 || workspaceSlugPreview.length < 2 || ventureSlugPreview.length < 2} className="h-12 w-full rounded-xl bg-emerald-200 font-semibold text-[#10201b] hover:bg-emerald-100">
               {busy ? "Creating workspace…" : "Create workspace and continue"} <AppIcon name="arrow" />
             </Button>
-            <p className="text-center text-[11px] leading-5 text-white/35">Your workspace is private by default. You control access and sharing.</p>
+            <p className="text-center text-[11px] leading-5 text-white/35">Your workspace starts with access limited to you.</p>
           </form>
         </section>
       </main>
