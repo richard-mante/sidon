@@ -255,3 +255,36 @@ The route inventory is based on the 68 switch cases in the inspected server sour
 ## 8. Implementation boundary
 
 This document records the current route surface and proposes a migration plan. It does **not** change runtime behaviour, database schema, API contracts, permissions or tests. The first code change should be a narrow P0 vertical slice with explicit regression tests: authenticate an active identity without resolving a default venture, list accessible legacy scopes/workspaces separately, and require explicit scope on the three implicit-fallback routes while retaining their existing `assertScopeAccess` checks.
+
+
+## 9. Desktop client compatibility audit
+
+A follow-up inspection of the current desktop client confirms that the existing UI is coupled to the legacy scope/default response. This makes a server-only principal change unsafe.
+
+Verified client dependencies:
+- `apps/desktop/src/app/contracts.ts` defines `ScopeRef`, `Scope`, and `ScopeResponse = { scopes, defaultScope }`.
+- `apps/desktop/src/App.tsx` stores `scopes` and `selectedScope` as local state. During refresh it chooses `preferredScope ?? selectedScope ?? scopeResponse.defaultScope`, then falls back to the server default and finally the first available scope.
+- The same refresh loads tasks and operations using selected organization/venture IDs. Task creation sends organization/venture identifiers in its legacy payload shape.
+- `WorkspaceHeader` presents the selected venture as the active workspace selector.
+- `packages/contracts/src/organization.ts` currently defines `workspaceCreateSchema` with an obligatory `initialVenture`; the legacy “workspace” creation contract therefore still means organization plus venture.
+- `packages/contracts/src/index.ts` defines task create/list scopes as optional, which matches the runtime's implicit default fallback.
+
+**Migration implication:** do not simply delete `defaultScope` from `RuntimePrincipal` or remove the field from `scopes.list`. The UI and command bridge currently consume this behaviour. Introduce a versioned, additive workspace discovery/selection contract first; update the client to handle zero workspaces and explicit selection; then remove server-side default-scope authorization only after all clients have migrated.
+
+### Safe compatibility sequence
+
+1. Add a new workspace-neutral identity/session response and workspace discovery command without removing legacy scope responses.
+2. Update desktop app state to distinguish account identity, accessible workspaces, selected workspace and selected legacy venture context. Do not conflate the selected UI value with an authorization grant.
+3. Add explicit workspace/legacy scope to protected command payloads. Keep strict Zod schemas and reject caller-supplied ownership fields that are not part of the command contract.
+4. Change task/operation routes to require explicit scope, but only after the desktop client sends it consistently. Keep `assertScopeAccess` as the authorization gate during this transitional release.
+5. Add tests for an account with zero accessible scopes: authentication and account-level settings must still work; workspace data commands must fail closed with a clear context/access error.
+6. Remove `defaultScope` from principal construction only when all runtime consumers and supported clients no longer depend on it. If protocol version changes are required, support an intentional migration window and reject unsupported protocol versions clearly.
+
+### Client acceptance tests
+
+- A newly authenticated account with no workspace can reach an empty-workspace onboarding state instead of being treated as an invalid principal.
+- A user with several workspaces can select one explicitly and switch without stale data from the previous workspace remaining in UI state.
+- A stale or revoked selection is rejected by the server and the client refreshes accessible workspaces.
+- No task, operation, conversation, agent or knowledge request silently uses the first workspace in the list.
+- Account-level identity/session actions remain available without a workspace selection.
+- Legacy venture selection is represented as a context within a workspace during transition, not as the workspace itself.
