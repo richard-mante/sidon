@@ -58,6 +58,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [UF-02 goal-to-verified-execution flow](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio)
 - [SEC-01 governed execution broker](../diagrams/drawio/SEC-01-governed-execution-broker.drawio)
 - [Governed execution broker architecture](../security-and-governance/execution-broker-architecture.md)
+- [Integration model](../integrations/integration-model.md)
 - [Policy decision and approval engine](../security-and-governance/policy-engine.md)
 - [DM-01 canonical domain model](../diagrams/drawio/DM-01-canonical-domain-model.drawio)
 
