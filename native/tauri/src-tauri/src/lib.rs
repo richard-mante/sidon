@@ -392,6 +392,59 @@ fn accept_workspace_invitation(
 }
 
 #[tauri::command]
+fn create_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    target_actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    expires_in_hours: u32,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.create", json!({
+        "targetActorId": target_actor_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "expiresInHours": expires_in_hours
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_owner_transfers(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn accept_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    transfer_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.accept", json!({ "transferId": transfer_id }))
+}
+
+#[tauri::command]
+fn cancel_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    transfer_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.cancel", json!({
+        "transferId": transfer_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn create_conversation(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1494,6 +1547,10 @@ pub fn run() {
             list_workspace_invitations,
             revoke_workspace_invitation,
             accept_workspace_invitation,
+            create_workspace_owner_transfer,
+            list_workspace_owner_transfers,
+            accept_workspace_owner_transfer,
+            cancel_workspace_owner_transfer,
             list_operations,
             create_operation,
             get_operation,
