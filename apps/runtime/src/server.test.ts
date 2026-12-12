@@ -18,12 +18,12 @@ beforeEach(async()=>{dir=await mkdtemp(join(tmpdir(),"sidon-runtime-"));socketPa
 afterEach(async()=>{sessionToken="";if(server){await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined}await rm(dir,{recursive:true,force:true})});
 test("authenticates the native host and answers health checks",async()=>{const r=await request("health.get");assert.equal(r.ok,true);assert.equal((r.result as {status:string}).status,"ready")});
 test("rejects an incorrect launch capability",async()=>{const r=await request("health.get",{},"incorrect-secret");assert.equal(r.ok,false);assert.equal(r.error?.code,"UNAUTHENTICATED")});
-test("creates tasks and makes retries idempotent",async()=>{const payload={title:"Build the runtime",description:"Phase 0",idempotencyKey:randomUUID()};const a=await request("tasks.create",payload),b=await request("tasks.create",payload);const first=a.result as {task:{id:string};replayed:boolean},second=b.result as {task:{id:string};replayed:boolean};assert.equal(a.ok,true);assert.equal(b.ok,true);assert.equal(first.task.id,second.task.id);assert.equal(first.replayed,false);assert.equal(second.replayed,true)});
-test("rejects invalid task input",async()=>{const r=await request("tasks.create",{title:"",description:"",idempotencyKey:"invalid"});assert.equal(r.ok,false);assert.equal(r.error?.code,"VALIDATION_FAILED")});
-test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID()};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
+test("creates tasks and makes retries idempotent",async()=>{const payload={title:"Build the runtime",description:"Phase 0",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};const a=await request("tasks.create",payload),b=await request("tasks.create",payload);const first=a.result as {task:{id:string};replayed:boolean},second=b.result as {task:{id:string};replayed:boolean};assert.equal(a.ok,true);assert.equal(b.ok,true);assert.equal(first.task.id,second.task.id);assert.equal(first.replayed,false);assert.equal(second.replayed,true)});
+test("rejects invalid task input",async()=>{const r=await request("tasks.create",{title:"",description:"",idempotencyKey:"invalid",scope:{organizationId:"founder",ventureId:"sandbox"}});assert.equal(r.ok,false);assert.equal(r.error?.code,"VALIDATION_FAILED")});
+test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
 
-test("rejects idempotency-key reuse with different task data",async()=>{const key=randomUUID();const first=await request("tasks.create",{title:"Original task",description:"",idempotencyKey:key});const second=await request("tasks.create",{title:"Changed task",description:"",idempotencyKey:key});assert.equal(first.ok,true);assert.equal(second.ok,false);assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT")});
-test("applies task-list limits",async()=>{for(let i=0;i<3;i++)await request("tasks.create",{title:`Task ${i}`,description:"",idempotencyKey:randomUUID()});const result=await request("tasks.list",{limit:2});assert.equal((result.result as {tasks:unknown[]}).tasks.length,2)});
+test("rejects idempotency-key reuse with different task data",async()=>{const key=randomUUID();const scope={organizationId:"founder",ventureId:"sandbox"};const first=await request("tasks.create",{title:"Original task",description:"",idempotencyKey:key,scope});const second=await request("tasks.create",{title:"Changed task",description:"",idempotencyKey:key,scope});assert.equal(first.ok,true);assert.equal(second.ok,false);assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT")});
+test("applies task-list limits",async()=>{for(let i=0;i<3;i++)await request("tasks.create",{title:`Task ${i}`,description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}});const result=await request("tasks.list",{limit:2,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.equal((result.result as {tasks:unknown[]}).tasks.length,2)});
 test("rejects unsupported protocol versions during authentication",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:999,capability})+"\n");let data="";while(!data.includes("\n")){const [chunk]=await once(socket,"data") as [Buffer];data+=chunk.toString()}const response=JSON.parse(data.slice(0,data.indexOf("\n"))) as RuntimeResponse;assert.equal(response.ok,false);assert.equal(response.error?.code,"UNAUTHENTICATED");socket.destroy()});
 
 test("closes non-object handshake frames without terminating the runtime",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write("null\n");await once(socket,"close");assert.equal((await request("health.get")).ok,true)});
@@ -1033,4 +1033,15 @@ test("keeps an authenticated session valid when the identity has no accessible v
  const scopeResult=scopes.result as {scopes:unknown[];defaultScope:unknown};
  assert.deepEqual(scopeResult.scopes,[]);
  assert.equal(scopeResult.defaultScope,null);
+});
+
+test("rejects task creation when explicit workspace scope is omitted",async()=>{
+ const r=await request("tasks.create",{title:"No implicit workspace",description:"",idempotencyKey:randomUUID()});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+test("rejects task listing when explicit workspace scope is omitted",async()=>{
+ const r=await request("tasks.list",{limit:10});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
