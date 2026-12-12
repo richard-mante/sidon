@@ -1072,7 +1072,9 @@ test("rejects conversation and Knowledge Universe requests when explicit workspa
   ["knowledge.search",{query:"workspace isolation",limit:10}],
   ["knowledge.entities.list",{limit:10}],
   ["knowledge.claims.list",{limit:10}],
-  ["knowledge.documents.list",{limit:10}]
+  ["knowledge.documents.list",{limit:10}],
+  ["agents.assignments.list",{limit:10}],
+  ["procedures.list",{limit:10}]
  ];
  for(const [operation,payload] of requests){
   const response=await request(operation,payload);
