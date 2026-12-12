@@ -1444,6 +1444,7 @@ export default function App() {
             selectedNvidiaModelId={selectedNvidiaModelId}
             loading={conversationLoading}
             sending={conversationSending}
+            canSendMessages={workspacePermissions.includes("conversation.create")}
             error={conversationError}
             draft={conversationDraft}
             onDraftChange={setConversationDraft}
