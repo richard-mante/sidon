@@ -118,6 +118,34 @@ Treat MFA and device trust as separate security projects. Do not infer device tr
 - Never log raw passwords, session tokens, verification challenges, recovery challenges, salts or derived password digests.
 - Keep the app usable in local/offline mode without pretending that email-dependent operations succeeded.
 
-## Current next step
+## Implemented in the account-security increment
 
-Implement **A. Session inventory and revocation** as a self-contained increment on top of the current identity foundation. Then implement **B. Self-service credential change**. Provider-dependent registration, verification and recovery remain blocked until a real provider and secret-management path are selected and configured.
+The following items are implemented in the account-session-management branch, subject to the user's local manual validation.
+
+### A. Session inventory and revocation
+
+- Authenticated users can list up to 100 of their own sessions.
+- Session responses contain only session ID, issue time, expiry time, derived status and a current-session marker. Token digests and raw tokens are never returned.
+- Session listing is filtered by authenticated identity in the data store.
+- A user can revoke a session only when it belongs to that same identity. Cross-account IDs return a non-enumerating `SESSION_NOT_FOUND`.
+- Revocation is append-only and idempotent. Expired sessions cannot be newly revoked.
+- The desktop Account Security page displays session history and allows revoking other active sessions. The current session is ended through the normal Sign out action.
+- The native runtime revalidates a session before every request on an existing socket, so a revoked session cannot continue issuing later requests through an already-open connection.
+
+### B. Self-service credential rotation
+
+- The authenticated identity can change its own password by supplying the current password and a different new password.
+- The data layer derives the account identity from the authenticated principal; the request cannot nominate another identity.
+- Credential update, credential-version event and revocation of all other active sessions commit in one SQLite transaction.
+- The current session is deliberately retained so the user is not disconnected before the UI can confirm the change.
+- Password salts and digests remain outside the append-only credential event ledger.
+- The desktop Account Security page provides current password, new password and confirmation fields and refreshes the session inventory after success.
+
+### Remaining account lifecycle work
+
+1. Implement trustworthy device/session metadata only after a native device identity exists. Do not label a session as a device based on a user-agent or renderer-supplied string.
+2. Select and configure a real outbound delivery provider and secret-management path.
+3. Implement verified email challenges, then public registration and non-enumerating account recovery.
+4. Design MFA and founder recovery as separate security projects.
+
+These capabilities are not represented as complete by this increment. No provider delivery, email verification, public registration, recovery or MFA is claimed.
