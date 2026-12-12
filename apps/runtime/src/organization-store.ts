@@ -4,6 +4,7 @@ import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, t
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
+type WorkspaceCreator = { type: "founder" | "human"; id: string };
 type MembershipState = "granted" | "revoked";
 
 export class OrganizationStoreError extends Error {
@@ -134,8 +135,7 @@ export function listAccessibleScopeDetails(db: Database.Database, actorId: strin
   });
 }
 
-export function createWorkspaceWithVenture(db: Database.Database, inputValue: unknown, actor: FounderActor, now = new Date().toISOString()): { organization: OrganizationRecord; venture: VentureRecord } {
-  requireFounder(actor);
+export function createWorkspaceWithVenture(db: Database.Database, inputValue: unknown, actor: WorkspaceCreator, now = new Date().toISOString()): { organization: OrganizationRecord; venture: VentureRecord } {
   const input = workspaceCreateSchema.parse(inputValue);
   const organizationId = randomUUID();
   const ventureId = randomUUID();
