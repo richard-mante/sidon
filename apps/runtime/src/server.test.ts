@@ -1415,3 +1415,49 @@ test("workspace owner can list and remove members while administrators cannot re
  assert.equal(scopes.ok,true);
  assert.equal((scopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(item=>item.organizationId==="founder"),false);
 });
+
+
+test("revoking an identity session invalidates an already-open native-host connection",async()=>{
+ const created=await request("identities.create",{
+  displayName:"Revocation Target",
+  email:"revocation-target@sidon.test",
+  password:"Revocation-Target-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(created.ok,true);
+ const identity=(created.result as {identity:{id:string}}).identity;
+ const login=await requestWithoutSession("auth.login",{
+  email:"revocation-target@sidon.test",
+  password:"Revocation-Target-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+
+ const socket=createConnection(socketPath);
+ await once(socket,"connect");
+ let buffer="";
+ const readLine=async()=>{
+  while(!buffer.includes("\\n")){
+   const [chunk]=await once(socket,"data") as [Buffer];
+   buffer+=chunk.toString();
+  }
+  const index=buffer.indexOf("\\n");
+  const line=buffer.slice(0,index);
+  buffer=buffer.slice(index+1);
+  return line;
+ };
+ socket.write(JSON.stringify({type:"hello",version:1,capability,sessionToken:token})+"\\n");
+ const handshake=JSON.parse(await readLine()) as RuntimeResponse;
+ assert.equal(handshake.ok,true);
+
+ const suspended=await request("identities.set-status",{
+  identityId:identity.id,status:"suspended",reason:"Session revocation regression test"
+ });
+ assert.equal(suspended.ok,true);
+
+ socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{}})+"\\n");
+ const response=JSON.parse(await readLine()) as RuntimeResponse;
+ assert.equal(response.ok,false);
+ assert.equal(response.error?.code,"SESSION_INVALID");
+ await once(socket,"close");
+});
