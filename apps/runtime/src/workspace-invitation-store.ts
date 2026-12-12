@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import type { WorkspaceInvitationCreate, WorkspaceInvitationRecord } from "@sidon/contracts";
 import { recordWorkspaceRole, type WorkspaceRole } from "./workspace-authorization.js";
@@ -98,7 +98,7 @@ export function createWorkspaceInvitation(
   if (!identity || identity.status !== "active") {
     throw new WorkspaceInvitationError("INVITATION_ACCOUNT_NOT_FOUND", "An active SIDON account with this email address is required before it can be invited.");
   }
-  const organization = db.prepare("SELECT status FROM organizations WHERE id=?").get(input.organizationId) as Row | undefined;
+  const organization = db.prepare("SELECT status FROM organizations WHERE id=?").get(input.scope.organizationId) as Row | undefined;
   if (!organization || organization.status !== "active") {
     throw new WorkspaceInvitationError("WORKSPACE_UNAVAILABLE", "The workspace is not available.");
   }
@@ -192,9 +192,6 @@ export function acceptWorkspaceInvitation(
     WHERE invitation.token_digest=?
   `).get(digest) as Row | undefined;
   if (!row || String(row.account_email).toLowerCase() !== String(row.email).toLowerCase()) {
-    throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
-  }
-  if (String(row.id) === actorId) {
     throw new WorkspaceInvitationError("INVITATION_INVALID", "The invitation token is invalid.");
   }
   if (row.identity_status !== "active" || String(row.account_email).toLowerCase() !== String(row.email).toLowerCase()) {
