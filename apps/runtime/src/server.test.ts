@@ -99,12 +99,13 @@ test("does not accept renderer-supplied scope filters for task listing",async()=
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
 
-test("assigns new tasks to the authenticated host principal's Phase 0 scope",async()=>{
- const r=await request("tasks.create",{title:"Trusted scope",description:"",idempotencyKey:randomUUID()});
+test("creates tasks only in an explicitly selected workspace scope",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const r=await request("tasks.create",{title:"Explicit scope",description:"",idempotencyKey:randomUUID(),scope});
  assert.equal(r.ok,true);
  const task=(r.result as {task:{organizationId:string;ventureId:string}}).task;
- assert.equal(task.organizationId,"founder");
- assert.equal(task.ventureId,"sandbox");
+ assert.equal(task.organizationId,scope.organizationId);
+ assert.equal(task.ventureId,scope.ventureId);
 });
 
 test("creates organizations and ventures and enforces their selected task scope",async()=>{
@@ -136,7 +137,7 @@ test("denies task reads and writes for a scope without membership",async()=>{
 });
 test("does not replay an idempotency key across different venture scopes",async()=>{
  const key=randomUUID();
- const first=await request("tasks.create",{title:"First scope",description:"",idempotencyKey:key});
+ const first=await request("tasks.create",{title:"First scope",description:"",idempotencyKey:key,scope:{organizationId:"founder",ventureId:"sandbox"}});
  const orgResponse=await request("organizations.create",{name:"Portfolio Three",slug:"portfolio-three"});
  const organization=(orgResponse.result as {organization:{id:string}}).organization;
  const ventureResponse=await request("ventures.create",{organizationId:organization.id,name:"Product Gamma",slug:"product-gamma"});
