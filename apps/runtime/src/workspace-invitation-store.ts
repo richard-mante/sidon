@@ -233,8 +233,10 @@ export function acceptWorkspaceInvitation(
       organizationId: String(row.organization_id),
       role: String(row.role) as WorkspaceInvitationRecord["role"],
       state: "granted",
-      changedBy: String(row.invited_by),
-      reason: "Workspace invitation accepted",
+      // Acceptance is the action that actually grants the role; retain the
+      // inviter separately on the immutable invitation record.
+      changedBy: actorId,
+      reason: `Workspace invitation accepted; invited by ${String(row.invited_by)}`,
       occurredAt: now.toISOString()
     });
     db.prepare("INSERT INTO workspace_invitation_events(id,invitation_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'accepted',?,'Invitation accepted by matching account',?)")
