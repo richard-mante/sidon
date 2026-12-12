@@ -6,6 +6,7 @@ import {
   identityLoginSchema,
   identityStatusChangeSchema,
   identityCredentialResetSchema,
+  identityPasswordChangeSchema,
   type IdentityRecord
 } from "@sidon/contracts";
 
@@ -63,11 +64,12 @@ function revokeActiveSessions(db: Database.Database, identityId: string, actorId
     SELECT session.id
     FROM auth_sessions AS session
     WHERE session.identity_id=?
+      AND session.expires_at>?
       AND (
         SELECT event_type FROM auth_session_events
         WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
       )='issued'
-  `).all(identityId) as Row[];
+  `).all(identityId, occurredAt) as Row[];
   const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
   for (const session of activeSessions) {
     revoke.run(randomUUID(), String(session.id), actorId, reason, occurredAt);
@@ -442,3 +444,140 @@ export function revokeAuthenticatedSession(
   transaction();
 }
 
+
+export type AuthSessionRecord = {
+  id: string;
+  issuedAt: string;
+  expiresAt: string;
+  status: "active" | "revoked" | "expired";
+  current: boolean;
+};
+
+export function listAuthenticatedSessions(
+  db: Database.Database,
+  identityId: string,
+  currentSessionId: string
+): AuthSessionRecord[] {
+  const rows = db.prepare(`
+    SELECT session.id, session.issued_at, session.expires_at,
+      (SELECT event_type FROM auth_session_events
+       WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1) AS latest_event
+    FROM auth_sessions AS session
+    WHERE session.identity_id=?
+    ORDER BY session.issued_at DESC, session.id DESC
+    LIMIT 100
+  `).all(identityId) as Row[];
+
+  const now = Date.now();
+  return rows.map(row => {
+    const expiresAt = String(row.expires_at);
+    const latestEvent = String(row.latest_event ?? "");
+    const status: AuthSessionRecord["status"] = latestEvent !== "issued"
+      ? "revoked"
+      : Date.parse(expiresAt) <= now ? "expired" : "active";
+    return {
+      id: String(row.id),
+      issuedAt: String(row.issued_at),
+      expiresAt,
+      status,
+      current: String(row.id) === currentSessionId
+    };
+  });
+}
+
+export function revokeOwnedAuthenticatedSession(
+  db: Database.Database,
+  sessionId: string,
+  identityId: string,
+  reason = "Session revoked by account owner"
+): void {
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT identity_id,expires_at FROM auth_sessions WHERE id=?").get(sessionId) as Row | undefined;
+    if (!row || String(row.identity_id) !== identityId) {
+      throw new IdentityStoreError("SESSION_NOT_FOUND", "The requested session does not exist.");
+    }
+    const latest = db.prepare("SELECT event_type FROM auth_session_events WHERE session_id=? ORDER BY sequence DESC LIMIT 1")
+      .get(sessionId) as Row | undefined;
+    if (latest?.event_type === "revoked") return;
+    if (Date.parse(String(row.expires_at)) <= Date.now()) {
+      throw new IdentityStoreError("SESSION_NOT_ACTIVE", "The requested session has already expired.");
+    }
+    db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)")
+      .run(randomUUID(), sessionId, identityId, reason, new Date().toISOString());
+  });
+  transaction();
+}
+
+export function changeAuthenticatedIdentityPassword(
+  db: Database.Database,
+  inputValue: unknown,
+  identityId: string,
+  currentSessionId: string
+): IdentityRecord {
+  const input = identityPasswordChangeSchema.parse(inputValue);
+  const identityEmailRow = db.prepare("SELECT email FROM human_identities WHERE id=?").get(identityId) as Row | undefined;
+  if (!identityEmailRow) throw new IdentityStoreError("IDENTITY_NOT_ACTIVE", "The authenticated identity is not active.");
+  const email = String(identityEmailRow.email);
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const recentFailures = Number((db.prepare("SELECT COUNT(*) AS count FROM auth_login_events WHERE email=? AND outcome='failure' AND attempted_at>=?")
+    .get(email, cutoff) as Row).count);
+  if (recentFailures >= 10) {
+    throw new IdentityStoreError("LOGIN_RATE_LIMITED", "Too many unsuccessful credential attempts. Wait 15 minutes before trying again.");
+  }
+  const transaction = db.transaction(() => {
+    const identityRow = db.prepare("SELECT * FROM human_identities WHERE id=?").get(identityId) as Row | undefined;
+    if (!identityRow || latestStatus(db, identityId) !== "active") {
+      throw new IdentityStoreError("IDENTITY_NOT_ACTIVE", "The authenticated identity is not active.");
+    }
+
+    const sessionRow = db.prepare("SELECT identity_id, expires_at FROM auth_sessions WHERE id=?").get(currentSessionId) as Row | undefined;
+    const sessionEvent = db.prepare("SELECT event_type FROM auth_session_events WHERE session_id=? ORDER BY sequence DESC LIMIT 1")
+      .get(currentSessionId) as Row | undefined;
+    if (!sessionRow || String(sessionRow.identity_id) !== identityId
+      || Date.parse(String(sessionRow.expires_at)) <= Date.now()
+      || sessionEvent?.event_type !== "issued") {
+      throw new IdentityStoreError("SESSION_INVALID", "The current session is no longer active. Sign in again.");
+    }
+
+    const credential = db.prepare("SELECT version,password_salt,password_digest FROM identity_credentials WHERE identity_id=?")
+      .get(identityId) as Row | undefined;
+    if (!credential) throw new IdentityStoreError("IDENTITY_CREDENTIAL_MISSING", "The identity has no active credential record.");
+    const salt = Buffer.from(String(credential.password_salt), "hex");
+    const expected = Buffer.from(String(credential.password_digest), "hex");
+    const candidate = passwordDigest(input.currentPassword, salt);
+    if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
+      throw new IdentityStoreError("INVALID_CURRENT_PASSWORD", "The current password is incorrect.");
+    }
+
+    const newSalt = randomBytes(16);
+    const newDigest = passwordDigest(input.newPassword, newSalt);
+    const now = new Date().toISOString();
+    const version = Number(credential.version) + 1;
+    db.prepare("UPDATE identity_credentials SET version=?,password_salt=?,password_digest=?,updated_at=? WHERE identity_id=?")
+      .run(version, newSalt.toString("hex"), newDigest.toString("hex"), now, identityId);
+    db.prepare("INSERT INTO identity_credential_events(id,identity_id,version,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run(randomUUID(), identityId, version, identityId, "Self-service password change", now);
+
+    const otherActiveSessions = db.prepare(`
+      SELECT session.id
+      FROM auth_sessions AS session
+      WHERE session.identity_id=? AND session.id<>? AND session.expires_at>?
+        AND (SELECT event_type FROM auth_session_events
+             WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1)='issued'
+    `).all(identityId, currentSessionId, now) as Row[];
+    const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
+    for (const session of otherActiveSessions) {
+      revoke.run(randomUUID(), String(session.id), identityId, "Other sessions revoked after password change", now);
+    }
+    recordLoginAttempt(db, email, "success");
+    return toIdentity(identityRow, "active");
+  });
+  try {
+    return transaction();
+  } catch (error) {
+    if (error instanceof IdentityStoreError && error.code === "INVALID_CURRENT_PASSWORD") {
+      recordLoginAttempt(db, email, "failure");
+    }
+    throw error;
+  }
+}

@@ -9,7 +9,8 @@ export const appRoutes = [
   { path: "/procedures", label: "Procedures", group: "Agents" },
   { path: "/approvals", label: "Approvals", group: "Agents" },
   { path: "/models", label: "Model Hub", group: "System" },
-  { path: "/identity", label: "Access & identity", group: "System" }
+  { path: "/identity", label: "Access & identity", group: "System" },
+  { path: "/members", label: "Members", group: "System" }
 ] as const;
 
 export type AppRoutePath = (typeof appRoutes)[number]["path"];
@@ -28,7 +29,7 @@ const navigationAliases: Record<string, AppRoutePath> = {
   procedures: "/procedures", "standard procedures": "/procedures",
   approvals: "/approvals", "pending approvals": "/approvals",
   models: "/models", "model hub": "/models", "ai models": "/models",
-  identity: "/identity", security: "/identity", "access and identity": "/identity", "access & identity": "/identity"
+  identity: "/identity", security: "/identity", "access and identity": "/identity", "access & identity": "/identity", members: "/members", invitations: "/members", "workspace members": "/members"
 };
 
 export type NavigationIntent = { kind: "navigate"; path: AppRoutePath; label: string };

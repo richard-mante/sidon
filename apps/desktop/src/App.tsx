@@ -57,6 +57,8 @@ import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
+import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
+import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -160,6 +162,7 @@ export default function App() {
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
+  const [workspacePermissions, setWorkspacePermissions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [objective, setObjective] = useState("");
@@ -196,6 +199,7 @@ export default function App() {
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
     const generation = ++refreshGeneration.current;
+    setWorkspacePermissions([]);
     setProcedureHistory(null);
     setProcedureHistoryKey("");
     setReviewFormKey("");
@@ -216,35 +220,32 @@ export default function App() {
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
+        const access = await invoke<{ role: string | null; permissions: string[] }>("get_workspace_access", {
+          organizationId: nextScope.organizationId,
+          ventureId: nextScope.ventureId
+        });
+        if (generation !== refreshGeneration.current) return;
+        setWorkspacePermissions(access.permissions);
+        const permissions = new Set(access.permissions);
         const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse, assignmentResponse] = await Promise.all([
-          invoke<{ tasks: Task[] }>("list_tasks", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId
-          }),
-          invoke<{ operations: Operation[] }>("list_operations", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 50
-          }),
-          invoke<{ procedures: Procedure[] }>("list_procedures", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 50
-          }),
-          invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId
-          }),
-          invoke<{ agents: Agent[] }>("list_agents", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 100
-          }),
-          invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", {
-            organizationId: nextScope.organizationId,
-            ventureId: nextScope.ventureId,
-            limit: 100
-          })
+          permissions.has("task.read")
+            ? invoke<{ tasks: Task[] }>("list_tasks", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId })
+            : Promise.resolve({ tasks: [] as Task[] }),
+          permissions.has("operation.read")
+            ? invoke<{ operations: Operation[] }>("list_operations", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 50 })
+            : Promise.resolve({ operations: [] as Operation[] }),
+          permissions.has("procedure.read")
+            ? invoke<{ procedures: Procedure[] }>("list_procedures", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 50 })
+            : Promise.resolve({ procedures: [] as Procedure[] }),
+          permissions.has("procedure.read")
+            ? invoke<{ requests: PublicationRequest[] }>("list_procedure_publication_requests", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId })
+            : Promise.resolve({ requests: [] as PublicationRequest[] }),
+          permissions.has("agent.read")
+            ? invoke<{ agents: Agent[] }>("list_agents", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
+            : Promise.resolve({ agents: [] as Agent[] }),
+          permissions.has("agent.read")
+            ? invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
+            : Promise.resolve({ assignments: [] as AgentAssignment[] })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
@@ -254,6 +255,7 @@ export default function App() {
         setAgents(agentResponse.agents);
         setAgentAssignments(assignmentResponse.assignments);
       } else {
+        setWorkspacePermissions([]);
         setTasks([]);
         setOperations([]);
         setProcedures([]);
@@ -265,6 +267,7 @@ export default function App() {
     } catch (error) {
       if (generation !== refreshGeneration.current) return;
       setHealth(null);
+      setWorkspacePermissions([]);
       setMessage(String(error));
       try {
         const status = await invoke<AuthStatus>("auth_status");
@@ -341,7 +344,7 @@ export default function App() {
   }, []);
 
   const createConversationThread = useCallback(async () => {
-    if (!selectedScope || conversationLoading || conversationSending) return;
+    if (!selectedScope || conversationLoading || conversationSending || !workspacePermissions.includes("conversation.create")) return;
     setConversationError("");
     try {
       const result = await invoke<{ conversation: Conversation }>("create_conversation", {
@@ -355,7 +358,7 @@ export default function App() {
     } catch (error) {
       setConversationError(String(error));
     }
-  }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
+  }, [selectedScope, conversationLoading, conversationSending, refreshConversations, workspacePermissions]);
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
@@ -371,6 +374,10 @@ export default function App() {
       return;
     }
 
+    if (!workspacePermissions.includes("conversation.create")) {
+      setConversationError("Your workspace role allows reading conversations but not sending messages.");
+      return;
+    }
     if (!selectedScope || !activeConversationId || !modelId) return;
     if (provider === "nvidia-nim" && !nvidiaConversationSharingEnabled) {
       setConversationError("NVIDIA conversation sharing is disabled. Enable it in Model Settings to use hosted inference.");
@@ -742,7 +749,7 @@ export default function App() {
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || busy || !selectedScope) return;
+    if (!title.trim() || busy || !selectedScope || !workspacePermissions.includes("task.create")) return;
     const parsed = taskInputSchema.safeParse({ title, description });
     if (!parsed.success) {
       setMessage(parsed.error.issues[0]?.message ?? "Check the task details and try again.");
@@ -770,7 +777,7 @@ export default function App() {
 
   async function createOperation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({ objective, category, priority });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the operation details."); return; }
     setBusy(true);
@@ -795,7 +802,7 @@ export default function App() {
 
   async function submitVentureRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({
       objective: ventureRequestText,
       category: "founder-request",
@@ -841,7 +848,7 @@ export default function App() {
   }
 
   async function cancelOperation(operation: Operation) {
-    if (busy) return;
+    if (busy || !workspacePermissions.includes("operation.create")) return;
     setBusy(true);
     try {
       await invoke("transition_operation", {
@@ -862,7 +869,7 @@ export default function App() {
 
   async function createProcedure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create")) return;
     const parsed = procedureDraftInputSchema.safeParse({
       id: procedureId, version: procedureVersion, title: procedureTitle, domain: procedureDomain,
       ownerRole: procedureOwnerRole, trigger: procedureTrigger, purpose: procedurePurpose, scope: procedureScope,
@@ -934,7 +941,7 @@ export default function App() {
 
   async function submitProcedureReview(event: FormEvent<HTMLFormElement>, procedure: Procedure) {
     event.preventDefault();
-    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.review") || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
     const requiresSecurityReview = procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     setBusy(true);
     try {
@@ -1004,7 +1011,7 @@ export default function App() {
   }
 
   async function requestProcedurePublication(procedure: Procedure, reason: string) {
-    if (busy || !selectedScope || procedure.definition.createdBy !== authStatus?.identity?.id) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create") || procedure.definition.createdBy !== authStatus?.identity?.id) return;
     const parsed = publicationRequestSchema.safeParse({ reason });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a publication reason."); return; }
     setBusy(true);
@@ -1028,7 +1035,7 @@ export default function App() {
   }
 
   async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected", reason: string) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.publish.approve")) return;
     const parsed = publicationDecisionSchema.safeParse({ reason });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a decision reason."); return; }
     setBusy(true);
@@ -1052,7 +1059,7 @@ export default function App() {
   }
 
   async function rejectProcedure(procedure: Procedure) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create")) return;
     setBusy(true);
     try {
       await invoke("transition_procedure", {
@@ -1113,7 +1120,7 @@ export default function App() {
 
   async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) {
     event.preventDefault();
-    if (busy || !organizationId) return;
+    if (busy || !organizationId || !workspacePermissions.includes("venture.manage")) return;
     const parsed = ventureInputSchema.safeParse({ name: ventureName, slug });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the venture details."); return; }
     setBusy(true);
@@ -1164,7 +1171,7 @@ export default function App() {
 
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
     const parsed = agentInputSchema.safeParse({
       agentId,
@@ -1210,7 +1217,7 @@ export default function App() {
   }
 
   async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope">) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
       const result = await invoke<{ assignment: AgentAssignment; replayed: boolean }>("create_agent_assignment", {
@@ -1229,7 +1236,7 @@ export default function App() {
   }
 
   async function decideAgentAssignment(assignmentId: string, expectedVersion: number, decision: "approve" | "reject", reason: string) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
       const result = await invoke<{ assignment: AgentAssignment }>("decide_agent_assignment", {
@@ -1390,7 +1397,7 @@ export default function App() {
             selectedScope={selectedScope}
             busy={busy}
             health={health}
-            canCreateVenture={authStatus.identity?.actorType === "founder"}
+            canCreateVenture={workspacePermissions.includes("venture.manage")}
             formOpen={ventureFormOpen}
             ventureName={ventureName}
             onFormOpenChange={setVentureFormOpen}
@@ -1407,6 +1414,7 @@ export default function App() {
             busy={busy}
             health={health}
             selectedScope={selectedScope}
+            canCreateTask={workspacePermissions.includes("task.create")}
             taskFormOpen={taskFormOpen}
             title={title}
             description={description}
@@ -1439,6 +1447,7 @@ export default function App() {
             selectedNvidiaModelId={selectedNvidiaModelId}
             loading={conversationLoading}
             sending={conversationSending}
+            canSendMessages={workspacePermissions.includes("conversation.create")}
             error={conversationError}
             draft={conversationDraft}
             onDraftChange={setConversationDraft}
@@ -1451,7 +1460,8 @@ export default function App() {
             onOpenModelHub={() => navigate("/models")}
           />}
 
-          {activePath === "/knowledge" && <KnowledgePage scope={selectedScope} />}
+          {activePath === "/knowledge" && (workspacePermissions.includes("knowledge.read") ? <KnowledgePage scope={selectedScope} canCreate={workspacePermissions.includes("knowledge.create")} /> : <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include Knowledge Universe access.</p></section>)}
+          {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} currentActorId={authStatus.identity?.id ?? ""} onAccepted={() => refresh()} />}
 
           {activePath === "/models" && <ModelHubPage
             ollamaStatus={ollamaStatus}
@@ -1473,14 +1483,15 @@ export default function App() {
             onRefresh={() => void refreshOllama()}
           />}
 
-          {activePath === "/agents" && <AgentsPage
+          {activePath === "/agents" && !workspacePermissions.includes("agent.read") && <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include agent registry access.</p></section>}
+          {activePath === "/agents" && workspacePermissions.includes("agent.read") && <AgentsPage
             agents={agents}
             assignments={agentAssignments}
             operations={operations}
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
-            canManage={authStatus.identity?.actorType === "founder"}
+            canManage={workspacePermissions.includes("agent.manage")}
             formOpen={agentFormOpen}
             agentId={agentId}
             name={agentName}
@@ -1506,6 +1517,7 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            canCreateOperation={workspacePermissions.includes("operation.create")}
             formOpen={operationFormOpen}
             objective={objective}
             category={category}
@@ -1526,13 +1538,14 @@ export default function App() {
             onCancelOperation={operation => void cancelOperation(operation)}
           />}
 
-          {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
+          {["/procedures", "/approvals"].includes(activePath) && !workspacePermissions.includes("procedure.read") && <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include access to procedures and approvals.</p></section>}
+          {["/procedures", "/approvals"].includes(activePath) && workspacePermissions.includes("procedure.read") && <section className="panel procedures-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
-              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span>{workspacePermissions.includes("procedure.create") && <Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button>}</div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
-<Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
+<Sheet open={workspacePermissions.includes("procedure.create") && procedureFormOpen} onOpenChange={setProcedureFormOpen}>
               <SheetContent>
                 <SheetHeader>
                   <span className="section-kicker">PROCEDURE REGISTRY</span>
@@ -1579,19 +1592,21 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
                       ? <small>Independent reviewer required</small>
-                      : <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button>)}
+                      : workspacePermissions.includes("procedure.review") ? <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button> : <small>Reviewer permission required</small>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && workspacePermissions.includes("procedure.publish.approve") && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
-                        : <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
+                        : workspacePermissions.includes("procedure.create")
+                          ? <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
+                          : <small>Publication request permission required</small>
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <Button variant="ghost" className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</Button>
-                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && workspacePermissions.includes("procedure.create") && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
                   </div>
-<Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
+<Sheet open={workspacePermissions.includes("procedure.review") && reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
                     <SheetContent>
                       <SheetHeader><span className="section-kicker">INDEPENDENT REVIEW</span><SheetTitle>Review procedure</SheetTitle><SheetDescription>Record evidence and an independent review decision for this immutable SOP version.</SheetDescription></SheetHeader>
                       <SheetBody><form className="sidon-drawer-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
@@ -1758,6 +1773,8 @@ export default function App() {
               </div>
             )}
           </section>}
+
+          {activePath === "/identity" && <SecuritySettingsPage />}
 
           {activePath === "/identity" && authStatus.identity?.id === "founder:local" && (
             <section className="panel identities-panel">
