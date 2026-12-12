@@ -177,6 +177,42 @@ test("rejects caller-supplied membership event timestamps",async()=>{
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
 
+test("workspace owner transfer is a two-party runtime workflow",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const password="Transfer-Recipient-Password-2026";
+ const created=await request("identities.create",{
+  displayName:"Transfer Recipient",
+  email:"transfer-recipient@sidon.test",
+  password,
+  scope
+ });
+ assert.equal(created.ok,true);
+ const identity=(created.result as {identity:{id:string}}).identity;
+ const proposed=await request("workspace.owner-transfers.create",{
+  targetActorId:identity.id,
+  scope,
+  expiresInHours:48
+ });
+ assert.equal(proposed.ok,true);
+ const transfer=(proposed.result as {transfer:{id:string;status:string}}).transfer;
+ assert.equal(transfer.status,"pending");
+ const before=await request("workspace.access.get",{scope});
+ assert.equal((before.result as {role:string}).role,"owner");
+
+ const login=await requestWithoutSession("auth.login",{email:"transfer-recipient@sidon.test",password});
+ assert.equal(login.ok,true);
+ const recipientSession=(login.result as {sessionToken:string}).sessionToken;
+ const listed=await requestWithSession("workspace.owner-transfers.list",{scope},capability,recipientSession);
+ assert.equal(listed.ok,true);
+ assert.ok((listed.result as {transfers:Array<{id:string}>}).transfers.some(item=>item.id===transfer.id));
+ const accepted=await requestWithSession("workspace.owner-transfers.accept",{transferId:transfer.id},capability,recipientSession);
+ assert.equal(accepted.ok,true);
+ const recipientAccess=await requestWithSession("workspace.access.get",{scope},capability,recipientSession);
+ assert.equal((recipientAccess.result as {role:string}).role,"owner");
+ const previousOwnerAccess=await request("workspace.access.get",{scope});
+ assert.equal((previousOwnerAccess.result as {role:string}).role,"administrator");
+});
+
 test("creates a workspace and its first venture atomically and returns readable scope labels",async()=>{
  const response=await request("workspaces.create",{name:"Portfolio Four",slug:"portfolio-four",initialVenture:{name:"Product Delta",slug:"product-delta"}});
  assert.equal(response.ok,true);
