@@ -924,9 +924,7 @@ async function handle(
           const existing = db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? AND idempotency_key=?")
             .get(scope.organizationId, scope.ventureId, input.idempotencyKey) as Record<string, unknown> | undefined;
           if (existing) {
-            const sameScope = existing.organization_id === scope.organizationId
-              && existing.venture_id === scope.ventureId;
-            if (!sameScope || existing.title !== input.title || existing.description !== input.description) {
+            if (existing.title !== input.title || existing.description !== input.description) {
               return { kind: "conflict" as const };
             }
             return { kind: "success" as const, task: mapTask(existing), replayed: true };
@@ -939,7 +937,7 @@ async function handle(
           return { kind: "success" as const, task: mapTask(row), replayed: false };
         })();
         if (outcome.kind === "conflict") {
-          return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data or scope." } };
+          return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data in this workspace." } };
         }
         return { ...base, ok: true, result: { task: outcome.task, replayed: outcome.replayed } };
       }
