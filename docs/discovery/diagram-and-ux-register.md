@@ -92,7 +92,7 @@ Each journey must have a detailed flow with happy path, alternatives, validation
 
 | ID | Journey | Personas | Status |
 |---|---|---|---|
-| UF-01 | Public signup, identity and first workspace | Individual, business owner | Open |
+| UF-01 | Public signup, identity and first workspace | Individual, business owner | Draft created: [draw.io source](../diagrams/drawio/UF-01-first-run-onboarding.drawio) |
 | UF-02 | Create a personal workspace and describe a goal | Individual | Open |
 | UF-03 | Create a business and complete assisted setup | Tradesperson, freelancer, SME owner | Open |
 | UF-04 | Invite a collaborator and assign scoped responsibility | Owner, human worker | Open |
