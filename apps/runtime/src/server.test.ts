@@ -1066,6 +1066,9 @@ test("rejects operation listing when explicit workspace scope is omitted",async(
 
 test("rejects conversation and Knowledge Universe requests when explicit workspace scope is omitted",async()=>{
  const requests:Array<[string,unknown]>=[
+  ["operations.create",{objective:"No implicit scope",category:"engineering"}],
+  ["agents.create",{agentId:"agent-no-scope",name:"No Scope",role:"assistant",skills:[],knowledgeCollectionRefs:[],procedureRefs:[],toolRefs:[],permissionGrantRefs:[],learningObjectives:[]}],
+  ["agents.list",{limit:10}],
   ["conversations.create",{target:{type:"central"},title:"No implicit scope",idempotencyKey:randomUUID()}],
   ["conversations.list",{limit:10}],
   ["knowledge.sources.list",{limit:10}],
