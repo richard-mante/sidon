@@ -45,6 +45,9 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Product requirements](product-requirements.md)
 - [Decision register](decision-register.md)
 - [Research plan](research-plan.md)
+- [Initial market and technology research](initial-research-findings.md)
+- [Source-level runtime trace](source-level-runtime-trace.md)
+- [Diagram and UX artefact register](diagram-and-ux-register.md)
 
 Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan.
 
