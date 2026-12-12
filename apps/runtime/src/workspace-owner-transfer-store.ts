@@ -19,7 +19,11 @@ function latestStatus(db: Database.Database, transferId: string): TransferStatus
   return row ? String(row.event_type) as TransferStatus : "pending";
 }
 
-function assertActiveIdentity(db: Database.Database, actorId: string): void {
+function assertActiveIdentity(
+  db: Database.Database,
+  actorId: string,
+  errorCode = "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+): void {
   const active = db.prepare(`
     SELECT identity.id FROM human_identities AS identity
     JOIN identity_status_events AS status ON status.identity_id=identity.id
@@ -31,7 +35,7 @@ function assertActiveIdentity(db: Database.Database, actorId: string): void {
       AND status.status='active'
   `).get(actorId);
   if (!active) {
-    throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_ACCOUNT_INACTIVE", "Both accounts involved in an ownership transfer must be active.");
+    throw new WorkspaceOwnerTransferError(errorCode, "The account is not active and cannot participate in an ownership transfer.");
   }
 }
 
@@ -140,7 +144,7 @@ export function createWorkspaceOwnerTransfer(
     if (targetRole === "owner") {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_ALREADY_OWNER", "The selected member is already a workspace owner.");
     }
-    assertActiveIdentity(db, input.targetActorId);
+    assertActiveIdentity(db, input.targetActorId, "OWNER_TRANSFER_TARGET_INACTIVE");
     const pending = db.prepare(`
       SELECT transfer.id FROM workspace_owner_transfers AS transfer
       WHERE transfer.organization_id=? AND transfer.from_actor_id=?
@@ -191,7 +195,7 @@ export function acceptWorkspaceOwnerTransfer(
     }
     assertActiveWorkspace(db, String(row.organization_id));
     assertActiveIdentity(db, String(row.from_actor_id));
-    assertActiveIdentity(db, actorId);
+    assertActiveIdentity(db, actorId, "OWNER_TRANSFER_TARGET_INACTIVE");
     if (latestStatus(db, transferId) !== "pending") {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_NOT_PENDING", "This ownership transfer has already been completed or cancelled.");
     }
