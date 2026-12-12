@@ -13,6 +13,7 @@ import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { initializeKnowledgeGraph } from "./knowledge-graph.js";
+import { initializeWorkspaceAuthorization } from "./workspace-authorization.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -43,6 +44,9 @@ const migrations: Record<number, Migration> = {
   },
   6(db) {
     initializeAgentExecutionStore(db);
+  },
+  7(db) {
+    initializeWorkspaceAuthorization(db);
   }
 };
 
