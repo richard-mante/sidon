@@ -146,7 +146,14 @@ The following are discovery personas, not yet validated market segments:
 - Performance on low-memory Android devices and modest desktop hardware.
 - Audit completeness and traceability for every consequential side effect.
 
-## 8. Explicitly open product decisions
+## 8. Platform and design constraints to carry into architecture research
+
+- Native desktop and Android application shells should use Tauri 2. Do not introduce Capacitor or retain Capacitor-based native wrappers.
+- Next.js is the preferred shared web application candidate, but must be assessed against the existing React/Vite code, static-export constraints, Tauri webview builds, routing and the separate backend API.
+- The preferred UI foundations are Tailwind CSS, shadcn components using Base UI rather than Radix, Hugeicons and Sora typography. Verify current compatibility and accessibility before standardising.
+- These preferences constrain the option space; they do not remove the need for platform capability tests or a documented ADR.
+
+## 9. Explicitly open product decisions
 
 - Public launch audience and first validated persona/use case.
 - Whether SIDON begins with personal workspace, business workspace or both in one onboarding.
