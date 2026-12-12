@@ -1063,3 +1063,20 @@ test("rejects operation listing when explicit workspace scope is omitted",async(
  assert.equal(r.ok,false);
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
+
+test("rejects conversation and Knowledge Universe requests when explicit workspace scope is omitted",async()=>{
+ const requests:Array<[string,unknown]>=[
+  ["conversations.create",{target:{type:"central"},title:"No implicit scope",idempotencyKey:randomUUID()}],
+  ["conversations.list",{limit:10}],
+  ["knowledge.sources.list",{limit:10}],
+  ["knowledge.search",{query:"workspace isolation",limit:10}],
+  ["knowledge.entities.list",{limit:10}],
+  ["knowledge.claims.list",{limit:10}],
+  ["knowledge.documents.list",{limit:10}]
+ ];
+ for(const [operation,payload] of requests){
+  const response=await request(operation,payload);
+  assert.equal(response.ok,false,`${operation} must require an explicit workspace scope`);
+  assert.equal(response.error?.code,"VALIDATION_FAILED",operation);
+ }
+});
