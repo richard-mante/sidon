@@ -68,6 +68,7 @@ import {
   workspaceInvitationListSchema,
   workspaceInvitationRevokeSchema,
   workspaceInvitationAcceptSchema,
+  workspaceAccessGetSchema,
   workspaceMemberListSchema,
   workspaceMemberRemoveSchema,
   type RuntimeRequest,
@@ -87,7 +88,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
-import { assertWorkspacePermission, getWorkspaceRole, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
+import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
@@ -1001,6 +1002,18 @@ async function handle(
           return getWorkspaceRole(db, input.actorId, input.scope.organizationId);
         })();
         return { ...base, ok: true, result: { actorId: input.actorId, role } };
+      }
+
+      case "workspace.access.get": {
+        const input = workspaceAccessGetSchema.parse(request.payload);
+        const access = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return {
+            role: getWorkspaceRole(db, principal.actor.id, input.scope.organizationId),
+            permissions: listWorkspacePermissions(db, principal.actor.id, input.scope.organizationId)
+          };
+        })();
+        return { ...base, ok: true, result: access };
       }
 
       case "workspace.members.list": {
