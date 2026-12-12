@@ -86,6 +86,10 @@ export const workspaceInvitationRevokeSchema = z.object({
   reason: z.string().trim().min(3).max(500)
 }).strict();
 
+export const workspaceAccessGetSchema = z.object({
+  scope: principalScopeSchema
+}).strict();
+
 export const workspaceMemberListSchema = z.object({
   scope: principalScopeSchema
 }).strict();
