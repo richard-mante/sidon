@@ -71,7 +71,7 @@ const workspaceInvitationEmailSchema = z.string().trim().email().max(254).transf
 
 export const workspaceInvitationCreateSchema = z.object({
   email: workspaceInvitationEmailSchema,
-  organizationId: z.string().trim().min(1).max(128),
+  scope: principalScopeSchema,
   role: z.enum(["administrator", "manager", "member", "guest"]),
   expiresInHours: z.number().int().min(1).max(720).default(168)
 }).strict();
