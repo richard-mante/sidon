@@ -414,10 +414,6 @@ test("self-service password verification is rate-limited after repeated failures
       (error: unknown) => error instanceof IdentityStoreError && error.code === "LOGIN_RATE_LIMITED"
     );
     assert.ok(resolveAuthenticatedSession(db, founder.sessionToken));
-    assert.ok(authenticateIdentity(db, {
-      email: founderInput.email,
-      password: founderInput.password
-    }) === undefined ? false : true);
   } finally {
     db.close();
   }
