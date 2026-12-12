@@ -921,8 +921,8 @@ async function handle(
         const outcome = db.transaction(() => {
           const scope = input.scope;
           assertWorkspaceScopePermission(db, principal.actor.id, scope, "task.create");
-          const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
-            .get(input.idempotencyKey) as Record<string, unknown> | undefined;
+          const existing = db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? AND idempotency_key=?")
+            .get(scope.organizationId, scope.ventureId, input.idempotencyKey) as Record<string, unknown> | undefined;
           if (existing) {
             const sameScope = existing.organization_id === scope.organizationId
               && existing.venture_id === scope.ventureId;
