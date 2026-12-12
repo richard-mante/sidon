@@ -10,6 +10,8 @@ No public registration endpoint, global identity database, email provider, remot
 
 The deployment technology is intentionally undecided. Cloudflare Workers with D1 is a plausible candidate given the broader platform direction, but it is not selected here. The identity service must remain portable behind the contracts below until deployment, key custody, availability, data residency, backup and incident-response requirements are approved.
 
+A companion design review defines race-condition, replay, idempotency, refresh-rotation, device-proof and migration invariants: [Platform identity protocol invariants and race-condition review](platform-identity-protocol-invariants.md). Treat those invariants as part of the acceptance contract before implementing public identity endpoints.
+
 ## 1. Goals
 
 The platform identity system must:
