@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 8);
+    assert.equal(db.pragma("user_version", { simple: true }), 9);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
