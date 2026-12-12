@@ -164,3 +164,5 @@ A diagram or mockup is complete only when:
 | SEC-01 | [Governed execution broker](../diagrams/drawio/SEC-01-governed-execution-broker.drawio) | Trusted enforcement boundary joining identity, workspace authorization, typed action digest, policy, approval, budget, durable execution, live revocation checks, isolated adapters, verification, audit and notification. | Draft target architecture; not implemented. |
 
 | SEC-02 | [Public platform threat model](../security-and-governance/threat-model.md) | Assets, trust boundaries, 18 abuse/threat cases, required controls, high-risk scenarios and adversarial test programme for public multi-tenant autonomy. | Initial draft; requires security review. |
+
+| DM-02 | [Durable execution lifecycle](../diagrams/drawio/DM-02-execution-lifecycle.drawio) | Proposed action/invocation states from proposal and authorization through dispatch, provider reconciliation, verification, partial success, cancellation and compensation. | Draft target state machine; not implemented. |
