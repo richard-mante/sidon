@@ -33,7 +33,7 @@ test("runtime database migration is safe to run again on an existing database", 
 
     const second = openRuntimeDatabase(databasePath);
     try {
-      assert.equal(second.pragma("user_version", { simple: true }), 7);
+      assert.equal(second.pragma("user_version", { simple: true }), 8);
       assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
       assert.equal(
         second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
