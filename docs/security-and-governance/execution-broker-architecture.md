@@ -110,6 +110,8 @@ The final class mapping must be action-specific and documented in an action cata
 
 ## 7. Durable lifecycle and state model
 
+The proposed transitions are also captured in the editable [DM-02 execution lifecycle diagram](../diagrams/drawio/DM-02-execution-lifecycle.drawio).
+
 The action/invocation lifecycle must distinguish proposal, authorisation and execution:
 
 `proposed → validated → awaiting_approval → authorised → queued → dispatching → provider_pending → verifying → succeeded`
