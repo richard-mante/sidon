@@ -289,3 +289,21 @@ The inspected runtime router exposes provider inference/specialist operations, b
 
 The proposed broker architecture is intended for user-authorised tools and external side effects. Model inference remains a separate governed provider gateway, with shared identity, tenant, data-classification, secret and cost controls. The model gateway must never become a general arbitrary-URL fetch primitive.
 
+
+
+## 8. Workspace authorization and legacy scope reconciliation
+
+A targeted follow-up inspection of `apps/runtime/src/organization-store.ts` and `apps/runtime/src/principal.ts` confirms the workspace mismatch described above:
+
+- The runtime stores `organizations`, `ventures` and append-only `scope_membership_events`. The membership subject is an actor ID and the scope is organization plus optional venture.
+- Initialization seeds a `founder` organization and `sandbox` venture, then grants `founder:local` organization-level membership.
+- `assertOrganizationAccess` and `assertScopeAccess` check active organization/venture records and latest membership-event state. Venture-level revocation overrides inherited organization membership.
+- `resolveDefaultScope` scans active ventures, prefers the `sandbox` venture, and returns the first accessible scope.
+- `createRuntimePrincipal` resolves that default scope during principal construction. Its actor union is `founder | human`.
+- Organisation, venture and scope-membership administration require the local founder actor. `createWorkspaceWithVenture` creates an organization and an initial venture together.
+
+These are useful current-state foundations: append-only membership history, explicit active-state checks, transactional creation and an identifiable compatibility scope. They are not equivalent to public workspace membership, per-resource permissions, role bindings, service-principal delegation, explicit cross-workspace sharing or platform support access.
+
+**Security implication:** a default scope may be a user-interface convenience, but must not authorize protected data access. A public request must resolve an explicit workspace and validate current membership and resource ownership server-side. A client-supplied workspace ID is only a selector. Do not migrate ambiguous records by guessing.
+
+See [Workspace authorization architecture](../security-and-governance/workspace-authorization.md) and [SEC-03](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio). The specification is proposed; no schema, route or runtime authorization code was changed.
