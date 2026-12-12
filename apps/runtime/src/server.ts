@@ -63,6 +63,7 @@ import {
   taskListSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
+  workspaceRoleChangeSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -80,7 +81,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
-import { assertWorkspacePermission, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
+import { assertWorkspacePermission, getWorkspaceRole, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -971,6 +972,27 @@ async function handle(
           return { scopes, defaultScope };
         }).deferred();
         return { ...base, ok: true, result };
+      }
+
+      case "workspace.role.set": {
+        const input = workspaceRoleChangeSchema.parse(request.payload);
+        const role = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.roles.assign");
+          if (input.actorId === principal.actor.id) {
+            throw new WorkspaceAuthorizationError("SELF_ROLE_CHANGE_FORBIDDEN", "You cannot change your own workspace role.");
+          }
+          assertScopeAccess(db, input.actorId, input.scope);
+          recordWorkspaceRole(db, {
+            actorId: input.actorId,
+            organizationId: input.scope.organizationId,
+            role: input.role,
+            state: "granted",
+            changedBy: principal.actor.id,
+            reason: input.reason
+          });
+          return getWorkspaceRole(db, input.actorId, input.scope.organizationId);
+        })();
+        return { ...base, ok: true, result: { actorId: input.actorId, role } };
       }
 
       case "scope.membership.set": {
