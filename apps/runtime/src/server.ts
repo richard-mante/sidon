@@ -144,9 +144,6 @@ function assertConversationVisible(db: Database.Database, actorId: string, scope
   try {
     assertScopeAccess(db, actorId, scope);
   } catch (error) {
-    if (error instanceof WorkspaceAuthorizationError) {
-      return { ...base, ok: false, error: { code: error.code, message: error.message } };
-    }
     if (error instanceof OrganizationStoreError) {
       throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
     }
@@ -314,7 +311,7 @@ async function handle(
 
       case "agents.create": {
         const input = agentCreateCommandSchema.parse(request.payload);
-        const actor = requireFounderActor(principal);
+        const actor = principal.actor;
         const createdAt = new Date().toISOString();
         const profile = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
@@ -367,7 +364,6 @@ async function handle(
 
       case "agents.assignments.create": {
         const input = agentAssignmentCreateCommandSchema.parse(request.payload);
-        requireFounderActor(principal);
         const created = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           return createAgentAssignment(db, input, principal.actor.id);
@@ -401,7 +397,6 @@ async function handle(
 
       case "agents.assignments.decide": {
         const input = agentAssignmentDecisionCommandSchema.parse(request.payload);
-        requireFounderActor(principal);
         const assignment = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           return decideAgentAssignment(db, input, principal.actor.id);
@@ -983,6 +978,9 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
+    if (error instanceof WorkspaceAuthorizationError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
