@@ -57,6 +57,7 @@ import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
+import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -1452,6 +1453,7 @@ export default function App() {
           />}
 
           {activePath === "/knowledge" && <KnowledgePage scope={selectedScope} />}
+          {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} onAccepted={() => refresh()} />}
 
           {activePath === "/models" && <ModelHubPage
             ollamaStatus={ollamaStatus}
