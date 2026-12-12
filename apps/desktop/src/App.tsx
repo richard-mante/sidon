@@ -1599,9 +1599,9 @@ export default function App() {
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <Button variant="ghost" className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</Button>
-                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
+                    {["proposed", "draft", "reviewed"].includes(procedure.currentLifecycle) && workspacePermissions.includes("procedure.create") && <Button className="operation-cancel" onClick={() => setProcedureRejectTarget(procedure)} disabled={busy}>Reject</Button>}
                   </div>
-<Sheet open={reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
+<Sheet open={workspacePermissions.includes("procedure.review") && reviewFormKey === `${procedure.definition.id}:${procedure.definition.version}`} onOpenChange={(open) => { if (!open) setReviewFormKey(""); }}>
                     <SheetContent>
                       <SheetHeader><span className="section-kicker">INDEPENDENT REVIEW</span><SheetTitle>Review procedure</SheetTitle><SheetDescription>Record evidence and an independent review decision for this immutable SOP version.</SheetDescription></SheetHeader>
                       <SheetBody><form className="sidon-drawer-form" onSubmit={event => void submitProcedureReview(event, procedure)}>
