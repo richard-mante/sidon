@@ -156,3 +156,91 @@ This reconciliation is ready for design approval only when:
 6. A migration/rollback strategy is tested against representative databases.
 
 **No production schema or application changes are authorised by this report.**
+
+
+## 7. Expanded schema, route and CI evidence (2026-12-12)
+
+This section extends the bounded source review using the current `main` tree at commit `696ebacdea4aaa2293f0015ef3bcec6cb6552f85`. It supersedes the earlier statement that the schema inventory and CI execution state had not yet been inspected. It does **not** claim that a local build, test suite, migration rehearsal or security test was run in this session.
+
+### 7.1 Runtime schema inventory
+
+The runtime database initializer currently declares six numbered migrations and applies each missing migration inside a SQLite transaction, advancing `PRAGMA user_version` only after the initializer succeeds. It enables WAL mode and foreign-key enforcement and sets the database file mode to `0600`. It rejects databases whose schema version is newer than the runtime supports. The migration functions call the following initializers:
+
+| Migration | Initializers | Main persisted areas |
+|---|---|---|
+| 1 | organisation, task, operation, agent registry, procedure registry, policy, control, identity | Organisation/venture scope, tasks, operations, skills/agents, procedures, grants/approvals, budgets/emergency controls, identities/credentials/sessions |
+| 2 | conversation store | Conversations and messages |
+| 3 | knowledge store | Sources, documents and chunks |
+| 4 | knowledge search | SQLite full-text search virtual table and synchronization triggers |
+| 5 | knowledge graph | Entities, claims, evidence and claim reviews |
+| 6 | agent execution store | Agent assignments and assignment events |
+
+The source declarations cover **44 ordinary tables** across the stores below, plus a full-text-search virtual table. This count is a source-level inventory of the table declarations inspected, not a query against a freshly migrated database.
+
+| Store | Declared ordinary tables |
+|---|---|
+| Organisation | `organizations`, `ventures`, `scope_membership_events` |
+| Identity | `human_identities`, `identity_status_events`, `identity_credentials`, `identity_credential_events`, `auth_login_events`, `auth_sessions`, `auth_session_events` |
+| Tasks | `tasks` |
+| Operations | `operations`, `operation_transitions`, `operation_events` |
+| Agent registry | `skill_versions`, `skill_lifecycle_events`, `skill_evaluations`, `agent_profiles`, `agent_skill_assignments`, `agent_lifecycle_events` |
+| Agent assignments | `agent_assignments`, `agent_assignment_events` |
+| Policy | `permission_grants`, `permission_grant_events`, `approval_requests`, `approval_events` |
+| Controls | `budget_limits`, `budget_reservations`, `budget_reservation_events`, `emergency_control_events` |
+| Conversations | `conversations`, `conversation_messages` |
+| Knowledge content | `knowledge_sources`, `knowledge_documents`, `knowledge_chunks` |
+| Knowledge graph | `knowledge_entities`, `knowledge_claims`, `knowledge_evidence`, `knowledge_claim_reviews` |
+| Procedures | `procedure_versions`, `procedure_reviews`, `procedure_publication_requests`, `procedure_publication_events`, `procedure_lifecycle_events` |
+
+The stores also declare lookup indexes, scope/ordering indexes, append-only history triggers, and selected insert/update scope guards. The source review found explicit foreign-key references in these stores, including composite venture/scope relationships and links between documents, chunks, claims and evidence. A runtime `PRAGMA foreign_key_check`, full index/trigger dump, and per-table constraint catalogue remain outstanding; this document must not be read as a completed physical-schema export.
+
+### 7.2 Request-router inventory
+
+The inspected `apps/runtime/src/server.ts` switch contains these operation families:
+
+- **Authentication and identity:** `auth.me`, `auth.logout`, `auth.status`, `auth.bootstrap`, `auth.login`; `identities.create`, `identities.list`, `identities.set-status`, `identities.reset-credential`.
+- **Work and operations:** `tasks.create`, `tasks.list`; `operations.create`, `operations.list`, `operations.get`, `operations.history`, `operations.classify`, `operations.transition`.
+- **Agents and assignments:** `agents.create`, `agents.list`, `agents.get`, `agents.assignments.create`, `agents.assignments.list`, `agents.assignments.history`, `agents.assignments.decide`.
+- **Procedures:** `procedures.create`, `procedures.list`, `procedures.get`, `procedures.history`, `procedures.review`, `procedures.publication-requests`, `procedures.publication-request`, `procedures.publication-decide`, `procedures.transition`.
+- **Conversations:** `conversations.create`, `conversations.list`, `conversations.get`, `conversations.messages.list`, `conversations.messages.create`, `conversations.reply`.
+- **Knowledge:** `knowledge.documents.create`, `knowledge.sources.list`, `knowledge.search`, `knowledge.entities.create`, `knowledge.entities.list`, `knowledge.claims.create`, `knowledge.claims.list`, `knowledge.claims.review`, `knowledge.graph.get`, `knowledge.documents.list`, `knowledge.documents.get`.
+- **Model/provider utilities:** NVIDIA embeddings, reranking, document parsing, vision analysis, content safety, structured prediction, PII detection, scientific analysis and audio enhancement; Ollama status and model listing.
+- **Workspace/scope administration:** `workspaces.create`, `organizations.create`, `ventures.create`, `scopes.list`, `scope.membership.set`.
+- **Health:** `health.get`.
+
+The router imports and calls the organisation/venture scope access checks in multiple data paths. Workspace, venture and membership administration uses a local-founder-only guard. Agent creation and assignment creation/decision are also founder-gated. Procedure publication has a separate authenticated-human decision path and rejects direct transition to `published` without the publication approval workflow. Operation transitions reject certain successful/terminal targets through the generic route and require a governed workflow or trusted evidence. These are useful local controls, but they are not a general workspace role/permission system.
+
+A focused search of the router found no call to `evaluateStoredPolicyAction` and no general policy/approval/budget decision route. The policy and control stores exist, but the reviewed request router does not demonstrate their enforcement at an external side-effect boundary. Provider utility routes are not equivalent to a permissioned tool broker. This remains a high-priority security design gap; trace any other execution entry points before concluding there are no additional checks elsewhere.
+
+### 7.3 Existing test evidence versus executed CI
+
+The repository contains targeted tests for the database initializer, server protocol/authentication and route behaviour, identity, organisation scope, tasks, operations, agent assignment, policy, controls and knowledge. The database tests assert the current schema version is 6, WAL and foreign keys are enabled, the database file is private, repeated opening is safe, expected tables exist and newer schema versions are rejected. These are **test-source observations**, not a claim that these tests passed in this review.
+
+The `Phase 0 checks` workflow defines two jobs:
+- `runtime`: frozen pnpm install, runtime tests and runtime typecheck.
+- `desktop`: Tauri desktop build and Rust `cargo check`.
+
+For PR #139 commit `ff8d505751e80374e654223799b32ef49524ea53`, GitHub Actions run `48991742143` reports both jobs as `failure`. The corresponding job records have `runner_id: 0`, empty runner names, no steps, and start/end timestamps within seconds. Therefore **the jobs did not reach their first workflow step**. This is runner/CI infrastructure evidence, not a test or compilation failure. No source-level diagnosis of the runner failure is available from the returned job/check metadata. Do not mark the runtime or desktop build as failed at the code level, and do not mark them as passing.
+
+### 7.4 Verification ledger and next checks
+
+| Check | Evidence now available | Status |
+|---|---|---|
+| Migration sequence and initializers | Read `database.ts`; six transactional numbered migrations | Source-inspected |
+| Store/table declaration inventory | Read the 12 store/registry modules listed above | Source-inspected; not runtime-dumped |
+| Router operation inventory | Read complete `server.ts`; enumerated switch cases | Source-inspected |
+| Database bootstrap tests | Read `database.test.ts` | Test source inspected; not executed here |
+| Runtime server tests | Read `server.test.ts`; 62 declared test cases in that file | Test source inspected; not executed here |
+| Runtime CI | Run 48991742143; no runner or steps assigned | Not executed |
+| Desktop CI | Same run; no runner or steps assigned | Not executed |
+| Physical SQLite schema/foreign-key check | No database opened in this review | Not verified |
+| Cross-workspace isolation | Requires test execution and additional adversarial cases | Not verified |
+| Policy enforcement at every side effect | No general policy evaluator call found in reviewed router | Gap / further trace required |
+| Durable agent-run execution | No runtime run store/route found in inspected runtime tree | Not established |
+
+Next technical checks, in order:
+1. Obtain a functioning Actions runner or run the exact workflow commands in a controlled local environment; preserve logs and versions.
+2. Execute the database tests, then create a fresh DB and export `sqlite_master`, `PRAGMA table_info`, `PRAGMA foreign_key_list`, `PRAGMA index_list`, `PRAGMA foreign_key_check` and trigger definitions.
+3. Run all runtime tests and typecheck, then desktop build and Rust check; record each command independently.
+4. Add adversarial tests for cross-scope reads/writes, revoked memberships, identity provisioning authority, stale approvals, approval-payload mismatch, budget exhaustion, emergency stop and provider/tool side effects.
+5. Trace every provider call and any future external integration through a single execution boundary before implementing public multi-tenant autonomy.
