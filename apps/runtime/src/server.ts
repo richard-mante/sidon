@@ -254,7 +254,7 @@ async function handle(
         const operation = db.transaction(() => {
           const found = getOperation(db, input.operationId);
           if (found) {
-            assertConversationVisible(db, principal.actor.id, found.scope);
+            assertOperationVisible(db, principal.actor.id, found.scope);
             assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.read");
           }
           return found;
@@ -305,7 +305,7 @@ async function handle(
           const operation = getOperation(db, input.operationId);
           if (!operation) throw new OperationTransitionError("OPERATION_NOT_FOUND", "The operation does not exist.");
           assertOperationVisible(db, principal.actor.id, operation.scope);
-          assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "operation.create");
+          assertWorkspacePermission(db, principal.actor.id, operation.scope.organizationId, "operation.create");
           return transitionOperation(db, {
             ...input,
             actorId: principal.actor.id,
@@ -573,7 +573,7 @@ async function handle(
         const conversation = db.transaction(() => {
           const found = getConversation(db, input.conversationId);
           if (!found) return null;
-          assertOperationVisible(db, principal.actor.id, found.scope);
+          assertConversationVisible(db, principal.actor.id, found.scope);
           assertWorkspacePermission(db, principal.actor.id, found.scope.organizationId, "conversation.read");
           return found;
         }).deferred();
