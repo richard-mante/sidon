@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { test } from "node:test";
 import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
@@ -166,6 +167,49 @@ test("invitation and invitation event records are immutable", () => {
     assert.throws(() => db.prepare("DELETE FROM workspace_invitations WHERE id=?").run(created.invitation.id));
     assert.throws(() => db.prepare("UPDATE workspace_invitation_events SET reason='tampered' WHERE id=?").run(event.id));
     assert.throws(() => db.prepare("DELETE FROM workspace_invitation_events WHERE id=?").run(event.id));
+  } finally {
+    db.close();
+  }
+});
+
+
+test("invitation acceptance rechecks account status within the grant transaction", () => {
+  const { db, invitee } = setup();
+  try {
+    const created = createWorkspaceInvitation(db, input, "founder:local");
+    db.prepare(`
+      INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at)
+      VALUES(?,?,'suspended','founder:local','Security suspension',?)
+    `).run(randomUUID(), invitee.id, new Date().toISOString());
+
+    assert.throws(
+      () => acceptWorkspaceInvitation(db, created.invitationToken, invitee.id),
+      (error: unknown) => error instanceof WorkspaceInvitationError && error.code === "INVITATION_ACCOUNT_MISMATCH"
+    );
+    assert.equal(getWorkspaceRole(db, invitee.id, "founder"), null);
+    assert.equal(listWorkspaceInvitations(db, "founder")[0].status, "pending");
+  } finally {
+    db.close();
+  }
+});
+
+test("invitation acceptance refuses membership granted after invitation creation", () => {
+  const { db, invitee } = setup();
+  try {
+    const created = createWorkspaceInvitation(db, input, "founder:local");
+    setScopeMembership(db, {
+      actorId: invitee.id,
+      organizationId: "founder",
+      ventureId: "sandbox",
+      state: "granted",
+      reason: "Membership granted through another flow"
+    }, { type: "founder", id: "founder:local" });
+
+    assert.throws(
+      () => acceptWorkspaceInvitation(db, created.invitationToken, invitee.id),
+      (error: unknown) => error instanceof WorkspaceInvitationError && error.code === "INVITATION_ALREADY_MEMBER"
+    );
+    assert.equal(listWorkspaceInvitations(db, "founder")[0].status, "pending");
   } finally {
     db.close();
   }
