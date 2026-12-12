@@ -55,6 +55,12 @@ test("invitation stores only a token digest and acceptance grants workspace memb
     const accepted = acceptWorkspaceInvitation(db, created.invitationToken, invitee.id);
     assert.equal(accepted.status, "accepted");
     assert.equal(getWorkspaceRole(db, invitee.id, "founder"), "member");
+    const roleGrant = db.prepare(`
+      SELECT changed_by,reason FROM workspace_role_events
+      WHERE actor_id=? AND organization_id=? ORDER BY sequence DESC LIMIT 1
+    `).get(invitee.id, "founder") as { changed_by: string; reason: string };
+    assert.equal(roleGrant.changed_by, invitee.id);
+    assert.match(roleGrant.reason, /invited by founder:local/);
     assert.doesNotThrow(() => assertScopeAccess(db, invitee.id, { organizationId: "founder", ventureId: "sandbox" }));
     assert.equal(listWorkspaceInvitations(db, "founder")[0].status, "accepted");
     assert.throws(
