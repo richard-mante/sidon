@@ -20,8 +20,8 @@ A local founder identity provisions additional human identities. Each new identi
 - Failed sign-in attempts are recorded append-only and limited to ten failures per email in a rolling 15-minute window.
 - A successful login issues a 256-bit random session token with a 12-hour lifetime.
 - Only the SHA-256 digest of a session token is stored in SQLite. The raw token stays in the native host's memory and is not returned to the renderer or persisted to disk.
-- Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity before accepting privileged commands.
-- Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at the handshake.
+- Each native-host IPC connection presents both the per-launch host capability and the session token. The runtime resolves the token to an active identity at handshake and revalidates the same session before every subsequent request on that connection. A revoked, expired or suspended session receives `SESSION_INVALID` and the socket is closed.
+- Logout and graceful native-host shutdown append a revocation event. After an abrupt process termination, a session can remain in the database until its 12-hour expiry, but its raw token is lost with native-host memory. Expired or revoked sessions are rejected at handshake and on every request over an already-open connection. A request already executing when revocation occurs is not pre-empted; subsequent requests are rejected.
 - Identity-status history, session records/events, login-attempt history and credential event metadata are append-only. The current password hash is replaceable; old hashes are not retained. Founder-controlled human credential reset and account suspension are implemented.
 
 ## Runtime authorization
@@ -92,3 +92,10 @@ Credential reset is currently a founder-assisted recovery control, not self-serv
 - Approval, the lifecycle transition to `published`, and the append-only publication events are committed atomically. The decision event binds the exact request digest and approver identity.
 - The ordinary lifecycle command rejects direct publication. A renderer-supplied boolean or actor claim cannot satisfy the runtime guard.
 - Current authorization is venture-membership scoped. Fine-grained reviewer/approver grants remain future work and must be integrated before external side effects or autonomous execution.
+
+
+## Live connection session revalidation
+
+The native runtime retains the session token only in its own process memory after a successful handshake. Before dispatching each authenticated request, it resolves that token again and verifies that the session ID and identity still match the principal established at handshake. If the session has expired, been revoked, or its identity has been suspended, the runtime returns `SESSION_INVALID` and closes the connection. This closes the gap where a long-lived native-host socket could otherwise outlive account suspension or credential-reset revocation.
+
+This check occurs before each request is dispatched. It does not interrupt a request that was already executing at the moment of revocation. Active request cancellation and immediate socket termination across all open connections remain separate runtime lifecycle work.
