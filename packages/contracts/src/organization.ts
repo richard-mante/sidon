@@ -86,6 +86,26 @@ export const workspaceInvitationRevokeSchema = z.object({
   reason: z.string().trim().min(3).max(500)
 }).strict();
 
+export const workspaceMemberListSchema = z.object({
+  scope: principalScopeSchema
+}).strict();
+
+export const workspaceMemberRemoveSchema = z.object({
+  actorId: z.string().trim().min(1).max(128),
+  scope: principalScopeSchema,
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
+export const workspaceMemberRecordSchema = z.object({
+  actorId: z.string().min(1).max(128),
+  displayName: z.string().min(1).max(120),
+  email: z.string().email().max(254),
+  role: z.enum(["owner", "administrator", "manager", "member", "guest"]),
+  joinedAt: z.string().datetime()
+}).strict();
+
+export type WorkspaceMemberRecord = z.infer<typeof workspaceMemberRecordSchema>;
+
 export const workspaceInvitationAcceptSchema = z.object({
   token: z.string().trim().min(32).max(256)
 }).strict();
