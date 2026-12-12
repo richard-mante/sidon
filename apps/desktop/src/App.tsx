@@ -742,7 +742,7 @@ export default function App() {
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || busy || !selectedScope) return;
+    if (!title.trim() || busy || !selectedScope || !workspacePermissions.includes("task.create")) return;
     const parsed = taskInputSchema.safeParse({ title, description });
     if (!parsed.success) {
       setMessage(parsed.error.issues[0]?.message ?? "Check the task details and try again.");
@@ -770,7 +770,7 @@ export default function App() {
 
   async function createOperation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({ objective, category, priority });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the operation details."); return; }
     setBusy(true);
@@ -862,7 +862,7 @@ export default function App() {
 
   async function createProcedure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create")) return;
     const parsed = procedureDraftInputSchema.safeParse({
       id: procedureId, version: procedureVersion, title: procedureTitle, domain: procedureDomain,
       ownerRole: procedureOwnerRole, trigger: procedureTrigger, purpose: procedurePurpose, scope: procedureScope,
@@ -934,7 +934,7 @@ export default function App() {
 
   async function submitProcedureReview(event: FormEvent<HTMLFormElement>, procedure: Procedure) {
     event.preventDefault();
-    if (busy || !selectedScope || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.review") || procedure.definition.createdBy === authStatus?.identity?.id || !reviewReportRef.trim()) return;
     const requiresSecurityReview = procedure.definition.applicableRiskClasses.some(risk => risk === "high" || risk === "critical");
     setBusy(true);
     try {
@@ -1028,7 +1028,7 @@ export default function App() {
   }
 
   async function decideProcedurePublication(request: PublicationRequest, decision: "approved" | "rejected", reason: string) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.publish.approve")) return;
     const parsed = publicationDecisionSchema.safeParse({ reason });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a decision reason."); return; }
     setBusy(true);
@@ -1164,7 +1164,7 @@ export default function App() {
 
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
     const parsed = agentInputSchema.safeParse({
       agentId,
@@ -1390,7 +1390,7 @@ export default function App() {
             selectedScope={selectedScope}
             busy={busy}
             health={health}
-            canCreateVenture={authStatus.identity?.actorType === "founder"}
+            canCreateVenture={workspacePermissions.includes("venture.manage")}
             formOpen={ventureFormOpen}
             ventureName={ventureName}
             onFormOpenChange={setVentureFormOpen}
@@ -1407,6 +1407,7 @@ export default function App() {
             busy={busy}
             health={health}
             selectedScope={selectedScope}
+            canCreateTask={workspacePermissions.includes("task.create")}
             taskFormOpen={taskFormOpen}
             title={title}
             description={description}
@@ -1481,7 +1482,7 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
-            canManage={authStatus.identity?.actorType === "founder"}
+            canManage={workspacePermissions.includes("agent.manage")}
             formOpen={agentFormOpen}
             agentId={agentId}
             name={agentName}
@@ -1507,6 +1508,7 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            canCreateOperation={workspacePermissions.includes("operation.create")}
             formOpen={operationFormOpen}
             objective={objective}
             category={category}
