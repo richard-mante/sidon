@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
-type KnowledgePageProps = { scope: Scope | null };
+type KnowledgePageProps = { scope: Scope | null; canCreate: boolean };
 
 function renderSnippet(snippet: string) {
   return snippet.split(/(‹[^›]+›)/g).map((part, index) => part.startsWith("‹") && part.endsWith("›")
@@ -15,7 +15,7 @@ function renderSnippet(snippet: string) {
     : <span key={index}>{part}</span>);
 }
 
-export function KnowledgePage({ scope }: KnowledgePageProps) {
+export function KnowledgePage({ scope, canCreate }: KnowledgePageProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KnowledgeSearchResult[]>([]);
   const [sources, setSources] = useState<KnowledgeSourceRecord[]>([]);
@@ -202,13 +202,13 @@ export function KnowledgePage({ scope }: KnowledgePageProps) {
             <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={saving} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">
               Import Markdown / text
             </Button>
-            <Button type="button" onClick={() => { setDraftError(""); setNotice(""); setAddOpen(value => !value); }} disabled={saving} className="h-9 text-xs">
+            {canCreate && <Button type="button" onClick={() => { setDraftError(""); setNotice(""); setAddOpen(value => !value); }} disabled={saving} className="h-9 text-xs">
               {addOpen ? "Close" : "Add note"}
-            </Button>
+            </Button>}
           </div>
         </div>
         {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200/15 bg-emerald-200/[0.04] px-3 py-2 text-xs text-emerald-100/80">{notice}</p>}
-        {addOpen && <form onSubmit={addDocument} className="mb-5 space-y-3 rounded-2xl border border-white/10 bg-[#101b20] p-4">
+        {canCreate && addOpen && <form onSubmit={addDocument} className="mb-5 space-y-3 rounded-2xl border border-white/10 bg-[#101b20] p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-medium text-white/85">Add private source</h2>
