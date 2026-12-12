@@ -54,22 +54,27 @@ export function removeWorkspaceMember(
   reason: string,
   now = new Date()
 ): void {
-  const role = getWorkspaceRole(db, actorId, organizationId);
-  if (!role) throw new WorkspaceMembershipError("WORKSPACE_MEMBER_NOT_FOUND", "The account is not an active member of this workspace.");
-  const activeMemberships = db.prepare(`
-    SELECT venture_id FROM (
-      SELECT venture_id, event_type,
-        ROW_NUMBER() OVER (PARTITION BY venture_id ORDER BY sequence DESC) AS position
-      FROM scope_membership_events
-      WHERE actor_id=? AND organization_id=?
-    ) WHERE position=1 AND event_type='granted'
-  `).all(actorId, organizationId) as Row[];
-  if (activeMemberships.length === 0) {
-    throw new WorkspaceMembershipError("WORKSPACE_MEMBER_NOT_FOUND", "The account has no active workspace membership.");
-  }
-
-  const occurredAt = now.toISOString();
+  // Read the effective role and active membership set inside the same write
+  // transaction as the revocations. This prevents a membership change between
+  // the authorization snapshot and the append-only events being written.
   const transaction = db.transaction(() => {
+    const role = getWorkspaceRole(db, actorId, organizationId);
+    if (!role) {
+      throw new WorkspaceMembershipError("WORKSPACE_MEMBER_NOT_FOUND", "The account is not an active member of this workspace.");
+    }
+    const activeMemberships = db.prepare(`
+      SELECT venture_id FROM (
+        SELECT venture_id, event_type,
+          ROW_NUMBER() OVER (PARTITION BY venture_id ORDER BY sequence DESC) AS position
+        FROM scope_membership_events
+        WHERE actor_id=? AND organization_id=?
+      ) WHERE position=1 AND event_type='granted'
+    `).all(actorId, organizationId) as Row[];
+    if (activeMemberships.length === 0) {
+      throw new WorkspaceMembershipError("WORKSPACE_MEMBER_NOT_FOUND", "The account has no active workspace membership.");
+    }
+
+    const occurredAt = now.toISOString();
     const revokeMembership = db.prepare(`
       INSERT INTO scope_membership_events
         (id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at)
