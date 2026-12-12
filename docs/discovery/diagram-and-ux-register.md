@@ -177,3 +177,6 @@ A diagram or mockup is complete only when:
 
 
 | SEC-05 | [Authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md) | Typed permission taxonomy, illustrative role presets, resource scope, risk overlays, decision semantics, reason codes, API guidance and adversarial acceptance tests. | Proposed; requires product/security review. |
+
+
+| SEC-06 | [Runtime route authorization audit](../security-and-governance/runtime-route-authorization-audit.md) | Inventory of the current runtime route surface, authentication/principal coupling, legacy scope guards, implicit defaults, founder-only routes, model utility policy and P0–P3 migration sequence. | Source-inspected; proposed remediation. |
