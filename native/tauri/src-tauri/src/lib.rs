@@ -297,6 +297,61 @@ fn set_workspace_member_role(
 }
 
 #[tauri::command]
+fn create_workspace_invitation(
+    state: State<'_, AppState>,
+    email: String,
+    organization_id: String,
+    venture_id: String,
+    role: String,
+    expires_in_hours: u32,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.create", json!({
+        "email": email,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "role": role,
+        "expiresInHours": expires_in_hours
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_invitations(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn revoke_workspace_invitation(
+    state: State<'_, AppState>,
+    invitation_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.revoke", json!({
+        "invitationId": invitation_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn accept_workspace_invitation(
+    state: State<'_, AppState>,
+    token: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.accept", json!({ "token": token }))
+}
+
+#[tauri::command]
 fn create_conversation(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1392,6 +1447,10 @@ pub fn run() {
             create_venture,
             set_scope_membership,
             set_workspace_member_role,
+            create_workspace_invitation,
+            list_workspace_invitations,
+            revoke_workspace_invitation,
+            accept_workspace_invitation,
             list_operations,
             create_operation,
             get_operation,
