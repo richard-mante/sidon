@@ -198,6 +198,7 @@ export default function App() {
 
   const refresh = useCallback(async (preferredScope?: ScopeRef) => {
     const generation = ++refreshGeneration.current;
+    setWorkspacePermissions([]);
     setProcedureHistory(null);
     setProcedureHistoryKey("");
     setReviewFormKey("");
@@ -265,6 +266,7 @@ export default function App() {
     } catch (error) {
       if (generation !== refreshGeneration.current) return;
       setHealth(null);
+      setWorkspacePermissions([]);
       setMessage(String(error));
       try {
         const status = await invoke<AuthStatus>("auth_status");
