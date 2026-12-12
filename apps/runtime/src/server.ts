@@ -153,6 +153,15 @@ function mapTask(row: Record<string, unknown>): Task {
   };
 }
 
+function resolveOptionalDefaultScope(db: Database.Database, actorId: string) {
+  try {
+    return resolveDefaultScope(db, actorId);
+  } catch (error) {
+    if (error instanceof OrganizationStoreError && error.code === "NO_ACCESSIBLE_VENTURE") return null;
+    throw error;
+  }
+}
+
 async function handle(
   db: Database.Database,
   request: RuntimeRequest,
@@ -166,7 +175,7 @@ async function handle(
 
     switch (request.operation) {
       case "auth.me":
-        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: principal.defaultScope, sessionId: principal.sessionId } };
+        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: resolveOptionalDefaultScope(db, principal.actor.id), sessionId: principal.sessionId } };
 
       case "auth.logout":
         revokeAuthenticatedSession(db, principal.sessionId, principal.actor.id);
@@ -936,10 +945,11 @@ async function handle(
       }
 
       case "scopes.list": {
-        const result = db.transaction(() => ({
-          scopes: listAccessibleScopeDetails(db, principal.actor.id),
-          defaultScope: resolveDefaultScope(db, principal.actor.id)
-        })).deferred();
+        const result = db.transaction(() => {
+          const scopes = listAccessibleScopeDetails(db, principal.actor.id);
+          const defaultScope = resolveOptionalDefaultScope(db, principal.actor.id);
+          return { scopes, defaultScope };
+        }).deferred();
         return { ...base, ok: true, result };
       }
 
@@ -1085,10 +1095,10 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
               socket.end();
               return;
             }
-            principal = createRuntimePrincipal(db, session.identity, session.sessionId);
+            principal = createRuntimePrincipal(session.identity, session.sessionId);
           }
         } catch {
-          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The authenticated identity has no active venture membership." } });
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The authenticated identity could not be initialised." } });
           socket.end();
           return;
         }
