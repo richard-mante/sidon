@@ -74,6 +74,30 @@ test("removing a member revokes every active membership scope and role", () => {
   }
 });
 
+test("re-granting membership after removal restores the default member role", () => {
+  const { db, identity } = setup();
+  try {
+    setScopeMembership(db, {
+      actorId: identity.id,
+      organizationId: "founder",
+      state: "granted",
+      reason: "Initial membership"
+    }, { type: "founder", id: "founder:local" });
+    removeWorkspaceMember(db, identity.id, "founder", "founder:local", "Temporary removal");
+    assert.equal(getWorkspaceRole(db, identity.id, "founder"), null);
+    setScopeMembership(db, {
+      actorId: identity.id,
+      organizationId: "founder",
+      state: "granted",
+      reason: "Membership restored"
+    }, { type: "founder", id: "founder:local" });
+    assert.equal(getWorkspaceRole(db, identity.id, "founder"), "member");
+    assert.doesNotThrow(() => assertScopeAccess(db, identity.id, { organizationId: "founder", ventureId: "sandbox" }));
+  } finally {
+    db.close();
+  }
+});
+
 test("removing the final owner rolls back membership revocation", () => {
   const { db } = setup();
   try {
