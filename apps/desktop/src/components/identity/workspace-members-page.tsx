@@ -18,6 +18,8 @@ type Invitation = {
 };
 
 type InvitationListResponse = { invitations: Invitation[] };
+type WorkspaceMember = { actorId: string; displayName: string; email: string; role: "owner" | Invitation["role"]; joinedAt: string };
+type MemberListResponse = { members: WorkspaceMember[] };
 type InvitationCreateResponse = { invitation: Invitation; invitationToken: string };
 
 const roleLabels: Record<Invitation["role"], string> = {
@@ -27,11 +29,12 @@ const roleLabels: Record<Invitation["role"], string> = {
   guest: "Guest"
 };
 
-export function WorkspaceMembersPage({ scope, onAccepted }: { scope: Scope | null; onAccepted: () => Promise<void> }) {
+export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { scope: Scope | null; onAccepted: () => Promise<void>; currentActorId: string }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Invitation["role"]>("member");
   const [expiresInHours, setExpiresInHours] = useState("168");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [invitationToken, setInvitationToken] = useState("");
   const [acceptToken, setAcceptToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,27 +44,31 @@ export function WorkspaceMembersPage({ scope, onAccepted }: { scope: Scope | nul
   const refresh = useCallback(async () => {
     if (!scope) {
       setInvitations([]);
+      setMembers([]);
       return;
     }
-    const result = await invoke<InvitationListResponse>("list_workspace_invitations", {
-      organizationId: scope.organizationId,
-      ventureId: scope.ventureId
-    });
-    setInvitations(result.invitations);
+    const [invitationResult, memberResult] = await Promise.all([
+      invoke<InvitationListResponse>("list_workspace_invitations", { organizationId: scope.organizationId, ventureId: scope.ventureId }),
+      invoke<MemberListResponse>("list_workspace_members", { organizationId: scope.organizationId, ventureId: scope.ventureId })
+    ]);
+    setInvitations(invitationResult.invitations);
+    setMembers(memberResult.members);
   }, [scope?.organizationId, scope?.ventureId]);
 
   useEffect(() => {
     let active = true;
     if (!scope) {
       setInvitations([]);
+      setMembers([]);
       return;
     }
-    void invoke<InvitationListResponse>("list_workspace_invitations", {
-      organizationId: scope.organizationId,
-      ventureId: scope.ventureId
-    }).then(result => {
+    void Promise.all([
+      invoke<InvitationListResponse>("list_workspace_invitations", { organizationId: scope.organizationId, ventureId: scope.ventureId }),
+      invoke<MemberListResponse>("list_workspace_members", { organizationId: scope.organizationId, ventureId: scope.ventureId })
+    ]).then(([invitationResult, memberResult]) => {
       if (active) {
-        setInvitations(result.invitations);
+        setInvitations(invitationResult.invitations);
+        setMembers(memberResult.members);
         setError("");
       }
     }).catch(reason => {
@@ -109,6 +116,27 @@ export function WorkspaceMembersPage({ scope, onAccepted }: { scope: Scope | nul
         reason: "Revoked by a workspace administrator"
       });
       setMessage("Invitation revoked.");
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeMember(member: WorkspaceMember) {
+    if (!scope || busy || member.actorId === currentActorId) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await invoke("remove_workspace_member", {
+        actorId: member.actorId,
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        reason: "Workspace access removed by an authorized administrator"
+      });
+      setMessage(`${member.displayName} was removed from this workspace.`);
       await refresh();
     } catch (reason) {
       setError(String(reason));
@@ -209,6 +237,31 @@ export function WorkspaceMembersPage({ scope, onAccepted }: { scope: Scope | nul
               <code className="block select-all break-all rounded-xl bg-background p-3 text-xs leading-6">{invitationToken}</code>
             </section>
           )}
+
+          <section className="space-y-3">
+            <div>
+              <h3 className="font-semibold">Workspace members</h3>
+              <p className="text-sm text-muted-foreground">Access is enforced by the runtime. Owners can remove any member; administrators cannot remove owners or other administrators.</p>
+            </div>
+            {members.length === 0 ? (
+              <div className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">No active members were returned.</div>
+            ) : (
+              <div className="divide-y divide-border rounded-2xl border border-border">
+                {members.map(member => (
+                  <div key={member.actorId} className="flex flex-wrap items-center justify-between gap-4 p-4">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-sm font-medium">{member.displayName}</p>
+                      <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role === "owner" ? "member" : member.role]}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted-foreground">{member.role}</span>
+                      {member.actorId !== currentActorId && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
