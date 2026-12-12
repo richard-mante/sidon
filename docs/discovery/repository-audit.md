@@ -37,6 +37,10 @@ The desktop frontend currently uses Vite for its React UI. The user has expresse
 
 The current Tauri configuration points to a compiled frontend directory and a Vite development URL. The Tauri 2 native shell is a real foundation. The repository's current manifests do not establish a completed web deployment or Android app.
 
+## Source-trace correction
+
+A follow-up source inspection of the current HEAD confirms that migration 6 and the persisted assignment proposal store are present. The older implementation-reconciliation document still describes migrations 1–5 and no assignment persistence; that section is stale. The new [source-level runtime trace](source-level-runtime-trace.md) records the exact correction and distinguishes persisted assignment proposals from non-existent end-to-end agent execution. Do not rely on the older reconciliation migration count without updating it.
+
 ## 3. Current product definition conflict
 
 Existing README and canonical product documents describe:
