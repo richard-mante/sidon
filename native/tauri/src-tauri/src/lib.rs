@@ -297,6 +297,34 @@ fn set_workspace_member_role(
 }
 
 #[tauri::command]
+fn list_workspace_members(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.members.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn remove_workspace_member(
+    state: State<'_, AppState>,
+    actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.members.remove", json!({
+        "actorId": actor_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn create_workspace_invitation(
     state: State<'_, AppState>,
     email: String,
@@ -1447,6 +1475,8 @@ pub fn run() {
             create_venture,
             set_scope_membership,
             set_workspace_member_role,
+            list_workspace_members,
+            remove_workspace_member,
             create_workspace_invitation,
             list_workspace_invitations,
             revoke_workspace_invitation,
