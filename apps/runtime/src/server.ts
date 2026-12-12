@@ -1059,6 +1059,7 @@ async function handle(
 
       case "workspace.owner-transfers.create": {
         const input = workspaceOwnerTransferCreateSchema.parse(request.payload);
+        assertScopeAccess(db, principal.actor.id, input.scope);
         const transfer = createWorkspaceOwnerTransfer(db, input, principal.actor.id);
         return { ...base, ok: true, result: { transfer } };
       }
@@ -1080,6 +1081,7 @@ async function handle(
 
       case "workspace.owner-transfers.cancel": {
         const input = workspaceOwnerTransferCancelSchema.parse(request.payload);
+        assertScopeAccess(db, principal.actor.id, input.scope);
         cancelWorkspaceOwnerTransfer(db, input.transferId, input.scope.organizationId, principal.actor.id, input.reason);
         return { ...base, ok: true, result: { cancelled: true } };
       }
