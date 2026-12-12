@@ -491,14 +491,14 @@ export function revokeOwnedAuthenticatedSession(
   reason = "Session revoked by account owner"
 ): void {
   const transaction = db.transaction(() => {
-    const row = db.prepare("SELECT identity_id FROM auth_sessions WHERE id=?").get(sessionId) as Row | undefined;
+    const row = db.prepare("SELECT identity_id,expires_at FROM auth_sessions WHERE id=?").get(sessionId) as Row | undefined;
     if (!row || String(row.identity_id) !== identityId) {
       throw new IdentityStoreError("SESSION_NOT_FOUND", "The requested session does not exist.");
     }
     const latest = db.prepare("SELECT event_type FROM auth_session_events WHERE session_id=? ORDER BY sequence DESC LIMIT 1")
       .get(sessionId) as Row | undefined;
     if (latest?.event_type === "revoked") return;
-    if (Date.parse(String((db.prepare("SELECT expires_at FROM auth_sessions WHERE id=?").get(sessionId) as Row).expires_at)) <= Date.now()) {
+    if (Date.parse(String(row.expires_at)) <= Date.now()) {
       throw new IdentityStoreError("SESSION_NOT_ACTIVE", "The requested session has already expired.");
     }
     db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)")
@@ -514,6 +514,15 @@ export function changeAuthenticatedIdentityPassword(
   currentSessionId: string
 ): IdentityRecord {
   const input = identityPasswordChangeSchema.parse(inputValue);
+  const identityEmailRow = db.prepare("SELECT email FROM human_identities WHERE id=?").get(identityId) as Row | undefined;
+  if (!identityEmailRow) throw new IdentityStoreError("IDENTITY_NOT_ACTIVE", "The authenticated identity is not active.");
+  const email = String(identityEmailRow.email);
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const recentFailures = Number((db.prepare("SELECT COUNT(*) AS count FROM auth_login_events WHERE email=? AND outcome='failure' AND attempted_at>=?")
+    .get(email, cutoff) as Row).count);
+  if (recentFailures >= 10) {
+    throw new IdentityStoreError("LOGIN_RATE_LIMITED", "Too many unsuccessful credential attempts. Wait 15 minutes before trying again.");
+  }
   const transaction = db.transaction(() => {
     const identityRow = db.prepare("SELECT * FROM human_identities WHERE id=?").get(identityId) as Row | undefined;
     if (!identityRow || latestStatus(db, identityId) !== "active") {
@@ -561,5 +570,14 @@ export function changeAuthenticatedIdentityPassword(
     }
     return toIdentity(identityRow, "active");
   });
-  return transaction();
+  try {
+    const identity = transaction();
+    recordLoginAttempt(db, email, "success");
+    return identity;
+  } catch (error) {
+    if (error instanceof IdentityStoreError && error.code === "INVALID_CURRENT_PASSWORD") {
+      recordLoginAttempt(db, email, "failure");
+    }
+    throw error;
+  }
 }
