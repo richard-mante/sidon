@@ -99,3 +99,16 @@ Credential reset is currently a founder-assisted recovery control, not self-serv
 The native runtime retains the session token only in its own process memory after a successful handshake. Before dispatching each authenticated request, it resolves that token again and verifies that the session ID and identity still match the principal established at handshake. If the session has expired, been revoked, or its identity has been suspended, the runtime returns `SESSION_INVALID` and closes the connection. This closes the gap where a long-lived native-host socket could otherwise outlive account suspension or credential-reset revocation.
 
 This check occurs before each request is dispatched. It does not interrupt a request that was already executing at the moment of revocation. Active request cancellation and immediate socket termination across all open connections remain separate runtime lifecycle work.
+
+
+## Account security controls
+
+The authenticated runtime exposes three account-scoped operations:
+
+- `auth.sessions.list` returns up to 100 sessions for the authenticated identity, with session ID, issue/expiry timestamps, derived status and current-session marker. It never returns token digests.
+- `auth.sessions.revoke` accepts only a session ID. The store verifies ownership against the authenticated identity, writes an append-only revocation event and returns the same not-found result for unknown and other-account session IDs.
+- `auth.password.change` verifies the current password, rotates the scrypt credential version, appends metadata-only credential history and revokes every other active session in one transaction. The current session remains active so the user can receive confirmation.
+
+The desktop Access & identity page includes a general account-security section for all authenticated users, including session inventory, revocation of other active sessions and self-service password change. Founder-only identity provisioning and suspension controls remain a separate section.
+
+Session inventory is capped at the most recent 100 records. Sessions are not presented as named devices because the runtime does not yet have a trustworthy device identity lifecycle.
