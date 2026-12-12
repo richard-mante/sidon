@@ -14,6 +14,7 @@ type OperationsPageProps = {
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
+  canCreateOperation: boolean;
   formOpen: boolean;
   objective: string;
   category: string;
@@ -39,6 +40,7 @@ export function OperationsPage({
   busy,
   health,
   hasScope,
+  canCreateOperation,
   formOpen,
   objective,
   category,
@@ -62,10 +64,10 @@ export function OperationsPage({
     <section className="panel operations-panel">
       <div className="panel-heading">
         <div><span className="section-kicker">OPERATING FRAMEWORK</span><h2>Operations</h2></div>
-        <div className="section-actions"><span className="count-pill">{operations.length}</span><Button className="primary-button" type="button" onClick={() => onFormOpenChange(true)} disabled={busy || !health || !hasScope}>New operation</Button></div>
+        <div className="section-actions"><span className="count-pill">{operations.length}</span><Button className="primary-button" type="button" onClick={() => onFormOpenChange(true)} disabled={busy || !health || !hasScope || !canCreateOperation}>New operation</Button></div>
       </div>
       <p className="operations-intro">Every request enters the governed operation lifecycle. Classification requires a published SOP. This local founder session cannot self-review or self-approve its drafts, so independent review and trusted publication must be established before operations can advance.</p>
-      <Sheet open={formOpen} onOpenChange={onFormOpenChange}>
+      <Sheet open={canCreateOperation && formOpen} onOpenChange={onFormOpenChange}>
         <SheetContent>
           <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
           <SheetBody>
