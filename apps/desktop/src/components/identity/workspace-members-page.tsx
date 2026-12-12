@@ -282,7 +282,6 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                         <Select value={member.role} onValueChange={value => void changeMemberRole(member, value as WorkspaceRole)}>
                           <SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="owner">Owner</SelectItem>
                             <SelectItem value="administrator">Administrator</SelectItem>
                             <SelectItem value="manager">Manager</SelectItem>
                             <SelectItem value="member">Member</SelectItem>
