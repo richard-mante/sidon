@@ -131,7 +131,7 @@ export function KnowledgePage({ scope, canCreate }: KnowledgePageProps) {
 
   async function addDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || saving || !draftTitle.trim() || !draftContent.trim()) return;
+    if (!scope || saving || !canCreate || !draftTitle.trim() || !draftContent.trim()) return;
     const requestedScopeKey = scopeKey;
     const targetScope = scope;
     setSaving(true);
