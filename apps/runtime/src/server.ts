@@ -1230,6 +1230,9 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
   let buffer = "";
   let authenticated = false;
   let principal: RuntimePrincipal | undefined;
+  // Keep the bearer token only in native-host memory so each request can
+  // revalidate revocation and account status after the initial handshake.
+  let sessionToken: string | undefined;
   let requestQueue: Promise<void> = Promise.resolve();
 
   socket.on("timeout", () => socket.destroy());
@@ -1278,6 +1281,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
               socket.end();
               return;
             }
+            sessionToken = hello.sessionToken;
             principal = createRuntimePrincipal(session.identity, session.sessionId);
           }
         } catch {
@@ -1299,6 +1303,23 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
       const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
+        if (requestPrincipal && sessionToken) {
+          const currentSession = resolveAuthenticatedSession(db, sessionToken);
+          if (!currentSession
+            || currentSession.sessionId !== requestPrincipal.sessionId
+            || currentSession.identity.id !== requestPrincipal.actor.id) {
+            if (!socket.destroyed) {
+              send(socket, {
+                version: PROTOCOL_VERSION,
+                requestId: request.requestId,
+                ok: false,
+                error: { code: "SESSION_INVALID", message: "This session has expired or was revoked. Sign in again." }
+              });
+              socket.end();
+            }
+            return;
+          }
+        }
         const response = requestPrincipal
           ? await handle(db, request, requestPrincipal)
           : handleUnauthenticated(db, request);
