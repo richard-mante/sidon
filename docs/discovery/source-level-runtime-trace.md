@@ -106,7 +106,36 @@ However, the inspected `agent-execution-store.ts` persists assignments only. The
 6. Existing local SQLite records and local-first operation require a clear sync and cloud data ownership model before a hosted multi-tenant product is introduced.
 7. UI and diagrams must not label an assignment as “running” or “completed” until a real worker and evidence-backed verification path exists.
 
-## 6. Remaining source audit
+## 6. Additional findings: identity, policy, inference and platform constraints
+
+### Identity and organisation administration
+
+- `apps/runtime/src/principal.ts` creates a runtime principal with actor type `founder` or `human`, identity and a default organisation/venture scope.
+- `apps/runtime/src/organization-store.ts` supports organisation and workspace creation, but the creation functions require the local founder actor.
+- Scope membership is recorded as append-only events, and scope checks enforce organisation/venture membership. A complete public SaaS membership/role model, invitation lifecycle, organisation-level role permissions and tenant administration are not established by the inspected source.
+- Human identities and password/session records exist, but this does not establish public self-service signup, MFA/passkeys, invitation acceptance, device management or full account recovery.
+
+### Policy and financial controls
+
+- `policy-store.ts` and `control-store.ts` contain permission grants, approval records, budget limits/reservations and emergency-control events.
+- The inspected runtime request router imports and exposes operations, agents, assignments, procedures, conversations, knowledge and model commands. It does not import the policy-store command functions or expose a complete policy decision/tool-broker route in the inspected route map.
+- Therefore the existence of policy and budget tables must not be described as a complete enforced governance system. The actual side-effect boundary, approval binding, budget reservation and emergency stop need end-to-end verification and design.
+
+### Model inference and credentials
+
+- `apps/runtime/src/model-gateway.ts` currently routes conversational inference to Ollama or NVIDIA NIM only.
+- The model gateway is a direct inference path; it is not an agent harness or general workflow executor.
+- `native/tauri/src-tauri/src/provider_credentials.rs` implements NVIDIA credential storage using Linux Secret Service / `secret-tool`. The inspected non-Linux implementation returns an unsupported error.
+- `sidon-context.ts` injects founder/private/software-venture identity and explicitly tells the model that department/agent routing and execution are not connected. This is accurate for the existing product but conflicts with the new general-purpose public product target and must be replaced only after the new identity/workspace/context policy is designed.
+
+### Platform and product consequences
+
+- The current desktop manifest uses Vite and Tauri API; the Tauri configuration points to the Vite development server and a compiled frontend directory.
+- Native credential storage is Linux-specific in the inspected code. Cross-platform secret storage, mobile secure storage and web credential handling need separate designs.
+- Android background execution is OS-constrained; it should not be treated as the always-on host for durable business workflows. The cloud runtime and push notification path must be evaluated separately.
+- The current system context and prompt assume a founder and venture. Generalising the product requires a principal/workspace context model that supports individuals, sole operators, businesses, teams and organisations without leaking data across scopes.
+
+## 7. Remaining source audit
 
 This trace is intentionally incomplete. The next audit pass must inspect:
 - Full package and source file inventory.
