@@ -14,7 +14,7 @@ type AuthSession = {
 
 type SessionListResponse = { sessions: AuthSession[] };
 
-export function SecuritySettingsPage({ onSignOut }: { onSignOut: () => void }) {
+export function SecuritySettingsPage() {
   const [sessions, setSessions] = useState<AuthSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
