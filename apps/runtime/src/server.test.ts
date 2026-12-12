@@ -490,6 +490,11 @@ test("only workspace owners can assign roles and guests remain read-only",async(
  });
  assert.equal(assigned.ok,true);
  assert.equal((assigned.result as {role:string}).role,"guest");
+ const ownerPromotion=await request("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"owner",reason:"Owner transfer must use its dedicated workflow"
+ });
+ assert.equal(ownerPromotion.ok,false);
+ assert.equal(ownerPromotion.error?.code,"VALIDATION_FAILED");
 
  const guestLogin=await requestWithoutSession("auth.login",{email:"guest@sidon.test",password:"Guest-Password-2026"});
  assert.equal(guestLogin.ok,true);
