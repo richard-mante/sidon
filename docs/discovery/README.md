@@ -3,7 +3,7 @@
 **Status:** Active discovery — not an implementation specification  
 **Baseline branch:** `main`  
 **Discovery branch:** `discovery/product-architecture-blueprint`  
-**Baseline commit inspected:** `7f9df28a8a08907af1c1424b2019f34baec67a07`  
+**Baseline commit inspected:** `696ebacdea4aaa2293f0015ef3bcec6cb6552f85` (expanded source evidence snapshot)  
 **Purpose:** establish an evidence-backed, founder-reviewed product and architecture baseline before implementation work resumes.
 
 ## Why this work exists
@@ -45,7 +45,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Product requirements](product-requirements.md)
 - [Product capability map](capability-map.md)
 - [Canonical domain model](canonical-domain-model.md)
-- [Domain reconciliation](domain-reconciliation.md)
+- [Domain reconciliation](domain-reconciliation.md) — expanded schema, router and CI evidence
 - [Decision register](decision-register.md)
 - [Research plan](research-plan.md)
 - [Initial market and technology research](initial-research-findings.md)
