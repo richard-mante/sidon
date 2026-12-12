@@ -55,6 +55,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Technology options matrix](technology-options-matrix.md)
 - [SYS-01 system context diagram](../diagrams/drawio/SYS-01-system-context.drawio)
 - [UF-01 first-run onboarding flow](../diagrams/drawio/UF-01-first-run-onboarding.drawio)
+- [UF-02 goal-to-verified-execution flow](../diagrams/drawio/UF-02-goal-to-verified-execution.drawio)
 - [DM-01 canonical domain model](../diagrams/drawio/DM-01-canonical-domain-model.drawio)
 
 Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan. The capability map is the canonical index connecting product outcomes, delivery priority, current-state evidence, dependencies and acceptance criteria.
