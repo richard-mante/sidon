@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { test } from "node:test";
 import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
 import { initializeOrganizationStore } from "./organization-store.js";
-import { initializeWorkspaceAuthorization, getWorkspaceRole } from "./workspace-authorization.js";
+import { initializeWorkspaceAuthorization, getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 import {
   acceptWorkspaceOwnerTransfer,
   cancelWorkspaceOwnerTransfer,
@@ -70,17 +70,39 @@ test("ownership transfer requires recipient acceptance and changes both roles at
   }
 });
 
-test("a workspace owner cannot create parallel pending transfers or nominate another owner", () => {
+test("a workspace owner can have only one pending transfer at a time", () => {
   const { db, target } = setup();
   try {
+    const secondTarget = createHumanIdentity(db, {
+      displayName: "Second Member",
+      email: "second-member@sidon.test",
+      password: "Second-Member-Password-2026",
+      scope: { organizationId: "founder", ventureId: "sandbox" }
+    }, { type: "founder", id: "founder:local" });
     createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
     assert.throws(
-      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: "founder:local" }, "founder:local"),
+      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: secondTarget.id }, "founder:local"),
       (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ALREADY_PENDING"
     );
+  } finally {
+    db.close();
+  }
+});
+
+test("an existing owner cannot be nominated as the recipient of an ownership transfer", () => {
+  const { db, target } = setup();
+  try {
+    recordWorkspaceRole(db, {
+      actorId: target.id,
+      organizationId: "founder",
+      role: "owner",
+      state: "granted",
+      changedBy: "founder:local",
+      reason: "Test owner role"
+    });
     assert.throws(
-      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: "founder:local" }, "founder:local"),
-      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ALREADY_PENDING"
+      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_TARGET_ALREADY_OWNER"
     );
   } finally {
     db.close();
