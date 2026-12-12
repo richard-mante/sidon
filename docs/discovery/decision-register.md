@@ -106,3 +106,9 @@ No major technology should be selected solely because it is popular, familiar or
 
 
 | A-030 | Canonical permission catalogue and role presets | Proposed | Review typed action permissions, role bundles, resource scope, risk overlays, decision reason codes and API contract guidance in [authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md). |
+
+
+| A-031 | Authentication independent of workspace membership | Proposed | Make runtime principals workspace-neutral; a valid account must authenticate without an active venture. Workspace discovery and authorization are separate. See the [runtime route authorization audit](../security-and-governance/runtime-route-authorization-audit.md). |
+| A-032 | Remove implicit default scope from protected routes | Proposed | `tasks.create`, `tasks.list` and `operations.list` must require explicit context during compatibility; UI defaults must never grant server authority. |
+| A-033 | Route-level permission migration strategy | Proposed | Map legacy scope guards to typed workspace/resource permissions via a shared authorization service; migrate route groups incrementally and retain stricter legacy checks until parity. |
+| A-034 | Identity and provider utility authorization boundaries | Open | Review store-level identity administration checks and define workspace/data-class attribution, quotas and provider disclosure for model utilities. |
