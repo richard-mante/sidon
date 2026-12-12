@@ -1533,13 +1533,14 @@ export default function App() {
             onCancelOperation={operation => void cancelOperation(operation)}
           />}
 
-          {["/procedures", "/approvals"].includes(activePath) && <section className="panel procedures-panel">
+          {["/procedures", "/approvals"].includes(activePath) && !workspacePermissions.includes("procedure.read") && <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include access to procedures and approvals.</p></section>}
+          {["/procedures", "/approvals"].includes(activePath) && workspacePermissions.includes("procedure.read") && <section className="panel procedures-panel">
             <div className="panel-heading">
               <div><span className="section-kicker">PROCEDURE REGISTRY</span><h2>{activePath === "/approvals" ? "Approval queue" : "Standard operating procedures"}</h2></div>
-              <div className="section-actions"><span className="count-pill">{procedures.length}</span><Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button></div>
+              <div className="section-actions"><span className="count-pill">{procedures.length}</span>{workspacePermissions.includes("procedure.create") && <Button className="quiet-button" onClick={() => setProcedureFormOpen(value => !value)} disabled={busy}><AppIcon name="plus" /> {procedureFormOpen ? "Close draft form" : "New SOP draft"}</Button>}</div>
             </div>
             <p className="procedure-intro">Procedures are versioned and immutable. Each review and approval is bound to a distinct authenticated identity; the runtime rejects self-review and self-approval. Publication remains blocked until a trusted exact-payload human approval path is connected.</p>
-<Sheet open={procedureFormOpen} onOpenChange={setProcedureFormOpen}>
+<Sheet open={workspacePermissions.includes("procedure.create") && procedureFormOpen} onOpenChange={setProcedureFormOpen}>
               <SheetContent>
                 <SheetHeader>
                   <span className="section-kicker">PROCEDURE REGISTRY</span>
@@ -1586,9 +1587,9 @@ export default function App() {
                     <span className={`procedure-status procedure-${procedure.currentLifecycle}`}>{procedure.currentLifecycle}</span>
                     {procedure.currentLifecycle === "draft" && (procedure.definition.createdBy === authStatus.identity?.id
                       ? <small>Independent reviewer required</small>
-                      : <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button>)}
+                      : workspacePermissions.includes("procedure.review") ? <Button variant="outline" className="operation-review" onClick={() => setReviewFormKey(`${procedure.definition.id}:${procedure.definition.version}`)} disabled={busy}>Review</Button> : <small>Reviewer permission required</small>)}
                     {procedure.currentLifecycle === "reviewed" && <small>Separate approver required</small>}
-                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
+                    {procedure.currentLifecycle === "reviewed" && procedure.definition.createdBy !== authStatus.identity?.id && workspacePermissions.includes("procedure.publish.approve") && <Button className="operation-review" onClick={() => setProcedureApprovalTarget(procedure)} disabled={busy}>Approve</Button>}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
