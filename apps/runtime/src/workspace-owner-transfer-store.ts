@@ -19,6 +19,21 @@ function latestStatus(db: Database.Database, transferId: string): TransferStatus
   return row ? String(row.event_type) as TransferStatus : "pending";
 }
 
+function hasActiveWorkspaceMembership(db: Database.Database, actorId: string, organizationId: string): boolean {
+  return Boolean(db.prepare(`
+    SELECT 1 FROM scope_membership_events AS event
+    WHERE event.actor_id=? AND event.organization_id=?
+      AND event.sequence=(
+        SELECT MAX(latest.sequence) FROM scope_membership_events AS latest
+        WHERE latest.actor_id=event.actor_id
+          AND latest.organization_id=event.organization_id
+          AND latest.venture_id IS event.venture_id
+      )
+      AND event.event_type='granted'
+    LIMIT 1
+  `).get(actorId, organizationId));
+}
+
 function toRecord(db: Database.Database, row: Row, now: Date): WorkspaceOwnerTransferRecord {
   const identity = db.prepare("SELECT id,display_name FROM human_identities WHERE id IN (?,?)")
     .all(String(row.from_actor_id), String(row.to_actor_id)) as Row[];
@@ -86,7 +101,8 @@ export function createWorkspaceOwnerTransfer(
   now = new Date()
 ): WorkspaceOwnerTransferRecord {
   const transaction = db.transaction(() => {
-    if (getWorkspaceRole(db, fromActorId, input.scope.organizationId) !== "owner") {
+    if (getWorkspaceRole(db, fromActorId, input.scope.organizationId) !== "owner" ||
+        !hasActiveWorkspaceMembership(db, fromActorId, input.scope.organizationId)) {
       throw new WorkspaceOwnerTransferError("WORKSPACE_OWNER_REQUIRED", "Only an active workspace owner can initiate an ownership transfer.");
     }
     if (input.targetActorId === fromActorId) {
@@ -162,10 +178,12 @@ export function acceptWorkspaceOwnerTransfer(
     if (Date.parse(String(row.expires_at)) <= now.getTime()) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_EXPIRED", "This ownership transfer has expired.");
     }
-    if (getWorkspaceRole(db, String(row.from_actor_id), String(row.organization_id)) !== "owner") {
+    if (getWorkspaceRole(db, String(row.from_actor_id), String(row.organization_id)) !== "owner" ||
+        !hasActiveWorkspaceMembership(db, String(row.from_actor_id), String(row.organization_id))) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_INITIATOR_NO_LONGER_OWNER", "The initiating owner no longer owns this workspace. Start a new transfer.");
     }
-    if (!getWorkspaceRole(db, actorId, String(row.organization_id))) {
+    if (!getWorkspaceRole(db, actorId, String(row.organization_id)) ||
+        !hasActiveWorkspaceMembership(db, actorId, String(row.organization_id))) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_NOT_MEMBER", "You must remain an active workspace member to accept ownership.");
     }
     const occurredAt = now.toISOString();
