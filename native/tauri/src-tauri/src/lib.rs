@@ -180,14 +180,12 @@ fn list_scopes(state: State<'_, AppState>) -> Result<Value, String> {
 #[tauri::command]
 fn list_tasks(
     state: State<'_, AppState>,
-    organization_id: Option<String>,
-    venture_id: Option<String>,
+    organization_id: String,
+    venture_id: String,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let mut payload = json!({ "limit": 50 });
-    if let Some(scope) = selected_scope(organization_id, venture_id)? {
-        payload["scope"] = scope;
-    }
+    payload["scope"] = selected_scope(Some(organization_id), Some(venture_id))?.expect("required scope");
     runtime.request("tasks.list", payload)
 }
 
@@ -197,8 +195,8 @@ fn create_task(
     title: String,
     description: String,
     idempotency_key: String,
-    organization_id: Option<String>,
-    venture_id: Option<String>,
+    organization_id: String,
+    venture_id: String,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let mut payload = json!({
@@ -206,9 +204,7 @@ fn create_task(
         "description": description,
         "idempotencyKey": idempotency_key
     });
-    if let Some(scope) = selected_scope(organization_id, venture_id)? {
-        payload["scope"] = scope;
-    }
+    payload["scope"] = selected_scope(Some(organization_id), Some(venture_id))?.expect("required scope");
     runtime.request("tasks.create", payload)
 }
 
@@ -913,15 +909,13 @@ fn nvidia_structured_prediction(
 #[tauri::command]
 fn list_operations(
     state: State<'_, AppState>,
-    organization_id: Option<String>,
-    venture_id: Option<String>,
+    organization_id: String,
+    venture_id: String,
     limit: Option<u32>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let mut payload = json!({ "limit": limit.unwrap_or(50) });
-    if let Some(scope) = selected_scope(organization_id, venture_id)? {
-        payload["scope"] = scope;
-    }
+    payload["scope"] = selected_scope(Some(organization_id), Some(venture_id))?.expect("required scope");
     runtime.request("operations.list", payload)
 }
 

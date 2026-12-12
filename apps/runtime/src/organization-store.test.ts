@@ -82,3 +82,29 @@ test("creates a workspace and its first venture in one transaction", () => {
   assertScopeAccess(db, founder.id, { organizationId: result.organization.id, ventureId: result.venture.id });
   db.close();
 });
+
+
+test("allows an authenticated human identity to create its own first workspace", () => {
+  const db = database();
+  const human = { type: "human" as const, id: "human:new-member" };
+  const result = createWorkspaceWithVenture(db, {
+    name: "Personal Workspace",
+    slug: "personal-workspace",
+    initialVenture: { name: "First Project", slug: "first-project" }
+  }, human);
+  assert.equal(result.organization.createdBy, human.id);
+  assert.equal(result.venture.createdBy, human.id);
+  assert.deepEqual(resolveDefaultScope(db, human.id), {
+    organizationId: result.organization.id,
+    ventureId: result.venture.id
+  });
+  assertScopeAccess(db, human.id, {
+    organizationId: result.organization.id,
+    ventureId: result.venture.id
+  });
+  assert.throws(
+    () => assertScopeAccess(db, human.id, { organizationId: "founder", ventureId: "sandbox" }),
+    (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN"
+  );
+  db.close();
+});
