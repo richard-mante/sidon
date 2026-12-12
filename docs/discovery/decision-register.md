@@ -103,3 +103,6 @@ No major technology should be selected solely because it is popular, familiar or
 | A-027 | Human, worker and integration principal/delegation model | Open | Define principal credentials, delegation chain, scoped capabilities, expiry and revocation; prohibit impersonation and self-approval. |
 | A-028 | Cross-workspace sharing and platform support access | Open | Decide shareable resource types, onward-sharing policy, derived-data invalidation and just-in-time support access. |
 | A-029 | Organisation/venture to workspace migration | Open | Approve deterministic additive mapping, membership-event preservation, orphan quarantine, shadow parity, cutover and rollback. |
+
+
+| A-030 | Canonical permission catalogue and role presets | Proposed | Review typed action permissions, role bundles, resource scope, risk overlays, decision reason codes and API contract guidance in [authorization permission catalogue](../security-and-governance/authorization-permission-catalogue.md). |
