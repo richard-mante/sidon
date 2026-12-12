@@ -112,7 +112,7 @@ function equalSecret(candidate: string, expected: Buffer): boolean {
 
 function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id: string } {
   if (principal.actor.type !== "founder" || principal.actor.id !== "founder:local") {
-    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer workspaces, ventures and memberships.");
+    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer organizations, ventures and memberships.");
   }
   return { type: "founder", id: "founder:local" };
 }
@@ -153,6 +153,15 @@ function mapTask(row: Record<string, unknown>): Task {
   };
 }
 
+function resolveOptionalDefaultScope(db: Database.Database, actorId: string) {
+  try {
+    return resolveDefaultScope(db, actorId);
+  } catch (error) {
+    if (error instanceof OrganizationStoreError && error.code === "NO_ACCESSIBLE_VENTURE") return null;
+    throw error;
+  }
+}
+
 async function handle(
   db: Database.Database,
   request: RuntimeRequest,
@@ -166,7 +175,7 @@ async function handle(
 
     switch (request.operation) {
       case "auth.me":
-        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: principal.defaultScope, sessionId: principal.sessionId } };
+        return { ...base, ok: true, result: { identity: principal.identity, defaultScope: resolveOptionalDefaultScope(db, principal.actor.id), sessionId: principal.sessionId } };
 
       case "auth.logout":
         revokeAuthenticatedSession(db, principal.sessionId, principal.actor.id);
@@ -222,7 +231,7 @@ async function handle(
       case "operations.list": {
         const input = operationListCommandSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           return listOperations(db, scope, input.limit);
         });
@@ -880,7 +889,7 @@ async function handle(
       case "tasks.create": {
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           const existing = db.prepare("SELECT * FROM tasks WHERE idempotency_key=?")
             .get(input.idempotencyKey) as Record<string, unknown> | undefined;
@@ -908,7 +917,7 @@ async function handle(
       case "tasks.list": {
         const input = taskListSchema.parse(request.payload ?? {});
         const list = db.transaction(() => {
-          const scope = input.scope ?? resolveDefaultScope(db, principal.actor.id);
+          const scope = input.scope;
           assertScopeAccess(db, principal.actor.id, scope);
           return db.prepare("SELECT * FROM tasks WHERE organization_id=? AND venture_id=? ORDER BY created_at DESC LIMIT ?")
             .all(scope.organizationId, scope.ventureId, input.limit) as Record<string, unknown>[];
@@ -919,7 +928,7 @@ async function handle(
 
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
-        const workspace = createWorkspaceWithVenture(db, input, requireFounderActor(principal));
+        const workspace = createWorkspaceWithVenture(db, input, principal.actor);
         return { ...base, ok: true, result: workspace };
       }
 
@@ -936,10 +945,11 @@ async function handle(
       }
 
       case "scopes.list": {
-        const result = db.transaction(() => ({
-          scopes: listAccessibleScopeDetails(db, principal.actor.id),
-          defaultScope: resolveDefaultScope(db, principal.actor.id)
-        })).deferred();
+        const result = db.transaction(() => {
+          const scopes = listAccessibleScopeDetails(db, principal.actor.id);
+          const defaultScope = resolveOptionalDefaultScope(db, principal.actor.id);
+          return { scopes, defaultScope };
+        }).deferred();
         return { ...base, ok: true, result };
       }
 
@@ -1085,10 +1095,10 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
               socket.end();
               return;
             }
-            principal = createRuntimePrincipal(db, session.identity, session.sessionId);
+            principal = createRuntimePrincipal(session.identity, session.sessionId);
           }
         } catch {
-          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The authenticated identity has no active venture membership." } });
+          send(socket, { version: PROTOCOL_VERSION, requestId: "handshake", ok: false, error: { code: "PRINCIPAL_UNAVAILABLE", message: "The authenticated identity could not be initialised." } });
           socket.end();
           return;
         }

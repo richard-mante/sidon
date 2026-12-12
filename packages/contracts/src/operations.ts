@@ -89,7 +89,7 @@ export const operationCreateCommandSchema = operationIntakeSchema.omit({
 }).strict();
 
 export const operationListCommandSchema = z.object({
-  scope: operationScopeSchema.optional(),
+  scope: operationScopeSchema,
   limit: z.number().int().min(1).max(100).default(50)
 }).strict();
 
