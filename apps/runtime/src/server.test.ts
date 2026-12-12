@@ -457,6 +457,44 @@ test("logout revokes the session capability for subsequent IPC connections",asyn
 });
 
 
+test("workspace member permissions allow ordinary work but deny agent administration",async()=>{
+ const created=await request("identities.create",{
+  displayName:"Workspace Member",email:"member@sidon.test",password:"Member-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(created.ok,true);
+ const login=await requestWithoutSession("auth.login",{email:"member@sidon.test",password:"Member-Password-2026"});
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const task=await requestWithSession("tasks.create",{
+  title:"Member task",description:"",idempotencyKey:randomUUID(),scope
+ },capability,token);
+ assert.equal(task.ok,true);
+ const agent=await requestWithSession("agents.create",{
+  scope,agentId:"agent:member:blocked",name:"Unauthorized Agent",role:"researcher",
+  learningObjectives:["Do not create without permission"],budgetPolicyRef:"budget:default"
+ },capability,token);
+ assert.equal(agent.ok,false);
+ assert.equal(agent.error?.code,"WORKSPACE_PERMISSION_DENIED");
+});
+
+test("personal workspace owner can configure agents in their own workspace",async()=>{
+ const created=await request("workspaces.create",{
+  name:"Owner Workspace",slug:"owner-workspace",
+  initialVenture:{name:"Owner Project",slug:"owner-project"}
+ });
+ assert.equal(created.ok,true);
+ const workspace=(created.result as {organization:{id:string};venture:{id:string}}).organization;
+ const venture=(created.result as {venture:{id:string}}).venture;
+ const agent=await request("agents.create",{
+  scope:{organizationId:workspace.id,ventureId:venture.id},
+  agentId:"agent:owner:research",name:"Workspace Researcher",role:"researcher",
+  learningObjectives:["Research within the owner workspace"],budgetPolicyRef:"budget:default"
+ });
+ assert.equal(agent.ok,true);
+});
+
 test("creates and reads a persisted agent profile only within its authorized venture",async()=>{
  const created=await request("agents.create",{
   scope:{organizationId:"founder",ventureId:"sandbox"},
