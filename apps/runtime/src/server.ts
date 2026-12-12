@@ -64,6 +64,10 @@ import {
   ventureCreateSchema,
   workspaceCreateSchema,
   workspaceRoleChangeSchema,
+  workspaceInvitationCreateSchema,
+  workspaceInvitationListSchema,
+  workspaceInvitationRevokeSchema,
+  workspaceInvitationAcceptSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -82,6 +86,7 @@ import {
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { assertWorkspacePermission, getWorkspaceRole, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
+import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -995,6 +1000,44 @@ async function handle(
         return { ...base, ok: true, result: { actorId: input.actorId, role } };
       }
 
+      case "workspace.invitations.create": {
+        const input = workspaceInvitationCreateSchema.parse(request.payload);
+        const created = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.members.manage");
+          if (input.role !== "member" && input.role !== "guest") {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.roles.assign");
+          }
+          return createWorkspaceInvitation(db, input, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: created };
+      }
+
+      case "workspace.invitations.list": {
+        const input = workspaceInvitationListSchema.parse(request.payload);
+        const invitations = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.members.manage");
+          return listWorkspaceInvitations(db, input.scope.organizationId);
+        })();
+        return { ...base, ok: true, result: { invitations } };
+      }
+
+      case "workspace.invitations.revoke": {
+        const input = workspaceInvitationRevokeSchema.parse(request.payload);
+        db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.members.manage");
+          revokeWorkspaceInvitation(db, input.invitationId, input.scope.organizationId, principal.actor.id, input.reason);
+        })();
+        return { ...base, ok: true, result: { revoked: true } };
+      }
+
+      case "workspace.invitations.accept": {
+        const input = workspaceInvitationAcceptSchema.parse(request.payload);
+        const invitation = db.transaction(() =>
+          acceptWorkspaceInvitation(db, input.token, principal.actor.id)
+        )();
+        return { ...base, ok: true, result: { invitation } };
+      }
+
       case "scope.membership.set": {
         const input = scopeMembershipChangeSchema.parse(request.payload);
         setScopeMembership(db, {
@@ -1011,6 +1054,9 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
+    if (error instanceof WorkspaceInvitationError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof WorkspaceAuthorizationError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
