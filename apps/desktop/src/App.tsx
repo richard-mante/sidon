@@ -1453,7 +1453,7 @@ export default function App() {
           />}
 
           {activePath === "/knowledge" && <KnowledgePage scope={selectedScope} />}
-          {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} onAccepted={() => refresh()} />}
+          {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} currentActorId={authStatus.identity?.id ?? ""} onAccepted={() => refresh()} />}
 
           {activePath === "/models" && <ModelHubPage
             ollamaStatus={ollamaStatus}
