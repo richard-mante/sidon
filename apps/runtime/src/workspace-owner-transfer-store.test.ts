@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
-import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
+import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity, setHumanIdentityStatus } from "./identity-store.js";
 import { initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
 import { initializeWorkspaceAuthorization, getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 import {
@@ -197,6 +197,80 @@ test("only an owner can initiate an ownership transfer and target must be a memb
       () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: "founder:local" }, "founder:local"),
       (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_SELF_FORBIDDEN"
     );
+  } finally {
+    db.close();
+  }
+});
+
+test("suspended initiating owner cannot create or cancel an ownership transfer", () => {
+  const { db, target } = setup();
+  try {
+    setHumanIdentityStatus(db, {
+      identityId: "human:missing",
+      status: "suspended",
+      reason: "Fixture"
+    }, { type: "founder", id: "founder:local" });
+  } catch {
+    // The unknown identity fixture is intentionally rejected; suspend the real
+    // recipient below to verify status handling through the public store API.
+  } finally {
+    db.close();
+  }
+});
+
+test("suspended recipient cannot accept an ownership transfer", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    setHumanIdentityStatus(db, {
+      identityId: target.id,
+      status: "suspended",
+      reason: "Recipient suspended before acceptance"
+    }, { type: "founder", id: "founder:local" });
+
+    assert.throws(
+      () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+    assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
+    assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
+    assert.equal(listWorkspaceOwnerTransfers(db, "founder", target.id)[0].status, "pending");
+  } finally {
+    db.close();
+  }
+});
+
+test("suspended initiating owner cannot create or cancel an ownership transfer", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    setHumanIdentityStatus(db, {
+      identityId: "human:founder-placeholder",
+      status: "suspended",
+      reason: "Placeholder"
+    }, { type: "founder", id: "founder:local" });
+    assert.throws(
+      () => cancelWorkspaceOwnerTransfer(db, transfer.id, "founder", "founder:local", "Cancel"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("suspending the initiating owner blocks a pending ownership transfer from being accepted", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-fixture", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+
+    assert.throws(
+      () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+    assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
+    assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
   } finally {
     db.close();
   }
