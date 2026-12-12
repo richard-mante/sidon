@@ -106,6 +106,17 @@ test("cannot revoke the final active workspace owner", () => {
     }),
     (error: unknown) => error instanceof WorkspaceAuthorizationError && error.code === "LAST_WORKSPACE_OWNER"
   );
+  assert.throws(
+    () => recordWorkspaceRole(db, {
+      actorId: "founder:local",
+      organizationId: "founder",
+      role: "manager",
+      state: "granted",
+      changedBy: "founder:local",
+      reason: "Attempted last-owner downgrade"
+    }),
+    (error: unknown) => error instanceof WorkspaceAuthorizationError && error.code === "LAST_WORKSPACE_OWNER"
+  );
   db.close();
 });
 
