@@ -2,24 +2,39 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSidonSystemPrompt } from "./sidon-context.js";
 
-const context = { organizationName: "Founder Organization", ventureName: "Northstar", scope: { organizationId: "org-1", ventureId: "venture-1" }, target: { type: "venture" as const } };
-test("provides SIDON identity, CEO role and active venture context", () => {
+const context = {
+  organizationName: "Community Workspace",
+  ventureName: "Field Services",
+  scope: { organizationId: "org-1", ventureId: "venture-1" },
+  target: { type: "central" as const }
+};
+
+test("conversation identity is general-purpose and does not assume a founder or CEO", () => {
   const prompt = buildSidonSystemPrompt(context);
-  assert.match(prompt, /You are SIDON, not a generic chatbot/);
-  assert.match(prompt, /founder and CEO/);
-  assert.match(prompt, /Founder Organization/);
-  assert.match(prompt, /Northstar/);
-  assert.match(prompt, /Never ask what SIDON is/);
+  assert.match(prompt, /people and organizations/);
+  assert.match(prompt, /freelancer, tradesperson, professional/);
+  assert.match(prompt, /Never assume the user is the founder or CEO/);
+  assert.doesNotMatch(prompt, /The person speaking to you is the founder and CEO/);
+  assert.doesNotMatch(prompt, /founder’s private AI-operated organization/);
 });
-test("describes actual platform limits instead of fabricating execution", () => {
+
+test("conversation prompt preserves the active workspace boundary", () => {
   const prompt = buildSidonSystemPrompt(context);
-  assert.match(prompt, /secure tool broker/);
-  assert.match(prompt, /end-to-end repository scanning are not yet connected/);
-  assert.match(prompt, /A model response is not an operation/);
+  assert.match(prompt, /Organization Community Workspace \(ID org-1\)/);
+  assert.match(prompt, /venture Field Services \(ID venture-1\)/);
+  assert.match(prompt, /Current authorization is limited to the active venture scope/);
+  assert.match(prompt, /Never bypass runtime authorization, workspace isolation/);
 });
-test("keeps central access venture-scoped and avoids fake agent impersonation", () => {
-  const central = buildSidonSystemPrompt({ ...context, target: { type: "central" } });
-  assert.match(central, /venture-scoped; do not imply portfolio-wide access/);
-  const agent = buildSidonSystemPrompt({ ...context, target: { type: "agent", targetId: "research" } });
-  assert.match(agent, /Do not impersonate that specialist/);
+
+test("agent and department targets do not claim unavailable execution", () => {
+  const departmentPrompt = buildSidonSystemPrompt({
+    ...context,
+    target: { type: "department", targetId: "operations" }
+  });
+  const agentPrompt = buildSidonSystemPrompt({
+    ...context,
+    target: { type: "agent", targetId: "researcher" }
+  });
+  assert.match(departmentPrompt, /live department routing is not yet connected/);
+  assert.match(agentPrompt, /does not yet route chat into an executable agent harness/);
 });
