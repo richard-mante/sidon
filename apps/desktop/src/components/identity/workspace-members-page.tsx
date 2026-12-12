@@ -242,7 +242,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
             ) : (
               <div className="flex flex-col justify-center rounded-2xl border border-border p-5">
                 <h3 className="font-semibold">Workspace access</h3>
-                <p className="mt-2 text-sm text-muted-foreground">Your current role is {access?.role ?? "not assigned"}. Only workspace owners and administrators can manage members and invitations.</p>
+                <p className="mt-2 text-sm text-muted-foreground">{access ? `Your current role is ${access.role ?? "not assigned"}. Only workspace owners and administrators can manage members and invitations.` : "Checking your workspace permissions…"}</p>
               </div>
             )}
             <form onSubmit={acceptInvitation} className="space-y-5 rounded-2xl border border-border p-5">
@@ -283,7 +283,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                         <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role]}</p>
                       </div>
                       <div className="flex items-center gap-3">
-                        {member.actorId !== currentActorId ? (
+                        {canAssignRoles && member.actorId !== currentActorId ? (
                           <Select value={member.role} onValueChange={value => void changeMemberRole(member, value as WorkspaceRole)}>
                             <SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger>
                             <SelectContent>
@@ -295,7 +295,7 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                             </SelectContent>
                           </Select>
                         ) : <span className="text-xs text-muted-foreground">{roleLabels[member.role]}</span>}
-                        {member.actorId !== currentActorId && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
+                        {member.actorId !== currentActorId && (access?.role === "owner" || (member.role !== "owner" && member.role !== "administrator")) && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
                       </div>
                     </div>
                   ))}
