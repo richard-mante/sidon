@@ -67,6 +67,43 @@ export const workspaceRoleChangeSchema = z.object({
 
 export type WorkspaceRoleChange = z.infer<typeof workspaceRoleChangeSchema>;
 
+const workspaceInvitationEmailSchema = z.string().trim().email().max(254).transform(value => value.toLowerCase());
+
+export const workspaceInvitationCreateSchema = z.object({
+  email: workspaceInvitationEmailSchema,
+  organizationId: z.string().trim().min(1).max(128),
+  role: z.enum(["administrator", "manager", "member", "guest"]),
+  expiresInHours: z.number().int().min(1).max(720).default(168)
+}).strict();
+
+export const workspaceInvitationListSchema = z.object({
+  scope: principalScopeSchema
+}).strict();
+
+export const workspaceInvitationRevokeSchema = z.object({
+  invitationId: z.string().uuid(),
+  scope: principalScopeSchema,
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
+export const workspaceInvitationAcceptSchema = z.object({
+  token: z.string().trim().min(32).max(256)
+}).strict();
+
+export const workspaceInvitationRecordSchema = z.object({
+  id: z.string().uuid(),
+  email: workspaceInvitationEmailSchema,
+  organizationId: z.string().min(1).max(128),
+  role: z.enum(["administrator", "manager", "member", "guest"]),
+  invitedBy: z.string().min(1).max(128),
+  expiresAt: z.string().datetime(),
+  createdAt: z.string().datetime(),
+  status: z.enum(["pending", "accepted", "revoked", "expired"])
+}).strict();
+
+export type WorkspaceInvitationCreate = z.infer<typeof workspaceInvitationCreateSchema>;
+export type WorkspaceInvitationRecord = z.infer<typeof workspaceInvitationRecordSchema>;
+
 export const scopeMembershipChangeSchema = z.object({
   actorId: z.string().trim().min(1).max(128),
   organizationId: z.string().trim().min(1).max(128),
