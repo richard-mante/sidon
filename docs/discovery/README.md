@@ -48,6 +48,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Initial market and technology research](initial-research-findings.md)
 - [Source-level runtime trace](source-level-runtime-trace.md)
 - [Diagram and UX artefact register](diagram-and-ux-register.md)
+- [SYS-01 system context diagram](../diagrams/drawio/SYS-01-system-context.drawio)
 
 Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan.
 
