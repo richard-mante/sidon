@@ -358,7 +358,7 @@ async function handle(
       case "agents.get": {
         const input = agentGetCommandSchema.parse(request.payload);
         const agent = db.transaction(() => {
-          assertScopeAccess(db, principal.actor.id, input.scope);
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
           const registered = getAgentProfile(db, input.agentId, input.profileVersion);
           if (!registered || registered.profile.scope.organizationId !== input.scope.organizationId ||
               !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) return null;
@@ -465,7 +465,7 @@ async function handle(
       case "procedures.review": {
         const input = procedureReviewCommandSchema.parse(request.payload);
         db.transaction(() => {
-          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.review");
           recordProcedureReview(db, {
             organizationId: input.scope.organizationId,
             procedureId: input.procedureId,
@@ -514,7 +514,7 @@ async function handle(
           throw new ProcedureRegistryError("HUMAN_APPROVER_REQUIRED", "Only an authenticated human may decide procedure publication.");
         }
         const outcome = db.transaction(() => {
-          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.create");
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "procedure.publish.approve");
           return decideProcedurePublication(db, {
             organizationId: input.scope.organizationId,
             ventureId: input.scope.ventureId,
@@ -686,7 +686,7 @@ async function handle(
         }
         const input = knowledgeClaimReviewCommandSchema.parse(request.payload);
         const claim = db.transaction(() => {
-          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.create");
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "knowledge.review");
           return reviewKnowledgeClaim(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: { claim } };
