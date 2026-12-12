@@ -199,9 +199,9 @@ export function KnowledgePage({ scope, canCreate }: KnowledgePageProps) {
               className="hidden"
               onChange={event => { void loadFile(event.target.files?.[0]); event.target.value = ""; }}
             />
-            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={saving} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">
+            {canCreate && <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={saving} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">
               Import Markdown / text
-            </Button>
+            </Button>}
             {canCreate && <Button type="button" onClick={() => { setDraftError(""); setNotice(""); setAddOpen(value => !value); }} disabled={saving} className="h-9 text-xs">
               {addOpen ? "Close" : "Add note"}
             </Button>}
