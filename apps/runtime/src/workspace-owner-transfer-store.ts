@@ -96,6 +96,9 @@ export function createWorkspaceOwnerTransfer(
     if (!targetRole) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_NOT_MEMBER", "The new owner must already be an active workspace member.");
     }
+    if (targetRole === "owner") {
+      throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_ALREADY_OWNER", "The selected member is already a workspace owner.");
+    }
     const targetIdentity = db.prepare(`
       SELECT identity.id FROM human_identities AS identity
       JOIN identity_status_events AS status ON status.identity_id=identity.id
@@ -107,14 +110,14 @@ export function createWorkspaceOwnerTransfer(
     }
     const pending = db.prepare(`
       SELECT transfer.id FROM workspace_owner_transfers AS transfer
-      WHERE transfer.organization_id=? AND transfer.from_actor_id=? AND transfer.to_actor_id=?
+      WHERE transfer.organization_id=? AND transfer.from_actor_id=?
         AND transfer.expires_at>? AND NOT EXISTS (
           SELECT 1 FROM workspace_owner_transfer_events AS event
           WHERE event.transfer_id=transfer.id
         )
-    `).get(input.scope.organizationId, fromActorId, input.targetActorId, now.toISOString());
+    `).get(input.scope.organizationId, fromActorId, now.toISOString());
     if (pending) {
-      throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_ALREADY_PENDING", "An ownership transfer to this member is already pending.");
+      throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_ALREADY_PENDING", "You already have a pending ownership transfer for this workspace.");
     }
     const id = randomUUID();
     const createdAt = now.toISOString();
