@@ -457,6 +457,53 @@ test("logout revokes the session capability for subsequent IPC connections",asyn
 });
 
 
+test("only workspace owners can assign roles and guests remain read-only",async()=>{
+ const first=await request("identities.create",{
+  displayName:"Role Manager Test",email:"role-manager@sidon.test",password:"Role-Manager-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ const second=await request("identities.create",{
+  displayName:"Guest Test",email:"guest@sidon.test",password:"Guest-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(first.ok,true);
+ assert.equal(second.ok,true);
+ const firstId=(first.result as {identity:{id:string}}).identity.id;
+ const secondId=(second.result as {identity:{id:string}}).identity.id;
+ const memberLogin=await requestWithoutSession("auth.login",{email:"role-manager@sidon.test",password:"Role-Manager-Password-2026"});
+ assert.equal(memberLogin.ok,true);
+ const memberToken=(memberLogin.result as {sessionToken:string}).sessionToken;
+ const forbidden=await requestWithSession("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"administrator",reason:"Attempted escalation"
+ },capability,memberToken);
+ assert.equal(forbidden.ok,false);
+ assert.equal(forbidden.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const selfChange=await request("workspace.role.set",{
+  actorId:"founder:local",scope:{organizationId:"founder",ventureId:"sandbox"},role:"member",reason:"Self downgrade"
+ });
+ assert.equal(selfChange.ok,false);
+ assert.equal(selfChange.error?.code,"SELF_ROLE_CHANGE_FORBIDDEN");
+
+ const assigned=await request("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"guest",reason:"Read-only guest access"
+ });
+ assert.equal(assigned.ok,true);
+ assert.equal((assigned.result as {role:string}).role,"guest");
+
+ const guestLogin=await requestWithoutSession("auth.login",{email:"guest@sidon.test",password:"Guest-Password-2026"});
+ assert.equal(guestLogin.ok,true);
+ const guestToken=(guestLogin.result as {sessionToken:string}).sessionToken;
+ const read=await requestWithSession("tasks.list",{limit:10,scope:{organizationId:"founder",ventureId:"sandbox"}},capability,guestToken);
+ assert.equal(read.ok,true);
+ const write=await requestWithSession("tasks.create",{
+  title:"Guest cannot write",description:"",idempotencyKey:randomUUID(),
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ },capability,guestToken);
+ assert.equal(write.ok,false);
+ assert.equal(write.error?.code,"WORKSPACE_PERMISSION_DENIED");
+});
+
 test("workspace member permissions allow ordinary work but deny agent administration",async()=>{
  const created=await request("identities.create",{
   displayName:"Workspace Member",email:"member@sidon.test",password:"Member-Password-2026",
