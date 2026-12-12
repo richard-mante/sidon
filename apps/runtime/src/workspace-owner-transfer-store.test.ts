@@ -241,3 +241,31 @@ test("suspending the initiating owner blocks a pending ownership transfer from b
     db.close();
   }
 });
+
+test("inactive initiating owner cannot create or cancel an ownership transfer", () => {
+  const first = setup();
+  try {
+    first.db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-create", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+    assert.throws(
+      () => createWorkspaceOwnerTransfer(first.db, { ...input, targetActorId: first.target.id }, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+  } finally {
+    first.db.close();
+  }
+
+  const second = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(second.db, { ...input, targetActorId: second.target.id }, "founder:local");
+    second.db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-cancel", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+    assert.throws(
+      () => cancelWorkspaceOwnerTransfer(second.db, transfer.id, "founder", "founder:local", "Cancel"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+    assert.equal(listWorkspaceOwnerTransfers(second.db, "founder", second.target.id)[0].status, "pending");
+  } finally {
+    second.db.close();
+  }
+});
