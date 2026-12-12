@@ -11,6 +11,25 @@ export class OrganizationStoreError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "OrganizationStoreError"; }
 }
 
+function recordInitialRoleIfAvailable(
+  db: Database.Database,
+  actorId: string,
+  organizationId: string,
+  role: "owner" | "member",
+  reason: string,
+  occurredAt: string
+): void {
+  const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_role_events'").get();
+  if (!table) return;
+  const existing = db.prepare("SELECT 1 FROM workspace_role_events WHERE actor_id=? AND organization_id=? LIMIT 1").get(actorId, organizationId);
+  if (existing) return;
+  db.prepare(`
+    INSERT INTO workspace_role_events
+      (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
+    VALUES(?,?,?,?,'granted',?,?,?)
+  `).run(randomUUID(), actorId, organizationId, role, actorId, reason, occurredAt);
+}
+
 export function initializeOrganizationStore(db: Database.Database): void {
   db.exec([
     "CREATE TABLE IF NOT EXISTS organizations (id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('active','suspended')), created_by TEXT NOT NULL, created_at TEXT NOT NULL)",
@@ -32,6 +51,7 @@ export function initializeOrganizationStore(db: Database.Database): void {
     db.prepare("INSERT OR IGNORE INTO ventures(id,organization_id,name,slug,status,created_by,created_at) VALUES('sandbox','founder','Sandbox Venture','sandbox','active','founder:local',?)").run(now);
     const existing = db.prepare("SELECT 1 FROM scope_membership_events WHERE actor_id='founder:local' AND organization_id='founder' AND venture_id IS NULL LIMIT 1").get();
     if (!existing) db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,'founder:local','founder',NULL,'granted','founder:local','Initial local founder ownership',?)").run(randomUUID(), now);
+    recordInitialRoleIfAvailable(db, "founder:local", "founder", "owner", "Initial local founder ownership", now);
   });
   seed();
 }
@@ -70,7 +90,7 @@ export function resolveDefaultScope(db: Database.Database, actorId: string): Pri
     try { assertScopeAccess(db, actorId, scope); return scope; }
     catch (error) { if (!(error instanceof OrganizationStoreError) || error.code !== "SCOPE_FORBIDDEN") throw error; }
   }
-  throw new OrganizationStoreError("NO_ACCESSIBLE_VENTURE", "The founder principal has no active venture membership.");
+  throw new OrganizationStoreError("NO_ACCESSIBLE_VENTURE", "The authenticated identity has no active venture membership.");
 }
 
 export function createOrganization(db: Database.Database, inputValue: unknown, actor: FounderActor, now = new Date().toISOString()): OrganizationRecord {
@@ -81,6 +101,7 @@ export function createOrganization(db: Database.Database, inputValue: unknown, a
     try { db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)").run(id, input.name, input.slug, actor.id, now); }
     catch (error) { if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "An organization with this slug already exists."); throw error; }
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)").run(randomUUID(), actor.id, id, actor.id, "Organization creator ownership", now);
+    recordInitialRoleIfAvailable(db, actor.id, id, "owner", "Organization creator ownership", now);
     return { id, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now };
   });
   return transaction();
@@ -108,7 +129,9 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     const venture = db.prepare("SELECT 1 FROM ventures WHERE id=? AND organization_id=? AND status='active'").get(input.ventureId, input.organizationId);
     if (!venture) throw new OrganizationStoreError("VENTURE_NOT_AVAILABLE", "The venture does not exist in this organization or is not active.");
   }
-  db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, new Date().toISOString());
+  const now = new Date().toISOString();
+  db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, now);
+  if (input.state === "granted") recordInitialRoleIfAvailable(db, input.actorId, input.organizationId, "member", "Initial role for granted membership", now);
 }
 
 export function listAccessibleScopes(db: Database.Database, actorId: string): PrincipalScope[] {
@@ -144,7 +167,7 @@ export function createWorkspaceWithVenture(db: Database.Database, inputValue: un
       db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)")
         .run(organizationId, input.name, input.slug, actor.id, now);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "An organization with this slug already exists.");
+      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "A workspace with this slug already exists.");
       throw error;
     }
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)")
@@ -153,9 +176,10 @@ export function createWorkspaceWithVenture(db: Database.Database, inputValue: un
       db.prepare("INSERT INTO ventures(id,organization_id,name,slug,status,created_by,created_at) VALUES(?,?,?,?,'active',?,?)")
         .run(ventureId, organizationId, input.initialVenture.name, input.initialVenture.slug, actor.id, now);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("VENTURE_SLUG_EXISTS", "The initial venture slug already exists in this organization.");
+      if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("VENTURE_SLUG_EXISTS", "The initial venture slug already exists in this workspace.");
       throw error;
     }
+    recordInitialRoleIfAvailable(db, actor.id, organizationId, "owner", "Workspace creator ownership", now);
     return {
       organization: { id: organizationId, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now },
       venture: { id: ventureId, organizationId, name: input.initialVenture.name, slug: input.initialVenture.slug, status: "active" as const, createdBy: actor.id, createdAt: now }
