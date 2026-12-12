@@ -71,6 +71,10 @@ import {
   workspaceAccessGetSchema,
   workspaceMemberListSchema,
   workspaceMemberRemoveSchema,
+  workspaceOwnerTransferCreateSchema,
+  workspaceOwnerTransferListSchema,
+  workspaceOwnerTransferAcceptSchema,
+  workspaceOwnerTransferCancelSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -92,6 +96,7 @@ import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
+import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorkspaceOwnerTransfer, listWorkspaceOwnerTransfers, WorkspaceOwnerTransferError } from "./workspace-owner-transfer-store.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -1052,6 +1057,33 @@ async function handle(
         return { ...base, ok: true, result: { removed: true } };
       }
 
+      case "workspace.owner-transfers.create": {
+        const input = workspaceOwnerTransferCreateSchema.parse(request.payload);
+        const transfer = createWorkspaceOwnerTransfer(db, input, principal.actor.id);
+        return { ...base, ok: true, result: { transfer } };
+      }
+
+      case "workspace.owner-transfers.list": {
+        const input = workspaceOwnerTransferListSchema.parse(request.payload);
+        const transfers = db.transaction(() => {
+          assertScopeAccess(db, principal.actor.id, input.scope);
+          return listWorkspaceOwnerTransfers(db, input.scope.organizationId, principal.actor.id);
+        })();
+        return { ...base, ok: true, result: { transfers } };
+      }
+
+      case "workspace.owner-transfers.accept": {
+        const input = workspaceOwnerTransferAcceptSchema.parse(request.payload);
+        const transfer = acceptWorkspaceOwnerTransfer(db, input.transferId, principal.actor.id);
+        return { ...base, ok: true, result: { transfer } };
+      }
+
+      case "workspace.owner-transfers.cancel": {
+        const input = workspaceOwnerTransferCancelSchema.parse(request.payload);
+        cancelWorkspaceOwnerTransfer(db, input.transferId, input.scope.organizationId, principal.actor.id, input.reason);
+        return { ...base, ok: true, result: { cancelled: true } };
+      }
+
       case "workspace.invitations.create": {
         const input = workspaceInvitationCreateSchema.parse(request.payload);
         const created = db.transaction(() => {
@@ -1110,6 +1142,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceInvitationError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof WorkspaceOwnerTransferError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceAuthorizationError) {
