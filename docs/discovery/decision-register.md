@@ -26,6 +26,8 @@
 | P-010 | Founder ventures should use the same platform as external users, with appropriate isolation | Accepted direction | Internal operational privileges and tenant isolation design open |
 | P-011 | Full marketing/advertising automation need not be delivered in the first implementation | Accepted direction | Keep extensibility in product and system design |
 | P-012 | Discovery and architecture must precede production feature coding | Accepted | This milestone is the current work |
+| P-013 | Native desktop and mobile shells should use Tauri 2; do not introduce Capacitor | Accepted constraint | Validate Tauri 2 platform capability per feature; no Capacitor-based native shell |
+| P-014 | Next.js is the preferred shared web application candidate | Preferred direction, not final selection | Compare against current React/Vite implementation and validate static/native build constraints |
 
 ## B. Existing decisions requiring explicit review
 
@@ -45,7 +47,7 @@
 | A-001 | Canonical identity and workspace hierarchy | Open | Model personal workspace, organisation, business, project, membership and cross-context access |
 | A-002 | Public multi-tenant isolation strategy | Open | Threat model and isolation analysis across DB, storage, queues, logs, backups, models and execution |
 | A-003 | Web application framework | Open | Compare Next.js and current React/Vite; static export, routing, server boundary and Tauri |
-| A-004 | Tauri desktop and Android strategy | Open | Tauri 2 capability/build spikes, native APIs, background restrictions and app-store packaging |
+| A-004 | Tauri desktop and Android strategy | Open, constrained to Tauri 2 | Tauri 2 capability/build spikes, native APIs, background restrictions and app-store packaging; Capacitor is excluded |
 | A-005 | Cloud/local runtime split | Open | Always-on workflows, local files, offline work, sync, device availability and failure modes |
 | A-006 | Primary database topology | Open | Local SQLite, cloud PostgreSQL or other options; tenant isolation, concurrency, migrations and sync |
 | A-007 | Durable workflow/orchestration engine | Open | Requirements and candidate comparison; retries, leases, checkpointing, approvals, cancellation, recovery |
@@ -58,7 +60,7 @@
 | A-014 | Identity, authentication and authorisation | Open | Public signup, organisations, invitations, roles, device trust, step-up and service identities |
 | A-015 | Proactive recommendation engine | Open | Signal sources, ranking, evidence, confidence, feedback and notification fatigue |
 | A-016 | Opportunity discovery and outreach | Open | Permitted data sources, licensing, privacy, contact policy and opt-out handling |
-| A-017 | UI information architecture and design system | Open | Persona flows, adaptive navigation, accessibility and visual research |
+| A-017 | UI information architecture and design system | Open | Persona flows, adaptive navigation, accessibility and visual research; preferred foundations include Tailwind, Base UI (not Radix), Hugeicons and Sora, subject to current compatibility checks |
 | A-018 | Pricing, metering and platform administration | Open | Cost-to-serve, plan limits, billing, support and abuse prevention |
 | A-019 | Data lifecycle and portability | Open | Export, retention, deletion, backup, recovery and tenant closure |
 | A-020 | Observability and service operations | Open | Traceability, metrics, logs, incident response and tenant-safe support access |
