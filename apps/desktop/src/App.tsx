@@ -341,7 +341,7 @@ export default function App() {
   }, []);
 
   const createConversationThread = useCallback(async () => {
-    if (!selectedScope || conversationLoading || conversationSending) return;
+    if (!selectedScope || conversationLoading || conversationSending || !workspacePermissions.includes("conversation.create")) return;
     setConversationError("");
     try {
       const result = await invoke<{ conversation: Conversation }>("create_conversation", {
@@ -355,7 +355,7 @@ export default function App() {
     } catch (error) {
       setConversationError(String(error));
     }
-  }, [selectedScope, conversationLoading, conversationSending, refreshConversations]);
+  }, [selectedScope, conversationLoading, conversationSending, refreshConversations, workspacePermissions]);
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
@@ -371,6 +371,10 @@ export default function App() {
       return;
     }
 
+    if (!workspacePermissions.includes("conversation.create")) {
+      setConversationError("Your workspace role allows reading conversations but not sending messages.");
+      return;
+    }
     if (!selectedScope || !activeConversationId || !modelId) return;
     if (provider === "nvidia-nim" && !nvidiaConversationSharingEnabled) {
       setConversationError("NVIDIA conversation sharing is disabled. Enable it in Model Settings to use hosted inference.");
