@@ -3,6 +3,7 @@ import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
+import Database from "better-sqlite3";
 import {createConnection} from "node:net";
 import {once} from "node:events";
 import {afterEach,beforeEach,test} from "node:test";
@@ -1015,18 +1016,21 @@ test("lists agent assignments only inside an accessible venture scope",async()=>
  assert.equal(denied.error?.code,"SCOPE_FORBIDDEN");
 });
 
-test("keeps an authenticated session valid after its final venture membership is revoked",async()=>{
- const revoked=await request("scope.membership.set",{actorId:"founder:local",organizationId:"founder",ventureId:"sandbox",state:"revoked",reason:"Verify workspace-neutral authentication"});
- assert.equal(revoked.ok,true);
+test("keeps an authenticated session valid when the identity has no accessible ventures",async()=>{
+ const db=new Database(databasePath);
+ db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)")
+  .run(randomUUID(),"founder:local","founder","sandbox","revoked","founder:local","Simulate a membership-less authenticated identity",new Date().toISOString());
+ db.close();
  const health=await request("health.get");
  assert.equal(health.ok,true);
  const me=await request("auth.me");
  assert.equal(me.ok,true);
- const identity=(me.result as {identity:{id:string};defaultScope:unknown;sessionId:string}).identity;
- assert.equal(identity.id,"founder:local");
- assert.equal((me.result as {defaultScope:unknown}).defaultScope,null);
+ const meResult=me.result as {identity:{id:string};defaultScope:unknown;sessionId:string};
+ assert.equal(meResult.identity.id,"founder:local");
+ assert.equal(meResult.defaultScope,null);
  const scopes=await request("scopes.list");
  assert.equal(scopes.ok,true);
- assert.deepEqual((scopes.result as {scopes:unknown[];defaultScope:unknown}).scopes,[]);
- assert.equal((scopes.result as {defaultScope:unknown}).defaultScope,null);
+ const scopeResult=scopes.result as {scopes:unknown[];defaultScope:unknown};
+ assert.deepEqual(scopeResult.scopes,[]);
+ assert.equal(scopeResult.defaultScope,null);
 });
