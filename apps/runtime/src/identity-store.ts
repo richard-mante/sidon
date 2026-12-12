@@ -64,11 +64,12 @@ function revokeActiveSessions(db: Database.Database, identityId: string, actorId
     SELECT session.id
     FROM auth_sessions AS session
     WHERE session.identity_id=?
+      AND session.expires_at>?
       AND (
         SELECT event_type FROM auth_session_events
         WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1
       )='issued'
-  `).all(identityId) as Row[];
+  `).all(identityId, occurredAt) as Row[];
   const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
   for (const session of activeSessions) {
     revoke.run(randomUUID(), String(session.id), actorId, reason, occurredAt);
@@ -560,10 +561,10 @@ export function changeAuthenticatedIdentityPassword(
     const otherActiveSessions = db.prepare(`
       SELECT session.id
       FROM auth_sessions AS session
-      WHERE session.identity_id=? AND session.id<>?
+      WHERE session.identity_id=? AND session.id<>? AND session.expires_at>?
         AND (SELECT event_type FROM auth_session_events
              WHERE session_id=session.id ORDER BY sequence DESC LIMIT 1)='issued'
-    `).all(identityId, currentSessionId) as Row[];
+    `).all(identityId, currentSessionId, now) as Row[];
     const revoke = db.prepare("INSERT INTO auth_session_events(id,session_id,event_type,actor_id,reason,occurred_at) VALUES(?,?,'revoked',?,?,?)");
     for (const session of otherActiveSessions) {
       revoke.run(randomUUID(), String(session.id), identityId, "Other sessions revoked after password change", now);
