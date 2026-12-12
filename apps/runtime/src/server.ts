@@ -68,6 +68,8 @@ import {
   workspaceInvitationListSchema,
   workspaceInvitationRevokeSchema,
   workspaceInvitationAcceptSchema,
+  workspaceMemberListSchema,
+  workspaceMemberRemoveSchema,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task
@@ -87,6 +89,7 @@ import {
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { assertWorkspacePermission, getWorkspaceRole, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
+import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -1000,6 +1003,32 @@ async function handle(
         return { ...base, ok: true, result: { actorId: input.actorId, role } };
       }
 
+      case "workspace.members.list": {
+        const input = workspaceMemberListSchema.parse(request.payload);
+        const members = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.members.manage");
+          return listWorkspaceMembers(db, input.scope.organizationId);
+        })();
+        return { ...base, ok: true, result: { members } };
+      }
+
+      case "workspace.members.remove": {
+        const input = workspaceMemberRemoveSchema.parse(request.payload);
+        db.transaction(() => {
+          const actorRole = assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "workspace.members.manage");
+          if (input.actorId === principal.actor.id) {
+            throw new WorkspaceAuthorizationError("SELF_REMOVAL_FORBIDDEN", "You cannot remove your own workspace membership.");
+          }
+          const targetRole = getWorkspaceRole(db, input.actorId, input.scope.organizationId);
+          if (!targetRole) throw new WorkspaceMembershipError("WORKSPACE_MEMBER_NOT_FOUND", "The account is not an active member of this workspace.");
+          if (actorRole !== "owner" && (targetRole === "owner" || targetRole === "administrator")) {
+            throw new WorkspaceAuthorizationError("WORKSPACE_PERMISSION_DENIED", "Only a workspace owner may remove an owner or administrator.");
+          }
+          removeWorkspaceMember(db, input.actorId, input.scope.organizationId, principal.actor.id, input.reason);
+        })();
+        return { ...base, ok: true, result: { removed: true } };
+      }
+
       case "workspace.invitations.create": {
         const input = workspaceInvitationCreateSchema.parse(request.payload);
         const created = db.transaction(() => {
@@ -1054,6 +1083,9 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
+    if (error instanceof WorkspaceMembershipError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof WorkspaceInvitationError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
