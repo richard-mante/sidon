@@ -105,12 +105,22 @@ export function createWorkspaceInvitation(
   if (String(identity.id) === invitedBy) {
     throw new WorkspaceInvitationError("INVITATION_SELF_FORBIDDEN", "You cannot invite your own account.");
   }
-  const membership = db.prepare(`
-    SELECT event_type FROM scope_membership_events
-    WHERE actor_id=? AND organization_id=? AND venture_id IS NULL
-    ORDER BY sequence DESC LIMIT 1
-  `).get(String(identity.id), input.scope.organizationId) as Row | undefined;
-  if (membership?.event_type === "granted") {
+  // A venture-only membership is still a workspace relationship. Checking only
+  // the organization-level row allowed invitations to be issued to accounts that
+  // already had access through a specific venture.
+  const activeMembership = db.prepare(`
+    SELECT 1 FROM scope_membership_events AS event
+    WHERE event.actor_id=? AND event.organization_id=?
+      AND event.sequence=(
+        SELECT MAX(latest.sequence) FROM scope_membership_events AS latest
+        WHERE latest.actor_id=event.actor_id
+          AND latest.organization_id=event.organization_id
+          AND latest.venture_id IS event.venture_id
+      )
+      AND event.event_type='granted'
+    LIMIT 1
+  `).get(String(identity.id), input.scope.organizationId);
+  if (activeMembership) {
     throw new WorkspaceInvitationError("INVITATION_ALREADY_MEMBER", "This account is already a member of the workspace.");
   }
   const duplicate = db.prepare(`
