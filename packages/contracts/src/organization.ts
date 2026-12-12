@@ -100,6 +100,41 @@ export const workspaceMemberRemoveSchema = z.object({
   reason: z.string().trim().min(3).max(500)
 }).strict();
 
+export const workspaceOwnerTransferCreateSchema = z.object({
+  targetActorId: z.string().trim().min(1).max(128),
+  scope: principalScopeSchema,
+  expiresInHours: z.number().int().min(1).max(168).default(72)
+}).strict();
+
+export const workspaceOwnerTransferListSchema = z.object({
+  scope: principalScopeSchema
+}).strict();
+
+export const workspaceOwnerTransferAcceptSchema = z.object({
+  transferId: z.string().uuid()
+}).strict();
+
+export const workspaceOwnerTransferCancelSchema = z.object({
+  transferId: z.string().uuid(),
+  scope: principalScopeSchema,
+  reason: z.string().trim().min(3).max(500)
+}).strict();
+
+export const workspaceOwnerTransferRecordSchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().min(1).max(128),
+  fromActorId: z.string().min(1).max(128),
+  fromDisplayName: z.string().min(1).max(120),
+  toActorId: z.string().min(1).max(128),
+  toDisplayName: z.string().min(1).max(120),
+  expiresAt: z.string().datetime(),
+  createdAt: z.string().datetime(),
+  status: z.enum(["pending", "accepted", "cancelled", "expired"])
+}).strict();
+
+export type WorkspaceOwnerTransferCreate = z.infer<typeof workspaceOwnerTransferCreateSchema>;
+export type WorkspaceOwnerTransferRecord = z.infer<typeof workspaceOwnerTransferRecordSchema>;
+
 export const workspaceMemberRecordSchema = z.object({
   actorId: z.string().min(1).max(128),
   displayName: z.string().min(1).max(120),
