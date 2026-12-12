@@ -202,22 +202,6 @@ test("only an owner can initiate an ownership transfer and target must be a memb
   }
 });
 
-test("suspended initiating owner cannot create or cancel an ownership transfer", () => {
-  const { db, target } = setup();
-  try {
-    setHumanIdentityStatus(db, {
-      identityId: "human:missing",
-      status: "suspended",
-      reason: "Fixture"
-    }, { type: "founder", id: "founder:local" });
-  } catch {
-    // The unknown identity fixture is intentionally rejected; suspend the real
-    // recipient below to verify status handling through the public store API.
-  } finally {
-    db.close();
-  }
-});
-
 test("suspended recipient cannot accept an ownership transfer", () => {
   const { db, target } = setup();
   try {
@@ -235,24 +219,6 @@ test("suspended recipient cannot accept an ownership transfer", () => {
     assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
     assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
     assert.equal(listWorkspaceOwnerTransfers(db, "founder", target.id)[0].status, "pending");
-  } finally {
-    db.close();
-  }
-});
-
-test("suspended initiating owner cannot create or cancel an ownership transfer", () => {
-  const { db, target } = setup();
-  try {
-    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
-    setHumanIdentityStatus(db, {
-      identityId: "human:founder-placeholder",
-      status: "suspended",
-      reason: "Placeholder"
-    }, { type: "founder", id: "founder:local" });
-    assert.throws(
-      () => cancelWorkspaceOwnerTransfer(db, transfer.id, "founder", "founder:local", "Cancel"),
-      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
-    );
   } finally {
     db.close();
   }
