@@ -112,7 +112,7 @@ function equalSecret(candidate: string, expected: Buffer): boolean {
 
 function requireFounderActor(principal: RuntimePrincipal): { type: "founder"; id: string } {
   if (principal.actor.type !== "founder" || principal.actor.id !== "founder:local") {
-    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer workspaces, ventures and memberships.");
+    throw new OrganizationStoreError("ORGANIZATION_ADMIN_UNAUTHORIZED", "Only the local founder may administer organizations, ventures and memberships.");
   }
   return { type: "founder", id: "founder:local" };
 }
