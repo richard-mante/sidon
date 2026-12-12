@@ -1076,7 +1076,7 @@ export default function App() {
     event.preventDefault();
     if (busy) return;
     const toSlug = (value: string) => value.trim().toLowerCase().normalize("NFKD")
-      .replace(/\\p{Diacritic}/gu, "")
+      .replace(/\p{Diacritic}/gu, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 64)
@@ -1310,8 +1310,8 @@ export default function App() {
   }
 
   if (scopes.length === 0 && !selectedScope) {
-    const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-    const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+    const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
+    const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     return (
       <main className="min-h-screen bg-[#080d10] px-5 py-12 text-white">
         <section className="mx-auto flex min-h-[75vh] w-full max-w-2xl flex-col justify-center">
