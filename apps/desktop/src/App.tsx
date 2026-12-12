@@ -1056,7 +1056,7 @@ export default function App() {
   }
 
   async function rejectProcedure(procedure: Procedure) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create")) return;
     setBusy(true);
     try {
       await invoke("transition_procedure", {
@@ -1595,7 +1595,9 @@ export default function App() {
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy === authStatus.identity?.id && (
                       publicationRequests.some(request => request.procedureId === procedure.definition.id && request.version === procedure.definition.version)
                         ? <small>Publication approval pending</small>
-                        : <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
+                        : workspacePermissions.includes("procedure.create")
+                          ? <Button className="operation-review" onClick={() => { setPublicationRequestReason(""); setPublicationRequestTarget(procedure); }} disabled={busy}>Request publication</Button>
+                          : <small>Publication request permission required</small>
                     )}
                     {procedure.currentLifecycle === "approved" && procedure.definition.createdBy !== authStatus.identity?.id && <small>Awaiting author publication request</small>}
                     <Button variant="ghost" className="operation-history" onClick={() => void viewProcedureHistory(procedure)} disabled={busy}>History</Button>
