@@ -1455,9 +1455,10 @@ test("revoking an identity session invalidates an already-open native-host conne
  });
  assert.equal(suspended.ok,true);
 
+ const closed=once(socket,"close");
  socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation:"health.get",payload:{}})+"\\n");
  const response=JSON.parse(await readLine()) as RuntimeResponse;
  assert.equal(response.ok,false);
  assert.equal(response.error?.code,"SESSION_INVALID");
- await once(socket,"close");
+ await closed;
 });
