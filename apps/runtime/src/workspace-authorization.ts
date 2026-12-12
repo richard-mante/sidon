@@ -160,7 +160,9 @@ export function recordWorkspaceRole(
   if (!organization) {
     throw new WorkspaceAuthorizationError("WORKSPACE_UNAVAILABLE", "The workspace is not available.");
   }
-  if (input.role === "owner" && input.state === "revoked") {
+  const currentRole = getWorkspaceRole(db, input.actorId, input.organizationId);
+  const removesOwner = currentRole === "owner" && (input.state === "revoked" || input.role !== "owner");
+  if (removesOwner) {
     const owners = db.prepare(`
       SELECT COUNT(*) AS count FROM (
         SELECT actor_id, role, event_type,
@@ -168,7 +170,7 @@ export function recordWorkspaceRole(
         FROM workspace_role_events WHERE organization_id=?
       ) WHERE position=1 AND role='owner' AND event_type='granted'
     `).get(input.organizationId) as Row;
-    if (Number(owners.count) <= 1 && getWorkspaceRole(db, input.actorId, input.organizationId) === "owner") {
+    if (Number(owners.count) <= 1) {
       throw new WorkspaceAuthorizationError("LAST_WORKSPACE_OWNER", "A workspace must retain at least one active owner.");
     }
   }
