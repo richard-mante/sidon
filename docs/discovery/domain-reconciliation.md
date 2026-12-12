@@ -1,0 +1,157 @@
+# SIDON Domain Model — Repository Reconciliation
+
+**Status:** Source-inspected reconciliation snapshot; incomplete and not runtime-verified  
+**Inspected ref:** `main` at the discovery baseline used for this review  
+**Companion proposal:** [Canonical domain model](canonical-domain-model.md)  
+**Purpose:** compare the proposed domain model with the current repository so future design preserves valid foundations and exposes actual gaps.
+
+> This is a bounded source review, not a full security audit, migration rehearsal, build or test run. The Git tree contained 302 tracked files at inspection time. The review examined the runtime database initializer, identity and organisation stores, task/operation stores, agent registry and assignment store, policy/control stores, core contracts, domain state machines, knowledge/conversation stores and the runtime request router. Areas not examined in depth remain unknown.
+
+## 1. Executive findings
+
+SIDON has meaningful reusable foundations. The current implementation is not an empty shell and should not be rewritten wholesale. The strongest foundations are:
+- a local SQLite runtime with numbered, transactional schema initialization;
+- human identity credentials and revocable session-event history;
+- organisation/venture scoping with append-only membership events;
+- operation and task records with idempotency and scope checks;
+- versioned agent/skill definitions and lifecycle state machines;
+- persisted agent assignment proposals and append-only assignment events;
+- policy, approval, budget and emergency-control stores/contracts;
+- conversation and knowledge records, source metadata, full-text search and a scoped knowledge graph.
+
+The main architectural mismatch is that the current domain assumes an organisation-plus-venture scope nearly everywhere. The proposed model requires a first-class workspace boundary that can be personal or organisational, with business/project/team/customer contexts below it. The current model also has a founder-centric actor and authority system.
+
+The largest execution gap remains important: contracts and state machines describe agent-run lifecycle states, but the inspected runtime database/store/router currently persist and expose assignment proposals rather than a complete agent-run execution lifecycle.
+
+## 2. Evidence and current-state inventory
+
+| Area | Source evidence inspected | Observed state | Reconciliation |
+|---|---|---|---|
+| Database/migrations | `apps/runtime/src/database.ts` | SQLite `user_version`; migrations 1–6 initialise stores in transactions. Migration 6 initialises agent assignment persistence. | Preserve migration history; add future numbered migrations only. These are initializer functions, not separate SQL migration files. |
+| Identity | `identity-store.ts`, `contracts/identity.ts` | Human identities, password hashing, sessions with token digests, status/credential events; actor type inferred as founder or human. | Preserve credential/session security foundations; generalise identity and actor model without making AI workers human accounts. |
+| Principal | `principal.ts` | Runtime principal contains founder/human actor, identity, default organisation/venture scope and session ID. | Replace implicit default scope with explicit workspace memberships and selected workspace context over time. |
+| Organisation/venture | `organization-store.ts`, `contracts/organization.ts` | Organisations, ventures, scope membership events; seeded `founder` organisation and `sandbox` venture; workspace creation requires an initial venture. | Preserve records as compatibility concepts; define mapping of organisation, workspace and venture before changing data. |
+| Task | `task-store.ts` | Task table requires organisation and venture, status constrained to `queued`, idempotency key and composite venture FK. | Extend lifecycle and workspace ownership; do not equate a task row with an operation or agent run. |
+| Operations | `operation-store.ts`, `contracts/operations.ts` | Rich operation lifecycle, risk, acceptance criteria, input refs, procedure ref, scope and versioning. | Strong candidate for the durable user-facing work/goal lifecycle; clarify relationship to project/task/workflow. |
+| Agent/skill registry | `agent-registry.ts`, contracts and domain state machines | Versioned skills and agent profiles with lifecycle/evaluation concepts. | Preserve as worker/skill catalogue foundation; add explicit worker principal and install/ownership scopes. |
+| Agent assignment | `agent-execution-store.ts`, `contracts/agent-execution.ts` | Persisted assignments and append-only events, scoped by organisation/venture; assignment creation/decision routes. | Map to Assignment. Current route requires founder actor; broaden to delegated authority under policy after governance integration. |
+| Agent run | `contracts/agent-execution.ts`, `packages/domain/src/agent-execution/index.ts` | Run statuses and transition guards are defined in contracts/domain. | Do not claim durable execution: no agent-run table/store or agent-run request route was found in the inspected runtime database/store/router. |
+| Governance | `policy-store.ts`, `control-store.ts`, `contracts/policy.ts`, `domain/policy/engine.ts` | Permission grants, approval records/events, budget limits/reservations, emergency-control events and a policy evaluator exist. | Preserve the primitives. The inspected runtime router has no policy/approval/budget decision endpoint or visible tool broker integration; existence of stores is not proof of enforced side-effect authorisation. |
+| Conversations | `conversation-store.ts`, `contracts/conversations.ts` | Conversations/messages scoped by organisation/venture; target types central, venture, department, agent. | Preserve as communication context; decouple target routing from tenant ownership and ensure no implied agent execution. |
+| Knowledge | `knowledge-store.ts`, `knowledge-search.ts`, `knowledge-graph.ts`, `contracts/knowledge.ts` | Sources, documents, chunks, FTS search, entities and claims; knowledge is scoped by organisation/venture. | Preserve provenance and graph foundations; generalise workspace scope, add explicit file/version abstraction and validate retrieval isolation. |
+| Runtime context | `sidon-context.ts` | System prompt explicitly describes a founder/CEO and private AI-operated software-venture organisation; states department and agent execution are not connected. | This is a direct product contradiction to the general-purpose target; replace with authenticated workspace-derived context only after context contract redesign. |
+| Request router | `server.ts` | Auth, operations, agents/assignments, procedures, conversations, knowledge, tasks, workspaces, organisations, ventures and scope membership routes. | Good local application boundary, but routes must progressively move from founder-only and organisation/venture assumptions to workspace membership and action-level policy. |
+
+## 3. Detailed mismatches against the proposed model
+
+### 3.1 Workspace and tenant boundary
+
+**Observed:** `PrincipalScope` is exactly `organizationId + ventureId`. Contracts for operations, conversations and knowledge reuse this scope. Task and assignment tables persist both identifiers. Organisation creation seeds a founder-owned organisation and sandbox venture. Workspace creation includes an initial venture.
+
+**Target:** workspace is the primary tenant and data-isolation boundary. A personal workspace must not require a company or venture. Organisation, business profile, team, location and project are contexts/resources within a workspace, not mandatory tenant nesting.
+
+**Recommendation:** introduce a workspace identifier as the new canonical scope in additive migrations and contracts. Build explicit compatibility mapping:
+- current founder organisation → initial personal or founder workspace (requires product decision);
+- current venture → business/project context only after its actual semantics are confirmed;
+- organisation → real-world organisation record, not automatically workspace.
+Do not bulk rename current records or change foreign keys until every store, route, UI selector and persisted record has a migration plan.
+
+### 3.2 Identity, membership and actor authority
+
+**Observed:** identity records have actor types `founder | human`; principal actor has the same types. Scope membership is a separate append-only event log, but it is not a general workspace-membership model. Workspace/organisation/venture creation and membership administration routes call founder-only guards. Agent assignment creation and decision routes are also founder-only.
+
+**Target:** users can join multiple personal/organisation workspaces; actor types include human, AI worker, integration and system. Membership is explicit and revocable. AI workers act through constrained principals, not by impersonating the founder.
+
+**Recommendation:** retain user authentication records and introduce workspace membership as a separate domain. Make actor identity an extensible discriminated union; do not simply add string values without revisiting all policy, audit and contract exhaustiveness. Distinguish account identity, actor, principal and delegated authority. Define role and resource-grant semantics before widening founder-only endpoints.
+
+### 3.3 Work, assignment and execution
+
+**Observed:** operations have a broad lifecycle and acceptance criteria. Tasks are minimal queued records. Agent assignments are durable and evented. Agent run contracts and transition guards exist but were not found persisted or routed in the runtime source inspected.
+
+**Target:** goal, plan, project, task, assignment, workflow run and agent run are separate entities.
+
+**Recommendation:**
+- Treat `operations` as a candidate work-intake/goal aggregate, not automatically rename it to task.
+- Preserve `tasks` as actionable units but define a lifecycle beyond queued and decide whether tasks are children of operations/projects.
+- Map assignment store to the proposed Assignment entity.
+- Design durable AgentRun persistence, leases, attempt records, idempotency, interruption/recovery and verification evidence as a separate execution workstream.
+- Workflow definitions/runs should be modelled separately from agent runs.
+
+### 3.4 Governance and side effects
+
+**Observed:** policy evaluator and stores contain meaningful controls: scope-matched grants, action/tool/environment constraints, risk ceilings, approval payload digests, expiry, budget checks and emergency-stop state. However, the inspected server route case list contains no policy decision or approval management routes, and `server.ts` does not import the policy store/evaluator in the inspected source. The assignment route enforces a founder actor rather than an integrated per-action policy decision.
+
+**Target:** all consequential tool side effects are authorised at the execution boundary using current policy, approval, budget and revocation state.
+
+**Recommendation:** do not remove the existing policy engine. First trace all call sites and any other execution entry points, then design a single tool/action broker that performs live policy checks immediately before side effects. Persist decision evidence and link it to actor, workspace, assignment/run, exact payload digest and external invocation. Test denial, expiry, revocation, replay, budget exhaustion and emergency stop.
+
+### 3.5 Knowledge and files
+
+**Observed:** knowledge sources/documents/chunks, full-text search and a graph of entities/claims exist, all using organisation/venture scope. The graph entity types include person, organisation, venture, project, concept, technology, agent, skill and document. The inspected model is not yet a general-purpose file vault with immutable binary versions and reusable file references.
+
+**Target:** Fobbie-like centralised Drive is not assumed here; SIDON's own canonical knowledge/file model needs file metadata, versions, permissions, provenance, derived items and scoped retrieval.
+
+**Recommendation:** preserve the source/document/chunk and claim/graph work. Model binary File and FileVersion separately from parsed KnowledgeItem and SourceReference. Ensure search indexes, embeddings and graph records carry the same workspace scope and deletion/export lifecycle as source files.
+
+### 3.6 Product context and UX assumptions
+
+**Observed:** `sidon-context.ts` explicitly injects founder/CEO, private AI-operated organisation and software venture portfolio assumptions. Conversation targets are central/venture/department/agent.
+
+**Target:** SIDON supports personal, independent professional, small-business and organisation contexts. Users begin with ordinary goals; they should not need to understand departments or agent routing.
+
+**Recommendation:** system context must be assembled from verified account + active workspace + user-selected context + explicit authorisations. Keep specialist/department views as optional organisational abstractions, not universal concepts. A conversation addressed to an agent must not imply an executable agent runtime exists.
+
+## 4. Preserve, generalise, build and investigate
+
+| Disposition | Current area | Next action |
+|---|---|---|
+| Preserve | SQLite migration discipline and transaction boundaries | Maintain immutable numbered migrations; add backup/restore and migration rehearsal coverage. |
+| Preserve | Password hashing, token digest storage, session event history | Review session revocation and device/session lifecycle for multi-device and public service. |
+| Preserve + generalise | Organisation/venture membership history | Add workspace membership and compatibility mapping; avoid destructive rename. |
+| Preserve + extend | Operation lifecycle and acceptance criteria | Define relation to goal, project and task. |
+| Preserve | Agent/skill versioning and lifecycle guards | Add install scope, worker principal and policy-bound execution identity. |
+| Preserve + generalise | Assignment persistence and event history | Remove founder-only coupling only after authority model exists. |
+| Build | Durable agent-run persistence and runtime orchestration | Run records, attempts, leases, checkpoints, recovery, cancellation, verification and event history. |
+| Integrate | Policy/approval/budget/emergency controls | Enforce through one execution broker and every side-effect route. |
+| Preserve + generalise | Conversations and knowledge graph | Introduce workspace scope and explicit access-aware retrieval. |
+| Build | File and file-version model | Separate binary storage, metadata, versioning, sharing, retention and provenance. |
+| Investigate | Public multi-user identity/onboarding | Verify signup, invitation, account recovery, workspace switching, member roles and support access. |
+| Investigate | Local vs cloud execution placement | Define device identity, offline semantics, sync conflicts, cloud continuity and mobile background constraints. |
+
+## 5. Proposed additive migration sequence (not approved)
+
+1. **M0 — Baseline and backup:** snapshot representative local databases; enumerate schema, indexes, triggers, foreign keys, records and app versions.
+2. **M1 — Workspace identity:** add workspace records and explicit workspace membership/events; do not remove organisation/venture columns.
+3. **M2 — Compatibility mapping:** backfill workspace IDs for existing organisation/venture records with deterministic mapping and reconciliation report; handle founder/sandbox explicitly.
+4. **M3 — Scope contracts:** add workspace-aware contract versions and dual-read/dual-write adapters behind tests; avoid silently accepting missing scope.
+5. **M4 — Resource ownership:** migrate operations, tasks, conversations, knowledge, assignments, policies, budgets and audit records to workspace scope.
+6. **M5 — Authorisation:** add role/resource grant evaluation and tenant-isolation tests; route all side effects through a policy broker.
+7. **M6 — Execution:** persist agent runs, attempts and leases; implement worker recovery and independent verification.
+8. **M7 — Retire legacy scope:** only after telemetry and integrity checks show all reads/writes use canonical workspace IDs; remove old columns in a separately approved migration.
+
+This sequence is a planning hypothesis. The final sequence depends on complete schema and data inspection, app compatibility, backup/restore, and a tested rollback/forward-recovery strategy.
+
+## 6. Required verification work
+
+The following was not performed as part of this source review:
+- [ ] Run the full monorepo test suite and record exact commands/results.
+- [ ] Run desktop/runtime build and smoke tests.
+- [ ] Create a fresh SQLite database and inspect all tables, indexes, triggers and foreign keys.
+- [ ] Upgrade a copy of a real prior-version database through all migrations.
+- [ ] Test multiple human identities and multiple workspace memberships.
+- [ ] Test cross-workspace reads/writes across every store, FTS index and knowledge graph query.
+- [ ] Trace all policy engine call sites and all external side-effect paths.
+- [ ] Confirm whether any worker/run execution implementation exists outside the inspected runtime path.
+- [ ] Validate backup, restore, deletion, export and retention semantics.
+
+## 7. Exit criteria for reconciliation
+
+This reconciliation is ready for design approval only when:
+1. Every persisted table and migration has an owner, scope and lifecycle mapping.
+2. Every route and store is classified by authentication, workspace authorisation and policy enforcement.
+3. Existing data can be deterministically mapped without loss.
+4. Agent-run execution and governance gaps are confirmed by complete call-path tracing.
+5. Personal, sole-trader, freelancer, agency, multi-business and organisation cases pass the conceptual model.
+6. A migration/rollback strategy is tested against representative databases.
+
+**No production schema or application changes are authorised by this report.**
