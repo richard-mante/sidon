@@ -1046,3 +1046,9 @@ test("rejects task listing when explicit workspace scope is omitted",async()=>{
  assert.equal(r.ok,false);
  assert.equal(r.error?.code,"VALIDATION_FAILED");
 });
+
+test("rejects operation listing when explicit workspace scope is omitted",async()=>{
+ const r=await request("operations.list",{limit:10});
+ assert.equal(r.ok,false);
+ assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
