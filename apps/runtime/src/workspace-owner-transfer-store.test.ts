@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
 import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
-import { initializeOrganizationStore } from "./organization-store.js";
+import { initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
 import { initializeWorkspaceAuthorization, getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 import {
   acceptWorkspaceOwnerTransfer,
@@ -116,6 +116,33 @@ test("only the nominated active member can accept an ownership transfer", () => 
     assert.throws(
       () => acceptWorkspaceOwnerTransfer(db, transfer.id, "founder:local"),
       (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_RECIPIENT_ONLY"
+    );
+    assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
+  } finally {
+    db.close();
+  }
+});
+
+test("recipient must still have active workspace membership when accepting", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    setScopeMembership(db, {
+      actorId: target.id,
+      organizationId: "founder",
+      state: "revoked",
+      reason: "Membership revoked before acceptance"
+    }, { type: "founder", id: "founder:local" });
+    setScopeMembership(db, {
+      actorId: target.id,
+      organizationId: "founder",
+      ventureId: "sandbox",
+      state: "revoked",
+      reason: "Venture membership revoked before acceptance"
+    }, { type: "founder", id: "founder:local" });
+    assert.throws(
+      () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_TARGET_NOT_MEMBER"
     );
     assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
   } finally {
