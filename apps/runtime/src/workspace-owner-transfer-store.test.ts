@@ -70,6 +70,23 @@ test("ownership transfer requires recipient acceptance and changes both roles at
   }
 });
 
+test("a workspace owner cannot create parallel pending transfers or nominate another owner", () => {
+  const { db, target } = setup();
+  try {
+    createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    assert.throws(
+      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: "founder:local" }, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ALREADY_PENDING"
+    );
+    assert.throws(
+      () => createWorkspaceOwnerTransfer(db, { ...input, targetActorId: "founder:local" }, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ALREADY_PENDING"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("only the nominated active member can accept an ownership transfer", () => {
   const { db, target } = setup();
   try {
