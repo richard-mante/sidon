@@ -166,3 +166,11 @@ A diagram or mockup is complete only when:
 | SEC-02 | [Public platform threat model](../security-and-governance/threat-model.md) | Assets, trust boundaries, 18 abuse/threat cases, required controls, high-risk scenarios and adversarial test programme for public multi-tenant autonomy. | Initial draft; requires security review. |
 
 | DM-02 | [Durable execution lifecycle](../diagrams/drawio/DM-02-execution-lifecycle.drawio) | Proposed action/invocation states from proposal and authorization through dispatch, provider reconciliation, verification, partial success, cancellation and compensation. | Draft target state machine; not implemented. |
+
+
+## Added workspace security artefact
+
+| ID | Artefact | Purpose | Status |
+|---|---|---|---|
+| SEC-03 | [Workspace authorization model](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio) | Human and service principals, explicit workspace context, membership/role bindings, resource ownership, authorization, governed execution, explicit sharing, platform support and tenant enforcement across data planes. | Draft target architecture; not implemented. |
+| SEC-04 | [Workspace authorization specification](../security-and-governance/workspace-authorization.md) | Detailed identity, membership, resource authorization, service delegation, cross-workspace sharing, tenant isolation, support access, migration and test requirements. | Proposed; requires product/security review. |
