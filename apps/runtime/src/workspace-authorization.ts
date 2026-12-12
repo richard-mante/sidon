@@ -133,6 +133,7 @@ export function listWorkspacePermissions(
   actorId: string,
   organizationId: string
 ): WorkspacePermission[] {
+  assertIdentityActiveWhenStatusStorePresent(db, actorId);
   const role = getWorkspaceRole(db, actorId, organizationId);
   return role ? [...rolePermissions[role]] : [];
 }
