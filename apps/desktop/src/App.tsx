@@ -795,7 +795,7 @@ export default function App() {
 
   async function submitVentureRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({
       objective: ventureRequestText,
       category: "founder-request",
@@ -841,7 +841,7 @@ export default function App() {
   }
 
   async function cancelOperation(operation: Operation) {
-    if (busy) return;
+    if (busy || !workspacePermissions.includes("operation.create")) return;
     setBusy(true);
     try {
       await invoke("transition_operation", {
@@ -1004,7 +1004,7 @@ export default function App() {
   }
 
   async function requestProcedurePublication(procedure: Procedure, reason: string) {
-    if (busy || !selectedScope || procedure.definition.createdBy !== authStatus?.identity?.id) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("procedure.create") || procedure.definition.createdBy !== authStatus?.identity?.id) return;
     const parsed = publicationRequestSchema.safeParse({ reason });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Provide a publication reason."); return; }
     setBusy(true);
@@ -1113,7 +1113,7 @@ export default function App() {
 
   async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) {
     event.preventDefault();
-    if (busy || !organizationId) return;
+    if (busy || !organizationId || !workspacePermissions.includes("venture.manage")) return;
     const parsed = ventureInputSchema.safeParse({ name: ventureName, slug });
     if (!parsed.success) { setMessage(parsed.error.issues[0]?.message ?? "Check the venture details."); return; }
     setBusy(true);
@@ -1210,7 +1210,7 @@ export default function App() {
   }
 
   async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope">) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
       const result = await invoke<{ assignment: AgentAssignment; replayed: boolean }>("create_agent_assignment", {
@@ -1229,7 +1229,7 @@ export default function App() {
   }
 
   async function decideAgentAssignment(assignmentId: string, expectedVersion: number, decision: "approve" | "reject", reason: string) {
-    if (busy || !selectedScope) return;
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
       const result = await invoke<{ assignment: AgentAssignment }>("decide_agent_assignment", {
