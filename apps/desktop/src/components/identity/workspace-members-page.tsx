@@ -126,6 +126,28 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
     }
   }
 
+  async function changeMemberRole(member: WorkspaceMember, nextRole: WorkspaceRole) {
+    if (!scope || busy || member.actorId === currentActorId || member.role === nextRole) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await invoke("set_workspace_member_role", {
+        actorId: member.actorId,
+        organizationId: scope.organizationId,
+        ventureId: scope.ventureId,
+        role: nextRole,
+        reason: "Workspace role updated by an authorized owner"
+      });
+      setMessage(`${member.displayName}'s role was updated to ${roleLabels[nextRole]}.`);
+      await refresh();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeMember(member: WorkspaceMember) {
     if (!scope || busy || member.actorId === currentActorId) return;
     setBusy(true);
@@ -256,7 +278,18 @@ export function WorkspaceMembersPage({ scope, onAccepted, currentActorId }: { sc
                       <p className="text-xs text-muted-foreground">{member.email} · {roleLabels[member.role]}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground">{member.role}</span>
+                      {member.actorId !== currentActorId ? (
+                        <Select value={member.role} onValueChange={value => void changeMemberRole(member, value as WorkspaceRole)}>
+                          <SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="owner">Owner</SelectItem>
+                            <SelectItem value="administrator">Administrator</SelectItem>
+                            <SelectItem value="manager">Manager</SelectItem>
+                            <SelectItem value="member">Member</SelectItem>
+                            <SelectItem value="guest">Guest</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : <span className="text-xs text-muted-foreground">{roleLabels[member.role]}</span>}
                       {member.actorId !== currentActorId && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove</Button>}
                     </div>
                   </div>
