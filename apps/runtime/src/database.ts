@@ -8,7 +8,7 @@ import { initializeOperationStore } from "./operation-store.js";
 import { initializeOrganizationStore } from "./organization-store.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
-import { initializeTaskStore } from "./task-store.js";
+import { initializeTaskStore, migrateTaskIdempotencyScope } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
@@ -51,6 +51,9 @@ const migrations: Record<number, Migration> = {
   },
   8(db) {
     initializeWorkspaceInvitations(db);
+  },
+  9(db) {
+    migrateTaskIdempotencyScope(db);
   }
 };
 
