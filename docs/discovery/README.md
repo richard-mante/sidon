@@ -60,6 +60,7 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Governed execution broker architecture](../security-and-governance/execution-broker-architecture.md)
 - [Integration model](../integrations/integration-model.md)
 - [Policy decision and approval engine](../security-and-governance/policy-engine.md)
+- [Public platform threat model](../security-and-governance/threat-model.md)
 - [DM-01 canonical domain model](../diagrams/drawio/DM-01-canonical-domain-model.drawio)
 
 Future artefacts will include the product vision, product strategy, personas and journey catalogue, system context, domain map, architecture specifications, threat model, UX information architecture, screen inventory, mockups, API/event/data contracts, test strategy and phased implementation plan. The capability map is the canonical index connecting product outcomes, delivery priority, current-state evidence, dependencies and acceptance criteria.
