@@ -214,7 +214,7 @@ test("suspended recipient cannot accept an ownership transfer", () => {
 
     assert.throws(
       () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
-      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_TARGET_INACTIVE"
     );
     assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
     assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
