@@ -499,6 +499,11 @@ test("only workspace owners can assign roles and guests remain read-only",async(
  const guestLogin=await requestWithoutSession("auth.login",{email:"guest@sidon.test",password:"Guest-Password-2026"});
  assert.equal(guestLogin.ok,true);
  const guestToken=(guestLogin.result as {sessionToken:string}).sessionToken;
+ const access=await requestWithSession("workspace.access.get",{scope:{organizationId:"founder",ventureId:"sandbox"}},capability,guestToken);
+ assert.equal(access.ok,true);
+ assert.equal((access.result as {role:string}).role,"guest");
+ assert.ok((access.result as {permissions:string[]}).permissions.includes("task.read"));
+ assert.equal((access.result as {permissions:string[]}).permissions.includes("workspace.members.manage"),false);
  const read=await requestWithSession("tasks.list",{limit:10,scope:{organizationId:"founder",ventureId:"sandbox"}},capability,guestToken);
  assert.equal(read.ok,true);
  const write=await requestWithSession("tasks.create",{
