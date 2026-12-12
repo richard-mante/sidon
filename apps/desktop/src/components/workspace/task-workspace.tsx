@@ -13,6 +13,7 @@ type TaskWorkspaceProps = {
   busy: boolean;
   health: Health | null;
   selectedScope: Scope | null;
+  canCreateTask: boolean;
   taskFormOpen: boolean;
   title: string;
   description: string;
@@ -34,6 +35,7 @@ export function TaskWorkspace({
   busy,
   health,
   selectedScope,
+  canCreateTask,
   taskFormOpen,
   title,
   description,
@@ -51,12 +53,12 @@ export function TaskWorkspace({
   return (
     <div className={activePath === "/work" ? "main-grid sidon-work-grid" : "main-grid"}>
       <section className="panel task-panel">
-        <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><Button type="button" onClick={() => onTaskFormOpenChange(true)} disabled={busy || !health || !selectedScope}><AppIcon name="plus" /> New task</Button></div></div>
+        <div className="panel-heading"><div><span className="section-kicker">WORK QUEUE</span><h2>Tasks</h2></div><div className="section-actions"><span className="count-pill">{tasks.length}</span><Button type="button" onClick={() => onTaskFormOpenChange(true)} disabled={busy || !health || !selectedScope || !canCreateTask}><AppIcon name="plus" /> New task</Button></div></div>
         <div className="active-scope-note">
           <span>ACTIVE SCOPE</span><strong>{selectedScope ? selectedScope.ventureName : "No accessible venture"}</strong>
           <small>{selectedScope ? selectedScope.organizationName : "Create or restore an accessible workspace."}</small>
         </div>
-        <Sheet open={taskFormOpen} onOpenChange={onTaskFormOpenChange}>
+        <Sheet open={canCreateTask && taskFormOpen} onOpenChange={onTaskFormOpenChange}>
           <SheetContent side="right">
             <SheetHeader>
               <span className="section-kicker">NEW WORK ITEM</span>
@@ -74,7 +76,7 @@ export function TaskWorkspace({
             </SheetBody>
             <SheetFooter>
               <Button variant="outline" type="button" onClick={() => onTaskFormOpenChange(false)}>Cancel</Button>
-              <Button type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope}>{busy ? "Creating…" : "Create task"}</Button>
+              <Button type="submit" form="task-create-form" disabled={!title.trim() || busy || !health || !selectedScope || !canCreateTask}>{busy ? "Creating…" : "Create task"}</Button>
             </SheetFooter>
           </SheetContent>
         </Sheet>
