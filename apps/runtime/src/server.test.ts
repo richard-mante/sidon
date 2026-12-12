@@ -23,6 +23,29 @@ test("rejects invalid task input",async()=>{const r=await request("tasks.create"
 test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
 
 test("rejects idempotency-key reuse with different task data",async()=>{const key=randomUUID();const scope={organizationId:"founder",ventureId:"sandbox"};const first=await request("tasks.create",{title:"Original task",description:"",idempotencyKey:key,scope});const second=await request("tasks.create",{title:"Changed task",description:"",idempotencyKey:key,scope});assert.equal(first.ok,true);assert.equal(second.ok,false);assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT")});
+test("task idempotency keys are isolated between workspaces",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Idempotency Workspace",slug:"idempotency-workspace",
+  initialVenture:{name:"Idempotency Venture",slug:"idempotency-venture"}
+ });
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string};venture:{id:string}};
+ const idempotencyKey=randomUUID();
+ const first=await request("tasks.create",{
+  title:"Founder scoped task",description:"",idempotencyKey,
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ const second=await request("tasks.create",{
+  title:"Separate workspace task",description:"",idempotencyKey,
+  scope:{organizationId:created.organization.id,ventureId:created.venture.id}
+ });
+ assert.equal(first.ok,true);
+ assert.equal(second.ok,true);
+ const firstTask=(first.result as {task:{id:string}}).task;
+ const secondTask=(second.result as {task:{id:string}}).task;
+ assert.notEqual(firstTask.id,secondTask.id);
+});
+
 test("applies task-list limits",async()=>{for(let i=0;i<3;i++)await request("tasks.create",{title:`Task ${i}`,description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}});const result=await request("tasks.list",{limit:2,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.equal((result.result as {tasks:unknown[]}).tasks.length,2)});
 test("rejects unsupported protocol versions during authentication",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:999,capability})+"\n");let data="";while(!data.includes("\n")){const [chunk]=await once(socket,"data") as [Buffer];data+=chunk.toString()}const response=JSON.parse(data.slice(0,data.indexOf("\n"))) as RuntimeResponse;assert.equal(response.ok,false);assert.equal(response.error?.code,"UNAUTHENTICATED");socket.destroy()});
 
