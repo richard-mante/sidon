@@ -1457,7 +1457,7 @@ export default function App() {
             onOpenModelHub={() => navigate("/models")}
           />}
 
-          {activePath === "/knowledge" && (workspacePermissions.includes("knowledge.read") ? <KnowledgePage scope={selectedScope} /> : <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include Knowledge Universe access.</p></section>)}
+          {activePath === "/knowledge" && (workspacePermissions.includes("knowledge.read") ? <KnowledgePage scope={selectedScope} canCreate={workspacePermissions.includes("knowledge.create")} /> : <section className="panel"><p className="text-sm text-muted-foreground">Your workspace role does not include Knowledge Universe access.</p></section>)}
           {activePath === "/members" && <WorkspaceMembersPage scope={selectedScope} currentActorId={authStatus.identity?.id ?? ""} onAccepted={() => refresh()} />}
 
           {activePath === "/models" && <ModelHubPage
