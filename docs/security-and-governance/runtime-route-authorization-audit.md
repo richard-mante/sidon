@@ -1,0 +1,290 @@
+# Runtime Route Authorization Audit
+
+**Status:** Source-inspected implementation inventory and proposed remediation plan  
+**Audit date:** 2026-12-12  
+**Scope:** `apps/runtime/src/server.ts`, `principal.ts`, `organization-store.ts`, `identity-store.ts`, and runtime database migration wiring  
+**Related:** [Workspace authorization](workspace-authorization.md), [Permission catalogue](authorization-permission-catalogue.md), [Execution broker](execution-broker-architecture.md), [Domain reconciliation](../discovery/domain-reconciliation.md)
+
+> This is a bounded source audit, not a penetration test or proof that every store-level invariant has been tested. “No route-level permission check visible” means exactly that; it does not assert that a called store function has no internal checks. All findings must be revalidated against tests and call sites before code changes.
+
+## 1. Executive summary
+
+The runtime router currently exposes **68 switch cases** (including the repeated `health.get` case in authenticated and unauthenticated handlers). Protected operations are dispatched only after the local socket handshake has authenticated a session and constructed a `RuntimePrincipal`. The principal constructor immediately resolves a default organisation/venture scope.
+
+Most domain routes use `assertScopeAccess` against an organisation/venture pair. This is a meaningful current access check, but it is not the proposed public workspace authorization model: there are no workspace membership/role bindings in the inspected principal contract, and the route layer does not consistently express a typed permission on a resource.
+
+The most important findings:
+
+1. **Authentication depends on data-scope membership.** `createRuntimePrincipal` calls `resolveDefaultScope`; the handshake closes the connection if no active venture scope can be resolved. Authentication and workspace selection are coupled.
+2. **Implicit default scope remains in protected paths.** `tasks.create`, `tasks.list`, and `operations.list` use `resolveDefaultScope` if the payload omits scope. `scopes.list` also resolves and returns a default.
+3. **Legacy founder authority is hard-coded into administration.** Workspace/organization/venture creation, scope membership changes, agent profile creation and agent assignment create/decide require `founder:local`.
+4. **Identity administration has a different authorization surface.** Identity list/status/credential-reset routes pass the principal actor to store functions but do not call the shared scope guard in the route. Their store-level authorization needs an explicit test and documented permission mapping.
+5. **Conversation and operation object routes resolve the object first, then perform legacy scope visibility.** This is preferable to trusting a client scope, but the helper naming is inconsistent and no resource-level permission is visible.
+6. **Model-provider routes are authenticated at the socket/session boundary but have no workspace/data-class context in their route payload.** They need account/workspace attribution, provider disclosure, quota and data-class policy before public multi-tenant use.
+7. **The existing `workspaces.create` operation is not a personal-workspace implementation.** It calls `createWorkspaceWithVenture`, which creates an organization and initial venture under founder authority.
+
+No production code was changed by this audit.
+
+## 2. Authentication and principal construction
+
+### Observed flow
+
+The authenticated socket handshake:
+1. validates the local runtime capability;
+2. resolves the session token with `resolveAuthenticatedSession`;
+3. constructs a principal with `createRuntimePrincipal(db, session.identity, session.sessionId)`;
+4. returns a generic `PRINCIPAL_UNAVAILABLE` and closes the socket if principal construction throws.
+
+The principal contains:
+- actor type `founder | human`;
+- actor ID;
+- identity record;
+- `defaultScope` (organisation + venture);
+- session ID.
+
+`createRuntimePrincipal` invokes `resolveDefaultScope` as part of principal construction. Consequently, a valid identity/session without a current accessible active venture cannot establish an authenticated runtime principal. This is a coupling defect for the intended personal-workspace and multi-workspace product model.
+
+### Required target change
+
+Separate the concerns:
+- **Authentication:** prove the account/session is active and valid; do not require an existing venture or workspace.
+- **Workspace discovery:** return the workspaces the principal may access.
+- **Workspace selection:** accept an explicit selector for a request or a separately managed UI preference.
+- **Authorization:** resolve membership, resource ownership, permissions and policy on every protected operation.
+
+The principal should be workspace-neutral. A selected workspace must not become a permanent authority claim embedded in a long-lived session.
+
+## 3. Route inventory and proposed permission mapping
+
+Legend:
+- **Legacy scope**: route calls `assertScopeAccess` or an object-visibility helper backed by it.
+- **Founder-only**: route calls `requireFounderActor`.
+- **Implicit default**: route may choose `resolveDefaultScope` when caller omits scope.
+- **Review store**: route delegates to store-specific actor checks; verify these separately.
+- **Account-level**: no workspace scope is expected, but authentication, account security, rate limits and audit still apply.
+- **Provider utility**: authenticated at socket boundary; workspace/data attribution and provider policy need design.
+
+### Authentication and identity
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `auth.me` | Authenticated principal required by socket handler | Account self-read; return accessible workspace summaries separately; avoid presenting default scope as authority. |
+| `auth.logout` | Revokes current session | Account self-action; idempotent, audited. |
+| `auth.status` | Unauthenticated handler | Public bootstrap-state response only; rate-limit and avoid leaking configuration. |
+| `auth.bootstrap` | Unauthenticated handler; bootstrap store controls first founder setup | One-time installation bootstrap, atomic single-use and disabled after completion. |
+| `auth.login` | Unauthenticated handler; identity credential check | Account authentication, abuse/rate controls and session lifecycle. |
+| `identities.create` | Legacy scope check; initial scope membership is provisioned using local founder authority | Replace with invitation/account onboarding; workspace membership is a separate operation and must not be silently granted from a legacy scope payload. |
+| `identities.list` | Principal passed to identity store; no route-level scope check | Account administration permission or self-only listing; verify store-level checks and add tests. |
+| `identities.set-status` | Principal passed to identity store; no route-level scope check | Account security administration; require explicit permission, step-up, reason, session revocation and audit. |
+| `identities.reset-credential` | Principal passed to identity store; no route-level scope check | Self-service recovery or separately authorized administrator reset; require step-up/recovery proof and notify affected account. |
+
+### Operations and tasks
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `operations.create` | Explicit legacy scope check | `operation.create` on workspace/project resource; explicit workspace context. |
+| `operations.list` | Legacy scope check; falls back to default scope | `operation.read` on selected workspace; remove fallback. |
+| `operations.get` | Loads operation then uses `assertConversationVisible` helper against stored operation scope | Rename/use a generic resource visibility helper; then check `operation.read`. |
+| `operations.history` | Loads operation then `assertOperationVisible` | `operation.history.read`; object owner resolved server-side. |
+| `operations.classify` | Loads operation, legacy scope visibility, then writes classification | Separate read and classify/update permissions; audit classification actor and version. |
+| `operations.transition` | Loads operation, legacy scope visibility; only allows a restricted set of manual transition targets | Separate transition permission; keep governed transitions out of direct manual route; enforce concurrency and audit. |
+| `tasks.create` | Optional scope; falls back to default; legacy scope check; idempotency key lookup is global before conflict check | Explicit workspace context; `task.create`; make idempotency uniqueness workspace-scoped and avoid cross-tenant conflict/existence side channels. |
+| `tasks.list` | Optional scope; falls back to default; legacy scope check | Explicit workspace context; `task.read`; no default-scope authorization fallback. |
+
+### AI workforce and assignments
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `agents.create` | Founder-only plus legacy scope check | `worker.install` / `worker.configure`; bounded to workspace and approved capabilities. |
+| `agents.list` | Legacy scope check | `worker.read` in explicit workspace/resource scope. |
+| `agents.get` | Legacy scope check plus profile scope comparison | `worker.read`; resolve canonical owner and profile version. |
+| `agents.assignments.create` | Founder-only plus legacy scope check | `worker.delegate` / `assignment.create`; require delegation grant and ensure worker authority is bounded by grantor. |
+| `agents.assignments.list` | Legacy scope check | `assignment.read` on explicit workspace/project. |
+| `agents.assignments.history` | Legacy scope check plus assignment scope equality | `assignment.history.read`; verify assignment owner before reading event history. |
+| `agents.assignments.decide` | Founder-only plus legacy scope check | Human permission to approve/reject assignment; separate requester and approver where risk requires; no AI self-approval. |
+
+### Procedures
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `procedures.create` | Legacy scope check | `procedure.create` on workspace. |
+| `procedures.list` | Legacy scope check | `procedure.read` on workspace. |
+| `procedures.get` | Legacy scope check | `procedure.read` on resource owner workspace. |
+| `procedures.history` | Legacy scope check | `procedure.history.read`; verify version and venture scope consistently. |
+| `procedures.review` | Legacy scope check; reviewer actor recorded | `procedure.review`; reviewer eligibility and separation of duties. |
+| `procedures.publication-requests` | Legacy scope check | `procedure.publication.read`; workspace-level visibility. |
+| `procedures.publication-request` | Legacy scope check | `procedure.publish.request`; digest the exact immutable version. |
+| `procedures.publication-decide` | Human actor-type check plus legacy scope check | `procedure.publish.approve`; exact payload digest, independent approver and current authority. |
+| `procedures.transition` | Legacy scope check; blocks direct transition to published | `procedure.lifecycle.update`; preserve governed publication path. |
+
+### Conversations
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `conversations.create` | Legacy scope check | `conversation.create` in explicit workspace/project context. |
+| `conversations.list` | Legacy scope check | `conversation.read`; apply participant/resource visibility, not just workspace membership. |
+| `conversations.get` | Loads conversation then calls `assertOperationVisible` helper against stored scope | Use generic resource visibility and `conversation.read`; helper naming should not imply operation-only semantics. |
+| `conversations.messages.list` | Loads conversation then legacy conversation visibility helper | `conversation.message.read`; apply conversation participant/visibility rules. |
+| `conversations.messages.create` | Loads conversation then legacy conversation visibility helper | `conversation.message.create`; validate participant rights and message classification. |
+| `conversations.reply` | Loads conversation/context then legacy conversation visibility helper before model response | `conversation.reply`; retrieval and model context must remain within authorized workspace and conversation visibility. |
+
+### Knowledge
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `knowledge.documents.create` | Human actor-type check plus legacy scope check | `knowledge.create`; enforce source ownership, data classification and ingestion provenance. |
+| `knowledge.sources.list` | Legacy scope check | `knowledge.source.read`; only expose sources visible to caller. |
+| `knowledge.search` | Legacy scope check | `knowledge.search`; enforce tenant and resource visibility inside retrieval query, not post-filter only. |
+| `knowledge.entities.create` | Human actor-type check plus legacy scope check | `knowledge.entity.create`; require canonical entity write permission. |
+| `knowledge.entities.list` | Legacy scope check | `knowledge.entity.read`; apply visibility and provenance filters. |
+| `knowledge.claims.create` | Human actor-type check plus legacy scope check | `knowledge.claim.create`; preserve evidence/source reference. |
+| `knowledge.claims.list` | Legacy scope check | `knowledge.claim.read`; filter by authorized source/resource scope. |
+| `knowledge.claims.review` | Human actor-type check plus legacy scope check | `knowledge.claim.review`; reviewer permission and provenance. |
+| `knowledge.graph.get` | Legacy scope check | `knowledge.graph.read`; constrain nodes, edges and derived claims to authorized source/resource visibility. |
+| `knowledge.documents.list` | Legacy scope check | `knowledge.document.read`; explicit workspace context. |
+| `knowledge.documents.get` | Loads document and performs legacy visibility check in route path | `knowledge.document.read`; verify actual document owner before returning source/chunk details. |
+
+### Model/provider utilities
+
+| Routes | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `models.nvidia.embeddings`, `models.nvidia.rerank`, `models.nvidia.document.parse`, `models.nvidia.vision.analyze`, `models.nvidia.safety.classify`, `models.nvidia.structured.predict`, `models.nvidia.pii.detect`, `models.nvidia.scientific.analyze`, `models.nvidia.bnr.enhance` | No workspace/resource guard visible in route case; route is still reached through authenticated socket principal | Treat as model inference/data processing, not business-tool side effects. Attribute usage to account/workspace, apply provider disclosure, data-class eligibility, quotas/cost ceilings, payload limits and secret handling. Never allow arbitrary external URL fetch through these utilities. |
+| `models.ollama.status`, `models.ollama.list` | No workspace/resource guard visible in route case; authenticated socket principal required | Device/runtime capability; expose only local device inventory and enforce local runtime trust. |
+| `health.get` | Health response in both authenticated and unauthenticated handlers | Minimal health information only; do not expose tenant or sensitive runtime state. |
+
+### Legacy workspace/scope administration
+
+| Route | Source-observed route guard | Proposed authorization |
+|---|---|---|
+| `workspaces.create` | Founder-only; delegates to `createWorkspaceWithVenture` | Replace legacy coupling with personal/organisation workspace creation and an authenticated owner membership in one transaction. |
+| `organizations.create` | Founder-only | `organisation.create` or workspace owner/admin permission; organisation remains distinct from tenant. |
+| `ventures.create` | Founder-only | `venture.create` / project-context permission within the selected workspace. |
+| `scopes.list` | Lists accessible legacy scopes and returns implicit default | Replace with `GET /me/workspaces` plus explicit workspace selection; default is UI preference only. |
+| `scope.membership.set` | Founder-only; accepts actor, organization and optional venture | Retire as a public membership API; replace with invitation, acceptance, role binding, suspension and revocation workflows. |
+
+## 4. Cross-cutting route findings
+
+### 4.1 Authentication gate versus workspace gate
+
+The socket handler ensures a session principal exists before calling the protected `handle` function. This is an authentication gate, not a workspace permission system. Provider utility routes also pass through this gate even though their case bodies do not inspect the principal.
+
+The unauthenticated handler is limited to health/bootstrap/login/status paths in the inspected source. Do not confuse absence of an in-case actor check with absence of the outer session requirement.
+
+### 4.2 Object lookup ordering
+
+For operations and conversations, the router generally loads the object, then checks its stored organisation/venture scope. This avoids treating a caller-supplied scope as proof of ownership. Preserve this property in workspace migration:
+- resolve resource owner from authoritative storage;
+- authorize against the owner workspace or a valid explicit share;
+- return a non-enumerating not-found response when access is denied.
+
+### 4.3 Idempotency
+
+The task creation route queries `tasks` by `idempotency_key` before determining whether the existing row belongs to the caller's scope. It does compare the stored organization/venture and task fields before returning a replay or conflict. During public multi-tenant migration:
+- make idempotency namespace include workspace and principal/operation context as appropriate;
+- do not reveal whether another tenant has used a key;
+- ensure the same key cannot cause a cross-tenant replay;
+- retain provider-side idempotency for external effects separately from local request idempotency.
+
+### 4.4 Store-level authorization is not fully resolved
+
+The identity administration functions and other store functions may enforce additional actor checks. This audit does not infer their absence from route code. Before implementation, inspect and test each store-level guard and make the authoritative permission boundary explicit rather than relying on scattered hidden checks.
+
+### 4.5 Model inference is a distinct policy surface
+
+Model calls do not perform the same kind of external business mutation as sending an email, issuing an invoice or refunding a payment. They still transmit/process potentially sensitive data and can incur cost. They need data classification, provider selection/consent, workspace attribution, quota, rate limits, retention policy and audit. Keep inference routing separate from the governed business-action broker.
+
+## 5. Proposed remediation order
+
+### P0 — remove authentication/scope coupling without weakening existing authorization
+1. Make `RuntimePrincipal` workspace-neutral; remove `defaultScope` as a required principal-construction field.
+2. Ensure a valid active account can authenticate without any venture/workspace membership.
+3. Add a separately authorized workspace discovery operation that returns only accessible workspaces.
+4. Require explicit legacy scope for task/operation routes during compatibility, returning a validation/context error instead of silently resolving a default. Do not remove legacy `assertScopeAccess`.
+5. Keep UI's last-selected workspace as a convenience only; server must revalidate it for every request.
+
+### P1 — establish shared authorization contracts
+1. Define typed principal/actor/delegation context and workspace selector in contracts.
+2. Add a central authorization service for workspace membership, role bindings, resource owner and share grants.
+3. Define stable permission keys and reason codes from the permission catalogue.
+4. Migrate route groups one at a time behind feature flags; do not add ad hoc permission checks route-by-route without a shared service.
+5. Keep current scope checks as compatibility constraints until each route has equivalent or stricter workspace enforcement.
+
+### P2 — migrate high-value route groups
+1. Workspace/account discovery and membership.
+2. Tasks and operations.
+3. Conversations and knowledge retrieval.
+4. Agent profiles, assignments and service-principal delegation.
+5. Procedures and exact-payload approval.
+6. Provider utilities with workspace attribution, data classification and cost policy.
+
+### P3 — data and execution safety
+1. Add workspace ownership to records via additive migrations and deterministic mapping.
+2. Add composite constraints and cross-tenant negative tests.
+3. Add workspace filters to search, graph, file metadata, queues and caches.
+4. Connect every consequential provider side effect to the execution broker.
+5. Add current membership/delegation/policy re-check before dispatch.
+
+## 6. Required test matrix before changing routes
+
+| Test | Expected outcome |
+|---|---|
+| Valid account with no workspace membership logs in | Authentication succeeds; workspace list is empty; protected workspace route denies |
+| Account belongs to multiple workspaces | Explicit selection returns only authorized workspace data |
+| Task/operation request omits workspace/scope | Validation/context error; no implicit fallback |
+| Caller changes workspace selector but keeps foreign resource ID | Denied with non-enumerating response |
+| User is member but lacks resource permission | Denied |
+| Founder-only local actor assumptions are removed | Delegated workspace owner/admin can perform only granted actions; ordinary member cannot |
+| Workspace membership revoked while queued task exists | Next protected read/dispatch re-check denies or safely suspends |
+| Conversation participant removed | Messages and model context are no longer available |
+| Knowledge source revoked | Search/vector/graph/cache cannot surface its content |
+| Task idempotency key exists in another workspace | No cross-tenant replay or existence leak |
+| Provider utility processes data | Correct workspace attribution, data-class rule, provider disclosure, quota and audit |
+| Integration/worker attempts an action outside delegated scope | Denied; no provider call occurs |
+| Procedure approval payload or policy changes | Approval is invalidated and must be re-evaluated |
+
+## 7. Source files inspected
+
+- `apps/runtime/src/server.ts` — route switch, local socket handshake, session resolution, request dispatch.
+- `apps/runtime/src/principal.ts` — principal shape and default-scope resolution.
+- `apps/runtime/src/organization-store.ts` — organization/venture records, scope membership events, access checks, default scope and founder-only creation.
+- `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
+- `apps/runtime/src/database.ts` — numbered SQLite migrations 1–6 and migration runner.
+
+The route inventory is based on the 68 switch cases in the inspected server source at the audit commit. Re-run the inventory after any route refactor.
+
+## 8. Implementation boundary
+
+This document records the current route surface and proposes a migration plan. It does **not** change runtime behaviour, database schema, API contracts, permissions or tests. The first code change should be a narrow P0 vertical slice with explicit regression tests: authenticate an active identity without resolving a default venture, list accessible legacy scopes/workspaces separately, and require explicit scope on the three implicit-fallback routes while retaining their existing `assertScopeAccess` checks.
+
+
+## 9. Desktop client compatibility audit
+
+A follow-up inspection of the current desktop client confirms that the existing UI is coupled to the legacy scope/default response. This makes a server-only principal change unsafe.
+
+Verified client dependencies:
+- `apps/desktop/src/app/contracts.ts` defines `ScopeRef`, `Scope`, and `ScopeResponse = { scopes, defaultScope }`.
+- `apps/desktop/src/App.tsx` stores `scopes` and `selectedScope` as local state. During refresh it chooses `preferredScope ?? selectedScope ?? scopeResponse.defaultScope`, then falls back to the server default and finally the first available scope.
+- The same refresh loads tasks and operations using selected organization/venture IDs. Task creation sends organization/venture identifiers in its legacy payload shape.
+- `WorkspaceHeader` presents the selected venture as the active workspace selector.
+- `packages/contracts/src/organization.ts` currently defines `workspaceCreateSchema` with an obligatory `initialVenture`; the legacy “workspace” creation contract therefore still means organization plus venture.
+- `packages/contracts/src/index.ts` defines task create/list scopes as optional, which matches the runtime's implicit default fallback.
+
+**Migration implication:** do not simply delete `defaultScope` from `RuntimePrincipal` or remove the field from `scopes.list`. The UI and command bridge currently consume this behaviour. Introduce a versioned, additive workspace discovery/selection contract first; update the client to handle zero workspaces and explicit selection; then remove server-side default-scope authorization only after all clients have migrated.
+
+### Safe compatibility sequence
+
+1. Add a new workspace-neutral identity/session response and workspace discovery command without removing legacy scope responses.
+2. Update desktop app state to distinguish account identity, accessible workspaces, selected workspace and selected legacy venture context. Do not conflate the selected UI value with an authorization grant.
+3. Add explicit workspace/legacy scope to protected command payloads. Keep strict Zod schemas and reject caller-supplied ownership fields that are not part of the command contract.
+4. Change task/operation routes to require explicit scope, but only after the desktop client sends it consistently. Keep `assertScopeAccess` as the authorization gate during this transitional release.
+5. Add tests for an account with zero accessible scopes: authentication and account-level settings must still work; workspace data commands must fail closed with a clear context/access error.
+6. Remove `defaultScope` from principal construction only when all runtime consumers and supported clients no longer depend on it. If protocol version changes are required, support an intentional migration window and reject unsupported protocol versions clearly.
+
+### Client acceptance tests
+
+- A newly authenticated account with no workspace can reach an empty-workspace onboarding state instead of being treated as an invalid principal.
+- A user with several workspaces can select one explicitly and switch without stale data from the previous workspace remaining in UI state.
+- A stale or revoked selection is rejected by the server and the client refreshes accessible workspaces.
+- No task, operation, conversation, agent or knowledge request silently uses the first workspace in the list.
+- Account-level identity/session actions remain available without a workspace selection.
+- Legacy venture selection is represented as a context within a workspace during transition, not as the workspace itself.

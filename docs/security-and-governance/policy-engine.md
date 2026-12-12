@@ -53,3 +53,10 @@ Permission grant versions and approval requests are immutable. Grant and approva
 The pure evaluator, SQLite grant/approval persistence, budget ledger and emergency controls are implemented as internal runtime modules. There is still no public IPC route, tool broker integration or UI. Until the tool broker enforces policy and reserves budgets immediately before side effects, no agent tool execution is enabled by this policy slice.
 
 Budget limit revisions keep the same scope and time window. Create a new budget ID for a new period; create a higher version of the same ID only to revise the amount/metadata for that same period. Existing reservations continue to count against revised limits. Before any paid side effect, the tool broker must reserve against all applicable budgets atomically, then commit actual spend or release the unused reservation.
+
+
+## Governed execution broker architecture
+
+The target broker, durable invocation lifecycle, transactional outbox, adapter isolation, final live authorization check, verification, recovery and acceptance criteria are specified in [execution-broker-architecture.md](execution-broker-architecture.md). The corresponding logical component diagram is [SEC-01](../diagrams/drawio/SEC-01-governed-execution-broker.drawio).
+
+The current evaluator and stores are reusable primitives, not a complete execution security boundary. In particular, the inspected runtime router does not call the stored evaluator for general tool invocation and does not expose a general-purpose broker route. Keep all external side effects disabled until every adapter is routed through the broker and the acceptance tests pass.
