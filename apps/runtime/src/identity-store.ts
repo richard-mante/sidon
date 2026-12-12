@@ -569,12 +569,11 @@ export function changeAuthenticatedIdentityPassword(
     for (const session of otherActiveSessions) {
       revoke.run(randomUUID(), String(session.id), identityId, "Other sessions revoked after password change", now);
     }
+    recordLoginAttempt(db, email, "success");
     return toIdentity(identityRow, "active");
   });
   try {
-    const identity = transaction();
-    recordLoginAttempt(db, email, "success");
-    return identity;
+    return transaction();
   } catch (error) {
     if (error instanceof IdentityStoreError && error.code === "INVALID_CURRENT_PASSWORD") {
       recordLoginAttempt(db, email, "failure");
