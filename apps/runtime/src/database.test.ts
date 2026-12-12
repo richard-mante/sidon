@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 7);
+    assert.equal(db.pragma("user_version", { simple: true }), 8);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
@@ -51,6 +51,8 @@ test("runtime database migration is safe to run again on an existing database", 
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_assignments'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_assignment_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_role_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_invitations'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_invitation_events'").get() !== undefined, true);
       assert.equal(getWorkspaceRole(second, "founder:local", "founder"), "owner");
     } finally {
       second.close();
