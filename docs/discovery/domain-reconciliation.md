@@ -244,3 +244,27 @@ Next technical checks, in order:
 3. Run all runtime tests and typecheck, then desktop build and Rust check; record each command independently.
 4. Add adversarial tests for cross-scope reads/writes, revoked memberships, identity provisioning authority, stale approvals, approval-payload mismatch, budget exhaustion, emergency stop and provider/tool side effects.
 5. Trace every provider call and any future external integration through a single execution boundary before implementing public multi-tenant autonomy.
+
+
+### 7.5 Policy evaluator and approval implementation trace
+
+A further focused inspection covered `packages/domain/src/policy/engine.ts`, `apps/runtime/src/policy-store.ts`, `apps/runtime/src/control-store.ts`, the policy/control tests and the existing policy-engine specification.
+
+**Verified source behaviour:**
+- Permission grants are immutable versions with append-only issue/revoke events. Active grant lookup is constrained by the current organisation/venture and issue/expiry times.
+- Grant matching checks subject type/ID, scope (including optional project), action type, tool reference, environment, validity window and risk ceiling. An explicit matching deny takes precedence over allow.
+- Class D/E and grant-specific approval requirements are enforced by the pure evaluator. Approval must match operation, scope, project, requester, action type, exact payload digest and policy version. Denied/revoked/expired approvals fail; requester cannot approve their own consequential action.
+- A founder direct-confirmation path exists for consequential actions, bound to the exact payload digest.
+- Budget limits are versioned; reservation, settlement and release are represented by append-only events. Emergency-stop state is represented by append-only organisation/venture events and checked by the stored evaluator.
+- Procedure publication provides a separate, more developed workflow with immutable content/request digests, independent review, separation of duties, expiry and revalidation before publication.
+- The policy/control test sources include cases for explicit deny, risk/environment limits, emergency stop, currency mismatch, overspend, grant revocation, self-approval, exact-payload mismatch, expiry and approval revocation. Test source was inspected; tests were not executed in this review.
+
+**Important boundary and open risks:**
+- The inspected runtime router does not import or call `evaluateStoredPolicyAction`; it has no general policy-grant, action-approval or budget-management route. Procedure publication is a dedicated governed workflow, not a general-purpose tool broker.
+- The policy store's founder-only grant/approval administration matches the current private founder installation, but does not yet implement the public product's workspace administrator, delegated authority, dual-control and support-access model.
+- The current action policy scope is organisation/venture/project, not the proposed canonical workspace/resource model.
+- A policy allow decision is only a decision result. There is no inspected runtime invocation ledger, transactional outbox, adapter dispatch boundary, lease/attempt recovery or provider-result reconciliation that binds that decision to a real side effect.
+- Budget reservation is a store capability, not proof of atomic integration with provider dispatch. The broker must reserve and persist intent before dispatch, recheck revocation and emergency-stop immediately before dispatch, and reconcile unknown provider outcomes without blind retries.
+- The current local SQLite stores are not evidence of safe concurrent multi-instance cloud execution.
+
+**Reconciliation conclusion:** retain the policy evaluator, grants, approval and control stores as valuable primitives. Do not expose them as standalone UI toggles and do not add isolated checks to provider routes. Build one broker boundary that consumes these primitives and records a durable, auditable invocation lifecycle. The target design is specified in [Governed execution broker architecture](../security-and-governance/execution-broker-architecture.md) and [SEC-01](../diagrams/drawio/SEC-01-governed-execution-broker.drawio).
