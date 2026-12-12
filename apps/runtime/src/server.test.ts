@@ -559,6 +559,33 @@ test("workspace member permissions allow ordinary work but deny agent administra
  assert.equal(agent.error?.code,"WORKSPACE_PERMISSION_DENIED");
 });
 
+test("workspace owners can create ventures while ordinary members cannot",async()=>{
+ const identity=await request("identities.create",{
+  displayName:"Future Workspace Owner",email:"venture-owner@sidon.test",password:"Venture-Owner-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(identity.ok,true);
+ const login=await requestWithoutSession("auth.login",{email:"venture-owner@sidon.test",password:"Venture-Owner-Password-2026"});
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const denied=await requestWithSession("ventures.create",{
+  organizationId:"founder",name:"Unauthorized Venture",slug:"unauthorized-venture"
+ },capability,token);
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const workspace=await requestWithSession("workspaces.create",{
+  name:"Human Owned Workspace",slug:"human-owned-workspace",
+  initialVenture:{name:"Initial Project",slug:"initial-project"}
+ },capability,token);
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string}};
+ const venture=await requestWithSession("ventures.create",{
+  organizationId:created.organization.id,name:"Second Project",slug:"second-project"
+ },capability,token);
+ assert.equal(venture.ok,true);
+});
+
 test("personal workspace owner can configure agents in their own workspace",async()=>{
  const created=await request("workspaces.create",{
   name:"Owner Workspace",slug:"owner-workspace",
