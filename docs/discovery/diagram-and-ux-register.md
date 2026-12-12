@@ -35,7 +35,7 @@ Colors are illustrative only; meaning must also be conveyed by labels and line s
 
 | ID | Diagram | Coverage | Required views | Status |
 |---|---|---|---|---|
-| SYS-01 | System context | Users, workspaces, SIDON, external providers | Context/container boundary, actors, external systems, trust zones | Open |
+| SYS-01 | System context | Users, workspaces, SIDON, external providers | Context/container boundary, actors, external systems, trust zones | Draft created: [draw.io source](../diagrams/drawio/SYS-01-system-context.drawio) |
 | SYS-02 | Platform capability map | All product capabilities | Capability hierarchy, dependencies, shared foundations | Open |
 | SYS-03 | Target platform architecture | Whole SIDON platform | Experience, control, intelligence, execution, data and integration planes | Open |
 | SYS-04 | Current-to-target architecture | Existing repository vs target | Preserve, extend, migrate, replace, retire | Open |
