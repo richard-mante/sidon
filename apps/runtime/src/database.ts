@@ -8,11 +8,14 @@ import { initializeOperationStore } from "./operation-store.js";
 import { initializeOrganizationStore } from "./organization-store.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
-import { initializeTaskStore } from "./task-store.js";
+import { initializeTaskStore, migrateTaskIdempotencyScope } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { initializeKnowledgeGraph } from "./knowledge-graph.js";
+import { initializeWorkspaceAuthorization } from "./workspace-authorization.js";
+import { initializeWorkspaceInvitations } from "./workspace-invitation-store.js";
+import { initializeWorkspaceOwnerTransfers } from "./workspace-owner-transfer-store.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -43,6 +46,18 @@ const migrations: Record<number, Migration> = {
   },
   6(db) {
     initializeAgentExecutionStore(db);
+  },
+  7(db) {
+    initializeWorkspaceAuthorization(db);
+  },
+  8(db) {
+    initializeWorkspaceInvitations(db);
+  },
+  9(db) {
+    migrateTaskIdempotencyScope(db);
+  },
+  10(db) {
+    initializeWorkspaceOwnerTransfers(db);
   }
 };
 

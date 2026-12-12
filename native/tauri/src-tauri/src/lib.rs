@@ -276,6 +276,175 @@ fn set_scope_membership(
 
 
 #[tauri::command]
+fn set_workspace_member_role(
+    state: State<'_, AppState>,
+    actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    role: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.role.set", json!({
+        "actorId": actor_id,
+        "scope": {
+            "organizationId": organization_id,
+            "ventureId": venture_id
+        },
+        "role": role,
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn get_workspace_access(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.access.get", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_members(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.members.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn remove_workspace_member(
+    state: State<'_, AppState>,
+    actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.members.remove", json!({
+        "actorId": actor_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn create_workspace_invitation(
+    state: State<'_, AppState>,
+    email: String,
+    organization_id: String,
+    venture_id: String,
+    role: String,
+    expires_in_hours: u32,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.create", json!({
+        "email": email,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "role": role,
+        "expiresInHours": expires_in_hours
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_invitations(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn revoke_workspace_invitation(
+    state: State<'_, AppState>,
+    invitation_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.revoke", json!({
+        "invitationId": invitation_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
+fn accept_workspace_invitation(
+    state: State<'_, AppState>,
+    token: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.invitations.accept", json!({ "token": token }))
+}
+
+#[tauri::command]
+fn create_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    target_actor_id: String,
+    organization_id: String,
+    venture_id: String,
+    expires_in_hours: u32,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.create", json!({
+        "targetActorId": target_actor_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "expiresInHours": expires_in_hours
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_owner_transfers(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.list", json!({
+        "scope": { "organizationId": organization_id, "ventureId": venture_id }
+    }))
+}
+
+#[tauri::command]
+fn accept_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    transfer_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.accept", json!({ "transferId": transfer_id }))
+}
+
+#[tauri::command]
+fn cancel_workspace_owner_transfer(
+    state: State<'_, AppState>,
+    transfer_id: String,
+    organization_id: String,
+    venture_id: String,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.owner-transfers.cancel", json!({
+        "transferId": transfer_id,
+        "scope": { "organizationId": organization_id, "ventureId": venture_id },
+        "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn create_conversation(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1370,6 +1539,18 @@ pub fn run() {
             create_organization,
             create_venture,
             set_scope_membership,
+            set_workspace_member_role,
+            get_workspace_access,
+            list_workspace_members,
+            remove_workspace_member,
+            create_workspace_invitation,
+            list_workspace_invitations,
+            revoke_workspace_invitation,
+            accept_workspace_invitation,
+            create_workspace_owner_transfer,
+            list_workspace_owner_transfers,
+            accept_workspace_owner_transfer,
+            cancel_workspace_owner_transfer,
             list_operations,
             create_operation,
             get_operation,

@@ -14,7 +14,7 @@ type Props = {
   activeConversationId: string; models: OllamaModelSummary[]; selectedModelId: string;
   nvidiaModels: NvidiaFreeEndpoint[]; nvidiaConfigured: boolean; nvidiaError: string;
   providerMode: "ollama" | "nvidia-nim"; selectedNvidiaModelId: string;
-  loading: boolean; sending: boolean; error: string; draft: string;
+  loading: boolean; sending: boolean; canSendMessages: boolean; error: string; draft: string;
   onDraftChange: (value: string) => void; onCreateConversation: () => void;
   onSelectConversation: (id: string) => void; onModelChange: (id: string) => void;
   onProviderModeChange: (provider: "ollama" | "nvidia-nim") => void;
@@ -31,7 +31,7 @@ function time(value: string) {
 export function ConversationWorkspace(props: Props) {
   const {
     scope, scopes, onScopeChange, conversations, messages, activeConversationId, models, selectedModelId, nvidiaModels,
-    nvidiaConfigured, nvidiaError, providerMode, selectedNvidiaModelId, loading, sending, error,
+    nvidiaConfigured, nvidiaError, providerMode, selectedNvidiaModelId, loading, sending, canSendMessages, error,
     draft, onDraftChange, onCreateConversation, onSelectConversation, onModelChange,
     onProviderModeChange, onNvidiaModelChange, onSend, onOpenModelHub
   } = props;
@@ -70,7 +70,7 @@ export function ConversationWorkspace(props: Props) {
           <div className="jarvis-history-brand"><span className="jarvis-brand-glyph">S</span><div><strong>SIDON</strong><small>MEMORY STREAM</small></div></div>
           <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOpen(false)} aria-label="Close history">×</Button>
         </div>
-        <Button type="button" className="jarvis-new-session" onClick={onCreateConversation} disabled={loading || sending}><AppIcon name="plus" /> New session</Button>
+        <Button type="button" className="jarvis-new-session" onClick={onCreateConversation} disabled={loading || sending || !canSendMessages}><AppIcon name="plus" /> New session</Button>
         <label className="jarvis-history-search"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search memory" aria-label="Search conversations" /></label>
         <div className="jarvis-history-list">
           {loading && conversations.length === 0 && <p className="jarvis-history-empty">Loading memory…</p>}
@@ -95,7 +95,7 @@ export function ConversationWorkspace(props: Props) {
           <div className="jarvis-topbar-right">
             <span className="jarvis-system-status"><i /> {modelReady ? "MODEL READY" : "MODEL STANDBY"}</span>
             <Button type="button" variant="ghost" size="sm" className="jarvis-panel-toggle" onClick={() => setConversationPanelOpen(value => !value)} aria-expanded={conversationPanelOpen}>{conversationPanelOpen ? "Hide conversation" : "Open conversation"}</Button>
-            <Button type="button" variant="ghost" size="sm" className="jarvis-new-session-top" onClick={onCreateConversation} disabled={loading || sending}><AppIcon name="plus" /><span>New session</span></Button>
+            <Button type="button" variant="ghost" size="sm" className="jarvis-new-session-top" onClick={onCreateConversation} disabled={loading || sending || !canSendMessages}><AppIcon name="plus" /><span>New session</span></Button>
           </div>
         </header>
 
@@ -149,7 +149,7 @@ export function ConversationWorkspace(props: Props) {
                     <div className="jarvis-provider-switch"><button type="button" aria-pressed={providerMode === "ollama"} onClick={() => onProviderModeChange("ollama")}>LOCAL</button><button type="button" aria-pressed={providerMode === "nvidia-nim"} onClick={() => onProviderModeChange("nvidia-nim")}>NVIDIA</button></div>
                     {providerMode === "ollama" ? <Select value={selectedModelId || null} onValueChange={value => onModelChange(value ?? "")} disabled={!models.length || sending}><SelectTrigger aria-label="Choose local model" className="jarvis-model-select"><SelectValue placeholder={models.length ? "Choose model" : "No local models"} /></SelectTrigger><SelectContent>{models.map(model => <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>)}</SelectContent></Select> : <Select value={selectedNvidiaModelId || null} onValueChange={value => onNvidiaModelChange(value ?? "")} disabled={!nvidiaModels.length || sending}><SelectTrigger aria-label="Choose NVIDIA model" className="jarvis-model-select"><SelectValue placeholder={nvidiaModels.length ? "Choose model" : "No NVIDIA models"} /></SelectTrigger><SelectContent>{nvidiaModels.map(model => <SelectItem key={model.id} value={model.apiModelId}>{model.name}</SelectItem>)}</SelectContent></Select>}
                   </div>
-                  <Button type="submit" disabled={(!navigationIntent && disabled) || !draft.trim()} className="jarvis-send-command">{sending ? "WORKING" : navigationIntent ? "OPEN" : "SEND"} <AppIcon name="arrow" /></Button>
+                  <Button type="submit" disabled={(!navigationIntent && (!canSendMessages || disabled)) || !draft.trim()} className="jarvis-send-command">{sending ? "WORKING" : navigationIntent ? "OPEN" : "SEND"} <AppIcon name="arrow" /></Button>
                 </div>
               </form>
               <div className="jarvis-command-footnote"><span><i /> PRIVATE TO {scope.ventureName.toUpperCase()}</span><span>ENTER TO SEND</span></div>

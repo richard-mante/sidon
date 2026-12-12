@@ -23,6 +23,29 @@ test("rejects invalid task input",async()=>{const r=await request("tasks.create"
 test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
 
 test("rejects idempotency-key reuse with different task data",async()=>{const key=randomUUID();const scope={organizationId:"founder",ventureId:"sandbox"};const first=await request("tasks.create",{title:"Original task",description:"",idempotencyKey:key,scope});const second=await request("tasks.create",{title:"Changed task",description:"",idempotencyKey:key,scope});assert.equal(first.ok,true);assert.equal(second.ok,false);assert.equal(second.error?.code,"IDEMPOTENCY_CONFLICT")});
+test("task idempotency keys are isolated between workspaces",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Idempotency Workspace",slug:"idempotency-workspace",
+  initialVenture:{name:"Idempotency Venture",slug:"idempotency-venture"}
+ });
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string};venture:{id:string}};
+ const idempotencyKey=randomUUID();
+ const first=await request("tasks.create",{
+  title:"Founder scoped task",description:"",idempotencyKey,
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ const second=await request("tasks.create",{
+  title:"Separate workspace task",description:"",idempotencyKey,
+  scope:{organizationId:created.organization.id,ventureId:created.venture.id}
+ });
+ assert.equal(first.ok,true);
+ assert.equal(second.ok,true);
+ const firstTask=(first.result as {task:{id:string}}).task;
+ const secondTask=(second.result as {task:{id:string}}).task;
+ assert.notEqual(firstTask.id,secondTask.id);
+});
+
 test("applies task-list limits",async()=>{for(let i=0;i<3;i++)await request("tasks.create",{title:`Task ${i}`,description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}});const result=await request("tasks.list",{limit:2,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.equal((result.result as {tasks:unknown[]}).tasks.length,2)});
 test("rejects unsupported protocol versions during authentication",async()=>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:999,capability})+"\n");let data="";while(!data.includes("\n")){const [chunk]=await once(socket,"data") as [Buffer];data+=chunk.toString()}const response=JSON.parse(data.slice(0,data.indexOf("\n"))) as RuntimeResponse;assert.equal(response.ok,false);assert.equal(response.error?.code,"UNAUTHENTICATED");socket.destroy()});
 
@@ -152,6 +175,42 @@ test("rejects caller-supplied membership event timestamps",async()=>{
  const r=await request("scope.membership.set",{actorId:"agent:test",organizationId:"founder",state:"granted",reason:"Test",occurredAt:"2000-01-01T00:00:00.000Z"});
  assert.equal(r.ok,false);
  assert.equal(r.error?.code,"VALIDATION_FAILED");
+});
+
+test("workspace owner transfer is a two-party runtime workflow",async()=>{
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const password="Transfer-Recipient-Password-2026";
+ const created=await request("identities.create",{
+  displayName:"Transfer Recipient",
+  email:"transfer-recipient@sidon.test",
+  password,
+  scope
+ });
+ assert.equal(created.ok,true);
+ const identity=(created.result as {identity:{id:string}}).identity;
+ const proposed=await request("workspace.owner-transfers.create",{
+  targetActorId:identity.id,
+  scope,
+  expiresInHours:48
+ });
+ assert.equal(proposed.ok,true);
+ const transfer=(proposed.result as {transfer:{id:string;status:string}}).transfer;
+ assert.equal(transfer.status,"pending");
+ const before=await request("workspace.access.get",{scope});
+ assert.equal((before.result as {role:string}).role,"owner");
+
+ const login=await requestWithoutSession("auth.login",{email:"transfer-recipient@sidon.test",password});
+ assert.equal(login.ok,true);
+ const recipientSession=(login.result as {sessionToken:string}).sessionToken;
+ const listed=await requestWithSession("workspace.owner-transfers.list",{scope},capability,recipientSession);
+ assert.equal(listed.ok,true);
+ assert.ok((listed.result as {transfers:Array<{id:string}>}).transfers.some(item=>item.id===transfer.id));
+ const accepted=await requestWithSession("workspace.owner-transfers.accept",{transferId:transfer.id},capability,recipientSession);
+ assert.equal(accepted.ok,true);
+ const recipientAccess=await requestWithSession("workspace.access.get",{scope},capability,recipientSession);
+ assert.equal((recipientAccess.result as {role:string}).role,"owner");
+ const previousOwnerAccess=await request("workspace.access.get",{scope});
+ assert.equal((previousOwnerAccess.result as {role:string}).role,"administrator");
 });
 
 test("creates a workspace and its first venture atomically and returns readable scope labels",async()=>{
@@ -456,6 +515,136 @@ test("logout revokes the session capability for subsequent IPC connections",asyn
  assert.equal(stale.error?.code,"SESSION_INVALID");
 });
 
+
+test("only workspace owners can assign roles and guests remain read-only",async()=>{
+ const first=await request("identities.create",{
+  displayName:"Role Manager Test",email:"role-manager@sidon.test",password:"Role-Manager-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ const second=await request("identities.create",{
+  displayName:"Guest Test",email:"guest@sidon.test",password:"Guest-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(first.ok,true);
+ assert.equal(second.ok,true);
+ const firstId=(first.result as {identity:{id:string}}).identity.id;
+ const secondId=(second.result as {identity:{id:string}}).identity.id;
+ const memberLogin=await requestWithoutSession("auth.login",{email:"role-manager@sidon.test",password:"Role-Manager-Password-2026"});
+ assert.equal(memberLogin.ok,true);
+ const memberToken=(memberLogin.result as {sessionToken:string}).sessionToken;
+ const forbidden=await requestWithSession("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"administrator",reason:"Attempted escalation"
+ },capability,memberToken);
+ assert.equal(forbidden.ok,false);
+ assert.equal(forbidden.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const selfChange=await request("workspace.role.set",{
+  actorId:"founder:local",scope:{organizationId:"founder",ventureId:"sandbox"},role:"member",reason:"Self downgrade"
+ });
+ assert.equal(selfChange.ok,false);
+ assert.equal(selfChange.error?.code,"SELF_ROLE_CHANGE_FORBIDDEN");
+
+ const assigned=await request("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"guest",reason:"Read-only guest access"
+ });
+ assert.equal(assigned.ok,true);
+ assert.equal((assigned.result as {role:string}).role,"guest");
+ const ownerPromotion=await request("workspace.role.set",{
+  actorId:secondId,scope:{organizationId:"founder",ventureId:"sandbox"},role:"owner",reason:"Owner transfer must use its dedicated workflow"
+ });
+ assert.equal(ownerPromotion.ok,false);
+ assert.equal(ownerPromotion.error?.code,"VALIDATION_FAILED");
+
+ const guestLogin=await requestWithoutSession("auth.login",{email:"guest@sidon.test",password:"Guest-Password-2026"});
+ assert.equal(guestLogin.ok,true);
+ const guestToken=(guestLogin.result as {sessionToken:string}).sessionToken;
+ const guestScopes=await requestWithSession("scopes.list",{},capability,guestToken);
+ assert.equal(guestScopes.ok,true);
+ assert.ok((guestScopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(scope=>scope.organizationId==="founder"));
+ const access=await requestWithSession("workspace.access.get",{scope:{organizationId:"founder",ventureId:"sandbox"}},capability,guestToken);
+ assert.equal(access.ok,true);
+ assert.equal((access.result as {role:string}).role,"guest");
+ assert.ok((access.result as {permissions:string[]}).permissions.includes("task.read"));
+ assert.equal((access.result as {permissions:string[]}).permissions.includes("workspace.members.manage"),false);
+ const read=await requestWithSession("tasks.list",{limit:10,scope:{organizationId:"founder",ventureId:"sandbox"}},capability,guestToken);
+ assert.equal(read.ok,true);
+ const write=await requestWithSession("tasks.create",{
+  title:"Guest cannot write",description:"",idempotencyKey:randomUUID(),
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ },capability,guestToken);
+ assert.equal(write.ok,false);
+ assert.equal(write.error?.code,"WORKSPACE_PERMISSION_DENIED");
+});
+
+test("workspace member permissions allow ordinary work but deny agent administration",async()=>{
+ const created=await request("identities.create",{
+  displayName:"Workspace Member",email:"member@sidon.test",password:"Member-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(created.ok,true);
+ const login=await requestWithoutSession("auth.login",{email:"member@sidon.test",password:"Member-Password-2026"});
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const task=await requestWithSession("tasks.create",{
+  title:"Member task",description:"",idempotencyKey:randomUUID(),scope
+ },capability,token);
+ assert.equal(task.ok,true);
+ const agent=await requestWithSession("agents.create",{
+  scope,agentId:"agent:member:blocked",name:"Unauthorized Agent",role:"researcher",
+  learningObjectives:["Do not create without permission"],budgetPolicyRef:"budget:default"
+ },capability,token);
+ assert.equal(agent.ok,false);
+ assert.equal(agent.error?.code,"WORKSPACE_PERMISSION_DENIED");
+});
+
+test("workspace owners can create ventures while ordinary members cannot",async()=>{
+ const identity=await request("identities.create",{
+  displayName:"Future Workspace Owner",email:"venture-owner@sidon.test",password:"Venture-Owner-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(identity.ok,true);
+ const login=await requestWithoutSession("auth.login",{email:"venture-owner@sidon.test",password:"Venture-Owner-Password-2026"});
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const workspaceMembership=await request("scope.membership.set",{
+  actorId:(identity.result as {identity:{id:string}}).identity.id,
+  organizationId:"founder",state:"granted",reason:"Grant workspace-level membership for role test"
+ });
+ assert.equal(workspaceMembership.ok,true);
+ const denied=await requestWithSession("ventures.create",{
+  organizationId:"founder",name:"Unauthorized Venture",slug:"unauthorized-venture"
+ },capability,token);
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const workspace=await requestWithSession("workspaces.create",{
+  name:"Human Owned Workspace",slug:"human-owned-workspace",
+  initialVenture:{name:"Initial Project",slug:"initial-project"}
+ },capability,token);
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string}};
+ const venture=await requestWithSession("ventures.create",{
+  organizationId:created.organization.id,name:"Second Project",slug:"second-project"
+ },capability,token);
+ assert.equal(venture.ok,true);
+});
+
+test("personal workspace owner can configure agents in their own workspace",async()=>{
+ const created=await request("workspaces.create",{
+  name:"Owner Workspace",slug:"owner-workspace",
+  initialVenture:{name:"Owner Project",slug:"owner-project"}
+ });
+ assert.equal(created.ok,true);
+ const workspace=(created.result as {organization:{id:string};venture:{id:string}}).organization;
+ const venture=(created.result as {venture:{id:string}}).venture;
+ const agent=await request("agents.create",{
+  scope:{organizationId:workspace.id,ventureId:venture.id},
+  agentId:"agent:owner:research",name:"Workspace Researcher",role:"researcher",
+  learningObjectives:["Research within the owner workspace"],budgetPolicyRef:"budget:default"
+ });
+ assert.equal(agent.ok,true);
+});
 
 test("creates and reads a persisted agent profile only within its authorized venture",async()=>{
  const created=await request("agents.create",{
@@ -1084,4 +1273,145 @@ test("rejects conversation and Knowledge Universe requests when explicit workspa
   assert.equal(response.ok,false,`${operation} must require an explicit workspace scope`);
   assert.equal(response.error?.code,"VALIDATION_FAILED",operation);
  }
+});
+
+
+test("workspace invitation is accepted only by the matching authenticated account",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Invitee Home",slug:"invitee-home",
+  initialVenture:{name:"Home Project",slug:"home-project"}
+ });
+ assert.equal(workspace.ok,true);
+ const result=workspace.result as {organization:{id:string};venture:{id:string}};
+ const identity=await request("identities.create",{
+  displayName:"Invited Workspace Member",email:"invited-member@sidon.test",password:"Invited-Member-Password-2026",
+  scope:{organizationId:result.organization.id,ventureId:result.venture.id}
+ });
+ assert.equal(identity.ok,true);
+ const identityId=(identity.result as {identity:{id:string}}).identity.id;
+ const invitation=await request("workspace.invitations.create",{
+  email:"invited-member@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:48
+ });
+ assert.equal(invitation.ok,true);
+ const invitationResult=invitation.result as {invitation:{id:string;status:string};invitationToken:string};
+ assert.equal(invitationResult.invitation.status,"pending");
+ const login=await requestWithoutSession("auth.login",{
+  email:"invited-member@sidon.test",password:"Invited-Member-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const accepted=await requestWithSession("workspace.invitations.accept",{
+  token:invitationResult.invitationToken
+ },capability,token);
+ assert.equal(accepted.ok,true);
+ assert.equal((accepted.result as {invitation:{status:string}}).invitation.status,"accepted");
+ const scopes=await requestWithSession("scopes.list",{},capability,token);
+ assert.equal(scopes.ok,true);
+ assert.ok((scopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(scope=>scope.organizationId==="founder"));
+ const denied=await requestWithSession("workspace.invitations.create",{
+  email:"founder@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:24
+ },capability,token);
+ assert.equal(denied.ok,false);
+ assert.equal(denied.error?.code,"WORKSPACE_PERMISSION_DENIED");
+ assert.ok(identityId.startsWith("human:"));
+});
+
+test("workspace invitation can be revoked by an authorized workspace administrator",async()=>{
+ const workspace=await request("workspaces.create",{
+  name:"Invitee Home Two",slug:"invitee-home-two",
+  initialVenture:{name:"Home Project Two",slug:"home-project-two"}
+ });
+ assert.equal(workspace.ok,true);
+ const result=workspace.result as {organization:{id:string};venture:{id:string}};
+ const identity=await request("identities.create",{
+  displayName:"Revoked Invitee",email:"revoked-invitee@sidon.test",password:"Revoked-Invitee-Password-2026",
+  scope:{organizationId:result.organization.id,ventureId:result.venture.id}
+ });
+ assert.equal(identity.ok,true);
+ const invitation=await request("workspace.invitations.create",{
+  email:"revoked-invitee@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"guest",expiresInHours:24
+ });
+ assert.equal(invitation.ok,true);
+ const created=(invitation.result as {invitation:{id:string};invitationToken:string});
+ const revoked=await request("workspace.invitations.revoke",{
+  invitationId:created.invitation.id,scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Access is no longer needed"
+ });
+ assert.equal(revoked.ok,true);
+ const login=await requestWithoutSession("auth.login",{
+  email:"revoked-invitee@sidon.test",password:"Revoked-Invitee-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const accepted=await requestWithSession("workspace.invitations.accept",{token:created.invitationToken},capability,token);
+ assert.equal(accepted.ok,false);
+ assert.equal(accepted.error?.code,"INVITATION_NOT_PENDING");
+});
+
+
+test("workspace owner can list and remove members while administrators cannot remove owners",async()=>{
+ const home=await request("workspaces.create",{
+  name:"Member Home",slug:"member-home",
+  initialVenture:{name:"Home Venture",slug:"home-venture"}
+ });
+ assert.equal(home.ok,true);
+ const homeScope=home.result as {organization:{id:string};venture:{id:string}};
+ const member=await request("identities.create",{
+  displayName:"Workspace Member",email:"member-access@sidon.test",password:"Member-Access-Password-2026",
+  scope:{organizationId:homeScope.organization.id,ventureId:homeScope.venture.id}
+ });
+ assert.equal(member.ok,true);
+ const memberId=(member.result as {identity:{id:string}}).identity.id;
+ const invite=await request("workspace.invitations.create",{
+  email:"member-access@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"member",expiresInHours:24
+ });
+ assert.equal(invite.ok,true);
+ const inviteToken=(invite.result as {invitationToken:string}).invitationToken;
+ const memberLogin=await requestWithoutSession("auth.login",{email:"member-access@sidon.test",password:"Member-Access-Password-2026"});
+ assert.equal(memberLogin.ok,true);
+ const memberSession=(memberLogin.result as {sessionToken:string}).sessionToken;
+ assert.equal((await requestWithSession("workspace.invitations.accept",{token:inviteToken},capability,memberSession)).ok,true);
+
+ const adminHome=await request("workspaces.create",{
+  name:"Administrator Home",slug:"administrator-home",
+  initialVenture:{name:"Administrator Venture",slug:"administrator-venture"}
+ });
+ assert.equal(adminHome.ok,true);
+ const adminScope=adminHome.result as {organization:{id:string};venture:{id:string}};
+ const adminIdentity=await request("identities.create",{
+  displayName:"Workspace Administrator",email:"workspace-admin@sidon.test",password:"Workspace-Admin-Password-2026",
+  scope:{organizationId:adminScope.organization.id,ventureId:adminScope.venture.id}
+ });
+ assert.equal(adminIdentity.ok,true);
+ const adminInvite=await request("workspace.invitations.create",{
+  email:"workspace-admin@sidon.test",scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"administrator",expiresInHours:24
+ });
+ assert.equal(adminInvite.ok,true);
+ const adminToken=(adminInvite.result as {invitationToken:string}).invitationToken;
+ const adminLogin=await requestWithoutSession("auth.login",{email:"workspace-admin@sidon.test",password:"Workspace-Admin-Password-2026"});
+ assert.equal(adminLogin.ok,true);
+ const adminSession=(adminLogin.result as {sessionToken:string}).sessionToken;
+ assert.equal((await requestWithSession("workspace.invitations.accept",{token:adminToken},capability,adminSession)).ok,true);
+
+ const listed=await request("workspace.members.list",{scope:{organizationId:"founder",ventureId:"sandbox"}});
+ assert.equal(listed.ok,true);
+ assert.ok((listed.result as {members:Array<{actorId:string}>}).members.some(item=>item.actorId===memberId));
+
+ const adminCannotRemoveOwner=await requestWithSession("workspace.members.remove",{
+  actorId:"founder:local",scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Attempted owner removal"
+ },capability,adminSession);
+ assert.equal(adminCannotRemoveOwner.ok,false);
+ assert.equal(adminCannotRemoveOwner.error?.code,"WORKSPACE_PERMISSION_DENIED");
+
+ const removed=await request("workspace.members.remove",{
+  actorId:memberId,scope:{organizationId:"founder",ventureId:"sandbox"},reason:"Membership ended"
+ });
+ assert.equal(removed.ok,true);
+ const scopes=await requestWithSession("scopes.list",{},capability,memberSession);
+ assert.equal(scopes.ok,true);
+ assert.equal((scopes.result as {scopes:Array<{organizationId:string}>}).scopes.some(item=>item.organizationId==="founder"),false);
 });
