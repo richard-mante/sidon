@@ -68,8 +68,10 @@ test("built-in roles apply least-privilege permissions", () => {
 
   assert.doesNotThrow(() => assertWorkspacePermission(db, "human:manager", "founder", "operation.create"));
   assert.doesNotThrow(() => assertWorkspacePermission(db, "human:manager", "founder", "knowledge.create"));
+  assert.throws(() => assertWorkspacePermission(db, "human:manager", "founder", "venture.manage"), WorkspaceAuthorizationError);
   assert.throws(() => assertWorkspacePermission(db, "human:manager", "founder", "agent.manage"), WorkspaceAuthorizationError);
   assert.doesNotThrow(() => assertWorkspacePermission(db, "human:administrator", "founder", "agent.manage"));
+  assert.doesNotThrow(() => assertWorkspacePermission(db, "human:administrator", "founder", "venture.manage"));
   assert.doesNotThrow(() => assertWorkspacePermission(db, "human:administrator", "founder", "workspace.members.manage"));
   assert.throws(() => assertWorkspacePermission(db, "human:administrator", "founder", "workspace.roles.assign"), WorkspaceAuthorizationError);
   assert.doesNotThrow(() => assertWorkspacePermission(db, "human:guest", "founder", "task.read"));
