@@ -1,0 +1,81 @@
+# SIDON Discovery Decision Register
+
+**Status:** Initial register; decisions are not final unless explicitly marked Accepted.
+
+## Decision status definitions
+
+- **Accepted:** explicitly confirmed direction.
+- **Proposed:** recommended option awaiting evidence or founder approval.
+- **Open:** requires research, comparison or a founder decision.
+- **Rejected:** evaluated and intentionally not selected.
+- **Superseded:** replaced by a later decision; retain history and migration rationale.
+
+## A. Product decisions
+
+| ID | Decision | Status | Notes |
+|---|---|---|---|
+| P-001 | SIDON is a general-purpose AI co-founder and operating environment, not only a private software-venture assistant | Accepted direction | Confirmed in discovery conversation; detailed positioning remains to be written |
+| P-002 | SIDON should be usable by external users from the public product's first release | Accepted direction | Requires public-product security, support, privacy and operational readiness |
+| P-003 | Target users include individuals, independent professionals, tradespeople, small businesses, founders, developers and organisations | Accepted direction | Personas and market priority still need validation |
+| P-004 | SIDON supports human collaborators alongside AI agents | Accepted direction | Collaboration model and limits need design; do not infer HR scope |
+| P-005 | SIDON should proactively recommend relevant actions | Accepted direction | Evidence, ranking, controls and interruption policy open |
+| P-006 | SIDON supports durable background autopilot and completion/attention notifications | Accepted direction | Runtime topology, mobile limitations and autonomy controls open |
+| P-007 | Customer/opportunity discovery and customer lifecycle management are first-class product capabilities | Accepted direction | Legal, privacy, source and outreach constraints required |
+| P-008 | Quotes, invoices and payment-provider reconciliation are in scope | Accepted direction | Provider, jurisdiction, tax and accounting model open |
+| P-009 | SIDON supports web, desktop and mobile | Accepted direction | Framework and delivery order open |
+| P-010 | Founder ventures should use the same platform as external users, with appropriate isolation | Accepted direction | Internal operational privileges and tenant isolation design open |
+| P-011 | Full marketing/advertising automation need not be delivered in the first implementation | Accepted direction | Keep extensibility in product and system design |
+| P-012 | Discovery and architecture must precede production feature coding | Accepted | This milestone is the current work |
+
+## B. Existing decisions requiring explicit review
+
+| Existing decision | Existing status | Conflict / required action |
+|---|---|---|
+| ADR 0009 — founder-first, software-first, agent-only scope | Accepted in current repo | Review and supersede conflicting product boundaries; preserve useful principles such as founder control and venture isolation |
+| ADR 0017 — founder-first immersive conversational experience | Accepted in current repo | Re-evaluate as a general experience system; preserve JARVIS presence where useful without forcing it on every persona |
+| ADR 0006 — private/local-first/Linux-first autonomy and deployment | Accepted in current repo | Reassess public SaaS, cloud runtime, Android and local execution requirements |
+| ADR 0007 — initial technology stack | Open | Evaluate current React/Vite/Tauri implementation against Next.js + Tauri and shared client needs |
+| ADR 0018 — provider-neutral Model Hub | Accepted direction | Retain provider-neutral contracts while revisiting current free-only assumptions against public-product sustainability and user choice |
+| ADR 0021 — free local speech only | Referenced by current docs | Reassess as product policy; do not silently add paid/cloud processing |
+
+## C. Architecture decisions to investigate
+
+| ID | Topic | Status | Evidence required |
+|---|---|---|---|
+| A-001 | Canonical identity and workspace hierarchy | Open | Model personal workspace, organisation, business, project, membership and cross-context access |
+| A-002 | Public multi-tenant isolation strategy | Open | Threat model and isolation analysis across DB, storage, queues, logs, backups, models and execution |
+| A-003 | Web application framework | Open | Compare Next.js and current React/Vite; static export, routing, server boundary and Tauri |
+| A-004 | Tauri desktop and Android strategy | Open | Tauri 2 capability/build spikes, native APIs, background restrictions and app-store packaging |
+| A-005 | Cloud/local runtime split | Open | Always-on workflows, local files, offline work, sync, device availability and failure modes |
+| A-006 | Primary database topology | Open | Local SQLite, cloud PostgreSQL or other options; tenant isolation, concurrency, migrations and sync |
+| A-007 | Durable workflow/orchestration engine | Open | Requirements and candidate comparison; retries, leases, checkpointing, approvals, cancellation, recovery |
+| A-008 | Event delivery and notification infrastructure | Open | Transactional outbox, replay, push, email, WhatsApp, SMS and user preferences |
+| A-009 | Agent framework and execution sandbox | Open | Tool contracts, isolation, policy enforcement, reproducibility, evaluation and cost |
+| A-010 | Knowledge graph and retrieval indexes | Open | Canonical records, provenance, lexical/semantic search, graph traversal and benchmark |
+| A-011 | Files and object storage | Open | Shared file references, versioning, permissions, lifecycle, local cache and public cloud |
+| A-012 | Communication integration architecture | Open | Official provider APIs, consent, channel limits, webhooks and audit |
+| A-013 | Payment and accounting boundaries | Open | Ghana-first and international requirements, provider events, reconciliation and ledger integrity |
+| A-014 | Identity, authentication and authorisation | Open | Public signup, organisations, invitations, roles, device trust, step-up and service identities |
+| A-015 | Proactive recommendation engine | Open | Signal sources, ranking, evidence, confidence, feedback and notification fatigue |
+| A-016 | Opportunity discovery and outreach | Open | Permitted data sources, licensing, privacy, contact policy and opt-out handling |
+| A-017 | UI information architecture and design system | Open | Persona flows, adaptive navigation, accessibility and visual research |
+| A-018 | Pricing, metering and platform administration | Open | Cost-to-serve, plan limits, billing, support and abuse prevention |
+| A-019 | Data lifecycle and portability | Open | Export, retention, deletion, backup, recovery and tenant closure |
+| A-020 | Observability and service operations | Open | Traceability, metrics, logs, incident response and tenant-safe support access |
+
+## D. Required decision record template
+
+Every decision that materially affects product scope, architecture, data, security or delivery must include:
+
+1. Identifier, title, date, owner and status.
+2. Problem statement and decision drivers.
+3. Relevant user requirements and constraints.
+4. Options considered, including do-nothing.
+5. Evidence and sources.
+6. Security, privacy, cost, reliability and maintenance implications.
+7. Selected option and rationale, or why decision remains open.
+8. Consequences, migration and rollback strategy.
+9. Validation plan and revisit triggers.
+10. Links to affected diagrams, specifications and implementation packages.
+
+No major technology should be selected solely because it is popular, familiar or already present in the repository.
