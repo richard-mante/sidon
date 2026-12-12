@@ -27,7 +27,7 @@ const roleLabels: Record<Invitation["role"], string> = {
   guest: "Guest"
 };
 
-export function WorkspaceMembersPage({ scope }: { scope: Scope | null }) {
+export function WorkspaceMembersPage({ scope, onAccepted }: { scope: Scope | null; onAccepted: () => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Invitation["role"]>("member");
   const [expiresInHours, setExpiresInHours] = useState("168");
@@ -127,7 +127,7 @@ export function WorkspaceMembersPage({ scope }: { scope: Scope | null }) {
       await invoke("accept_workspace_invitation", { token: acceptToken.trim() });
       setAcceptToken("");
       setMessage("You joined the workspace. Refreshing your available workspaces…");
-      window.location.reload();
+      await onAccepted();
     } catch (reason) {
       setError(String(reason));
     } finally {
