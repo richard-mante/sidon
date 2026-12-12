@@ -73,6 +73,14 @@ Implication for SIDON: any workflow engine evaluation must explicitly cover dura
 
 - Sources: [Temporal durable execution](https://docs.temporal.io/durable-execution), [Temporal tasks](https://docs.temporal.io/tasks).
 
+### Cloudflare Workflows as a durable-execution candidate
+
+Cloudflare Workflows documents durable multi-step applications that persist step results, retry failed steps, sleep/wait and resume after failures. Its guidance stresses granular, idempotent steps. Cloudflare also describes Workflows and Agents as complementary: workflows handle durable background execution while agents handle real-time interaction.
+
+Implication for SIDON: Cloudflare Workflows should be included in the evaluation alongside Temporal and an application-owned workflow engine, particularly because SIDON already has a Cloudflare-oriented technology preference. Evaluation must include external event waits, human approvals, execution isolation, long-running task semantics, portability, observability, limits, pricing and local-development ergonomics. No selection is made here.
+
+- Sources: [Cloudflare Workflows](https://developers.cloudflare.com/workflows/get-started/guide/), [sleeping and retrying](https://developers.cloudflare.com/workflows/build/sleeping-and-retrying/), [Agents with Workflows](https://developers.cloudflare.com/agents/concepts/workflows/).
+
 ### Tenant isolation and PostgreSQL row-level security
 
 PostgreSQL's official documentation explains that row-level security policies can restrict which rows a database role can read or modify. When RLS is enabled and no policy applies, access is default-deny. Table owners normally bypass RLS unless configured otherwise; superusers and roles with BYPASSRLS always bypass it.
@@ -81,7 +89,23 @@ Implication for SIDON: RLS can be one defence-in-depth layer, but it is not a co
 
 - Sources: [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [PostgreSQL CREATE POLICY](https://www.postgresql.org/docs/current/sql-createpolicy.html).
 
+### Android background execution constraints
+
+Android's official guidance documents restrictions on background services and foreground-service startup. For apps targeting Android 12/API 31 and later, foreground services generally cannot be started from the background except for defined exemptions. Android recommends choosing an appropriate background-work API, commonly WorkManager, and notes further restrictions for foreground-service types and newer Android versions.
+
+Implication for SIDON: mobile cannot be the dependable always-on execution host. Android should primarily be a client for the cloud runtime, with local work scheduled only within platform-approved APIs and clearly communicated constraints. Notifications can alert the user; the cloud runtime should continue the durable business workflow independently.
+
+- Sources: [Android background tasks overview](https://developer.android.com/develop/background-work/background-tasks), [foreground-service background-start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start), [Android background-task restrictions](https://developer.android.com/develop/background-work/background-tasks/bg-work-restrictions).
+
 ## 4. Ghana-first commercial integration observations
+
+### Hubtel as a Ghana-first candidate
+
+Hubtel's developer documentation exposes APIs for direct mobile-money collections, hosted checkout, itemised invoices with payment links, transaction status reconciliation, refunds, payouts and SMS. It requires a merchant account, API credentials and an allowlisted server IP for business APIs.
+
+Implication for SIDON: Hubtel is a serious local integration candidate, particularly where collections, invoicing and SMS need to work together. Merchant onboarding, fees, settlement, webhook behaviour, supported account types and production eligibility must be verified directly before selection.
+
+- Sources: [Hubtel API reference](https://developers.hubtel.com/docs/api), [Hubtel developer portal](https://developers.hubtel.com/).
 
 ### Paystack mobile money
 
@@ -92,6 +116,12 @@ Implication for SIDON: payments must be represented as provider-backed state mac
 - Sources: [Paystack Ghana mobile money](https://paystack.com/docs/v2/gh/payments/channels/mobile-money), [Paystack Ghana payments](https://paystack.com/docs/v2/gh/payments/).
 
 This is an initial provider capability observation, not a final decision to use Paystack or a statement that every merchant/account is eligible.
+
+### Flutterwave Ghana mobile money
+
+Flutterwave documents Ghana mobile-money collections in GHS and supports MTN, Telecel and AirtelTigo networks. Its documented flow requires a webhook and transaction verification; the documentation explicitly says not to rely on the success page or webhook alone before fulfilling an order. This is another candidate for a provider comparison, not a selected provider.
+
+- Sources: [Flutterwave Ghana mobile money](https://developer.flutterwave.com/docs/collections-inflow/payment-methods), [Ghana mobile-money flow](https://flutterwavedoc.readme.io/docs/ghana), [Flutterwave webhook verification](https://developer.flutterwave.com/docs/webhooks).
 
 ### WhatsApp Business messaging
 
