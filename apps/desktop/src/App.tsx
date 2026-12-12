@@ -19,6 +19,7 @@ import {
   scopeKey,
   taskInputSchema,
   ventureInputSchema,
+  workspaceInputSchema,
   agentInputSchema
 } from "@/app/contracts";
 import type {
@@ -188,6 +189,8 @@ export default function App() {
   const [diagnostics, setDiagnostics] = useState(false);
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
 
@@ -1069,6 +1072,45 @@ export default function App() {
     }
   }
 
+  async function createInitialWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const toSlug = (value: string) => value.trim().toLowerCase().normalize("NFKD")
+      .replace(/\\p{Diacritic}/gu, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+      .replace(/-+$/g, "");
+    const parsed = workspaceInputSchema.safeParse({
+      workspaceName,
+      workspaceSlug: toSlug(workspaceName),
+      ventureName: firstVentureName,
+      ventureSlug: toSlug(firstVentureName)
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the workspace details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke("create_workspace", {
+        workspaceName: parsed.data.workspaceName,
+        workspaceSlug: parsed.data.workspaceSlug,
+        ventureName: parsed.data.ventureName,
+        ventureSlug: parsed.data.ventureSlug
+      });
+      setWorkspaceName("");
+      setFirstVentureName("");
+      setSelectedScope(null);
+      await refresh();
+      navigate("/dashboard");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createVenture(event: FormEvent<HTMLFormElement>, organizationId: string, slug: string) {
     event.preventDefault();
     if (busy || !organizationId) return;
@@ -1265,6 +1307,40 @@ export default function App() {
       onPasswordConfirmChange={setAuthPasswordConfirm}
       onSubmit={submitAuthentication}
     />;
+  }
+
+  if (scopes.length === 0 && !selectedScope) {
+    const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+    const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+    return (
+      <main className="min-h-screen bg-[#080d10] px-5 py-12 text-white">
+        <section className="mx-auto flex min-h-[75vh] w-full max-w-2xl flex-col justify-center">
+          <div className="mb-10">
+            <div className="mb-5 flex items-center gap-3 text-xs font-semibold tracking-[0.24em] text-emerald-200"><span className="grid h-10 w-10 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-200/10 text-lg">S</span> SIDON</div>
+            <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Your operating environment</span>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Let’s create your workspace.</h1>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Start with a personal workspace and its first venture. You can add more ventures and invite collaborators as you grow.</p>
+          </div>
+          <form className="space-y-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8" onSubmit={createInitialWorkspace}>
+            <div className="space-y-2">
+              <Label htmlFor="initial-workspace-name" className="text-xs text-white/65">Workspace name</Label>
+              <Input id="initial-workspace-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Richard’s workspace" minLength={2} maxLength={120} required className="h-12 rounded-xl border-white/10 bg-black/20 text-white placeholder:text-white/25" />
+              {workspaceSlugPreview && <p className="text-xs text-white/35">Identifier: {workspaceSlugPreview}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="initial-venture-name" className="text-xs text-white/65">First venture</Label>
+              <Input id="initial-venture-name" value={firstVentureName} onChange={event => setFirstVentureName(event.target.value)} placeholder="e.g. My first project" minLength={2} maxLength={120} required className="h-12 rounded-xl border-white/10 bg-black/20 text-white placeholder:text-white/25" />
+              {ventureSlugPreview && <p className="text-xs text-white/35">Identifier: {ventureSlugPreview}</p>}
+            </div>
+            {message && <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white/70" role="status">{message}</div>}
+            <Button type="submit" disabled={busy || workspaceName.trim().length < 2 || firstVentureName.trim().length < 2 || workspaceSlugPreview.length < 2 || ventureSlugPreview.length < 2} className="h-12 w-full rounded-xl bg-emerald-200 font-semibold text-[#10201b] hover:bg-emerald-100">
+              {busy ? "Creating workspace…" : "Create workspace and continue"} <AppIcon name="arrow" />
+            </Button>
+            <p className="text-center text-[11px] leading-5 text-white/35">Your workspace is private by default. You control access and sharing.</p>
+          </form>
+        </section>
+      </main>
+    );
   }
 
   const isPortfolio = activePath === "/ventures";
