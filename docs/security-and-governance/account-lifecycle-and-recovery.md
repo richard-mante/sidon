@@ -134,7 +134,7 @@ The following items are implemented in the account-session-management branch, su
 
 ### B. Self-service credential rotation
 
-- The authenticated identity can change its own password by supplying the current password and a different new password.
+- The authenticated identity can change its own password by supplying the current password and a different new password. Failed current-password checks use the existing per-email ten-failure/15-minute throttle.
 - The data layer derives the account identity from the authenticated principal; the request cannot nominate another identity.
 - Credential update, credential-version event and revocation of all other active sessions commit in one SQLite transaction.
 - The current session is deliberately retained so the user is not disconnected before the UI can confirm the change.
