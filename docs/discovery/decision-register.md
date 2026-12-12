@@ -81,3 +81,12 @@ Every decision that materially affects product scope, architecture, data, securi
 10. Links to affected diagrams, specifications and implementation packages.
 
 No major technology should be selected solely because it is popular, familiar or already present in the repository.
+
+
+## E. Additional architecture decisions from security reconciliation
+
+| ID | Topic | Status | Evidence / next action |
+|---|---|---|---|
+| A-021 | Unified governed execution broker | Proposed | Existing policy, approval, budget and emergency-stop primitives are not connected to a general runtime tool-dispatch boundary. Adopt one broker as the only side-effect path; validate with adapter inventory, threat model and adversarial tests. |
+| A-022 | Durable invocation, idempotency and recovery | Open | Define invocation/attempt/lease/outbox records, provider idempotency and unknown-outcome reconciliation before enabling autonomous side effects. |
+| A-023 | Public workspace authority and dual control | Open | Generalise founder-only administration to workspace-scoped roles, delegated authority, step-up authentication and dual approval for selected high-impact actions. |
