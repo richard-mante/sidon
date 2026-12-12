@@ -48,6 +48,8 @@ The existing repository contains useful work. This discovery effort is not a rew
 - [Initial market and technology research](initial-research-findings.md)
 - [Source-level runtime trace](source-level-runtime-trace.md)
 - [Diagram and UX artefact register](diagram-and-ux-register.md)
+- [User research guide](user-research-guide.md)
+- [Technology options matrix](technology-options-matrix.md)
 - [SYS-01 system context diagram](../diagrams/drawio/SYS-01-system-context.drawio)
 - [UF-01 first-run onboarding flow](../diagrams/drawio/UF-01-first-run-onboarding.drawio)
 
