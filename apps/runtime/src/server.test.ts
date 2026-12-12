@@ -381,9 +381,20 @@ test("provisions a human reviewer identity and binds subsequent requests to its 
  const denied=await request("identities.list");
  assert.equal(denied.ok,false);
  assert.equal(denied.error?.code,"IDENTITY_ADMIN_UNAUTHORIZED");
- const adminAction=await request("workspaces.create",{name:"Not Allowed",slug:"not-allowed",initialVenture:{name:"Not Allowed Venture",slug:"not-allowed-venture"}});
- assert.equal(adminAction.ok,false);
- assert.equal(adminAction.error?.code,"ORGANIZATION_ADMIN_UNAUTHORIZED");
+ const personalWorkspace=await request("workspaces.create",{
+  name:"Human Personal Workspace",
+  slug:"human-personal-workspace",
+  initialVenture:{name:"Personal Project",slug:"personal-project"}
+ });
+ assert.equal(personalWorkspace.ok,true);
+ const createdWorkspace=personalWorkspace.result as {organization:{id:string};venture:{id:string}};
+ const updatedScopes=await request("scopes.list");
+ const humanScopes=(updatedScopes.result as {scopes:Array<{organizationId:string;ventureId:string}>}).scopes;
+ assert.ok(humanScopes.some(scope=>scope.organizationId===createdWorkspace.organization.id&&scope.ventureId===createdWorkspace.venture.id));
+ assert.ok(humanScopes.some(scope=>scope.organizationId==="founder"&&scope.ventureId==="sandbox"));
+ const founderOnlyAdmin=await request("organizations.create",{name:"Human Admin Attempt",slug:"human-admin-attempt"});
+ assert.equal(founderOnlyAdmin.ok,false);
+ assert.equal(founderOnlyAdmin.error?.code,"ORGANIZATION_ADMIN_UNAUTHORIZED");
 });
 
 test("separate authenticated humans can review and approve a procedure without actor spoofing",async()=>{
