@@ -98,7 +98,12 @@ Evaluate options only against documented requirements. Candidate areas:
 6. Record legal/privacy questions for qualified review; product research is not a legal opinion.
 7. Keep a source register with URL, publisher, publication/update date, access date, claims supported and confidence.
 
-## 6. Research sequence
+## 6. Research instruments
+
+- [User research guide](user-research-guide.md) defines non-leading interviews, persona prompts, evidence capture and a segment scorecard.
+- [Technology options matrix](technology-options-matrix.md) records candidate technologies, constraints, evaluation criteria and proposed proof-of-concepts.
+
+## 7. Research sequence
 
 1. Clarify the first target segments and their highest-value jobs.
 2. Compare AI operator/agent products and identify differentiation.
