@@ -258,6 +258,21 @@ fn list_workspace_tasks(
 }
 
 #[tauri::command]
+fn set_workspace_task_status(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    task_id: String,
+    status: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.tasks.status.set", json!({
+        "workspaceId": workspace_id,
+        "taskId": task_id,
+        "status": status
+    }))
+}
+
+#[tauri::command]
 fn create_workspace_task(
     state: State<'_, AppState>,
     workspace_id: String,
@@ -1609,6 +1624,7 @@ pub fn run() {
             create_personal_workspace,
             list_workspace_tasks,
             create_workspace_task,
+            set_workspace_task_status,
             create_organization,
             create_venture,
             set_scope_membership,
