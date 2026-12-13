@@ -19,7 +19,7 @@ import {
 const scope = { organizationId: "founder", ventureId: "sandbox" };
 const acquiredAt = "2026-12-07T00:00:00.000Z";
 
-function setup() {
+function setup(migrateGraph = true) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   db.exec(`
@@ -35,7 +35,7 @@ function setup() {
   initializeKnowledgeGraph(db);
   migrateKnowledgeToWorkspaceContext(db);
   initializeKnowledgeSearch(db);
-  migrateKnowledgeGraphToWorkspaceContext(db);
+  if (migrateGraph) migrateKnowledgeGraphToWorkspaceContext(db);
   return db;
 }
 
@@ -214,5 +214,38 @@ test("personal workspace graph uses same-workspace entities, exact evidence, ide
     assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), evidence: [{ ...payload.evidence[0]!, excerpt: "X".repeat(excerpt.length) }] }, "founder"), /Evidence excerpt must exactly match/);
     assert.equal(listWorkspaceKnowledgeEntities(db, { workspaceId: "personal-founder" }).length, 2);
     assert.equal(listWorkspaceKnowledgeEntities(db, { workspaceId: "founder" }).length, 0);
+  } finally { db.close(); }
+});
+
+test("workspace graph migration preserves existing venture entities, claims, evidence and reviews", () => {
+  const db = setup(false);
+  try {
+    const document = addEvidenceDocument(db);
+    const excerpt = "SIDON is a founder-first AI operating environment.";
+    const chunk = document.chunks[0]!;
+    const start = chunk.content.indexOf(excerpt);
+    const subjectId = randomUUID();
+    const objectId = randomUUID();
+    const claimId = randomUUID();
+    const evidenceId = randomUUID();
+    const reviewId = randomUUID();
+    const now = "2026-12-13T00:00:00.000Z";
+    const insertEntity = db.prepare("INSERT INTO knowledge_entities(id,organization_id,venture_id,entity_type,canonical_name,normalized_name,description,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)");
+    insertEntity.run(subjectId, scope.organizationId, scope.ventureId, "project", "SIDON", "sidon", "", "founder", now);
+    insertEntity.run(objectId, scope.organizationId, scope.ventureId, "concept", "AI environment", "ai environment", "", "founder", now);
+    db.prepare("INSERT INTO knowledge_claims(id,organization_id,venture_id,subject_entity_id,predicate,object_entity_id,object_text,request_digest,idempotency_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+      .run(claimId, scope.organizationId, scope.ventureId, subjectId, "described as", objectId, null, "a".repeat(64), randomUUID(), "founder", now);
+    db.prepare("INSERT INTO knowledge_evidence(id,organization_id,venture_id,claim_id,document_id,chunk_id,start_offset,end_offset,excerpt,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+      .run(evidenceId, scope.organizationId, scope.ventureId, claimId, document.document.id, chunk.id, chunk.startOffset + start, chunk.startOffset + start + excerpt.length, excerpt, "founder", now);
+    db.prepare("INSERT INTO knowledge_claim_reviews(id,organization_id,venture_id,claim_id,decision,rationale,reviewed_by,created_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(reviewId, scope.organizationId, scope.ventureId, claimId, "accepted", "Preserved review", "founder", now);
+    migrateKnowledgeGraphToWorkspaceContext(db);
+    const migrated = db.prepare("SELECT workspace_id,organization_id,venture_id FROM knowledge_claims WHERE id=?").get(claimId) as Record<string, unknown>;
+    assert.equal(migrated.workspace_id, scope.organizationId);
+    assert.equal(migrated.organization_id, scope.organizationId);
+    assert.equal(migrated.venture_id, scope.ventureId);
+    assert.equal(db.prepare("SELECT id FROM knowledge_evidence WHERE id=?").get(evidenceId) !== undefined, true);
+    assert.equal(db.prepare("SELECT id FROM knowledge_claim_reviews WHERE id=?").get(reviewId) !== undefined, true);
+    assert.equal(getKnowledgeGraph(db, { scope, limit: 20 }).edges[0]?.id, claimId);
   } finally { db.close(); }
 });
