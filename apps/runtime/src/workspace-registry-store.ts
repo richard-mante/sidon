@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import type { WorkspaceRole } from "./workspace-authorization.js";
 
 type Row = Record<string, unknown>;
 
@@ -89,4 +90,58 @@ export function listOrganizationWorkspaces(db: Database.Database, organizationId
     ORDER BY created_at, id
   `).all(...organizationIds) as Row[];
   return rows.map(toWorkspace);
+}
+
+export type AccessibleWorkspaceRecord = WorkspaceRecord & { role: WorkspaceRole };
+
+/**
+ * Lists only organization workspaces for which the actor has both an active
+ * role grant and at least one active legacy organization/venture membership.
+ * The authenticated principal is checked by the request boundary; this query
+ * deliberately does not infer or select a default workspace.
+ */
+export function listAccessibleWorkspaces(db: Database.Database, actorId: string): AccessibleWorkspaceRecord[] {
+  const rows = db.prepare(`
+    WITH latest_roles AS (
+      SELECT actor_id, organization_id, role, event_type,
+        ROW_NUMBER() OVER (PARTITION BY actor_id, organization_id ORDER BY sequence DESC) AS position
+      FROM workspace_role_events
+      WHERE actor_id=?
+    )
+    SELECT workspace.*, latest_roles.role
+    FROM workspaces AS workspace
+    JOIN organizations AS organization
+      ON organization.id=workspace.organization_id
+    JOIN latest_roles
+      ON latest_roles.organization_id=organization.id
+      AND latest_roles.position=1
+      AND latest_roles.event_type='granted'
+    WHERE workspace.kind='organization'
+      AND workspace.status='active'
+      AND organization.status='active'
+      AND EXISTS (
+        SELECT 1 FROM scope_membership_events AS membership
+        WHERE membership.actor_id=?
+          AND membership.organization_id=organization.id
+          AND membership.sequence=(
+            SELECT MAX(latest.sequence)
+            FROM scope_membership_events AS latest
+            WHERE latest.actor_id=membership.actor_id
+              AND latest.organization_id=membership.organization_id
+              AND latest.venture_id IS membership.venture_id
+          )
+          AND membership.event_type='granted'
+          AND (
+            membership.venture_id IS NULL
+            OR EXISTS (
+              SELECT 1 FROM ventures
+              WHERE ventures.id=membership.venture_id
+                AND ventures.organization_id=organization.id
+                AND ventures.status='active'
+            )
+          )
+      )
+    ORDER BY workspace.created_at, workspace.id
+  `).all(actorId, actorId) as Row[];
+  return rows.map(row => ({ ...toWorkspace(row), role: String(row.role) as WorkspaceRole }));
 }
