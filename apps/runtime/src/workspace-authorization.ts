@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordOrganizationWorkspaceMembership } from "./workspace-membership-registry.js";
 import Database from "better-sqlite3";
 
 export type WorkspaceRole = "owner" | "administrator" | "manager" | "member" | "guest";
@@ -204,12 +205,22 @@ export function recordWorkspaceRole(
       throw new WorkspaceAuthorizationError("LAST_WORKSPACE_OWNER", "A workspace must retain at least one active owner.");
     }
   }
+  const occurredAt = input.occurredAt ?? new Date().toISOString();
   db.prepare(`
     INSERT INTO workspace_role_events
       (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
     VALUES(?,?,?,?,?,?,?,?)
   `).run(
     randomUUID(), input.actorId, input.organizationId, input.role, input.state,
-    input.changedBy, input.reason, input.occurredAt ?? new Date().toISOString()
+    input.changedBy, input.reason, occurredAt
   );
+  recordOrganizationWorkspaceMembership(db, {
+    actorId: input.actorId,
+    organizationId: input.organizationId,
+    role: input.role,
+    state: input.state,
+    changedBy: input.changedBy,
+    reason: input.reason,
+    occurredAt
+  });
 }
