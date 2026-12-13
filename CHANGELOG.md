@@ -1,7 +1,7 @@
 ## 2026-12-13 — Durable budget-reserved agent run queue
 
 - Add workspace-scoped SQLite run records and append-only run events linked to approved agent assignments.
-- Queueing is idempotent, restricted to the founder who approved the assignment, bounded by the assignment attempt limit, blocked by emergency stop, and atomically reserves the maximum run budget.
+- Queueing is idempotent, restricted to the founder who approved the assignment, bounded by the assignment attempt limit and blocked by emergency stop. Budget reservation is deferred to worker acquisition so abandoned queue records cannot hold funds indefinitely.
 - Expose scoped run listing and history through the authenticated runtime and Tauri bridge.
 - Queued runs do not start workers, invoke models/tools, acquire leases or imply execution. Durable workers, leases, capability revalidation, tool brokering and independent verification remain outstanding.
 - Add runtime tests for approval, authorization, idempotency, attempt limits, emergency stop, budget rollback and migration schema. Tests and builds have not yet been executed in this environment.
