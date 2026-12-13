@@ -83,6 +83,9 @@ const migrations: Record<number, Migration> = {
   },
   17(db) {
     migrateTasksToArchiveLifecycle(db);
+  },
+  18(db) {
+    migrateConversationsToWorkspaceContext(db);
   }
 };
 
