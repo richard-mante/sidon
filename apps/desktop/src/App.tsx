@@ -594,7 +594,12 @@ export default function App() {
       setProcedureHistoryKey("");
       setReviewFormKey("");
       setScopes([]);
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
       setSelectedScope(null);
+      setConversations([]);
+      setActiveConversationId("");
+      setConversationMessages([]);
       setIdentities([]);
       setIdentityPassword("");
       setCredentialResetIdentityId("");
