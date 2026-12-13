@@ -12,6 +12,9 @@ import {
   agentAssignmentDecisionCommandSchema,
   agentAssignmentListCommandSchema,
   agentAssignmentIdCommandSchema,
+  agentRunCreateCommandSchema,
+  agentRunListCommandSchema,
+  agentRunIdCommandSchema,
   operationCreateCommandSchema,
   operationListCommandSchema,
   operationIdCommandSchema,
@@ -122,6 +125,7 @@ import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError }
 import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorkspaceOwnerTransfer, listWorkspaceOwnerTransfers, WorkspaceOwnerTransferError } from "./workspace-owner-transfer-store.js";
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
+import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
@@ -486,6 +490,39 @@ async function handle(
           return decideAgentAssignment(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: { assignment } };
+      }
+
+      case "agents.runs.create": {
+        const input = agentRunCreateCommandSchema.parse(request.payload);
+        const created = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          return createAgentRun(db, input, principal.actor);
+        })();
+        return { ...base, ok: true, result: created };
+      }
+
+      case "agents.runs.list": {
+        const input = agentRunListCommandSchema.parse(request.payload);
+        const runs = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
+          return listAgentRuns(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { runs } };
+      }
+
+      case "agents.runs.history": {
+        const input = agentRunIdCommandSchema.parse(request.payload);
+        const history = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
+          const run = getAgentRun(db, input.runId);
+          if (!run || run.scope.organizationId !== input.scope.organizationId ||
+              run.scope.ventureId !== input.scope.ventureId ||
+              (run.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
+            throw new AgentExecutionError("RUN_NOT_FOUND", "The agent run does not exist in this venture.");
+          }
+          return listAgentRunEvents(db, input.runId);
+        }).deferred();
+        return { ...base, ok: true, result: { events: history } };
       }
 
       case "procedures.create": {
