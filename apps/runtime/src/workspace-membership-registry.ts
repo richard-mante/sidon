@@ -144,21 +144,20 @@ export function createPersonalWorkspace(
   if (actor.type === "founder" && actor.id !== "founder:local") {
     throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_FORBIDDEN", "The authenticated founder identity is not available.");
   }
-  if (actor.type === "human") {
-    const identity = db.prepare(`
-      SELECT identity.id,
-        (SELECT status FROM identity_status_events
-          WHERE identity_id=identity.id ORDER BY sequence DESC LIMIT 1) AS status
-      FROM human_identities AS identity
-      WHERE identity.id=?
-    `).get(actor.id) as { id: string; status: string | null } | undefined;
-    if (!identity || identity.status !== "active") {
-      throw new WorkspaceMembershipRegistryError("IDENTITY_NOT_ACTIVE", "Only an active identity can create a personal workspace.");
-    }
-  }
-
   const workspaceId = `personal_${createHash("sha256").update(actor.id).digest("hex").slice(0, 40)}`;
   const transaction = db.transaction(() => {
+    if (actor.type === "human") {
+      const identity = db.prepare(`
+        SELECT identity.id,
+          (SELECT status FROM identity_status_events
+            WHERE identity_id=identity.id ORDER BY sequence DESC LIMIT 1) AS status
+        FROM human_identities AS identity
+        WHERE identity.id=?
+      `).get(actor.id) as { id: string; status: string | null } | undefined;
+      if (!identity || identity.status !== "active") {
+        throw new WorkspaceMembershipRegistryError("IDENTITY_NOT_ACTIVE", "Only an active identity can create a personal workspace.");
+      }
+    }
     const existing = db.prepare(`
       SELECT workspace.id, workspace.kind, workspace.name, workspace.status,
         workspace.created_by, workspace.created_at, workspace.organization_id
