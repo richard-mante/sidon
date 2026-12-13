@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
 import { getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 import { recordOrganizationWorkspaceMembership } from "./workspace-membership-registry.js";
+import { createOrganizationWorkspaceRecord } from "./workspace-registry-store.js";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -113,6 +114,7 @@ export function createOrganization(db: Database.Database, inputValue: unknown, a
   const transaction = db.transaction(() => {
     try { db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)").run(id, input.name, input.slug, actor.id, now); }
     catch (error) { if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "An organization with this slug already exists."); throw error; }
+    createOrganizationWorkspaceRecord(db, { id, name: input.name, status: "active", createdBy: actor.id, createdAt: now });
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)").run(randomUUID(), actor.id, id, actor.id, "Organization creator ownership", now);
     recordInitialRoleIfAvailable(db, actor.id, id, "owner", "Organization creator ownership", now);
     return { id, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now };
@@ -273,6 +275,7 @@ export function createWorkspaceWithVenture(db: Database.Database, inputValue: un
     try {
       db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)")
         .run(organizationId, input.name, input.slug, actor.id, now);
+      createOrganizationWorkspaceRecord(db, { id: organizationId, name: input.name, status: "active", createdBy: actor.id, createdAt: now });
     } catch (error) {
       if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "A workspace with this slug already exists.");
       throw error;
