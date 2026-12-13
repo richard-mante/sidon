@@ -73,7 +73,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
   const [documentDetail, setDocumentDetail] = useState<DocumentDetail | null>(null);
   const [chunkId, setChunkId] = useState("");
   const [evidenceExcerpt, setEvidenceExcerpt] = useState("");
-  const [sourcePreview, setSourcePreview] = useState<{ documentId: string; chunkId: string; excerpt: string } | null>(null);
+  const [sourcePreview, setSourcePreview] = useState<{ documentId: string; chunkId: string; startOffset: number; endOffset: number; excerpt: string } | null>(null);
 
   const scopeKey = workspaceId ? "personal:" + workspaceId : (scope?.organizationId ?? "") + ":" + (scope?.ventureId ?? "");
   const activeScopeKey = useRef(scopeKey);
@@ -157,7 +157,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
     }
   }
 
-  async function loadDocument(nextDocumentId: string, preferredChunkId?: string, preferredExcerpt?: string) {
+  async function loadDocument(nextDocumentId: string, preferredChunkId?: string, preferredExcerpt?: string, preferredStartOffset?: number, preferredEndOffset?: number) {
     setDocumentId(nextDocumentId);
     activeDocumentId.current = nextDocumentId;
     setDocumentDetail(null);
@@ -179,8 +179,8 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
         if (selectedSourceChunk) {
           setChunkId(selectedSourceChunk.id);
           setEvidenceExcerpt(preferredExcerpt ?? selectedSourceChunk.content.slice(0, 500));
-          if (preferredChunkId && preferredExcerpt) {
-            setSourcePreview({ documentId: nextDocumentId, chunkId: selectedSourceChunk.id, excerpt: preferredExcerpt });
+          if (preferredChunkId && preferredExcerpt && preferredStartOffset !== undefined && preferredEndOffset !== undefined) {
+            setSourcePreview({ documentId: nextDocumentId, chunkId: selectedSourceChunk.id, startOffset: preferredStartOffset, endOffset: preferredEndOffset, excerpt: preferredExcerpt });
           }
         }
       }
@@ -224,7 +224,9 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
   }
 
   const selectedChunk = documentDetail?.chunks.find(chunk => chunk.id === chunkId);
-  const previewExcerptStart = sourcePreview && selectedChunk ? selectedChunk.content.indexOf(sourcePreview.excerpt) : -1;
+  const previewExcerptStart = sourcePreview && selectedChunk ? sourcePreview.startOffset - selectedChunk.startOffset : -1;
+  const previewExcerptEnd = sourcePreview && selectedChunk ? sourcePreview.endOffset - selectedChunk.startOffset : -1;
+  const previewExcerptMatches = Boolean(sourcePreview && selectedChunk && previewExcerptStart >= 0 && previewExcerptEnd <= selectedChunk.content.length && selectedChunk.content.slice(previewExcerptStart, previewExcerptEnd) === sourcePreview.excerpt);
 
   async function createClaim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -468,7 +470,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
             if (!source || !target) return null;
             const sourceName = entityById.get(edge.sourceEntityId)?.canonicalName ?? "Entity";
             const targetName = entityById.get(edge.targetEntityId)?.canonicalName ?? "entity";
-            return <g key={edge.id} role="button" tabIndex={0} aria-label={sourceName + " " + edge.predicate + " " + targetName} onClick={() => { setSelectedClaimId(edge.id); setRationale(""); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { setSelectedClaimId(edge.id); setRationale(""); } }} className="cursor-pointer">
+            return <g key={edge.id} role="button" tabIndex={0} aria-label={sourceName + " " + edge.predicate + " " + targetName} onClick={() => { setSelectedClaimId(edge.id); setRationale(""); setSourcePreview(null); setDocumentDetail(null); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { setSelectedClaimId(edge.id); setRationale(""); } }} className="cursor-pointer">
               <line x1={source.x} y1={source.y} x2={target.x} y2={target.y} stroke="#456b6c" strokeWidth="2" markerEnd="url(#knowledge-graph-arrow)" />
               <text x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 8} fill="#a8c4bd" fontSize="11" textAnchor="middle">{edge.predicate.slice(0, 28)}</text>
             </g>;
@@ -504,7 +506,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
             const object = claim.objectEntityId
               ? entityById.get(claim.objectEntityId)?.canonicalName ?? "Unknown entity"
               : claim.objectText ?? "";
-            return <button type="button" key={claim.id} onClick={() => { setSelectedClaimId(claim.id); setRationale(""); }} className={"w-full rounded-xl border p-3 text-left " + (selectedClaimId === claim.id ? "border-emerald-200/25 bg-emerald-100/[0.05]" : "border-white/[0.07] bg-white/[0.02]")}>
+            return <button type="button" key={claim.id} onClick={() => { setSelectedClaimId(claim.id); setRationale(""); setSourcePreview(null); setDocumentDetail(null); }} className={"w-full rounded-xl border p-3 text-left " + (selectedClaimId === claim.id ? "border-emerald-200/25 bg-emerald-100/[0.05]" : "border-white/[0.07] bg-white/[0.02]")}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] text-white/40">{claim.status}</span>
                 <span className="text-[10px] text-white/30">{claim.evidenceCount} evidence items</span>
@@ -523,7 +525,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
               <p className="text-xs leading-6 text-white/75">“{item.excerpt}”</p>
               <p className="mt-2 text-[10px] text-white/35">{item.sourceTitle} / {item.documentTitle} · {item.sourceLicense}</p>
               <p className="mt-1 text-[10px] text-white/25">{item.sourceUsageConstraints} · offsets {item.startOffset}–{item.endOffset}</p>
-              <button type="button" onClick={() => void loadDocument(item.documentId, item.chunkId, item.excerpt)} className="mt-3 text-[10px] font-medium text-emerald-100/75 underline decoration-emerald-100/25 underline-offset-4 hover:text-emerald-50">
+              <button type="button" onClick={() => void loadDocument(item.documentId, item.chunkId, item.excerpt, item.startOffset, item.endOffset)} className="mt-3 text-[10px] font-medium text-emerald-100/75 underline decoration-emerald-100/25 underline-offset-4 hover:text-emerald-50">
                 Open source passage
               </button>
             </blockquote>)}
@@ -555,13 +557,13 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
           <Button type="button" size="sm" variant="outline" onClick={() => { setSourcePreview(null); setDocumentDetail(null); setDocumentId(""); setChunkId(""); setEvidenceExcerpt(""); }} className="h-8 border-white/10 bg-white/[0.03] text-[10px] text-white/65">Close source</Button>
         </div>
         <p className="whitespace-pre-wrap break-words text-xs leading-6 text-white/65">
-          {previewExcerptStart >= 0 ? <>
+          {previewExcerptMatches ? <>
             {selectedChunk.content.slice(0, previewExcerptStart)}
             <mark className="rounded bg-emerald-200/20 px-0.5 text-emerald-50">{sourcePreview.excerpt}</mark>
-            {selectedChunk.content.slice(previewExcerptStart + sourcePreview.excerpt.length)}
+            {selectedChunk.content.slice(previewExcerptEnd)}
           </> : selectedChunk.content}
         </p>
-        {previewExcerptStart >= 0 && <p className="text-[10px] text-white/35">Exact source offsets {selectedChunk.startOffset + previewExcerptStart}–{selectedChunk.startOffset + previewExcerptStart + sourcePreview.excerpt.length}</p>}
+        {previewExcerptMatches && <p className="text-[10px] text-white/35">Exact source offsets {sourcePreview.startOffset}–{sourcePreview.endOffset}</p>}
       </section>}
 
       <div className="sr-only" aria-live="polite">{loading ? "Loading graph" : entities.length + " entities and " + acceptedCount + " accepted relationships"}</div>
