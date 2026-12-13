@@ -70,6 +70,7 @@ import {
   workspaceConversationListCommandSchema,
   workspaceConversationMessagesListCommandSchema,
   workspaceConversationMessageCreateCommandSchema,
+  workspaceConversationReplyCommandSchema,
   workspaceTaskUpdateSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
@@ -1025,8 +1026,8 @@ async function handle(
       }
 
       case "workspace.conversations.reply": {
-        const input = conversationReplyCommandSchema.parse(request.payload);
-        const workspaceId = z.string().trim().min(1).max(128).parse((request.payload as { workspaceId?: unknown }).workspaceId);
+        const input = workspaceConversationReplyCommandSchema.parse(request.payload);
+        const workspaceId = input.workspaceId;
         const context = db.transaction(() => {
           assertPersonalWorkspaceTaskAccess(db, principal.actor.id, workspaceId);
           const conversation = getWorkspaceConversation(db, workspaceId, input.conversationId);
