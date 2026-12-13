@@ -1077,7 +1077,8 @@ async function handle(
             conversationId: input.conversationId,
             userMessageId: input.userMessageId,
             content: generated.content,
-            modelId: generated.modelId
+            modelId: generated.modelId,
+            providerType: generated.providerType
           });
         })();
         return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
