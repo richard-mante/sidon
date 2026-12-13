@@ -1440,6 +1440,24 @@ export default function App() {
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
+  async function updatePersonalTaskStatus(task: WorkspaceTask, status: WorkspaceTask["status"]) {
+    if (busy || selectedWorkspace?.kind !== "personal") return;
+    setBusy(true);
+    try {
+      const result = await invoke<{ task: WorkspaceTask; changed: boolean }>("set_workspace_task_status", {
+        workspaceId: selectedWorkspace.id,
+        taskId: task.id,
+        status
+      });
+      setPersonalTasks(previous => previous.map(item => item.id === result.task.id ? result.task : item));
+      setMessage(status === "completed" ? "Personal task completed." : "Personal task reopened.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createPersonalTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || selectedWorkspace?.kind !== "personal") return;
@@ -1617,7 +1635,12 @@ export default function App() {
                       {personalTasks.map(task => <article key={task.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
                         <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
                         {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
-                        <p className="mt-3 text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
+                        <div className="mt-3 flex items-center justify-between gap-3">
+                          <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
+                          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
+                            {task.status === "completed" ? "Reopen" : "Mark complete"}
+                          </Button>
+                        </div>
                       </article>)}
                     </div>}
                   </section>

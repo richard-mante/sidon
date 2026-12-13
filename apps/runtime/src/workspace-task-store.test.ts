@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
-import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, setWorkspaceTaskStatus } from "./task-store.js";
 
 test("personal workspace tasks are stored against the workspace and idempotent", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-tasks-"));
@@ -21,7 +21,8 @@ test("personal workspace tasks are stored against the workspace and idempotent",
       workspaceId: workspace.id,
       title: "Prepare weekly plan",
       description: "Review priorities and schedule the week.",
-      idempotencyKey: "8d75b8e6-63db-4b0d-9ad5-89b1a1e18d9a"
+      idempotencyKey: "8d75b8e6-63db-4b0d-9ad5-89b1a1e18d9a",
+      actorId: "founder:local"
     };
     const first = db.transaction(() => createWorkspaceTask(db, input))();
     const replay = db.transaction(() => createWorkspaceTask(db, input))();
@@ -31,6 +32,38 @@ test("personal workspace tasks are stored against the workspace and idempotent",
     assert.equal(replay.task.id, first.task.id);
     assert.equal(replay.task.workspaceId, workspace.id);
     assert.equal(listWorkspaceTasks(db, workspace.id).length, 1);
+    assert.equal(first.task.status, "queued");
+    const completed = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "completed",
+      actorId: "founder:local"
+    }))();
+    assert.equal(completed.changed, true);
+    assert.equal(completed.task.status, "completed");
+    const reopened = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "queued",
+      actorId: "founder:local"
+    }))();
+    assert.equal(reopened.changed, true);
+    assert.equal(reopened.task.status, "queued");
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      3
+    );
+    const eventId = (db.prepare("SELECT id FROM workspace_task_status_events WHERE task_id=? ORDER BY occurred_at DESC LIMIT 1")
+      .get(first.task.id) as { id: string }).id;
+    assert.throws(
+      () => db.prepare("UPDATE workspace_task_status_events SET reason='tampered' WHERE id=?").run(eventId),
+      /append-only/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM workspace_task_status_events WHERE id=?").run(eventId),
+      /append-only/
+    );
 
     const stored = db.prepare("SELECT workspace_id, organization_id, venture_id FROM tasks WHERE id=?")
       .get(first.task.id) as { workspace_id: string; organization_id: string | null; venture_id: string | null };

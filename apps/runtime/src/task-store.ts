@@ -121,7 +121,7 @@ export type WorkspaceTaskRecord = {
   workspaceId: string;
   title: string;
   description: string;
-  status: "queued";
+  status: WorkspaceTaskStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -133,6 +133,7 @@ export function createWorkspaceTask(
     title: string;
     description: string;
     idempotencyKey: string;
+    actorId: string;
   },
   now = new Date().toISOString()
 ): { task: WorkspaceTaskRecord; replayed: boolean } {
@@ -152,6 +153,15 @@ export function createWorkspaceTask(
       (id, workspace_id, organization_id, venture_id, title, description, status, idempotency_key, created_at, updated_at)
     VALUES(?,?,NULL,NULL,?,?,'queued',?,?,?)
   `).run(id, input.workspaceId, input.title, input.description, input.idempotencyKey, now, now);
+  recordTaskStatusEvent(db, {
+    taskId: id,
+    workspaceId: input.workspaceId,
+    actorId: input.actorId,
+    fromStatus: null,
+    toStatus: "queued",
+    reason: "Personal task created by owner",
+    occurredAt: now
+  });
   const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
   return { task: mapWorkspaceTask(row), replayed: false };
 }
@@ -176,8 +186,147 @@ function mapWorkspaceTask(row: Record<string, unknown>): WorkspaceTaskRecord {
     workspaceId: String(row.workspace_id),
     title: String(row.title),
     description: String(row.description),
-    status: "queued",
+    status: String(row.status) as WorkspaceTaskStatus,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at)
   };
+}
+
+
+export type WorkspaceTaskStatus = "queued" | "completed";
+
+export function migrateTasksToStatusLifecycle(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE tasks_status_migrated (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+      organization_id TEXT,
+      venture_id TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('queued','completed')),
+      idempotency_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK (
+        (organization_id IS NULL AND venture_id IS NULL)
+        OR (organization_id IS NOT NULL AND venture_id IS NOT NULL)
+      ),
+      FOREIGN KEY(organization_id, venture_id) REFERENCES ventures(organization_id, id)
+    );
+    INSERT INTO tasks_status_migrated
+      (id, workspace_id, organization_id, venture_id, title, description, status, idempotency_key, created_at, updated_at)
+    SELECT id, workspace_id, organization_id, venture_id, title, description, status, idempotency_key, created_at, updated_at
+    FROM tasks;
+  `);
+  const violations = db.pragma("foreign_key_check(tasks_status_migrated)") as unknown[];
+  if (violations.length > 0) {
+    throw new Error("Existing tasks contain an invalid workspace or organization/venture reference.");
+  }
+  db.exec(`
+    DROP TABLE tasks;
+    ALTER TABLE tasks_status_migrated RENAME TO tasks;
+    CREATE UNIQUE INDEX tasks_legacy_idempotency_idx
+      ON tasks(organization_id, venture_id, idempotency_key)
+      WHERE organization_id IS NOT NULL;
+    CREATE UNIQUE INDEX tasks_workspace_idempotency_idx
+      ON tasks(workspace_id, idempotency_key)
+      WHERE organization_id IS NULL;
+    CREATE INDEX tasks_created_at_idx ON tasks(created_at DESC);
+    CREATE INDEX tasks_workspace_created_at_idx ON tasks(workspace_id, created_at DESC);
+    CREATE INDEX tasks_scope_created_at_idx ON tasks(organization_id, venture_id, created_at DESC);
+
+    CREATE TABLE workspace_task_status_events (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL REFERENCES tasks(id),
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+      actor_id TEXT NOT NULL,
+      from_status TEXT CHECK(from_status IS NULL OR from_status IN ('queued','completed')),
+      to_status TEXT NOT NULL CHECK(to_status IN ('queued','completed')),
+      reason TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      source TEXT NOT NULL CHECK(source IN ('runtime','migration_backfill'))
+    );
+    CREATE INDEX workspace_task_status_events_task_idx
+      ON workspace_task_status_events(task_id, occurred_at DESC);
+    CREATE INDEX workspace_task_status_events_workspace_idx
+      ON workspace_task_status_events(workspace_id, occurred_at DESC);
+    CREATE TRIGGER workspace_task_status_events_no_update
+      BEFORE UPDATE ON workspace_task_status_events
+      BEGIN SELECT RAISE(ABORT, 'task status history is append-only'); END;
+    CREATE TRIGGER workspace_task_status_events_no_delete
+      BEFORE DELETE ON workspace_task_status_events
+      BEGIN SELECT RAISE(ABORT, 'task status history is append-only'); END;
+
+    INSERT INTO workspace_task_status_events
+      (id, task_id, workspace_id, actor_id, from_status, to_status, reason, occurred_at, source)
+    SELECT lower(hex(randomblob(16))), id, workspace_id, 'system:migration', NULL, status,
+      'Task status snapshot during workspace task lifecycle migration',
+      created_at, 'migration_backfill'
+    FROM tasks;
+  `);
+}
+
+export function recordTaskStatusEvent(
+  db: Database.Database,
+  input: {
+    taskId: string;
+    workspaceId: string;
+    actorId: string;
+    fromStatus: WorkspaceTaskStatus | null;
+    toStatus: WorkspaceTaskStatus;
+    reason: string;
+    occurredAt: string;
+  }
+): void {
+  db.prepare(`
+    INSERT INTO workspace_task_status_events
+      (id, task_id, workspace_id, actor_id, from_status, to_status, reason, occurred_at, source)
+    VALUES(?,?,?,?,?,?,?,?,'runtime')
+  `).run(
+    randomUUID(),
+    input.taskId,
+    input.workspaceId,
+    input.actorId,
+    input.fromStatus,
+    input.toStatus,
+    input.reason,
+    input.occurredAt
+  );
+}
+
+export function setWorkspaceTaskStatus(
+  db: Database.Database,
+  input: {
+    workspaceId: string;
+    taskId: string;
+    status: WorkspaceTaskStatus;
+    actorId: string;
+  },
+  now = new Date().toISOString()
+): { task: WorkspaceTaskRecord; changed: boolean } {
+  const existing = db.prepare(`
+    SELECT * FROM tasks
+    WHERE id=? AND workspace_id=? AND organization_id IS NULL
+  `).get(input.taskId, input.workspaceId) as Record<string, unknown> | undefined;
+  if (!existing) throw new Error("TASK_NOT_FOUND");
+  const currentStatus = String(existing.status) as WorkspaceTaskStatus;
+  if (currentStatus === input.status) {
+    return { task: mapWorkspaceTask(existing), changed: false };
+  }
+  db.prepare(`
+    UPDATE tasks SET status=?, updated_at=?
+    WHERE id=? AND workspace_id=? AND organization_id IS NULL AND status=?
+  `).run(input.status, now, input.taskId, input.workspaceId, currentStatus);
+  recordTaskStatusEvent(db, {
+    taskId: input.taskId,
+    workspaceId: input.workspaceId,
+    actorId: input.actorId,
+    fromStatus: currentStatus,
+    toStatus: input.status,
+    reason: input.status === "completed" ? "Personal task completed by owner" : "Personal task reopened by owner",
+    occurredAt: now
+  });
+  const updated = db.prepare("SELECT * FROM tasks WHERE id=?").get(input.taskId) as Record<string, unknown>;
+  return { task: mapWorkspaceTask(updated), changed: true };
 }

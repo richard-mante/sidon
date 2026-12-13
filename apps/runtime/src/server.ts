@@ -65,6 +65,7 @@ import {
   taskListSchema,
   workspaceTaskCreateSchema,
   workspaceTaskListSchema,
+  workspaceTaskStatusSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
   personalWorkspaceCreateSchema,
@@ -106,7 +107,7 @@ import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorks
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { createWorkspaceTask, listWorkspaceTasks } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
@@ -968,7 +969,7 @@ async function handle(
         const outcome = db.transaction(() => {
           assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
           try {
-            return { kind: "success" as const, ...createWorkspaceTask(db, input) };
+            return { kind: "success" as const, ...createWorkspaceTask(db, { ...input, actorId: principal.actor.id }) };
           } catch (error) {
             if (error instanceof Error && error.message === "IDEMPOTENCY_CONFLICT") {
               return { kind: "conflict" as const };
@@ -991,6 +992,27 @@ async function handle(
         return { ...base, ok: true, result: { tasks: tasks as WorkspaceTask[] } };
       }
 
+      case "workspace.tasks.status.set": {
+        const input = workspaceTaskStatusSchema.parse(request.payload);
+        try {
+          const result = db.transaction(() => {
+            assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+            return setWorkspaceTaskStatus(db, {
+              workspaceId: input.workspaceId,
+              taskId: input.taskId,
+              status: input.status,
+              actorId: principal.actor.id
+            });
+          })();
+          return { ...base, ok: true, result };
+        } catch (error) {
+          if (error instanceof Error && error.message === "TASK_NOT_FOUND") {
+            return { ...base, ok: false, error: { code: "TASK_NOT_FOUND", message: "The personal task does not exist." } };
+          }
+          throw error;
+        }
+      }
+
       case "tasks.create": {
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
@@ -1008,6 +1030,15 @@ async function handle(
           const id = randomUUID();
           db.prepare("INSERT INTO tasks(id,workspace_id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,?,'queued',?,?,?)")
             .run(id, scope.organizationId, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
+          recordTaskStatusEvent(db, {
+            taskId: id,
+            workspaceId: scope.organizationId,
+            actorId: principal.actor.id,
+            fromStatus: null,
+            toStatus: "queued",
+            reason: "Venture task created",
+            occurredAt: now
+          });
           const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
           return { kind: "success" as const, task: mapTask(row), replayed: false };
         })();
