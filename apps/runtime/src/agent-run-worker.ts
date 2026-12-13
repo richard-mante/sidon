@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import {
   permissionGrantSchema,
+  agentRunRecordSchema,
   type AgentAssignmentRecord,
   type AgentRunRecord,
   type PermissionGrant
@@ -91,12 +92,12 @@ function digestToken(token: string): string {
 }
 
 function assertScopeMatches(
-  assignment: AgentAssignmentRecord,
-  scope: { organizationId: string; ventureId: string; projectId?: string }
+  actual: { organizationId: string; ventureId: string; projectId?: string },
+  expected: { organizationId: string; ventureId: string; projectId?: string }
 ): void {
-  if (assignment.scope.organizationId !== scope.organizationId ||
-      assignment.scope.ventureId !== scope.ventureId ||
-      (assignment.scope.projectId ?? null) !== (scope.projectId ?? null)) {
+  if (actual.organizationId !== expected.organizationId ||
+      actual.ventureId !== expected.ventureId ||
+      (actual.projectId ?? null) !== (expected.projectId ?? null)) {
     throw new AgentRunWorkerError("RUN_SCOPE_MISMATCH", "The run does not exist in the requested venture scope.");
   }
 }
@@ -226,10 +227,7 @@ export function claimAgentRun(
       ...(row.finished_at ? { finishedAt: String(row.finished_at) } : {}),
       version: Number(row.version)
     });
-    assertScopeMatches({
-      scope: run.scope,
-      id: run.assignmentId
-    } as AgentAssignmentRecord, input.scope);
+    assertScopeMatches(run.scope, input.scope);
     if (run.status !== "queued") {
       throw new AgentRunWorkerError("RUN_NOT_QUEUED", "Only a queued run can acquire its first worker lease.");
     }
@@ -244,7 +242,7 @@ export function claimAgentRun(
 
     const assignment = getAgentAssignment(db, run.assignmentId);
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The approved assignment no longer exists.");
-    assertScopeMatches(assignment, input.scope);
+    assertScopeMatches(assignment.scope, input.scope);
     assertAssignmentCanStart(db, assignment, now);
 
     const queuedEvent = db.prepare(`
