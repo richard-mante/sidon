@@ -353,8 +353,8 @@ export const workspaceKnowledgeSourcesListCommandSchema = z.object({
 export const workspaceKnowledgeSearchCommandSchema = z.object({
   workspaceId: z.string().trim().min(1).max(128),
   query: z.string().trim().min(1).max(200)
-    .refine(value => /[\\p{L}\\p{N}]/u.test(value), "Search query must contain at least one letter or number.")
-    .refine(value => (value.match(/[\\p{L}\\p{N}]+/gu)?.length ?? 0) <= 12, "Search query may contain at most 12 terms."),
+    .refine(value => /[\p{L}\p{N}]/u.test(value), "Search query must contain at least one letter or number.")
+    .refine(value => (value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) <= 12, "Search query may contain at most 12 terms."),
   limit: z.number().int().min(1).max(50).default(20)
 }).strict();
 
