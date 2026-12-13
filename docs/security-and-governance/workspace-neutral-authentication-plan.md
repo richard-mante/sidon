@@ -1,6 +1,6 @@
 # Workspace-neutral authentication: implementation sequence
 
-**Status:** identity/principal decoupling and explicit task/operation scope are implemented. An additive first-class workspace identity registry now maps every legacy organisation to a stable organisation workspace; workspace discovery and desktop discovery integration are implemented. Migration 12 adds canonical workspace membership events and backfills active organisation memberships. Runtime organisation membership changes dual-write; migration 13 and the desktop onboarding now support one personal workspace per active identity. Personal workspace resource operations and full workspace selection remain outstanding.  
+**Status:** identity/principal decoupling and explicit task/operation scope are implemented. An additive first-class workspace identity registry now maps every legacy organisation to a stable organisation workspace; workspace discovery and desktop discovery integration are implemented. Migration 12 adds canonical workspace membership events and backfills active organisation memberships. Runtime organisation membership changes dual-write; migration 13 and the desktop onboarding now support one personal workspace per active identity. Independent workspace selection is implemented; personal workspace resource operations and workspace-level resource context routing remain outstanding.  
 **Evidence baseline:** source inspection of `apps/runtime/src/principal.ts`, `server.ts`, `identity-store.ts`, `organization-store.ts`, `database.ts`, `packages/contracts/src/index.ts`, `packages/contracts/src/organization.ts`, and `apps/desktop/src/app/contracts.ts` on `main` (2026-12-13).
 
 ## Why this must be a staged migration
@@ -70,15 +70,15 @@ Migrate conversations, knowledge, agents, procedures and provider utilities in s
 
 ## Phase 4 — desktop empty-workspace and selection flow
 
-**Status: partial.** The Tauri bridge and desktop contracts expose workspace discovery; the header displays the organisation workspace associated with the selected venture. The authenticated empty state can create a personal workspace or an organisation workspace with its first venture. The selected operational context is still a legacy venture scope, and the client still uses `defaultScope` for compatibility. Complete independent workspace selection and the no-venture-access state:
+**Status: partial.** The Tauri bridge and desktop contracts expose workspace discovery; the header displays the organisation workspace associated with the selected venture. The authenticated empty state can create a personal workspace or an organisation workspace with its first venture. The desktop now has an independent workspace selector in the main header and JARVIS conversation topbar, persists the selected workspace ID locally, and filters venture choices to the selected organisation. A stale or inaccessible saved selection is not silently replaced; the user must choose an accessible workspace. Selecting a personal workspace opens its personal context screen and clears venture-scoped caches. Organisation owners and administrators can create the first venture when a workspace has no venture scope. The client still uses `defaultScope` for initial selection compatibility. Personal resource operations remain outstanding.
 
-- [x] expose workspace discovery as a list without requiring or returning `defaultScope`; independent selection remains outstanding.
-- retain the user's last selected workspace only if it remains in the accessible list;
+- [x] expose workspace discovery as a list without requiring or returning `defaultScope`, and provide an independent desktop workspace selector.
+- [x] retain the user's last selected workspace only if it remains in the accessible list; a stale selection is cleared from the active UI without falling back to another workspace.
 - [x] offer personal workspace creation to an authenticated identity with no workspace; organisation workspace creation remains a separate flow;
-- show an intentional empty state when the workspace list is empty, with join actions only when the caller is authorised;
-- do not silently fall back to the first workspace when a previously selected workspace becomes inaccessible;
-- pass explicit selected context to every protected command;
-- clear cached workspace data immediately when selection changes or membership is revoked.
+- [x] show an intentional empty state when no workspace is selected, with personal/organisation creation actions; workspace invitations and joining remain outstanding.
+- [x] do not silently fall back to the first workspace when a previously selected workspace becomes inaccessible;
+- pass explicit selected context to every protected command; workspace selection is separate, but existing venture-scoped commands continue to receive explicit legacy scope.
+- [x] clear venture-scoped caches immediately when the selected workspace changes; refresh discovery and clear the active context when the saved workspace is no longer accessible.
 
 Do not remove the legacy `ScopeResponse.defaultScope` until all supported clients have moved to the new contract and compatibility tests prove no remaining consumer.
 

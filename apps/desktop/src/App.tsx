@@ -165,6 +165,10 @@ export default function App() {
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(() => {
+    try { return window.localStorage.getItem("sidon.selectedWorkspaceId") ?? ""; }
+    catch { return ""; }
+  });
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [workspacePermissions, setWorkspacePermissions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -193,16 +197,25 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => { if (message) toast(message); }, [message]);
+  useEffect(() => {
+    try {
+      if (selectedWorkspaceId) window.localStorage.setItem("sidon.selectedWorkspaceId", selectedWorkspaceId);
+      else window.localStorage.removeItem("sidon.selectedWorkspaceId");
+    } catch {
+      // Workspace selection remains available for the current session.
+    }
+  }, [selectedWorkspaceId]);
   const [diagnostics, setDiagnostics] = useState(false);
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
+  const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
 
-  const refresh = useCallback(async (preferredScope?: ScopeRef) => {
+  const refresh = useCallback(async (preferredScope?: ScopeRef | null, preferredWorkspaceId?: string) => {
     const generation = ++refreshGeneration.current;
     setWorkspacePermissions([]);
     setProcedureHistory(null);
@@ -215,15 +228,31 @@ export default function App() {
         invoke<WorkspaceDiscoveryResponse>("list_workspaces")
       ]);
       if (generation !== refreshGeneration.current) return;
-      const requestedKey = scopeKey(preferredScope ?? selectedScope ?? scopeResponse.defaultScope);
-      const nextScope = scopeResponse.scopes.find(scope => scopeKey(scope) === requestedKey)
-        ?? scopeResponse.scopes.find(scope => scopeKey(scope) === scopeKey(scopeResponse.defaultScope))
-        ?? scopeResponse.scopes[0]
-        ?? null;
+      const requestedWorkspaceId = preferredWorkspaceId ?? selectedWorkspaceId;
+      const defaultWorkspace = scopeResponse.defaultScope
+        ? workspaceResponse.workspaces.find(workspace => workspace.organizationId === scopeResponse.defaultScope?.organizationId) ?? null
+        : null;
+      const nextWorkspace = requestedWorkspaceId
+        ? workspaceResponse.workspaces.find(workspace => workspace.id === requestedWorkspaceId) ?? null
+        : defaultWorkspace ?? (workspaceResponse.workspaces.length === 1 ? workspaceResponse.workspaces[0] : null);
+      const scopeCandidate = preferredScope !== undefined ? preferredScope : selectedScope;
+      const nextScope = nextWorkspace?.kind === "organization"
+        ? scopeResponse.scopes.find(scope =>
+            scope.organizationId === nextWorkspace.organizationId &&
+            scopeKey(scope) === scopeKey(scopeCandidate)
+          )
+          ?? scopeResponse.scopes.find(scope =>
+            scope.organizationId === nextWorkspace.organizationId &&
+            scopeKey(scope) === scopeKey(scopeResponse.defaultScope)
+          )
+          ?? scopeResponse.scopes.find(scope => scope.organizationId === nextWorkspace.organizationId)
+          ?? null
+        : null;
 
       setHealth(runtimeHealth);
       setScopes(scopeResponse.scopes);
       setWorkspaces(workspaceResponse.workspaces);
+      setSelectedWorkspaceId(nextWorkspace?.id ?? requestedWorkspaceId);
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
@@ -269,6 +298,10 @@ export default function App() {
         setPublicationRequests([]);
         setAgents([]);
         setAgentAssignments([]);
+        setConversations([]);
+        setActiveConversationId("");
+        setConversationMessages([]);
+        setConversationError("");
       }
       setMessage("");
     } catch (error) {
@@ -283,7 +316,7 @@ export default function App() {
         // Keep the original runtime error visible; the next explicit refresh can retry.
       }
     }
-  }, [selectedScope]);
+  }, [selectedScope, selectedWorkspaceId]);
 
   const refreshOllama = useCallback(async () => {
     setOllamaLoading(true);
@@ -562,7 +595,12 @@ export default function App() {
       setProcedureHistoryKey("");
       setReviewFormKey("");
       setScopes([]);
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
       setSelectedScope(null);
+      setConversations([]);
+      setActiveConversationId("");
+      setConversationMessages([]);
       setIdentities([]);
       setIdentityPassword("");
       setCredentialResetIdentityId("");
@@ -1086,6 +1124,48 @@ export default function App() {
     }
   }
 
+  function clearWorkspaceContextData() {
+    setWorkspacePermissions([]);
+    setTasks([]);
+    setOperations([]);
+    setProcedures([]);
+    setPublicationRequests([]);
+    setAgents([]);
+    setAgentAssignments([]);
+    setConversations([]);
+    setActiveConversationId("");
+    setConversationMessages([]);
+    setConversationError("");
+    setSelectedTask(null);
+    setOperationDetailTarget(null);
+    setOperationHistory(null);
+    setOperationHistoryError("");
+  }
+
+  function selectScope(scope: Scope) {
+    const workspace = workspaces.find(item => item.organizationId === scope.organizationId);
+    if (!workspace || workspace.kind !== "organization") return;
+    setVentureRequestText("");
+    clearWorkspaceContextData();
+    setSelectedWorkspaceId(workspace.id);
+    setSelectedScope(scope);
+    void refresh(scope, workspace.id);
+  }
+
+  function selectWorkspace(workspace: Workspace) {
+    setVentureRequestText("");
+    clearWorkspaceContextData();
+    const nextScope = workspace.kind === "organization"
+      ? scopes.find(scope => scope.organizationId === workspace.organizationId && scopeKey(scope) === scopeKey(selectedScope))
+        ?? scopes.find(scope => scope.organizationId === workspace.organizationId)
+        ?? null
+      : null;
+    setSelectedWorkspaceId(workspace.id);
+    setSelectedScope(nextScope);
+    void refresh(nextScope, workspace.id);
+    if (workspace.kind === "personal") navigate("/dashboard");
+  }
+
   async function createPersonalWorkspace() {
     if (busy || workspaces.some(workspace => workspace.kind === "personal")) return;
     const parsed = personalWorkspaceInputSchema.safeParse({ name: personalWorkspaceName });
@@ -1126,7 +1206,7 @@ export default function App() {
     }
     setBusy(true);
     try {
-      await invoke("create_workspace", {
+      const created = await invoke<WorkspaceResponse>("create_workspace", {
         workspaceName: parsed.data.workspaceName,
         workspaceSlug: parsed.data.workspaceSlug,
         ventureName: parsed.data.ventureName,
@@ -1134,8 +1214,10 @@ export default function App() {
       });
       setWorkspaceName("");
       setFirstVentureName("");
-      setSelectedScope(null);
-      await refresh();
+      await refresh(
+        { organizationId: created.organization.id, ventureId: created.venture.id },
+        created.organization.id
+      );
       navigate("/dashboard");
     } catch (error) {
       setMessage(String(error));
@@ -1169,8 +1251,7 @@ export default function App() {
 
   function openVenture(scope: Scope) {
     setVentureRequestText("");
-    setSelectedScope(scope);
-    void refresh(scope);
+    selectScope(scope);
     navigate("/dashboard");
   }
 
@@ -1342,9 +1423,49 @@ export default function App() {
     />;
   }
 
+  const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
-  if (scopes.length === 0 && !selectedScope) {
+  async function createFirstVenture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      busy ||
+      selectedWorkspace?.kind !== "organization" ||
+      !selectedWorkspace.organizationId ||
+      !["owner", "administrator"].includes(selectedWorkspace.role)
+    ) return;
+    const slug = ventureName.trim().toLowerCase().normalize("NFKD")
+      .replace(/\p{Diacritic}/gu, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+      .replace(/-+$/g, "");
+    const parsed = ventureInputSchema.safeParse({ name: ventureName, slug });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the venture details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ venture: { id: string } }>("create_venture", {
+        organizationId: selectedWorkspace.organizationId,
+        name: parsed.data.name,
+        slug: parsed.data.slug
+      });
+      setVentureName("");
+      await refresh(
+        { organizationId: selectedWorkspace.organizationId, ventureId: result.venture.id },
+        selectedWorkspace.id
+      );
+      navigate("/dashboard");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (workspaces.length === 0 && scopes.length === 0 && !selectedScope) {
     const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     return (
@@ -1392,8 +1513,81 @@ export default function App() {
     );
   }
 
+  if (!selectedWorkspace || selectedWorkspace.kind === "personal" || !selectedScope) {
+    const emptyTitle = !selectedWorkspace
+      ? "Choose a workspace"
+      : selectedWorkspace.kind === "personal"
+        ? selectedWorkspace.name
+        : "No venture access yet";
+    return (
+      <main className="sidon-shell is-venture">
+        <AppSidebar
+          identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+          ventureName={selectedWorkspace?.name ?? "Workspace"}
+        />
+        <section className="workspace">
+          <WorkspaceHeader
+            title={emptyTitle}
+            health={health}
+            scopes={scopes}
+            workspaces={workspaces}
+            selectedWorkspace={selectedWorkspace}
+            personalWorkspace={personalWorkspace}
+            selectedScope={selectedScope}
+            identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+            busy={busy}
+            onWorkspaceChange={selectWorkspace}
+            onScopeChange={selectScope}
+            onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
+            onSignOut={() => void logout()}
+            assistantPanelOpen={assistantPanelOpen}
+            onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
+            showScopeSelector={selectedWorkspace?.kind === "organization"}
+          />
+          <div className="content sidon-content">
+            <PageTransition routeKey={activePath}>
+              {!selectedWorkspace && <section className="panel mx-auto mt-10 max-w-2xl space-y-4 p-8">
+                <span className="section-kicker">WORKSPACE ACCESS</span>
+                <h1 className="text-2xl font-semibold text-white">Choose where you want to work.</h1>
+                <p className="text-sm leading-7 text-white/55">Select one of your accessible workspaces from the header. If none are available, create a personal workspace or ask an organisation owner to invite you.</p>
+                {workspaces.map(workspace => <Button key={workspace.id} type="button" className="secondary-button w-full justify-between" onClick={() => selectWorkspace(workspace)}>
+                  <span>{workspace.name}</span><span className="text-xs text-muted-foreground">{workspace.kind} · {workspace.role}</span>
+                </Button>)}
+              </section>}
+              {selectedWorkspace?.kind === "personal" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
+                <span className="section-kicker">PERSONAL WORKSPACE</span>
+                <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
+                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is created and available independently of any organisation or venture. Personal tasks, conversations, knowledge and file operations are still being migrated to workspace-level storage; those features currently run inside organisation workspaces.</p>
+                <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 text-xs leading-6 text-white/45">Your organisation workspaces remain separate. Use the workspace selector above to switch back to an organisation and its ventures.</div>
+                <Button type="button" className="secondary-button" onClick={() => setOrganizationSetupOpen(value => !value)}>
+                  {organizationSetupOpen ? "Close organisation setup" : "Create an organisation workspace"}
+                </Button>
+                {organizationSetupOpen && <form className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4" onSubmit={createInitialWorkspace}>
+                  <Label htmlFor="personal-org-name">Organisation workspace name</Label>
+                  <Input id="personal-org-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} minLength={2} maxLength={120} required />
+                  <Label htmlFor="personal-org-venture">First venture name</Label>
+                  <Input id="personal-org-venture" value={firstVentureName} onChange={event => setFirstVentureName(event.target.value)} minLength={2} maxLength={120} required />
+                  <Button type="submit" disabled={busy || workspaceName.trim().length < 2 || firstVentureName.trim().length < 2}>Create workspace and venture</Button>
+                </form>}
+              </section>}
+              {selectedWorkspace?.kind === "organization" && !selectedScope && <section className="panel mx-auto mt-10 max-w-3xl space-y-4 p-8">
+                <span className="section-kicker">ORGANISATION WORKSPACE</span>
+                <h1 className="text-2xl font-semibold text-white">{selectedWorkspace.name}</h1>
+                <p className="text-sm leading-7 text-white/55">You have workspace membership, but no active venture scope is available to this identity. Venture-scoped tools stay unavailable until a venture exists and access is granted.</p>
+                {["owner", "administrator"].includes(selectedWorkspace.role) ? <form className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4" onSubmit={createFirstVenture}>
+                  <Label htmlFor="first-workspace-venture">Create the first venture</Label>
+                  <Input id="first-workspace-venture" value={ventureName} onChange={event => setVentureName(event.target.value)} minLength={2} maxLength={120} placeholder="e.g. Product Studio" required />
+                  <Button type="submit" disabled={busy || ventureName.trim().length < 2}>Create venture</Button>
+                </form> : <p className="text-xs text-white/40">Ask a workspace owner or administrator to create a venture or grant you access to an existing one.</p>}
+              </section>}
+            </PageTransition>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const isPortfolio = activePath === "/ventures";
-  const selectedWorkspace = workspaces.find(workspace => workspace.organizationId === selectedScope?.organizationId) ?? null;
 
   return (
     <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
@@ -1413,12 +1607,13 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+          onWorkspaceChange={selectWorkspace}
+          onScopeChange={selectScope}
           onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
           onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
-          showScopeSelector={["/conversations", "/knowledge"].includes(activePath)}
+          showScopeSelector={selectedWorkspace.kind === "organization"}
         />}
 
         <div className={activePath === "/conversations" ? "content sidon-content sidon-assistant-content" : assistantPanelOpen ? "content sidon-content sidon-content-with-assistant" : "content sidon-content"}>
@@ -1481,7 +1676,10 @@ export default function App() {
           {activePath === "/conversations" && <ConversationWorkspace
             scope={selectedScope}
             scopes={scopes}
-            onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+            workspaces={workspaces}
+            selectedWorkspace={selectedWorkspace}
+            onWorkspaceChange={selectWorkspace}
+            onScopeChange={selectScope}
             conversations={conversations}
             messages={conversationMessages}
             activeConversationId={activeConversationId}

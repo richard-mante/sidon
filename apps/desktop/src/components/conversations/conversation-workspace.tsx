@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { scopeKey, type Conversation, type ConversationMessage, type OllamaModelSummary, type Scope } from "@/app/contracts";
+import { scopeKey, type Conversation, type ConversationMessage, type OllamaModelSummary, type Scope, type Workspace } from "@/app/contracts";
 import { resolveNavigationCommand } from "@/app/routes";
 import type { NvidiaFreeEndpoint } from "@sidon/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Props = {
-  scope: Scope | null; scopes: Scope[]; onScopeChange: (scope: Scope) => void; conversations: Conversation[]; messages: ConversationMessage[];
+  scope: Scope | null; scopes: Scope[]; workspaces: Workspace[]; selectedWorkspace: Workspace; onWorkspaceChange: (workspace: Workspace) => void; onScopeChange: (scope: Scope) => void; conversations: Conversation[]; messages: ConversationMessage[];
   activeConversationId: string; models: OllamaModelSummary[]; selectedModelId: string;
   nvidiaModels: NvidiaFreeEndpoint[]; nvidiaConfigured: boolean; nvidiaError: string;
   providerMode: "ollama" | "nvidia-nim"; selectedNvidiaModelId: string;
@@ -30,7 +30,7 @@ function time(value: string) {
 
 export function ConversationWorkspace(props: Props) {
   const {
-    scope, scopes, onScopeChange, conversations, messages, activeConversationId, models, selectedModelId, nvidiaModels,
+    scope, scopes, workspaces, selectedWorkspace, onWorkspaceChange, onScopeChange, conversations, messages, activeConversationId, models, selectedModelId, nvidiaModels,
     nvidiaConfigured, nvidiaError, providerMode, selectedNvidiaModelId, loading, sending, canSendMessages, error,
     draft, onDraftChange, onCreateConversation, onSelectConversation, onModelChange,
     onProviderModeChange, onNvidiaModelChange, onSend, onOpenModelHub
@@ -87,9 +87,13 @@ export function ConversationWorkspace(props: Props) {
             <Button type="button" variant="ghost" size="sm" className="jarvis-history-trigger" onClick={() => setHistoryOpen(true)} aria-label="Open conversation history">☰</Button>
             <div className="jarvis-wordmark"><span className="jarvis-wordmark-icon">S</span><strong>SIDON</strong><small>INTELLIGENCE SYSTEM</small></div>
             <span className="jarvis-topbar-divider" />
-            <Select value={scopeKey(scope)} onValueChange={value => { const next = scopes.find(item => scopeKey(item) === value); if (next) onScopeChange(next); }}>
+            <Select value={selectedWorkspace.id} disabled={loading || sending} onValueChange={value => { const next = workspaces.find(item => item.id === value); if (next) onWorkspaceChange(next); }}>
+              <SelectTrigger aria-label="Active workspace" className="jarvis-venture-select"><SelectValue /></SelectTrigger>
+              <SelectContent>{workspaces.map(item => <SelectItem key={item.id} value={item.id}>{item.name} · {item.kind === "personal" ? "Personal" : "Organisation"}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={scopeKey(scope)} disabled={loading || sending} onValueChange={value => { const next = scopes.find(item => item.organizationId === selectedWorkspace.organizationId && scopeKey(item) === value); if (next) onScopeChange(next); }}>
               <SelectTrigger aria-label="Active venture" className="jarvis-venture-select"><SelectValue /></SelectTrigger>
-              <SelectContent>{scopes.map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent>
+              <SelectContent>{scopes.filter(item => item.organizationId === selectedWorkspace.organizationId).map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="jarvis-topbar-right">
