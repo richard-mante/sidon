@@ -1173,7 +1173,7 @@ export default function App() {
     }
     setBusy(true);
     try {
-      await invoke("create_workspace", {
+      const created = await invoke<WorkspaceResponse>("create_workspace", {
         workspaceName: parsed.data.workspaceName,
         workspaceSlug: parsed.data.workspaceSlug,
         ventureName: parsed.data.ventureName,
@@ -1181,8 +1181,10 @@ export default function App() {
       });
       setWorkspaceName("");
       setFirstVentureName("");
-      setSelectedScope(null);
-      await refresh();
+      await refresh(
+        { organizationId: created.organization.id, ventureId: created.venture.id },
+        created.organization.id
+      );
       navigate("/dashboard");
     } catch (error) {
       setMessage(String(error));
