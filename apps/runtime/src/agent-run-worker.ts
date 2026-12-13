@@ -176,9 +176,14 @@ function assertAssignmentCanStart(
   const registered = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
   if (!registered ||
       registered.profile.scope.organizationId !== assignment.scope.organizationId ||
-      !registered.profile.scope.ventureIds.includes(assignment.scope.ventureId) ||
-      (assignment.scope.projectId !== undefined && !registered.profile.scope.projectIds.includes(assignment.scope.projectId)) ||
-      registered.currentLifecycle !== "active") {
+      !registered.profile.scope.ventureIds.includes(assignment.scope.ventureId)) {
+    throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile version must still be active in this venture.");
+  }
+  if (assignment.scope.projectId !== undefined &&
+      !registered.profile.scope.projectIds.includes(assignment.scope.projectId)) {
+    throw new AgentRunWorkerError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project; project access must be explicitly listed.");
+  }
+  if (registered.currentLifecycle !== "active") {
     throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile version must still be active in this venture.");
   }
   if (assignment.allowedToolRefs.some((tool) => !registered.profile.toolRefs.includes(tool)) ||
