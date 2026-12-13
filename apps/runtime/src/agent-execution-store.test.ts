@@ -314,8 +314,8 @@ test("run queueing rolls back when the configured budget cannot cover the assign
       () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now)
     );
     assert.equal(listAgentRuns(db, { scope, assignmentId: assignment.id, limit: 10 }).length, 0);
-    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() && 
-      Number((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as {count:number}).count), 0);
+    const reservationCount = db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number };
+    assert.equal(Number(reservationCount.count), 0);
   } finally {
     db.close();
   }
