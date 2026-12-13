@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AgentAssignmentRecord } from "@sidon/contracts";
 
 export type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
+export type WorkspaceTask = { id: string; workspaceId: string; title: string; description: string; status: "queued"; createdAt: string; updatedAt: string };
 export const loginInputSchema = z.object({ email: z.string().trim().email("Enter a valid email address.").max(254), password: z.string().min(12, "Password must contain at least 12 characters.").max(128) });
 export const bootstrapInputSchema = z.object({
   displayName: z.string().trim().min(2, "Display name must contain at least 2 characters.").max(120),
