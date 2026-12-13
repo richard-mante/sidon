@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import Database from "better-sqlite3";
 import {
   permissionGrantSchema,
@@ -87,8 +87,14 @@ function appendLeaseEvent(
   `).run(randomUUID(), runId, workerId, eventType, JSON.stringify(payload), occurredAt);
 }
 
-function digestToken(token: string): string {
-  return createHash("sha256").update(token, "utf8").digest("hex");
+function digestToken(token: string): Buffer {
+  return createHash("sha256").update(token, "utf8").digest();
+}
+
+function tokenMatches(storedHash: string, candidateToken: string): boolean {
+  const stored = Buffer.from(storedHash, "hex");
+  const candidate = digestToken(candidateToken);
+  return stored.length === candidate.length && timingSafeEqual(stored, candidate);
 }
 
 function assertScopeMatches(
@@ -310,7 +316,7 @@ export function claimAgentRun(
         reservation_group_id, released_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
     `).run(
-      run.id, input.workerId, digestToken(leaseToken), now, now, expiresAt,
+      run.id, input.workerId, digestToken(leaseToken).toString("hex"), now, now, expiresAt,
       reservationGroupId ?? null
     );
     db.prepare(`
@@ -371,7 +377,7 @@ export function heartbeatAgentRunLease(
     const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
     if (!lease || lease.released_at !== null ||
         String(lease.worker_id) !== input.workerId ||
-        String(lease.token_hash) !== digestToken(input.leaseToken) ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken) ||
         Date.parse(String(lease.expires_at)) <= nowMs) {
       throw new AgentRunWorkerError("LEASE_NOT_OWNED", "The worker does not hold a current, unexpired lease for this run.");
     }
