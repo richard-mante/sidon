@@ -318,14 +318,16 @@ export function createWorkspaceKnowledgeClaim(
   }
   for (const item of parsed.evidence) {
     const chunk=db.prepare(`
-      SELECT c.content,c.document_id,d.workspace_id,d.organization_id
+      SELECT c.content,c.document_id,c.start_offset,c.end_offset,d.workspace_id,d.organization_id
       FROM knowledge_chunks c JOIN knowledge_documents d ON d.id=c.document_id WHERE c.id=?
     `).get(item.chunkId) as Row | undefined;
     if (!chunk || String(chunk.document_id)!==item.documentId || String(chunk.workspace_id)!==parsed.workspaceId || chunk.organization_id!=null) {
       throw new WorkspaceKnowledgeGraphError("KNOWLEDGE_EVIDENCE_NOT_FOUND","Evidence must reference a chunk in this personal workspace.");
     }
     const content=String(chunk.content);
-    if (item.endOffset>content.length || content.slice(item.startOffset,item.endOffset)!==item.excerpt) {
+    const localStart=item.startOffset-Number(chunk.start_offset);
+    const localEnd=item.endOffset-Number(chunk.start_offset);
+    if (localStart<0 || localEnd>content.length || item.endOffset>Number(chunk.end_offset) || content.slice(localStart,localEnd)!==item.excerpt) {
       throw new WorkspaceKnowledgeGraphError("KNOWLEDGE_EVIDENCE_MISMATCH","Evidence excerpt must exactly match the cited source chunk offsets.");
     }
   }
