@@ -168,6 +168,28 @@ test("claims a queued run once, stores only a token digest and reserves its appr
   }
 });
 
+test("prevents concurrent runs for the same assignment", () => {
+  const { db, scope, assignmentId, runId } = setup();
+  try {
+    const second = createAgentRun(db, {
+      scope, assignmentId, idempotencyKey: randomUUID()
+    }, founder, now);
+    const firstLease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:serial-a", leaseSeconds: 60
+    }, now);
+    assert.equal(firstLease.run.status, "running");
+    assert.throws(
+      () => claimAgentRun(db, {
+        runId: second.run.id, scope, workerId: "worker:serial-b", leaseSeconds: 60
+      }, now),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "ASSIGNMENT_ALREADY_RUNNING"
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 1);
+  } finally {
+    db.close();
+  }
+});
+
 test("renews only the current lease and rejects stale tokens and workers", () => {
   const { db, scope, runId } = setup();
   try {
