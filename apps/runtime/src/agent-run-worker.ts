@@ -177,6 +177,7 @@ function assertAssignmentCanStart(
   if (!registered ||
       registered.profile.scope.organizationId !== assignment.scope.organizationId ||
       !registered.profile.scope.ventureIds.includes(assignment.scope.ventureId) ||
+      (assignment.scope.projectId !== undefined && !registered.profile.scope.projectIds.includes(assignment.scope.projectId)) ||
       registered.currentLifecycle !== "active") {
     throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile version must still be active in this venture.");
   }
