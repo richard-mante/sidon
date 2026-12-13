@@ -20,7 +20,7 @@
 
 This section supersedes older status snapshots below. Historical entries remain as a record of earlier implementation stages; they must not be read as the latest state.
 
-**Main:** commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`, the merge commit for PR #175, dated 2026-12-13 18:59 UTC.
+**Main:** commit `e05a8a711df38669500589d43436b74aafccb8a0`, dated 2026-12-13 19:00 UTC. The latest implementation merge remains PR #175 at `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`.
 
 ### Implemented on main
 
@@ -41,12 +41,12 @@ This section supersedes older status snapshots below. Historical entries remain 
 
 ### Verification evidence
 
-The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
+The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). The latest `main` commit `e05a8a711df38669500589d43436b74aafccb8a0` also has a failed push run [#49150356865](https://github.com/richard-mante/sidon/actions/runs/49150356865). Both runtime and desktop jobs failed; GitHub returned `steps: null` and no logs URL for either run. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
 
 ### Current continuation sequence
 
-1. Complete the durable agent run lifecycle without enabling model/tool side effects prematurely.
-2. Add a recoverable worker with atomic budget reservation, execution leases, emergency-stop and permission revalidation, cancellation and immutable run events.
+1. Implement the durable, governed worker and recovery lifecycle tracked in [issue #176](https://github.com/richard-mante/sidon/issues/176), without enabling model/tool side effects prematurely.
+2. Add atomic claims, lease/heartbeat/recovery, worker-side budget reservation, emergency-stop and permission/approval revalidation, cancellation and immutable run events.
 3. Add the fail-closed tool broker and bounded read-only repository inspection as the first real execution capability.
 4. Connect run evidence/artifacts to independent acceptance verification and operation outcomes.
 5. Integrate scoped Knowledge retrieval into venture conversations and agent runs.
