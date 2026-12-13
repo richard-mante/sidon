@@ -37,9 +37,9 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
       const response = await invoke<{ sources: WorkspaceKnowledgeSourceRecord[] }>("list_workspace_knowledge_sources", { workspaceId, limit: 50 });
       if (activeWorkspaceId.current === workspaceId) setSources(response.sources);
     } catch (reason) {
-      setError(String(reason));
+      if (activeWorkspaceId.current === workspaceId) setError(String(reason));
     } finally {
-      setLoading(false);
+      if (activeWorkspaceId.current === workspaceId) setLoading(false);
     }
   }
 
@@ -97,6 +97,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         content,
         idempotencyKey: crypto.randomUUID()
       });
+      if (activeWorkspaceId.current !== workspaceId) return;
       setTitle("");
       setContent("");
       setMediaType("text/markdown");
@@ -106,9 +107,9 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
       setNotice("Source saved to your personal Knowledge Universe.");
       await refreshSources();
     } catch (reason) {
-      setError(String(reason));
+      if (activeWorkspaceId.current === workspaceId) setError(String(reason));
     } finally {
-      setSaving(false);
+      if (activeWorkspaceId.current === workspaceId) setSaving(false);
     }
   }
 
@@ -125,10 +126,12 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
       });
       if (activeWorkspaceId.current === workspaceId) setResults(response.results);
     } catch (reason) {
-      setResults([]);
-      setError(String(reason));
+      if (activeWorkspaceId.current === workspaceId) {
+        setResults([]);
+        setError(String(reason));
+      }
     } finally {
-      setLoading(false);
+      if (activeWorkspaceId.current === workspaceId) setLoading(false);
     }
   }
 
