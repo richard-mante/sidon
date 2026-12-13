@@ -8,7 +8,7 @@ import {
   type PermissionGrant
 } from "@sidon/contracts";
 import { getAgentProfile } from "./agent-registry.js";
-import { getAgentAssignment, AgentExecutionError } from "./agent-execution-store.js";
+import { getAgentAssignment } from "./agent-execution-store.js";
 import { getOperation } from "./operation-store.js";
 import {
   isEmergencyStopActive,
@@ -145,6 +145,10 @@ function activeAssignmentGrants(
         (grant.scope.projectId !== undefined && grant.scope.projectId !== assignment.scope.projectId)) {
       throw new AgentRunWorkerError("PERMISSION_GRANT_SCOPE_MISMATCH", `Permission grant "${grantId}" does not authorize this agent and scope.`);
     }
+    if (!grant.environments.includes("local") ||
+        assignment.allowedToolRefs.some((toolRef) => !grant.toolRefs.includes(toolRef) || !grant.actionTypes.includes(toolRef))) {
+      throw new AgentRunWorkerError("PERMISSION_GRANT_TOOL_MISMATCH", `Permission grant "${grantId}" does not authorize the requested local tool actions.`);
+    }
     if (grant.requiresApproval) {
       throw new AgentRunWorkerError("ADDITIONAL_APPROVAL_REQUIRED", `Permission grant "${grantId}" requires a separate action approval before execution.`);
     }
@@ -262,6 +266,15 @@ export function claimAgentRun(
     if (run.attempt > assignment.limits.maxAttempts) {
       throw new AgentRunWorkerError("ATTEMPT_LIMIT_REACHED", "The assignment attempt limit has been reached.");
     }
+    const activeAssignmentRun = db.prepare(`
+      SELECT id FROM agent_runs
+      WHERE assignment_id = ? AND id <> ?
+        AND status IN ('starting', 'running', 'awaiting_approval', 'verifying')
+      LIMIT 1
+    `).get(assignment.id, run.id);
+    if (activeAssignmentRun) {
+      throw new AgentRunWorkerError("ASSIGNMENT_ALREADY_RUNNING", "Only one run for an assignment may execute at a time.");
+    }
     if (isEmergencyStopActive(db, run.scope)) {
       throw new AgentRunWorkerError("EMERGENCY_STOP", "The organization or venture emergency stop blocks worker claims.");
     }
@@ -368,6 +381,18 @@ export function heartbeatAgentRunLease(
     }
     const assignment = getAgentAssignment(db, String(run.assignment_id));
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    assertAssignmentCanStart(db, assignment, now);
+    const queueEvent = db.prepare(`
+      SELECT payload_json FROM agent_run_events
+      WHERE run_id = ? AND event_type = 'agent.run.queued'
+      ORDER BY sequence ASC LIMIT 1
+    `).get(input.runId) as Row | undefined;
+    const queuedVersion = queueEvent
+      ? (JSON.parse(String(queueEvent.payload_json)) as { assignmentVersion?: number }).assignmentVersion
+      : undefined;
+    if (queuedVersion !== assignment.version) {
+      throw new AgentRunWorkerError("ASSIGNMENT_VERSION_CHANGED", "The approved assignment changed while the run was active.");
+    }
     if (isEmergencyStopActive(db, assignment.scope)) {
       throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks lease renewal; the worker must stop.");
     }
