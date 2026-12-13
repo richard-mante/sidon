@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
-import { recordWorkspaceRole } from "./workspace-authorization.js";
+import { getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -151,7 +151,7 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, now);
     if (input.state === "granted") {
-      if (input.actorId.startsWith("human:")) {
+      if (input.actorId.startsWith("human:") && !getWorkspaceRole(db, input.actorId, input.organizationId)) {
         recordWorkspaceRole(db, {
           actorId: input.actorId,
           organizationId: input.organizationId,
