@@ -40,6 +40,7 @@ import type {
   ScopeResponse,
   Workspace,
   WorkspaceDiscoveryResponse,
+  WorkspaceTask,
   Task,
   OllamaStatus,
   OllamaModelSummary,
@@ -111,6 +112,7 @@ export default function App() {
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<WorkspaceTask[]>([]);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
@@ -210,6 +212,8 @@ export default function App() {
   const [ventureName, setVentureName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
+  const [personalTaskTitle, setPersonalTaskTitle] = useState("");
+  const [personalTaskDescription, setPersonalTaskDescription] = useState("");
   const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
@@ -302,6 +306,14 @@ export default function App() {
         setActiveConversationId("");
         setConversationMessages([]);
         setConversationError("");
+        setPersonalTasks([]);
+        if (nextWorkspace?.kind === "personal") {
+          const personalTaskResponse = await invoke<{ tasks: WorkspaceTask[] }>("list_workspace_tasks", {
+            workspaceId: nextWorkspace.id
+          });
+          if (generation !== refreshGeneration.current) return;
+          setPersonalTasks(personalTaskResponse.tasks);
+        }
       }
       setMessage("");
     } catch (error) {
@@ -596,6 +608,7 @@ export default function App() {
       setReviewFormKey("");
       setScopes([]);
       setWorkspaces([]);
+      setPersonalTasks([]);
       setSelectedWorkspaceId("");
       setSelectedScope(null);
       setConversations([]);
@@ -1127,6 +1140,7 @@ export default function App() {
   function clearWorkspaceContextData() {
     setWorkspacePermissions([]);
     setTasks([]);
+    setPersonalTasks([]);
     setOperations([]);
     setProcedures([]);
     setPublicationRequests([]);
@@ -1426,6 +1440,36 @@ export default function App() {
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
+  async function createPersonalTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || selectedWorkspace?.kind !== "personal") return;
+    const parsed = taskInputSchema.safeParse({
+      title: personalTaskTitle,
+      description: personalTaskDescription
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ task: WorkspaceTask; replayed: boolean }>("create_workspace_task", {
+        workspaceId: selectedWorkspace.id,
+        title: parsed.data.title,
+        description: parsed.data.description,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setPersonalTasks(previous => [result.task, ...previous.filter(task => task.id !== result.task.id)]);
+      setPersonalTaskTitle("");
+      setPersonalTaskDescription("");
+      setMessage("Personal task created.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createFirstVenture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -1557,7 +1601,27 @@ export default function App() {
               {selectedWorkspace?.kind === "personal" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
-                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is created and available independently of any organisation or venture. Personal tasks, conversations, knowledge and file operations are still being migrated to workspace-level storage; those features currently run inside organisation workspaces.</p>
+                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture, and personal task capture is available here. Conversations, knowledge and file operations are still scoped to organisation workspaces while their workspace-level storage is being migrated.</p>
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+                  <form className="grid content-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-5" onSubmit={createPersonalTask}>
+                    <div><span className="section-kicker">PERSONAL TASKS</span><h2 className="mt-2 text-lg font-semibold text-white">Capture a task</h2></div>
+                    <Label htmlFor="personal-task-title">Task title</Label>
+                    <Input id="personal-task-title" value={personalTaskTitle} onChange={event => setPersonalTaskTitle(event.target.value)} minLength={1} maxLength={120} placeholder="What needs to get done?" required />
+                    <Label htmlFor="personal-task-description">Details (optional)</Label>
+                    <Textarea id="personal-task-description" value={personalTaskDescription} onChange={event => setPersonalTaskDescription(event.target.value)} maxLength={2000} rows={3} placeholder="Add context or the intended outcome..." />
+                    <Button type="submit" disabled={busy || personalTaskTitle.trim().length < 1}>Add personal task</Button>
+                  </form>
+                  <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
+                    <div className="flex items-center justify-between gap-3"><div><span className="section-kicker">YOUR WORK</span><h2 className="mt-2 text-lg font-semibold text-white">Personal tasks</h2></div><span className="text-xs text-white/40">{personalTasks.length} total</span></div>
+                    {personalTasks.length === 0 ? <p className="mt-6 rounded-xl border border-dashed border-white/10 p-5 text-sm leading-6 text-white/40">No personal tasks yet. Add your first task to start organising work outside an organisation workspace.</p> : <div className="mt-4 grid gap-2">
+                      {personalTasks.map(task => <article key={task.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+                        <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
+                        {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
+                        <p className="mt-3 text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
+                      </article>)}
+                    </div>}
+                  </section>
+                </div>
                 <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 text-xs leading-6 text-white/45">Your organisation workspaces remain separate. Use the workspace selector above to switch back to an organisation and its ventures.</div>
                 <Button type="button" className="secondary-button" onClick={() => setOrganizationSetupOpen(value => !value)}>
                   {organizationSetupOpen ? "Close organisation setup" : "Create an organisation workspace"}

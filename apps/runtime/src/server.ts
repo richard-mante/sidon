@@ -63,6 +63,8 @@ import {
   scopeMembershipChangeSchema,
   taskCreateSchema,
   taskListSchema,
+  workspaceTaskCreateSchema,
+  workspaceTaskListSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
   personalWorkspaceCreateSchema,
@@ -80,7 +82,8 @@ import {
   workspaceOwnerTransferCancelSchema,
   type RuntimeRequest,
   type RuntimeResponse,
-  type Task
+  type Task,
+  type WorkspaceTask
 } from "@sidon/contracts";
 import { classifyOperation, createOperation, getOperation, listOperationEvents, listOperationTransitions, listOperations, OperationTransitionError, transitionOperation } from "./operation-store.js";
 import { getProcedureVersion, listProcedureLifecycleEvents, listProcedureReviews, listProcedureVersions, ProcedureRegistryError, recordProcedureReview, registerProcedureVersion, transitionProcedureLifecycle, createProcedurePublicationRequest, listPendingProcedurePublicationRequests, decideProcedurePublication, listProcedurePublicationEvents } from "./procedure-registry.js";
@@ -103,8 +106,9 @@ import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorks
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { createPersonalWorkspace, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
-import { listAccessibleWorkspaces } from "./workspace-registry-store.js";
+import { createWorkspaceTask, listWorkspaceTasks } from "./task-store.js";
+import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
+import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
@@ -169,6 +173,20 @@ function assertConversationVisible(db: Database.Database, actorId: string, scope
       throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The conversation does not exist.");
     }
     throw error;
+  }
+}
+
+function assertPersonalWorkspaceTaskAccess(db: Database.Database, actorId: string, workspaceId: string): void {
+  const workspace = getWorkspaceById(db, workspaceId);
+  if (!workspace || workspace.kind !== "personal" || workspace.status !== "active") {
+    throw new WorkspaceAuthorizationError("WORKSPACE_UNAVAILABLE", "The personal workspace is not available.");
+  }
+  const owner = db.prepare(
+    "SELECT 1 FROM personal_workspace_owners WHERE actor_id=? AND workspace_id=?"
+  ).get(actorId, workspaceId);
+  const membership = getWorkspaceMembership(db, workspaceId, actorId);
+  if (!owner || !membership || membership.status !== "active" || membership.role !== "owner") {
+    throw new WorkspaceAuthorizationError("WORKSPACE_PERMISSION_DENIED", "Only the personal workspace owner can access its tasks.");
   }
 }
 
@@ -945,6 +963,34 @@ async function handle(
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
+      case "workspace.tasks.create": {
+        const input = workspaceTaskCreateSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          try {
+            return { kind: "success" as const, ...createWorkspaceTask(db, input) };
+          } catch (error) {
+            if (error instanceof Error && error.message === "IDEMPOTENCY_CONFLICT") {
+              return { kind: "conflict" as const };
+            }
+            throw error;
+          }
+        })();
+        if (outcome.kind === "conflict") {
+          return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different task data in this workspace." } };
+        }
+        return { ...base, ok: true, result: { task: outcome.task, replayed: outcome.replayed } };
+      }
+
+      case "workspace.tasks.list": {
+        const input = workspaceTaskListSchema.parse(request.payload);
+        const tasks = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return listWorkspaceTasks(db, input.workspaceId, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { tasks: tasks as WorkspaceTask[] } };
+      }
+
       case "tasks.create": {
         const input = taskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
@@ -960,8 +1006,8 @@ async function handle(
           }
           const now = new Date().toISOString();
           const id = randomUUID();
-          db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)")
-            .run(id, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
+          db.prepare("INSERT INTO tasks(id,workspace_id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,?,'queued',?,?,?)")
+            .run(id, scope.organizationId, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
           const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
           return { kind: "success" as const, task: mapTask(row), replayed: false };
         })();

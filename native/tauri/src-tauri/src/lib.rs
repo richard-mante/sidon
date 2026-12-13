@@ -249,6 +249,32 @@ fn create_personal_workspace(
 }
 
 #[tauri::command]
+fn list_workspace_tasks(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.tasks.list", json!({ "workspaceId": workspace_id, "limit": 100 }))
+}
+
+#[tauri::command]
+fn create_workspace_task(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    title: String,
+    description: String,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.tasks.create", json!({
+        "workspaceId": workspace_id,
+        "title": title,
+        "description": description,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
 fn create_workspace(
     state: State<'_, AppState>,
     workspace_name: String,
@@ -1581,6 +1607,8 @@ pub fn run() {
             create_task,
             create_workspace,
             create_personal_workspace,
+            list_workspace_tasks,
+            create_workspace_task,
             create_organization,
             create_venture,
             set_scope_membership,
