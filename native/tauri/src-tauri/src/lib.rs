@@ -780,6 +780,12 @@ fn write_personal_knowledge_vault_document(
             .map_err(|error| format!("Could not create a temporary vault document: {error}"))?;
         file.write_all(vault_content.as_bytes()).map_err(|error| format!("Could not write the vault document: {error}"))?;
         file.sync_all().map_err(|error| format!("Could not flush the vault document: {error}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o600))
+                .map_err(|error| format!("Could not secure the vault document: {error}"))?;
+        }
         std::fs::rename(&temporary, &destination).map_err(|error| format!("Could not commit the vault document: {error}"))?;
         Ok(())
     })();
