@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
-import { createOperation, initializeOperationStore } from "./operation-store.js";
+import { createOperation, getOperation, initializeOperationStore } from "./operation-store.js";
 import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
@@ -27,7 +27,7 @@ const criteria = [{
   evidenceType: "review-report"
 }];
 
-function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string; projectId?: string; profileProjectIds?: string[] } = {}) {
+function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string; projectId?: string; profileProjectIds?: string[]; operationStatus?: "classified" | "ready" } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
@@ -56,8 +56,8 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     requestedBy: founder.id,
     idempotencyKey: randomUUID()
   }, now);
-  db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
-    .run(JSON.stringify(criteria), operationResult.operation.id);
+  db.prepare("UPDATE operations SET status = ?, procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
+    .run(options.operationStatus ?? "ready", JSON.stringify(criteria), operationResult.operation.id);
 
   registerAgentProfile(db, {
     agentId: "agent:research",
@@ -160,6 +160,7 @@ test("claims a queued run once, stores only a token digest and reserves its appr
       runId, scope, workerId: "worker:test-a", leaseSeconds: 60
     }, now);
     assert.equal(lease.run.status, "running");
+    assert.equal(getOperation(db, (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(lease.run.assignmentId) as { operation_id: string }).operation_id)?.status, "running");
     assert.equal(lease.workerId, "worker:test-a");
     assert.equal(lease.expiresAt, "2026-12-13T20:01:00.000Z");
     assert.equal(lease.reservationGroupId !== undefined, true);
@@ -284,6 +285,8 @@ test("an expired lease is interrupted, its unused budget is released and its tok
     assert.equal(recovered.recovered, true);
     assert.equal(recovered.run?.status, "interrupted");
     assert.equal(recovered.run?.finishedAt, "2026-12-13T20:00:11.000Z");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(recovered.run?.assignmentId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "blocked");
     const reservationEvents = db.prepare(`
       SELECT e.status FROM budget_reservation_events e
       JOIN budget_reservations r ON r.id = e.reservation_id
@@ -422,5 +425,22 @@ test("project-scoped claims require explicit project membership and heartbeat re
     } finally {
       denied.db.close();
     }
+  }
+});
+
+
+test("worker claims only ready operations and transitions them to running", () => {
+  const { db, scope, runId, assignmentId } = setup({ operationStatus: "classified" });
+  try {
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(assignmentId) as { operation_id: string }).operation_id;
+    assert.throws(
+      () => claimAgentRun(db, { runId, scope, workerId: "worker:not-ready", leaseSeconds: 60 }, now),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "OPERATION_NOT_EXECUTABLE"
+    );
+    assert.equal(getOperation(db, operationId)?.status, "classified");
+    assert.equal(getAgentRun(db, runId)?.status, "queued");
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
   }
 });
