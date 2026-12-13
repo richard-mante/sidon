@@ -1,4 +1,4 @@
-import { scopeKey, type Health, type Scope } from "@/app/contracts";
+import { scopeKey, type Health, type Scope, type Workspace } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,8 @@ type WorkspaceHeaderProps = {
   title: string;
   health: Health | null;
   scopes: Scope[];
+  workspaces: Workspace[];
+  selectedWorkspace: Workspace | null;
   selectedScope: Scope | null;
   identityName: string;
   busy: boolean;
@@ -22,6 +24,8 @@ export function WorkspaceHeader({
   title,
   health,
   scopes,
+  workspaces,
+  selectedWorkspace,
   selectedScope,
   identityName,
   busy,
@@ -39,6 +43,7 @@ export function WorkspaceHeader({
       </div>
       <div className="topbar-right jarvis-workspace-controls">
         <div className="jarvis-runtime-indicator"><i className={health ? "online" : "offline"} />{health ? "CORE CONNECTED" : "CORE UNAVAILABLE"}</div>
+        {selectedWorkspace && <div className="jarvis-workspace-identity" aria-label="Active workspace"><span>WORKSPACE</span><strong>{selectedWorkspace.name}</strong><small>{selectedWorkspace.role}</small></div>}
         {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select
@@ -50,7 +55,7 @@ export function WorkspaceHeader({
             }}
           >
             <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
-            <SelectContent>{scopes.map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
+            <SelectContent>{scopes.filter(scope => workspaces.some(workspace => workspace.organizationId === scope.organizationId)).map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
           </Select>
         </Label>}
         <Button type="button" className="jarvis-return-assistant" onClick={onToggleAssistant}><AppIcon name="spark" /> {assistantPanelOpen ? "Hide SIDON panel" : "Open SIDON panel"}</Button>
