@@ -49,11 +49,18 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     setQuery("");
     setSearched(false);
     setError("");
+    setLoading(false);
+    setSaving(false);
+    setAddOpen(false);
+    setTitle("");
+    setContent("");
+    setNotice("");
     void refreshSources();
   }, [workspaceId]);
 
   async function loadFile(file?: File) {
     if (!file) return;
+    const requestedWorkspaceId = workspaceId;
     setError("");
     if (file.size > 32_000) {
       setError("Choose a Markdown or text file no larger than 32 KB.");
@@ -62,6 +69,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     }
     try {
       const value = await file.text();
+      if (activeWorkspaceId.current !== requestedWorkspaceId) return;
       if (value.length > 8_000) {
         setError("This initial ingestion path supports up to 8,000 characters per document.");
         setAddOpen(true);
