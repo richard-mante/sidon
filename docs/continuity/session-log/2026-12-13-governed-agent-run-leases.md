@@ -10,12 +10,13 @@
 
 - Schema migration 22 creates one lease record per run and append-only lease events.
 - Worker claim uses an immediate SQLite transaction and a compare-and-swap update of the queued run version.
-- Claim validates the run/assignment scope, original queued assignment version, founder approval, operation state, exact agent profile version and active lifecycle, permission-grant version/status/expiry/subject/scope, local environment, tool refs, risk ceiling, assignment attempt limit, single-active-run-per-assignment constraint and emergency stop.
+- Claim validates the run/assignment scope, original queued assignment version, founder approval, operation state, exact agent profile version and active lifecycle, permission-grant version/status/expiry/subject/scope, tool refs and risk ceiling, assignment attempt limit, single-active-run-per-assignment constraint and emergency stop.
 - The assignment's maximum cost is reserved against applicable active budgets before the run is marked running. Reservation and run claim share the same outer transaction.
 - Lease tokens are random one-time values; only SHA-256 digests are persisted and comparisons use constant-time equality.
 - Heartbeats require the current worker/token pair, an unexpired lease, active authorization and no emergency stop. The lease cannot extend beyond the assignment's maximum duration.
 - Expired leases are interrupted, their unused reservation is released and the outcome is appended to run/lease history.
 - Automatic retry is deliberately disabled: without side-effect receipts and adapter reconciliation, retrying an expired worker could duplicate external work.
+- Action-specific environment restrictions and separate approvals are deliberately deferred to the per-side-effect broker; a run claim is not an action authorization.
 - The lease store does not invoke a model, tool, shell command or external side effect.
 
 ## Remaining work
