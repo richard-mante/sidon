@@ -61,3 +61,10 @@
 - This is consistent with the previously observed pre-runner failure. It does not establish whether the PR code or tests pass. No local checkout or executable test environment is available in this session.
 - Re-read `.github/workflows/phase-0.yml` on the feature branch: it remains the same ordinary Ubuntu-hosted workflow shape as main. No workflow edits are justified by the available evidence.
 - Keep PR #179 unmerged. The next useful action is restoring GitHub-hosted runner execution / checking repository Actions settings, then obtaining a passing main baseline and running the PR checks. Until then, do not stack further runtime lifecycle work on top of unverified lease code.
+
+
+### Static review note — project scope semantics
+
+- Static review found that `agentCapabilityProfileSchema.scope` carries both venture IDs and project IDs, but `assertAssignmentCanStart` currently checks the profile's organization and venture membership without checking a project-scoped assignment against `profile.scope.projectIds`.
+- The intended meaning of an empty `projectIds` list is not explicit in the inspected contract/tests (for example, venture-wide authority versus no project-level authority). Do not silently assume either interpretation. Before enabling the worker or approving this slice, define the semantics and add tests for both a project explicitly in scope and a project outside scope; enforce the chosen rule at claim and heartbeat time.
+- This is a static review observation, not an executed test failure. It does not authorize broader tool execution.
