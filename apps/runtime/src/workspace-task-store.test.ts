@@ -76,6 +76,16 @@ test("personal workspace tasks are stored against the workspace and idempotent",
         .get(first.task.id) as { count: number }).count,
       1
     );
+    const editEventId = (db.prepare("SELECT id FROM workspace_task_edit_events WHERE task_id=?")
+      .get(first.task.id) as { id: string }).id;
+    assert.throws(
+      () => db.prepare("UPDATE workspace_task_edit_events SET next_title='tampered' WHERE id=?").run(editEventId),
+      /append-only/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM workspace_task_edit_events WHERE id=?").run(editEventId),
+      /append-only/
+    );
     const eventId = (db.prepare("SELECT id FROM workspace_task_status_events WHERE task_id=? ORDER BY occurred_at DESC LIMIT 1")
       .get(first.task.id) as { id: string }).id;
     assert.throws(
