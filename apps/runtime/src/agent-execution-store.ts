@@ -176,6 +176,9 @@ export function createAgentAssignment(
         !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
       throw new AgentExecutionError("AGENT_NOT_FOUND", "The selected agent profile does not exist in this venture.");
     }
+    if (input.scope.projectId && !registered.profile.scope.projectIds.includes(input.scope.projectId)) {
+      throw new AgentExecutionError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project; project access must be explicitly listed.");
+    }
     if (registered.currentLifecycle === "suspended" || registered.currentLifecycle === "retired") {
       throw new AgentExecutionError("AGENT_NOT_ASSIGNABLE", "A suspended or retired agent profile cannot receive new assignments.");
     }
