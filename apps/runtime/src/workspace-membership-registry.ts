@@ -167,7 +167,7 @@ export function createPersonalWorkspace(
       WHERE owner.actor_id=?
     `).get(actor.id) as Row | undefined;
     if (existing) {
-      if (existing.kind !== "personal" || existing.organization_id !== null) {
+      if (existing.kind !== "personal" || existing.organization_id !== null || existing.status !== "active") {
         throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_MAPPING_INVALID", "The personal workspace ownership record is inconsistent.");
       }
       return {
