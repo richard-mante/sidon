@@ -1096,8 +1096,8 @@ export default function App() {
     setBusy(true);
     try {
       await invoke("create_personal_workspace", { name: parsed.data.name });
-      setMessage("Your personal workspace has been created. Venture-scoped tools remain available through organisation workspaces.");
       await refresh();
+      setMessage("Your personal workspace has been created. Venture-scoped tools remain available through organisation workspaces.");
     } catch (error) {
       setMessage(String(error));
     } finally {
