@@ -2,8 +2,9 @@
 
 ## Branch / PR
 
-- Branch: `feat/governed-agent-run-leases`
-- PR: [#178 — Add governed agent run leases and recovery](https://github.com/richard-mante/sidon/pull/178)
+- Active branch: `implementation/agent-run-leases`
+- Active PR: [#179 — Governed agent run leases and recovery](https://github.com/richard-mante/sidon/pull/179)
+- PR #178 was closed as superseded; its implementation and tests are preserved in PR #179.
 - Tracks [issue #176](https://github.com/richard-mante/sidon/issues/176).
 
 ## Implemented in this slice
@@ -30,6 +31,7 @@
 ## Verification
 
 - Tests were added for claim/one-owner behavior, concurrent assignment run exclusion, token hashing, heartbeat, stale token rejection, expired lease recovery, reservation release, missing/revoked grants, missing budget, emergency stop, append-only lease events and migration bootstrap/reopen.
-- No local tests, typecheck, frozen install, desktop build or Rust checks were run in this environment. Subsequent source review tightened assignment-level concurrency, grant/tool matching, authorization revalidation during heartbeats and the maximum initial lease duration.
-- Phase 0 run [#49159476644](https://github.com/richard-mante/sidon/actions/runs/49159476644), associated with an earlier PR head commit, failed in runtime and desktop jobs. The job-step endpoint returned no steps, `logs_url` was null, and the job-log endpoint returned `BlobNotFound` for both jobs. Failed jobs were retried, but logs remained unavailable. No workflow run is currently visible for the latest branch head. The cause of the earlier failure is unknown.
-- Do not merge this implementation until CI is green or the failure is independently diagnosed and the code is verified through an equivalent reproducible environment. Do not claim tests passed merely because tests were authored.
+- No local tests, typecheck, frozen install, desktop build or Rust checks were run in this environment. The tests remain authored but unexecuted.
+- Phase 0 run [#49159902053](https://github.com/richard-mante/sidon/actions/runs/49159902053) is associated with the current PR head. Both runtime and desktop jobs completed with failure, but the job API returned no steps and null log URLs. The earlier run [#49159847334](https://github.com/richard-mante/sidon/actions/runs/49159847334) had the same symptom. This establishes that the current workflow attempts are not providing actionable step-level CI evidence; it does not establish whether the cause is runner provisioning, GitHub Actions infrastructure, or a workflow problem.
+- The checked-in `.github/workflows/phase-0.yml` is identical on `main` and `implementation/agent-run-leases`; it defines checkout, pnpm setup/install, runtime tests/typecheck, desktop build and Rust checks. No workflow change has been made because the available job metadata does not identify a failing step.
+- PR #179 remains open and unmerged. Do not merge until CI is green or the failure is independently diagnosed and the code is verified through an equivalent reproducible environment. Do not claim tests passed merely because tests were authored.
