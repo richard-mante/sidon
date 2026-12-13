@@ -220,6 +220,21 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
           reason: input.reason,
           occurredAt: now
         });
+      } else {
+        const latestRole = db.prepare(
+          "SELECT role FROM workspace_role_events WHERE actor_id=? AND organization_id=? ORDER BY sequence DESC LIMIT 1"
+        ).get(input.actorId, input.organizationId) as Row | undefined;
+        if (latestRole) {
+          recordOrganizationWorkspaceMembership(db, {
+            actorId: input.actorId,
+            organizationId: input.organizationId,
+            role: String(latestRole.role) as "owner" | "administrator" | "manager" | "member" | "guest",
+            state: "revoked",
+            changedBy: actor.id,
+            reason: input.reason,
+            occurredAt: now
+          });
+        }
       }
     }
   });
