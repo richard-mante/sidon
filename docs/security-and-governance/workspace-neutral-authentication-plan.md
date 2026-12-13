@@ -35,12 +35,12 @@ Do not assume the route audit is exhaustive: repeat the inventory against the cu
 
 ## Phase 1 — additive identity and discovery contracts
 
-**Status: partial.** `auth.me` and `scopes.list` already tolerate a nullable default scope and an empty accessible-scope list. A distinct first-class workspace discovery operation and workspace contract have not been implemented.
+**Status: partial.** `auth.me` and `scopes.list` already tolerate a nullable default scope and an empty accessible-scope list. A distinct `workspaces.list` discovery operation and typed workspace response contract are implemented. It returns only active organisation workspaces for which the authenticated actor has both an active legacy membership and a current workspace-role grant. Personal workspace discovery remains unavailable until personal workspace lifecycle and membership are implemented.
 
 Add versioned, additive response contracts without removing legacy fields:
 
 - `auth.me`: retain `identity`, `defaultScope`, `sessionId` for the compatibility window; add an explicit identity/session representation that does not require workspace context.
-- add a workspace discovery operation returning an array (including an empty array) and an optional preferred/last-used workspace only when that preference is valid and accessible.
+- [x] Add a workspace discovery operation returning an array (including an empty array); it does not return or infer a default selection. A preferred/last-used workspace remains a future client preference, validated against this list.
 - preserve `scopes.list` for old clients, but define its empty-membership behaviour explicitly. Do not call a throwing default resolver merely to list scopes.
 - add schema tests for zero, one and multiple workspaces; malformed IDs; inaccessible preferred workspace; and compatibility payload parsing.
 
