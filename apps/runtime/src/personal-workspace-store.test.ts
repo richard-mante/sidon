@@ -38,6 +38,11 @@ test("founder can create exactly one personal workspace and discover it", () => 
         .get(actor.id) as { count: number }).count,
       1
     );
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_membership_events WHERE workspace_id=? AND actor_id=? AND event_type='granted'")
+        .get(first.id, actor.id) as { count: number }).count,
+      1
+    );
   });
 });
 
