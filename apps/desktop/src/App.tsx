@@ -1124,13 +1124,29 @@ export default function App() {
     }
   }
 
+  function clearWorkspaceContextData() {
+    setWorkspacePermissions([]);
+    setTasks([]);
+    setOperations([]);
+    setProcedures([]);
+    setPublicationRequests([]);
+    setAgents([]);
+    setAgentAssignments([]);
+    setConversations([]);
+    setActiveConversationId("");
+    setConversationMessages([]);
+    setConversationError("");
+    setSelectedTask(null);
+    setOperationDetailTarget(null);
+    setOperationHistory(null);
+    setOperationHistoryError("");
+  }
+
   function selectScope(scope: Scope) {
     const workspace = workspaces.find(item => item.organizationId === scope.organizationId);
     if (!workspace || workspace.kind !== "organization") return;
     setVentureRequestText("");
-    setOperationDetailTarget(null);
-    setOperationHistory(null);
-    setOperationHistoryError("");
+    clearWorkspaceContextData();
     setSelectedWorkspaceId(workspace.id);
     setSelectedScope(scope);
     void refresh(scope, workspace.id);
@@ -1138,15 +1154,14 @@ export default function App() {
 
   function selectWorkspace(workspace: Workspace) {
     setVentureRequestText("");
-    setOperationDetailTarget(null);
-    setOperationHistory(null);
-    setOperationHistoryError("");
+    clearWorkspaceContextData();
     const nextScope = workspace.kind === "organization"
       ? scopes.find(scope => scope.organizationId === workspace.organizationId && scope.organizationId === selectedScope?.organizationId)
         ?? scopes.find(scope => scope.organizationId === workspace.organizationId)
         ?? null
       : null;
     setSelectedWorkspaceId(workspace.id);
+    setSelectedScope(nextScope);
     void refresh(nextScope, workspace.id);
     if (workspace.kind === "personal") navigate("/dashboard");
   }
