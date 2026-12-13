@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
+import { initializeIdentityStore } from "./identity-store.js";
+import { initializeWorkspaceAuthorization } from "./workspace-authorization.js";
 import { createOrganization, createVenture, createWorkspaceWithVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
 
 const founder = { type: "founder" as const, id: "founder:local" };
@@ -106,5 +108,34 @@ test("allows an authenticated human identity to create its own first workspace",
     () => assertScopeAccess(db, human.id, { organizationId: "founder", ventureId: "sandbox" }),
     (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN"
   );
+  db.close();
+});
+
+
+test("refuses to grant scope membership to a suspended human identity", () => {
+  const db = database();
+  initializeIdentityStore(db);
+  initializeWorkspaceAuthorization(db);
+  const now = new Date().toISOString();
+  db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
+    .run("human:suspended-member", "Suspended Member", "suspended@example.test", founder.id, now);
+  db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+    .run("suspended-member-status", "human:suspended-member", "suspended", founder.id, "Suspension fixture", now);
+
+  assert.throws(
+    () => setScopeMembership(db, {
+      actorId: "human:suspended-member",
+      organizationId: "founder",
+      state: "granted",
+      reason: "Must not restore access"
+    }, founder),
+    (error: unknown) => error instanceof OrganizationStoreError && error.code === "IDENTITY_NOT_ACTIVE"
+  );
+  assert.throws(
+    () => assertScopeAccess(db, "human:suspended-member", { organizationId: "founder", ventureId: "sandbox" }),
+    (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN"
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM workspace_role_events WHERE actor_id='human:suspended-member'")
+    .get() && (db.prepare("SELECT COUNT(*) AS count FROM workspace_role_events WHERE actor_id='human:suspended-member'").get() as { count: number }).count, 0);
   db.close();
 });
