@@ -66,6 +66,7 @@ import {
   workspaceTaskCreateSchema,
   workspaceTaskListSchema,
   workspaceTaskStatusSchema,
+  workspaceTaskUpdateSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
   personalWorkspaceCreateSchema,
@@ -107,7 +108,7 @@ import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorks
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
@@ -990,6 +991,28 @@ async function handle(
           return listWorkspaceTasks(db, input.workspaceId, input.limit);
         }).deferred();
         return { ...base, ok: true, result: { tasks: tasks as WorkspaceTask[] } };
+      }
+
+      case "workspace.tasks.update": {
+        const input = workspaceTaskUpdateSchema.parse(request.payload);
+        try {
+          const result = db.transaction(() => {
+            assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+            return updateWorkspaceTask(db, {
+              workspaceId: input.workspaceId,
+              taskId: input.taskId,
+              title: input.title,
+              description: input.description,
+              actorId: principal.actor.id
+            });
+          })();
+          return { ...base, ok: true, result };
+        } catch (error) {
+          if (error instanceof Error && error.message === "TASK_NOT_FOUND") {
+            return { ...base, ok: false, error: { code: "TASK_NOT_FOUND", message: "The personal task does not exist." } };
+          }
+          throw error;
+        }
       }
 
       case "workspace.tasks.status.set": {
