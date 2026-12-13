@@ -174,7 +174,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
           <div>
             <span className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / Personal</span>
             <h1 className="mt-2 text-xl font-medium text-white">{workspaceName}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">Build a private, searchable knowledge base from your notes, learning material and working documents.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">Build a private, searchable knowledge base. Notes are indexed in SIDON and kept as portable files in your local Knowledge Vault.</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <input ref={fileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" className="hidden" onChange={event => { void loadFile(event.target.files?.[0]); event.target.value = ""; }} />
