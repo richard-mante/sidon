@@ -37,7 +37,7 @@ The runtime and desktop workspace support durable, venture-scoped assignment pro
 - Proposal and decision events are append-only.
 - The desktop workspace displays the real proposal status, limits, capability references and recorded decision events.
 
-An approved assignment is **not** an executing agent. The founder who approved it can create a durable queued run record. Queueing atomically reserves the assignment's maximum run budget, respects the assignment attempt limit, and is blocked by an active organization/venture emergency stop. Run records and their events are persisted and scope-checked. A queued run does not acquire an execution lease, transition to starting/running, invoke a model or tool, or imply work has begun. A worker, trusted lease, capability revalidation, tool broker and independent verification are still outstanding.
+An approved assignment is **not** an executing agent. The founder who approved it can create a durable queued run record. Queueing respects the assignment attempt limit and is blocked by an active organization/venture emergency stop. Budget reservation is deliberately deferred until a worker is ready to acquire an execution lease, so abandoned queue records cannot hold funds indefinitely. Run records and their events are persisted and scope-checked. A queued run does not reserve budget, acquire an execution lease, transition to starting/running, invoke a model or tool, or imply work has begun. A worker, trusted lease, capability revalidation, tool broker and independent verification are still outstanding.
 
 ## Governance boundaries
 
