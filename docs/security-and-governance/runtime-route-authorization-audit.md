@@ -1,7 +1,7 @@
 # Runtime Route Authorization Audit
 
-**Status:** Source-inspected implementation inventory and proposed remediation plan  
-**Audit date:** 2026-12-12  
+**Status:** Source-inspected implementation inventory; updated after workspace identity and membership changes on 2026-12-13  
+**Audit date:** 2026-12-13  
 **Scope:** `apps/runtime/src/server.ts`, `principal.ts`, `organization-store.ts`, `identity-store.ts`, and runtime database migration wiring  
 **Related:** [Workspace authorization](workspace-authorization.md), [Permission catalogue](authorization-permission-catalogue.md), [Execution broker](execution-broker-architecture.md), [Domain reconciliation](../discovery/domain-reconciliation.md)
 
@@ -35,14 +35,13 @@ The authenticated socket handshake:
 3. constructs a principal with `createRuntimePrincipal(db, session.identity, session.sessionId)`;
 4. returns a generic `PRINCIPAL_UNAVAILABLE` and closes the socket if principal construction throws.
 
-The principal contains:
+The principal contains only:
 - actor type `founder | human`;
 - actor ID;
-- identity record;
-- `defaultScope` (organisation + venture);
+- authenticated identity record;
 - session ID.
 
-`createRuntimePrincipal` invokes `resolveDefaultScope` as part of principal construction. Consequently, a valid identity/session without a current accessible active venture cannot establish an authenticated runtime principal. This is a coupling defect for the intended personal-workspace and multi-workspace product model.
+`createRuntimePrincipal` does not resolve a workspace or venture. Authentication is therefore workspace-neutral: an active identity can establish a runtime principal without current venture membership. This closes the earlier principal-construction coupling. Legacy operations still use the organisation/venture scope model, so workspace-neutral authentication does not yet provide personal-workspace functionality.
 
 ### Required target change
 
@@ -196,11 +195,11 @@ Model calls do not perform the same kind of external business mutation as sendin
 ## 5. Proposed remediation order
 
 ### P0 — remove authentication/scope coupling without weakening existing authorization
-1. Make `RuntimePrincipal` workspace-neutral; remove `defaultScope` as a required principal-construction field.
-2. Ensure a valid active account can authenticate without any venture/workspace membership.
-3. Add a separately authorized workspace discovery operation that returns only accessible workspaces.
-4. Require explicit legacy scope for task/operation routes during compatibility, returning a validation/context error instead of silently resolving a default. Do not remove legacy `assertScopeAccess`.
-5. Keep UI's last-selected workspace as a convenience only; server must revalidate it for every request.
+1. **Completed:** `RuntimePrincipal` is workspace-neutral and no longer contains `defaultScope`.
+2. **Completed at principal construction:** an active account can establish a principal without venture membership; end-to-end sign-in for a no-workspace identity still needs a dedicated integration regression test.
+3. **Partial:** `scopes.list` returns accessible legacy organisation/venture scopes; a first-class workspace discovery API remains outstanding.
+4. **Completed for inspected routes:** `tasks.create`, `tasks.list`, and `operations.list` require explicit scope payloads and authorize that scope; they do not silently resolve a default.
+5. Keep any UI last-selected scope as a convenience only; server must revalidate it for every request.
 
 ### P1 — establish shared authorization contracts
 1. Define typed principal/actor/delegation context and workspace selector in contracts.
