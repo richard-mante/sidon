@@ -4,7 +4,7 @@ import Database from "better-sqlite3";
 import test from "node:test";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
 import { createOperation, initializeOperationStore } from "./operation-store.js";
-import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
+import { initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import {
   AgentExecutionError,
@@ -38,13 +38,6 @@ function setup() {
   const organization = createOrganization(db, { name: "SIDON Test", slug: "sidon-test" }, founder, now);
   const venture = createVenture(db, { organizationId: organization.id, name: "Test Venture", slug: "test-venture" }, founder, now);
   const scope = { organizationId: organization.id, ventureId: venture.id };
-  createBudgetLimit(db, {
-    id: "budget:organization", version: 1,
-    scope: { organizationId: organization.id }, scopeType: "organization",
-    scopeId: organization.id, amount: 100, currency: "USD",
-    startsAt: now, endsAt: "2027-01-01T00:00:00.000Z",
-    createdBy: founder.id, createdAt: now
-  }, founder);
   const created = createOperation(db, {
     scope,
     objective: "Prepare a reviewed deliverable",
@@ -299,23 +292,22 @@ test("emergency stop and assignment attempt limits block new run queue entries",
   }
 });
 
-test("run queueing rolls back when the configured budget cannot cover the assignment limit", () => {
+test("queued run records do not reserve budget or imply execution", () => {
   const { db, scope, operationId } = setup();
   try {
-    const input = assignmentInput(scope, operationId);
-    const { assignment } = createAgentAssignment(db, {
-      ...input, limits: { ...input.limits, maxCost: { amount: 1000, currency: "USD" } }
-    }, founder.id, now);
+    const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
     decideAgentAssignment(db, {
       scope, assignmentId: assignment.id, expectedVersion: 1,
       decision: "approve", reason: "Approve the bounded research run."
     }, founder.id, now);
-    assert.throws(
-      () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now)
+    const queued = createAgentRun(
+      db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now
     );
-    assert.equal(listAgentRuns(db, { scope, assignmentId: assignment.id, limit: 10 }).length, 0);
-    const reservationCount = db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number };
-    assert.equal(Number(reservationCount.count), 0);
+    assert.equal(queued.run.status, "queued");
+    assert.equal(queued.run.startedAt, undefined);
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 0);
+    const event = listAgentRunEvents(db, queued.run.id)[0];
+    assert.equal((event?.payload as { budgetReservation?: string }).budgetReservation, "pending");
   } finally {
     db.close();
   }
