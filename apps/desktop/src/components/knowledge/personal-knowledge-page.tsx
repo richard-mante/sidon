@@ -29,7 +29,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const activeWorkspaceId = useRef(workspaceId);
-  const idempotencyKey = useRef<string | null>(null);
+  const idempotencyKey = useRef<{ key: string; fingerprint: string; acquiredAt: string } | null>(null);
   activeWorkspaceId.current = workspaceId;
 
   async function refreshSources() {
@@ -96,7 +96,10 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     setError("");
     setNotice("");
     try {
-      idempotencyKey.current ??= crypto.randomUUID();
+      const fingerprint = JSON.stringify([title.trim(), mediaType, content]);
+      if (!idempotencyKey.current || idempotencyKey.current.fingerprint !== fingerprint) {
+        idempotencyKey.current = { key: crypto.randomUUID(), fingerprint, acquiredAt: new Date().toISOString() };
+      }
       await invoke("create_workspace_knowledge_document", {
         workspaceId,
         sourceTitle: title.trim(),
@@ -106,11 +109,11 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         sourceUsageConstraints: "Private to this personal workspace; do not share externally.",
         sourceOwner: null,
         sourceOriginalUri: null,
-        sourceAcquiredAt: new Date().toISOString(),
+        sourceAcquiredAt: idempotencyKey.current.acquiredAt,
         documentTitle: title.trim(),
         documentMediaType: mediaType,
         content,
-        idempotencyKey: idempotencyKey.current
+        idempotencyKey: idempotencyKey.current.key
       });
       if (activeWorkspaceId.current !== workspaceId) return;
       idempotencyKey.current = null;
