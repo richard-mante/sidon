@@ -224,6 +224,50 @@ test("renews only the current lease and rejects stale tokens and workers", () =>
   }
 });
 
+test("heartbeat revalidates permission revocation and emergency stop after claim", () => {
+  const revoked = setup();
+  try {
+    const lease = claimAgentRun(revoked.db, {
+      runId: revoked.runId, scope: revoked.scope, workerId: "worker:revocation-check", leaseSeconds: 60
+    }, now);
+    revoked.db.prepare(`
+      INSERT INTO permission_grant_events(id, grant_id, grant_version, event_type, actor_id, reason, occurred_at)
+      VALUES (?, 'grant:repository.read', 1, 'revoked', ?, 'Revoke while worker is leased', ?)
+    `).run(randomUUID(), founder.id, "2026-12-13T20:00:10.000Z");
+    assert.throws(
+      () => heartbeatAgentRunLease(revoked.db, {
+        runId: revoked.runId, workerId: lease.workerId, leaseToken: lease.leaseToken, leaseSeconds: 60
+      }, "2026-12-13T20:00:20.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "PERMISSION_GRANT_INACTIVE"
+    );
+  } finally {
+    revoked.db.close();
+  }
+
+  const stopped = setup();
+  try {
+    const lease = claimAgentRun(stopped.db, {
+      runId: stopped.runId, scope: stopped.scope, workerId: "worker:stop-check", leaseSeconds: 60
+    }, now);
+    setEmergencyControl(stopped.db, {
+      organizationId: stopped.scope.organizationId,
+      ventureId: stopped.scope.ventureId,
+      state: "stopped",
+      actorId: founder.id,
+      reason: "Emergency stop after claim",
+      occurredAt: "2026-12-13T20:00:10.000Z"
+    }, founder);
+    assert.throws(
+      () => heartbeatAgentRunLease(stopped.db, {
+        runId: stopped.runId, workerId: lease.workerId, leaseToken: lease.leaseToken, leaseSeconds: 60
+      }, "2026-12-13T20:00:20.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "EMERGENCY_STOP"
+    );
+  } finally {
+    stopped.db.close();
+  }
+});
+
 test("an expired lease is interrupted, its unused budget is released and its token can no longer heartbeat", () => {
   const { db, scope, runId } = setup();
   try {
