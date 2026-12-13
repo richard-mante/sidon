@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
 import { getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
+import { recordOrganizationWorkspaceMembership } from "./workspace-membership-registry.js";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -31,6 +32,15 @@ function recordInitialRoleIfAvailable(
       (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
     VALUES(?,?,?,?,'granted',?,?,?)
   `).run(randomUUID(), actorId, organizationId, role, actorId, reason, occurredAt);
+  recordOrganizationWorkspaceMembership(db, {
+    actorId,
+    organizationId,
+    role,
+    state: "granted",
+    changedBy: actorId,
+    reason,
+    occurredAt
+  });
 }
 
 export function initializeOrganizationStore(db: Database.Database): void {
