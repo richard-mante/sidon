@@ -6,6 +6,7 @@ import { createKnowledgeDocument, initializeKnowledgeStore } from "./knowledge-s
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { migrateKnowledgeToWorkspaceContext, createWorkspaceKnowledgeDocument } from "./workspace-knowledge-store.js";
 import { migrateKnowledgeGraphToWorkspaceContext, createWorkspaceKnowledgeClaim, createWorkspaceKnowledgeEntity, getWorkspaceKnowledgeGraph, listWorkspaceKnowledgeClaims, listWorkspaceKnowledgeEntities, reviewWorkspaceKnowledgeClaim } from "./workspace-knowledge-graph-store.js";
+import { buildPersonalWorkspaceKnowledgeContext } from "./workspace-knowledge-context.js";
 import {
   createKnowledgeClaim,
   createKnowledgeEntity,
@@ -206,8 +207,14 @@ test("personal workspace graph uses same-workspace entities, exact evidence, ide
     assert.equal(accepted.status, "accepted");
     assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 1);
     assert.equal(listWorkspaceKnowledgeClaims(db, { workspaceId: "personal-founder" }).length, 1);
+    const assistantContext = buildPersonalWorkspaceKnowledgeContext(db, "personal-founder", "How does SIDON connect personal knowledge?");
+    assert.match(assistantContext, /\[K1\]/);
+    assert.match(assistantContext, /\[G1\]/);
+    assert.match(assistantContext, /evidence-backed relationships/);
     reviewWorkspaceKnowledgeClaim(db, { workspaceId: "personal-founder", claimId: created.claim.id, decision: "rejected", rationale: "A later review supersedes the earlier acceptance." }, "founder");
     assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 0);
+    const rejectedContext = buildPersonalWorkspaceKnowledgeContext(db, "personal-founder", "How does SIDON connect personal knowledge?");
+    assert.doesNotMatch(rejectedContext, /\[G1\]/);
     const ventureEntity = createKnowledgeEntity(db, { scope, entityType: "project", canonicalName: "Venture-only entity" }, "founder");
     assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), subjectEntityId: ventureEntity.id }, "founder"), /subject entity does not exist in this personal workspace/);
     assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), evidence: [{ ...payload.evidence[0]!, excerpt: "X".repeat(excerpt.length) }] }, "founder"), /Evidence excerpt must exactly match/);

@@ -129,6 +129,7 @@ import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { appendWorkspaceConversationMessage, createWorkspaceConversation, getWorkspaceConversation, listWorkspaceConversationMessages, listWorkspaceConversations } from "./workspace-conversation-store.js";
 import { createWorkspaceKnowledgeDocument, getWorkspaceKnowledgeDocumentContent, listWorkspaceKnowledgeDocumentIds, listWorkspaceKnowledgeSources, searchWorkspaceKnowledge } from "./workspace-knowledge-store.js";
+import { buildPersonalWorkspaceKnowledgeContext } from "./workspace-knowledge-context.js";
 import { createWorkspaceKnowledgeClaim, createWorkspaceKnowledgeEntity, getWorkspaceKnowledgeGraph, listWorkspaceKnowledgeClaims, listWorkspaceKnowledgeEntities, reviewWorkspaceKnowledgeClaim, WorkspaceKnowledgeGraphError } from "./workspace-knowledge-graph-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
@@ -1051,7 +1052,7 @@ async function handle(
             throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The user message does not exist in this personal conversation.");
           }
           const existing = getConversationReply(db, input.conversationId, input.userMessageId);
-          if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }>, workspaceName: "" };
+          if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }>, workspaceName: "", knowledgeContext: "" };
           const history = listWorkspaceConversationMessages(db, input.conversationId, 49);
           if (history[history.length - 1]?.id !== input.userMessageId) {
             throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_LATEST", "Only the latest user message can request a model reply.");
@@ -1060,7 +1061,7 @@ async function handle(
             .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
           const workspace = getWorkspaceById(db, workspaceId);
           if (!workspace || workspace.kind !== "personal" || workspace.status !== "active") return null;
-          return { existing: null, messages, workspaceName: workspace.name };
+          return { existing: null, messages, workspaceName: workspace.name, knowledgeContext: buildPersonalWorkspaceKnowledgeContext(db, workspaceId, userMessage.content) };
         }).deferred();
         if (!context) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The personal conversation does not exist." } };
         if (context.existing) return { ...base, ok: true, result: { message: context.existing, replayed: true } };
@@ -1070,6 +1071,7 @@ async function handle(
           modelId: input.modelId,
           messages: [
             { role: "system" as const, content: buildPersonalSidonSystemPrompt({ actorType: principal.actor.type, workspaceName: context.workspaceName }) },
+            ...(context.knowledgeContext ? [{ role: "system" as const, content: context.knowledgeContext }] : []),
             ...context.messages
           ],
           ...(input.apiKey ? { apiKey: input.apiKey } : {})
