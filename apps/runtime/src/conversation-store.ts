@@ -133,9 +133,9 @@ export function createConversation(
   const id = randomUUID();
   const now = new Date().toISOString();
   db.prepare(`
-    INSERT INTO conversations(id, organization_id, venture_id, target_type, target_id, title, created_by, idempotency_key, created_at, updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?)
-  `).run(id, parsed.scope.organizationId, parsed.scope.ventureId, parsed.target.type, parsed.target.targetId ?? null, parsed.title, actorId, parsed.idempotencyKey, now, now);
+    INSERT INTO conversations(id, workspace_id, organization_id, venture_id, target_type, target_id, title, created_by, idempotency_key, created_at, updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)
+  `).run(id, parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.target.type, parsed.target.targetId ?? null, parsed.title, actorId, parsed.idempotencyKey, now, now);
   return { conversation: mapConversation(findConversationRow(db, id)!), replayed: false };
 }
 
