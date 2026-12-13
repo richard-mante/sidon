@@ -10,7 +10,8 @@ import {
   createWorkspaceConversation,
   getWorkspaceConversation,
   listWorkspaceConversationMessages,
-  listWorkspaceConversations
+  listWorkspaceConversations,
+  migrateConversationsToWorkspaceContext
 } from "./workspace-conversation-store.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
 
