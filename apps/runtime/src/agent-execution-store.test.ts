@@ -312,3 +312,33 @@ test("queued run records do not reserve budget or imply execution", () => {
     db.close();
   }
 });
+
+
+test("rejects a project-scoped assignment unless the agent profile explicitly lists that project", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const projectScope = { ...scope, projectId: "project:not-authorized" };
+    const projectOperation = createOperation(db, {
+      scope: projectScope,
+      objective: "Prepare a project-specific reviewed deliverable",
+      category: "research",
+      priority: "normal",
+      requestedBy: founder.id,
+      idempotencyKey: randomUUID()
+    }, now);
+    db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
+      .run(JSON.stringify(criteria), projectOperation.operation.id);
+
+    assert.throws(
+      () => createAgentAssignment(
+        db,
+        assignmentInput(projectScope, projectOperation.operation.id),
+        founder.id,
+        now
+      ),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "AGENT_PROJECT_SCOPE_MISMATCH"
+    );
+  } finally {
+    db.close();
+  }
+});
