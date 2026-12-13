@@ -608,6 +608,7 @@ export default function App() {
       setReviewFormKey("");
       setScopes([]);
       setWorkspaces([]);
+      setPersonalTasks([]);
       setSelectedWorkspaceId("");
       setSelectedScope(null);
       setConversations([]);
@@ -1139,6 +1140,7 @@ export default function App() {
   function clearWorkspaceContextData() {
     setWorkspacePermissions([]);
     setTasks([]);
+    setPersonalTasks([]);
     setOperations([]);
     setProcedures([]);
     setPublicationRequests([]);
