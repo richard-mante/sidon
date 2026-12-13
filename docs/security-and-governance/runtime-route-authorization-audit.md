@@ -15,13 +15,13 @@ Most domain routes use `assertScopeAccess` against an organisation/venture pair.
 
 The most important findings:
 
-1. **Authentication depends on data-scope membership.** `createRuntimePrincipal` calls `resolveDefaultScope`; the handshake closes the connection if no active venture scope can be resolved. Authentication and workspace selection are coupled.
-2. **Implicit default scope remains in protected paths.** `tasks.create`, `tasks.list`, and `operations.list` use `resolveDefaultScope` if the payload omits scope. `scopes.list` also resolves and returns a default.
-3. **Legacy founder authority is hard-coded into administration.** Workspace/organization/venture creation, scope membership changes, agent profile creation and agent assignment create/decide require `founder:local`.
+1. **Authentication is now workspace-neutral.** `RuntimePrincipal` contains actor identity and session only; principal creation does not resolve a default venture. Session validation still rejects inactive identities. Workspace discovery and selection happen after authentication.
+2. **Legacy resource APIs require explicit scope.** `tasks.create`, `tasks.list`, and `operations.list` validate the supplied organisation/venture scope and do not resolve a default. `scopes.list` and `auth.me` retain nullable `defaultScope` only for compatibility. Personal task routes instead require an explicit `workspaceId` and verify active personal ownership.
+3. **Some administration remains founder-specific.** Organisation and organisation-plus-venture creation, scope membership changes, agent profile creation and agent assignment create/decide still require `founder:local`. Personal workspace creation is self-service for an authenticated active identity; workspace role, invitation, membership and owner-transfer operations have dedicated checks.
 4. **Identity administration has a different authorization surface.** Identity list/status/credential-reset routes pass the principal actor to store functions but do not call the shared scope guard in the route. Their store-level authorization needs an explicit test and documented permission mapping.
 5. **Conversation and operation object routes resolve the object first, then perform legacy scope visibility.** This is preferable to trusting a client scope, but the helper naming is inconsistent and no resource-level permission is visible.
 6. **Model-provider routes are authenticated at the socket/session boundary but have no workspace/data-class context in their route payload.** They need account/workspace attribution, provider disclosure, quota and data-class policy before public multi-tenant use.
-7. **The existing `workspaces.create` operation is not a personal-workspace implementation.** It calls `createWorkspaceWithVenture`, which creates an organization and initial venture under founder authority.
+7. **Workspace creation paths are now distinct.** `workspaces.create` still creates an organisation and initial venture under founder authority. `workspaces.personal.create` creates one identity-owned personal workspace; personal tasks are available through separately authorized workspace task routes.
 
 No production code was changed by this audit.
 
@@ -87,8 +87,10 @@ Legend:
 | `operations.history` | Loads operation then `assertOperationVisible` | `operation.history.read`; object owner resolved server-side. |
 | `operations.classify` | Loads operation, legacy scope visibility, then writes classification | Separate read and classify/update permissions; audit classification actor and version. |
 | `operations.transition` | Loads operation, legacy scope visibility; only allows a restricted set of manual transition targets | Separate transition permission; keep governed transitions out of direct manual route; enforce concurrency and audit. |
-| `tasks.create` | Optional scope; falls back to default; legacy scope check; idempotency key lookup is global before conflict check | Explicit workspace context; `task.create`; make idempotency uniqueness workspace-scoped and avoid cross-tenant conflict/existence side channels. |
-| `tasks.list` | Optional scope; falls back to default; legacy scope check | Explicit workspace context; `task.read`; no default-scope authorization fallback. |
+| `tasks.create` | Requires explicit scope; checks `task.create`; idempotency lookup is scoped by organisation/venture | Keep explicit scope authorization; task rows now include the canonical workspace ID while preserving venture-level idempotency. |
+| `tasks.list` | Requires explicit scope; checks `task.read` | Keep explicit venture scope; workspace-owned personal tasks use the separate routes below. |
+| `workspace.tasks.create` | Requires a personal workspace ID; verifies active workspace, immutable owner mapping and current owner membership; creates within the same transaction | Extend to workspace-level task permissions only after shared resource authorization is defined. |
+| `workspace.tasks.list` | Requires a personal workspace ID; verifies active workspace, immutable owner mapping and current owner membership | Extend to workspace-level task permissions only after shared resource authorization is defined. |
 
 ### AI workforce and assignments
 
@@ -197,7 +199,7 @@ Model calls do not perform the same kind of external business mutation as sendin
 ### P0 — remove authentication/scope coupling without weakening existing authorization
 1. **Completed:** `RuntimePrincipal` is workspace-neutral and no longer contains `defaultScope`.
 2. **Completed at principal construction:** an active account can establish a principal without venture membership; end-to-end sign-in for a no-workspace identity still needs a dedicated integration regression test.
-3. **Partial:** `scopes.list` returns accessible legacy organisation/venture scopes; a first-class workspace discovery API remains outstanding.
+3. **Completed:** `workspaces.list` returns accessible first-class workspaces from canonical membership events without selecting a default; `scopes.list` remains for legacy venture clients.
 4. **Completed for inspected routes:** `tasks.create`, `tasks.list`, and `operations.list` require explicit scope payloads and authorize that scope; they do not silently resolve a default.
 5. Keep any UI last-selected scope as a convenience only; server must revalidate it for every request.
 
@@ -247,9 +249,9 @@ Model calls do not perform the same kind of external business mutation as sendin
 - `apps/runtime/src/principal.ts` — principal shape and default-scope resolution.
 - `apps/runtime/src/organization-store.ts` — organization/venture records, scope membership events, access checks, default scope and founder-only creation.
 - `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
-- `apps/runtime/src/database.ts` — numbered SQLite migrations 1–6 and migration runner.
+- `apps/runtime/src/database.ts` — numbered SQLite migrations 1–14 and migration runner.
 
-The original route inventory counted 68 switch cases and is now stale. A fresh source scan on 2026-12-13 found 83 route cases, including the newer workspace membership, invitation and ownership-transfer operations. Re-run this inventory after every route refactor.
+The original route inventory counted 68 switch cases and is stale. A fresh source scan on 2026-12-13 found 87 route cases, including workspace discovery, personal workspace creation and personal task operations. Re-run this inventory after every route refactor.
 
 ## 8. Implementation boundary
 
