@@ -65,7 +65,7 @@ test("runtime database migration is safe to run again on an existing database", 
         organization_id: "founder",
         name: "Founder Workspace"
       });
-      assert.equal(second.prepare("SELECT COUNT(*) AS count FROM workspaces").get()?.count, 1);
+      assert.equal((second.prepare("SELECT COUNT(*) AS count FROM workspaces").get() as { count: number }).count, 1);
     } finally {
       second.close();
     }
