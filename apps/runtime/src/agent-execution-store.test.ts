@@ -213,7 +213,7 @@ test("assignment event history cannot be updated or deleted", () => {
 });
 
 
-test("queues an approved assignment as a durable budget-reserved run and replays idempotently", () => {
+test("queues an approved assignment as a durable run record and replays idempotently", () => {
   const { db, scope, operationId } = setup();
   try {
     const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
