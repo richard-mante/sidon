@@ -339,7 +339,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{error}</p>}
-      {loading && <p className="rounded-xl border border-white/10 px-4 py-3 text-xs text-white/40">Loading the venture graph…</p>}
+      {loading && <p className="rounded-xl border border-white/10 px-4 py-3 text-xs text-white/40">Loading the knowledge graph…</p>}
 
       {entityFormOpen && <form onSubmit={createEntity} className="space-y-3 rounded-2xl border border-white/10 bg-[#0e1519] p-4">
         <div>
