@@ -27,7 +27,7 @@ const criteria = [{
   evidenceType: "review-report"
 }];
 
-function setup(options: { budget?: boolean; grant?: boolean } = {}) {
+function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
@@ -90,8 +90,8 @@ function setup(options: { budget?: boolean; grant?: boolean } = {}) {
       actionTypes: ["repository.read"],
       toolRefs: ["repository.read"],
       riskCeiling: "critical",
-      environments: ["local"],
-      requiresApproval: false,
+      environments: [options.grantEnvironment ?? "local"],
+      requiresApproval: options.approvalRequired ?? false,
       issuedBy: founder.id,
       issuedAt: now,
       expiresAt: "2027-01-01T00:00:00.000Z"
@@ -185,6 +185,21 @@ test("prevents concurrent runs for the same assignment", () => {
       (error: unknown) => error instanceof AgentRunWorkerError && error.code === "ASSIGNMENT_ALREADY_RUNNING"
     );
     assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("claim does not substitute assignment approval for action-specific environment or approval checks", () => {
+  const { db, scope, runId } = setup({ approvalRequired: true, grantEnvironment: "production" });
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:action-policy-boundary", leaseSeconds: 60
+    }, now);
+    assert.equal(lease.run.status, "running");
+    assert.equal(lease.reservationGroupId !== undefined, true);
+    // Claim only acquires a lease. The future per-action broker must enforce
+    // the grant's production environment and separate-approval requirement.
   } finally {
     db.close();
   }
