@@ -24,10 +24,12 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [vaultSyncing, setVaultSyncing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const activeWorkspaceId = useRef(workspaceId);
+  const idempotencyKey = useRef<string | null>(null);
   activeWorkspaceId.current = workspaceId;
 
   async function refreshSources() {
@@ -51,6 +53,8 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     setError("");
     setLoading(false);
     setSaving(false);
+    setVaultSyncing(false);
+    idempotencyKey.current = null;
     setAddOpen(false);
     setTitle("");
     setContent("");
@@ -92,6 +96,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     setError("");
     setNotice("");
     try {
+      idempotencyKey.current ??= crypto.randomUUID();
       await invoke("create_workspace_knowledge_document", {
         workspaceId,
         sourceTitle: title.trim(),
@@ -105,21 +110,38 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         documentTitle: title.trim(),
         documentMediaType: mediaType,
         content,
-        idempotencyKey: crypto.randomUUID()
+        idempotencyKey: idempotencyKey.current
       });
       if (activeWorkspaceId.current !== workspaceId) return;
+      idempotencyKey.current = null;
       setTitle("");
       setContent("");
       setMediaType("text/markdown");
       setAddOpen(false);
       setSearched(false);
       setResults([]);
-      setNotice("Source saved to your personal Knowledge Universe.");
+      setNotice("Source saved, indexed and written to your private local Knowledge Vault.");
       await refreshSources();
     } catch (reason) {
       if (activeWorkspaceId.current === workspaceId) setError(String(reason));
     } finally {
       if (activeWorkspaceId.current === workspaceId) setSaving(false);
+    }
+  }
+
+  async function syncLocalVault() {
+    if (vaultSyncing) return;
+    setVaultSyncing(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await invoke<{ exportedCount: number }>("export_personal_knowledge_vault", { workspaceId });
+      if (activeWorkspaceId.current !== workspaceId) return;
+      setNotice(\`Local Knowledge Vault synchronized: \${response.exportedCount} documents exported.\`);
+    } catch (reason) {
+      if (activeWorkspaceId.current === workspaceId) setError(String(reason));
+    } finally {
+      if (activeWorkspaceId.current === workspaceId) setVaultSyncing(false);
     }
   }
 
@@ -157,6 +179,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
           <div className="flex shrink-0 flex-wrap gap-2">
             <input ref={fileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" className="hidden" onChange={event => { void loadFile(event.target.files?.[0]); event.target.value = ""; }} />
             <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={saving} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">Import Markdown / text</Button>
+            <Button type="button" variant="outline" onClick={() => void syncLocalVault()} disabled={saving || vaultSyncing} className="h-9 border-white/10 bg-white/[0.03] text-xs text-white/75">{vaultSyncing ? "Syncing vault…" : "Sync local vault"}</Button>
             <Button type="button" onClick={() => { setError(""); setNotice(""); setAddOpen(value => !value); }} disabled={saving} className="h-9 text-xs">{addOpen ? "Close" : "Add note"}</Button>
           </div>
         </div>
