@@ -146,7 +146,7 @@ function activeAssignmentGrants(
       throw new AgentRunWorkerError("PERMISSION_GRANT_SCOPE_MISMATCH", `Permission grant "${grantId}" does not authorize this agent and scope.`);
     }
     if (!grant.environments.includes("local") ||
-        assignment.allowedToolRefs.some((toolRef) => !grant.toolRefs.includes(toolRef) || !grant.actionTypes.includes(toolRef))) {
+        assignment.allowedToolRefs.some((toolRef) => !grant.toolRefs.includes(toolRef))) {
       throw new AgentRunWorkerError("PERMISSION_GRANT_TOOL_MISMATCH", `Permission grant "${grantId}" does not authorize the requested local tool actions.`);
     }
     if (grant.requiresApproval) {
