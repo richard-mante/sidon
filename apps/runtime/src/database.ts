@@ -17,6 +17,7 @@ import { initializeWorkspaceAuthorization } from "./workspace-authorization.js";
 import { initializeWorkspaceInvitations } from "./workspace-invitation-store.js";
 import { initializeWorkspaceOwnerTransfers } from "./workspace-owner-transfer-store.js";
 import { initializeWorkspaceRegistry } from "./workspace-registry-store.js";
+import { initializeWorkspaceMembershipRegistry } from "./workspace-membership-registry.js";
 
 type Migration = (db: Database.Database) => void;
 
@@ -62,6 +63,9 @@ const migrations: Record<number, Migration> = {
   },
   11(db) {
     initializeWorkspaceRegistry(db);
+  },
+  12(db) {
+    initializeWorkspaceMembershipRegistry(db);
   }
 };
 

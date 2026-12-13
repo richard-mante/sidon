@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 11);
+    assert.equal(db.pragma("user_version", { simple: true }), 12);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
@@ -33,7 +33,7 @@ test("runtime database migration is safe to run again on an existing database", 
 
     const second = openRuntimeDatabase(databasePath);
     try {
-      assert.equal(second.pragma("user_version", { simple: true }), 11);
+      assert.equal(second.pragma("user_version", { simple: true }), 12);
       assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
       assert.equal(
         second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
@@ -55,6 +55,7 @@ test("runtime database migration is safe to run again on an existing database", 
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_invitation_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_owner_transfers'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_owner_transfer_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_membership_events'").get() !== undefined, true);
       assert.equal(getWorkspaceRole(second, "founder:local", "founder"), "owner");
       const workspace = second.prepare("SELECT id,kind,organization_id,name FROM workspaces WHERE organization_id='founder'").get() as {
         id: string; kind: string; organization_id: string; name: string;
@@ -66,6 +67,7 @@ test("runtime database migration is safe to run again on an existing database", 
         name: "Founder Workspace"
       });
       assert.equal((second.prepare("SELECT COUNT(*) AS count FROM workspaces").get() as { count: number }).count, 1);
+      assert.equal((second.prepare("SELECT COUNT(*) AS count FROM workspace_membership_events WHERE workspace_id='founder' AND actor_id='founder:local' AND event_type='granted' AND role='owner'").get() as { count: number }).count, 1);
     } finally {
       second.close();
     }

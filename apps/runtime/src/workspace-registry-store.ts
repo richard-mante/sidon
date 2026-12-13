@@ -95,16 +95,17 @@ export function listOrganizationWorkspaces(db: Database.Database, organizationId
 export type AccessibleWorkspaceRecord = WorkspaceRecord & { role: WorkspaceRole };
 
 /**
- * Lists only organization workspaces for which the actor has both an active
- * role grant and at least one active legacy organization/venture membership.
- * The authenticated principal is checked by the request boundary; this query
+ * Lists active workspaces with a current canonical membership grant. The
+ * authenticated principal is checked by the request boundary; this query
  * deliberately does not infer or select a default workspace.
  */
 export function listAccessibleWorkspaces(db: Database.Database, actorId: string): AccessibleWorkspaceRecord[] {
   const rows = db.prepare(`
     WITH latest_roles AS (
       SELECT actor_id, organization_id, role, event_type,
-        ROW_NUMBER() OVER (PARTITION BY actor_id, organization_id ORDER BY sequence DESC) AS position
+        ROW_NUMBER() OVER (
+          PARTITION BY actor_id, organization_id ORDER BY sequence DESC
+        ) AS position
       FROM workspace_role_events
       WHERE actor_id=?
     )

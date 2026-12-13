@@ -1,6 +1,6 @@
 # Workspace-neutral authentication: implementation sequence
 
-**Status:** identity/principal decoupling and explicit task/operation scope are implemented. An additive first-class workspace identity registry now maps every legacy organisation to a stable organisation workspace; workspace discovery, canonical workspace membership, personal workspace lifecycle and desktop empty-workspace onboarding remain outstanding.  
+**Status:** identity/principal decoupling and explicit task/operation scope are implemented. An additive first-class workspace identity registry now maps every legacy organisation to a stable organisation workspace; workspace discovery and desktop discovery integration are implemented. Migration 12 adds canonical workspace membership events and backfills active organisation memberships; personal workspace lifecycle, runtime membership writes and desktop empty-workspace onboarding remain outstanding.  
 **Evidence baseline:** source inspection of `apps/runtime/src/principal.ts`, `server.ts`, `identity-store.ts`, `organization-store.ts`, `database.ts`, `packages/contracts/src/index.ts`, `packages/contracts/src/organization.ts`, and `apps/desktop/src/app/contracts.ts` on `main` (2026-12-13).
 
 ## Why this must be a staged migration
@@ -12,7 +12,7 @@ The remaining compatibility and product-model constraints are:
 - `auth.me` retains `identity`, nullable `defaultScope` and `sessionId` for existing desktop clients.
 - `scopes.list` returns accessible legacy organisation/venture scopes plus a nullable `defaultScope`; an identity with no accessible venture can receive an empty list rather than fail authentication.
 - task create/list and operation list require explicit scope payloads and reauthorize the selected scope. They no longer silently infer a default scope.
-- the desktop `ScopeResponse` still requires a `defaultScope` property and its selector is a venture selector. The UI has not yet been migrated to first-class workspace discovery or an intentional zero-workspace onboarding state.
+- the desktop now requests `workspaces.list` alongside legacy `scopes.list`, displays the active organisation workspace and role, and filters venture choices against accessible workspaces. `ScopeResponse.defaultScope` remains for compatibility; the desktop has not yet gained independent workspace selection or a complete zero-workspace flow.
 - `workspaceCreateSchema` still requires an `initialVenture`; `workspaces.create` creates an organisation and venture. It is not personal workspace creation.
 
 The remaining migration must preserve old-client compatibility while introducing a distinct workspace model and explicit discovery/selection.
@@ -35,7 +35,7 @@ Do not assume the route audit is exhaustive: repeat the inventory against the cu
 
 ## Phase 1 — additive identity and discovery contracts
 
-**Status: partial.** `auth.me` and `scopes.list` already tolerate a nullable default scope and an empty accessible-scope list. A distinct `workspaces.list` discovery operation and typed workspace response contract are implemented. It returns only active organisation workspaces for which the authenticated actor has both an active legacy membership and a current workspace-role grant. Personal workspace discovery remains unavailable until personal workspace lifecycle and membership are implemented.
+**Status: partial.** `auth.me` and `scopes.list` already tolerate a nullable default scope and an empty accessible-scope list. A distinct `workspaces.list` discovery operation and typed workspace response contract are implemented. It returns active organisation workspaces using live legacy scope-membership and workspace-role events, so role changes and membership revocations remain immediately reflected. Migration 12 introduces a canonical membership event store and backfills a starting snapshot, but discovery will not switch to it until all membership mutation paths dual-write transactionally.
 
 Add versioned, additive response contracts without removing legacy fields:
 
@@ -70,11 +70,11 @@ Migrate conversations, knowledge, agents, procedures and provider utilities in s
 
 ## Phase 4 — desktop empty-workspace and selection flow
 
-**Status: not implemented.** The desktop still consumes legacy organisation/venture scopes and expects a nullable `defaultScope` field. Update the Tauri command bridge and desktop contracts together:
+**Status: partial.** The Tauri bridge and desktop contracts now expose workspace discovery, and the header displays the organisation workspace associated with the selected venture. The selected context is still a legacy venture scope, and the client still uses `defaultScope` for compatibility. Complete independent workspace selection and zero-workspace onboarding:
 
-- represent workspace discovery as a list plus optional selection; never require `defaultScope`;
+- [x] expose workspace discovery as a list without requiring or returning `defaultScope`; independent selection remains outstanding.
 - retain the user's last selected workspace only if it remains in the accessible list;
-- show an intentional empty state when the list is empty, with create/join actions only when the caller is authorised;
+- show an intentional empty state when the workspace list is empty, with create/join actions only when the caller is authorised;
 - do not silently fall back to the first workspace when a previously selected workspace becomes inaccessible;
 - pass explicit selected context to every protected command;
 - clear cached workspace data immediately when selection changes or membership is revoked.
@@ -83,7 +83,9 @@ Do not remove the legacy `ScopeResponse.defaultScope` until all supported client
 
 ## Phase 5 — workspace lifecycle and authority
 
-**Status: additive identity registry implemented; lifecycle and membership remain incomplete.** Migration 11 creates `workspaces` and deterministically backfills one organisation workspace per existing `organizations` row. The legacy organisation ID is reused as the workspace ID and retained in `organization_id`, so existing venture, task, operation, conversation, knowledge and membership references are not rewritten. The migration is transactional through the existing numbered migration runner and is idempotent. Workspace identity fields and legacy mapping are immutable; workspace rows are retained. The store exposes lookup by workspace ID, lookup by legacy organisation ID and batch lookup for already-authorized organisation IDs.\n\nThis slice does not create personal workspaces, introduce canonical workspace membership events, change authorization decisions, add workspace discovery routes, or change desktop selection. Existing role and membership events remain authoritative during this compatibility phase. The current `workspaces.create` contract is still organisation-plus-initial-venture and founder-only. Do not relabel it as personal workspace creation. Keep organisation, business profile, venture and workspace as distinct concepts.
+**Status: additive identity registry and canonical membership backfill implemented; personal lifecycle and canonical writes remain outstanding.** Migration 11 creates `workspaces` and backfills one organisation workspace per existing `organizations` row, reusing the legacy organisation ID as the workspace ID. Migration 12 creates append-only `workspace_membership_events` and backfills each actor's effective organisation membership and current role from the legacy scope-membership and workspace-role event streams. The backfill preserves role-grant provenance and treats an active venture membership as membership in its parent workspace, consistent with existing scope authorization. Both migrations are transactional through the numbered migration runner; workspace identity fields and legacy mappings are immutable, and workspace and membership history is retained. Workspace discovery intentionally continues to read the live legacy membership and role event streams; switching reads before runtime mutation paths dual-write would make role changes or revocations stale.
+
+The legacy scope-membership and workspace-role stores remain authoritative for venture-scoped authorization and writes. This slice does not yet create personal workspaces or write canonical membership events for runtime invitations, role changes, removals or owner transfers. Those write paths must dual-write transactionally before discovery or authorization can read exclusively from the canonical stream. The current `workspaces.create` contract remains organisation-plus-initial-venture and founder-only. Keep organisation, business profile, venture and workspace as distinct concepts.
 
 Founder-only guards on organisation, venture, membership, agent profile and assignment routes must be replaced through a central, typed authorization service—not by deleting guards or widening access. Platform support access must be separately scoped, time-bound, justified and audited.
 
