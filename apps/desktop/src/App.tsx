@@ -214,6 +214,9 @@ export default function App() {
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
   const [personalTaskTitle, setPersonalTaskTitle] = useState("");
   const [personalTaskDescription, setPersonalTaskDescription] = useState("");
+  const [editingPersonalTaskId, setEditingPersonalTaskId] = useState<string | null>(null);
+  const [editingPersonalTaskTitle, setEditingPersonalTaskTitle] = useState("");
+  const [editingPersonalTaskDescription, setEditingPersonalTaskDescription] = useState("");
   const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
@@ -1439,6 +1442,41 @@ export default function App() {
 
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
+
+  function beginPersonalTaskEdit(task: WorkspaceTask) {
+    setEditingPersonalTaskId(task.id);
+    setEditingPersonalTaskTitle(task.title);
+    setEditingPersonalTaskDescription(task.description);
+  }
+
+  async function savePersonalTaskEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || selectedWorkspace?.kind !== "personal" || !editingPersonalTaskId) return;
+    const parsed = taskInputSchema.safeParse({
+      title: editingPersonalTaskTitle,
+      description: editingPersonalTaskDescription
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ task: WorkspaceTask; changed: boolean }>("update_workspace_task", {
+        workspaceId: selectedWorkspace.id,
+        taskId: editingPersonalTaskId,
+        title: parsed.data.title,
+        description: parsed.data.description
+      });
+      setPersonalTasks(previous => previous.map(task => task.id === result.task.id ? result.task : task));
+      setEditingPersonalTaskId(null);
+      setMessage(result.changed ? "Personal task updated." : "No task changes to save.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function updatePersonalTaskStatus(task: WorkspaceTask, status: WorkspaceTask["status"]) {
     if (busy || selectedWorkspace?.kind !== "personal") return;
