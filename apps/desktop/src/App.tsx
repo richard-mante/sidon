@@ -486,7 +486,7 @@ export default function App() {
       setConversationDraft("");
       setConversationError("");
       navigate(navigationIntent.path);
-      toast.success(\`Opening \${navigationIntent.label}\`);
+      toast.success("Opening " + navigationIntent.label);
       return;
     }
     if (provider === "nvidia-nim" && !nvidiaConversationSharingEnabled) {
