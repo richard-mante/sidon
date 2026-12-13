@@ -10,10 +10,12 @@ type WorkspaceHeaderProps = {
   scopes: Scope[];
   workspaces: Workspace[];
   selectedWorkspace: Workspace | null;
+  personalWorkspace: Workspace | null;
   selectedScope: Scope | null;
   identityName: string;
   busy: boolean;
   onScopeChange: (scope: Scope) => void;
+  onCreatePersonalWorkspace: () => void;
   onSignOut: () => void;
   assistantPanelOpen: boolean;
   onToggleAssistant: () => void;
@@ -26,10 +28,12 @@ export function WorkspaceHeader({
   scopes,
   workspaces,
   selectedWorkspace,
+  personalWorkspace,
   selectedScope,
   identityName,
   busy,
   onScopeChange,
+  onCreatePersonalWorkspace,
   onSignOut,
   assistantPanelOpen,
   onToggleAssistant,
@@ -44,6 +48,7 @@ export function WorkspaceHeader({
       <div className="topbar-right jarvis-workspace-controls">
         <div className="jarvis-runtime-indicator"><i className={health ? "online" : "offline"} />{health ? "CORE CONNECTED" : "CORE UNAVAILABLE"}</div>
         {selectedWorkspace && <div className="jarvis-workspace-identity" aria-label="Active workspace"><span>WORKSPACE</span><strong>{selectedWorkspace.name}</strong><small>{selectedWorkspace.role}</small></div>}
+        {personalWorkspace ? <div className="jarvis-workspace-identity" aria-label="Personal workspace"><span>PERSONAL SPACE</span><strong>{personalWorkspace.name}</strong><small>owner</small></div> : <Button type="button" className="quiet-button" onClick={onCreatePersonalWorkspace} disabled={busy}>Create personal space</Button>}
         {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select
