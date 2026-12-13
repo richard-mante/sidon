@@ -340,7 +340,7 @@ export function listWorkspaceKnowledgeSources(db: Database.Database, input: unkn
 }
 
 function toMatchExpression(query: string): string {
-  const tokens = [...new Set(query.match(/[\\p{L}\\p{N}]+/gu) ?? [])].slice(0,12);
+  const tokens = [...new Set(query.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0,12);
   return tokens.length ? tokens.map(token => '"' + token.replaceAll('"','""') + '"').join(" AND ") : "";
 }
 
