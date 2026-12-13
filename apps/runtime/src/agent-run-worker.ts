@@ -154,11 +154,6 @@ function activeAssignmentGrants(
     return grant;
   });
 
-  for (const toolRef of assignment.allowedToolRefs) {
-    if (!grants.some((grant) => grant.toolRefs.includes(toolRef))) {
-      throw new AgentRunWorkerError("TOOL_PERMISSION_MISSING", `No active permission grant authorizes tool "${toolRef}".`);
-    }
-  }
   return grants;
 }
 
@@ -191,8 +186,14 @@ function assertAssignmentCanStart(
   }
   const grants = activeAssignmentGrants(db, assignment, now);
   const riskOrder = { low: 0, moderate: 1, high: 2, critical: 3 } as const;
-  if (grants.some((grant) => riskOrder[operation.risk] > riskOrder[grant.riskCeiling])) {
-    throw new AgentRunWorkerError("PERMISSION_RISK_EXCEEDED", "The operation risk exceeds an active permission grant ceiling.");
+  for (const toolRef of assignment.allowedToolRefs) {
+    const matching = grants.filter((grant) => grant.toolRefs.includes(toolRef));
+    if (matching.length === 0) {
+      throw new AgentRunWorkerError("TOOL_PERMISSION_MISSING", `No active permission grant authorizes tool "${toolRef}".`);
+    }
+    if (!matching.some((grant) => riskOrder[operation.risk] <= riskOrder[grant.riskCeiling])) {
+      throw new AgentRunWorkerError("PERMISSION_RISK_EXCEEDED", `No active permission grant permits "${toolRef}" at this operation risk level.`);
+    }
   }
 }
 
