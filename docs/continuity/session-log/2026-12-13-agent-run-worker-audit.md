@@ -3,7 +3,7 @@
 ## Starting point
 
 - Refreshed `main` at `e05a8a711df38669500589d43436b74aafccb8a0`.
-- No open pull requests were present.
+- No open pull requests were present at the start of the audit; documentation handoff PR #177 was subsequently created, reviewed and merged.
 - PR #175 is merged; its implementation merge commit remains `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`.
 - Created [issue #176](https://github.com/richard-mante/sidon/issues/176) to track the durable, governed worker and recovery lifecycle.
 
@@ -21,6 +21,7 @@
 - Latest main commit: `e05a8a711df38669500589d43436b74aafccb8a0`.
 - Push workflow run [#49150356865](https://github.com/richard-mante/sidon/actions/runs/49150356865): runtime and desktop jobs failed; both returned `steps: null` and `logs_url: null`. Cause unknown.
 - PR #175 merge workflow run [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017): runtime and desktop jobs failed with no available steps/logs. Cause unknown.
+- Documentation PR #177 was merged to main as `fb9ff8c8e6bd060c85a42cfa6477377869df18c7`. Its Actions run [#49153724219](https://github.com/richard-mante/sidon/actions/runs/49153724219) failed in both jobs with no job steps/log URL; cause unknown.
 - No local tests, frozen install, typecheck, desktop build, Rust checks or Zorin visual review were executed in this environment.
 
 ## Next implementation boundary
