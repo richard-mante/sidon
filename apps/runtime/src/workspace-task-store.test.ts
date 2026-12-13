@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
-import { createWorkspaceTask, listWorkspaceTasks } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext } from "./task-store.js";
 
 test("personal workspace tasks are stored against the workspace and idempotent", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-tasks-"));
@@ -51,5 +52,50 @@ test("personal workspace tasks are stored against the workspace and idempotent",
   } finally {
     db.close();
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("task workspace migration preserves legacy organisation and venture references", () => {
+  const db = new Database(":memory:");
+  try {
+    db.pragma("foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE workspaces(id TEXT PRIMARY KEY);
+      CREATE TABLE ventures(
+        organization_id TEXT NOT NULL,
+        id TEXT NOT NULL,
+        PRIMARY KEY(organization_id, id)
+      );
+      CREATE TABLE tasks(
+        id TEXT PRIMARY KEY,
+        organization_id TEXT NOT NULL,
+        venture_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK(status='queued'),
+        idempotency_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(organization_id, venture_id) REFERENCES ventures(organization_id, id),
+        UNIQUE(organization_id, venture_id, idempotency_key)
+      );
+      INSERT INTO workspaces(id) VALUES('legacy-org');
+      INSERT INTO ventures(organization_id,id) VALUES('legacy-org','legacy-venture');
+      INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at)
+        VALUES('legacy-task','legacy-org','legacy-venture','Preserve me','','queued','legacy-key','2026-12-13T00:00:00.000Z','2026-12-13T00:00:00.000Z');
+    `);
+
+    migrateTasksToWorkspaceContext(db);
+    const migrated = db.prepare("SELECT workspace_id, organization_id, venture_id, title FROM tasks WHERE id='legacy-task'")
+      .get() as { workspace_id: string; organization_id: string; venture_id: string; title: string };
+    assert.deepEqual(migrated, {
+      workspace_id: "legacy-org",
+      organization_id: "legacy-org",
+      venture_id: "legacy-venture",
+      title: "Preserve me"
+    });
+  } finally {
+    db.close();
   }
 });
