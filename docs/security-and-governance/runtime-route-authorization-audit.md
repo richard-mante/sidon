@@ -82,7 +82,7 @@ Legend:
 | Route | Source-observed route guard | Proposed authorization |
 |---|---|---|
 | `operations.create` | Explicit legacy scope check | `operation.create` on workspace/project resource; explicit workspace context. |
-| `operations.list` | Legacy scope check; falls back to default scope | `operation.read` on selected workspace; remove fallback. |
+| `operations.list` | Requires explicit scope and checks `operation.read` | Keep explicit scope authorization; workspace-level operation support remains future work. |
 | `operations.get` | Loads operation then uses `assertConversationVisible` helper against stored operation scope | Rename/use a generic resource visibility helper; then check `operation.read`. |
 | `operations.history` | Loads operation then `assertOperationVisible` | `operation.history.read`; object owner resolved server-side. |
 | `operations.classify` | Loads operation, legacy scope visibility, then writes classification | Separate read and classify/update permissions; audit classification actor and version. |
@@ -246,7 +246,7 @@ Model calls do not perform the same kind of external business mutation as sendin
 ## 7. Source files inspected
 
 - `apps/runtime/src/server.ts` — route switch, local socket handshake, session resolution, request dispatch.
-- `apps/runtime/src/principal.ts` — principal shape and default-scope resolution.
+- `apps/runtime/src/principal.ts` — workspace-neutral actor, identity and session principal.
 - `apps/runtime/src/organization-store.ts` — organization/venture records, scope membership events, access checks, default scope and founder-only creation.
 - `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
 - `apps/runtime/src/database.ts` — numbered SQLite migrations 1–14 and migration runner.
