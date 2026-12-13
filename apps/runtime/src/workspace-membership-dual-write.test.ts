@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
-import { createOrganization, setScopeMembership } from "./organization-store.js";
+import { createOrganization, createWorkspaceWithVenture, setScopeMembership } from "./organization-store.js";
 import { listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { getWorkspaceMembership } from "./workspace-membership-registry.js";
 import { recordWorkspaceRole } from "./workspace-authorization.js";
@@ -34,6 +34,28 @@ test("new organization creation writes its workspace and owner membership atomic
     assert.equal(workspace?.role, "owner");
     assert.equal(
       getWorkspaceMembership(db, organization.id, "founder:local")?.status,
+      "active"
+    );
+  });
+});
+
+test("initial workspace and venture creation registers the organization workspace", () => {
+  withDatabase(db => {
+    const result = createWorkspaceWithVenture(
+      db,
+      {
+        name: "Initial Workspace",
+        slug: "initial-workspace",
+        initialVenture: { name: "First Venture", slug: "first-venture" }
+      },
+      { type: "founder", id: "founder:local" }
+    );
+    const workspace = listAccessibleWorkspaces(db, "founder:local")
+      .find(item => item.organizationId === result.organization.id);
+    assert.equal(workspace?.id, result.organization.id);
+    assert.equal(workspace?.role, "owner");
+    assert.equal(
+      getWorkspaceMembership(db, result.organization.id, "founder:local")?.status,
       "active"
     );
   });
