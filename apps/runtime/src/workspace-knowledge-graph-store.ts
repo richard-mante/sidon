@@ -49,7 +49,8 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
       created_at TEXT NOT NULL,
       CHECK((organization_id IS NULL AND venture_id IS NULL) OR (organization_id IS NOT NULL AND venture_id IS NOT NULL)),
       UNIQUE(workspace_id,id),
-      UNIQUE(organization_id,venture_id,id)
+      UNIQUE(organization_id,venture_id,id),
+      FOREIGN KEY(organization_id,venture_id) REFERENCES ventures(organization_id,id)
     );
     INSERT INTO knowledge_entities_workspace_migrated
       (id,workspace_id,organization_id,venture_id,entity_type,canonical_name,normalized_name,description,created_by,created_at)
@@ -74,7 +75,8 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
       UNIQUE(workspace_id,id),
       UNIQUE(organization_id,venture_id,id),
       FOREIGN KEY(workspace_id,subject_entity_id) REFERENCES knowledge_entities_workspace_migrated(workspace_id,id),
-      FOREIGN KEY(workspace_id,object_entity_id) REFERENCES knowledge_entities_workspace_migrated(workspace_id,id)
+      FOREIGN KEY(workspace_id,object_entity_id) REFERENCES knowledge_entities_workspace_migrated(workspace_id,id),
+      FOREIGN KEY(organization_id,venture_id) REFERENCES ventures(organization_id,id)
     );
     INSERT INTO knowledge_claims_workspace_migrated
       (id,workspace_id,organization_id,venture_id,subject_entity_id,predicate,object_entity_id,object_text,request_digest,idempotency_key,created_by,created_at)
@@ -95,7 +97,9 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
       created_by TEXT NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(workspace_id,id),
-      FOREIGN KEY(workspace_id,claim_id) REFERENCES knowledge_claims_workspace_migrated(workspace_id,id)
+      UNIQUE(organization_id,venture_id,id),
+      FOREIGN KEY(workspace_id,claim_id) REFERENCES knowledge_claims_workspace_migrated(workspace_id,id),
+      FOREIGN KEY(organization_id,venture_id) REFERENCES ventures(organization_id,id)
     );
     INSERT INTO knowledge_evidence_workspace_migrated
       (id,workspace_id,organization_id,venture_id,claim_id,document_id,chunk_id,start_offset,end_offset,excerpt,created_by,created_at)
@@ -112,7 +116,8 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
       rationale TEXT NOT NULL CHECK(length(rationale) BETWEEN 1 AND 1000),
       reviewed_by TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      FOREIGN KEY(workspace_id,claim_id) REFERENCES knowledge_claims_workspace_migrated(workspace_id,id)
+      FOREIGN KEY(workspace_id,claim_id) REFERENCES knowledge_claims_workspace_migrated(workspace_id,id),
+      FOREIGN KEY(organization_id,venture_id) REFERENCES ventures(organization_id,id)
     );
     INSERT INTO knowledge_claim_reviews_workspace_migrated
       (id,workspace_id,organization_id,venture_id,claim_id,decision,rationale,reviewed_by,created_at)
