@@ -301,7 +301,10 @@ export function claimAgentRun(
     }
 
     const leaseToken = randomUUID();
-    const expiresAt = new Date(nowMs + input.leaseSeconds * 1000).toISOString();
+    const expiresAt = new Date(Math.min(
+      nowMs + input.leaseSeconds * 1000,
+      nowMs + assignment.limits.maxDurationSeconds * 1000
+    )).toISOString();
     const update = db.prepare(`
       UPDATE agent_runs
       SET status = 'running', started_at = ?, updated_at = ?, version = version + 1
