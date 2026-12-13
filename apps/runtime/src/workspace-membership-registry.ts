@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import type { WorkspaceRole } from "./workspace-authorization.js";
 
@@ -100,6 +101,62 @@ export function initializeWorkspaceMembershipRegistry(db: Database.Database): vo
           AND existing.actor_id=roles.actor_id
       );
   `);
+}
+
+export function recordCanonicalWorkspaceMembership(
+  db: Database.Database,
+  input: {
+    workspaceId: string;
+    actorId: string;
+    role: WorkspaceRole;
+    state: "granted" | "revoked";
+    changedBy: string;
+    reason: string;
+    occurredAt: string;
+  }
+): void {
+  const table = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_membership_events'"
+  ).get();
+  if (!table) return;
+
+  db.prepare(`
+    INSERT INTO workspace_membership_events
+      (id, workspace_id, actor_id, role, event_type, changed_by, reason, occurred_at, source)
+    VALUES(?,?,?,?,?,?,?,?,'runtime')
+  `).run(
+    randomUUID(),
+    input.workspaceId,
+    input.actorId,
+    input.role,
+    input.state,
+    input.changedBy,
+    input.reason,
+    input.occurredAt
+  );
+}
+
+export function recordOrganizationWorkspaceMembership(
+  db: Database.Database,
+  input: {
+    actorId: string;
+    organizationId: string;
+    role: WorkspaceRole;
+    state: "granted" | "revoked";
+    changedBy: string;
+    reason: string;
+    occurredAt: string;
+  }
+): void {
+  const registry = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspaces'"
+  ).get();
+  if (!registry) return;
+  const workspace = db.prepare(
+    "SELECT id FROM workspaces WHERE organization_id=? AND kind='organization'"
+  ).get(input.organizationId) as { id: string } | undefined;
+  if (!workspace) return;
+  recordCanonicalWorkspaceMembership(db, { ...input, workspaceId: workspace.id });
 }
 
 function toMembership(row: Row): WorkspaceMembershipRecord {

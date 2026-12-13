@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
 import { getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
+import { recordOrganizationWorkspaceMembership } from "./workspace-membership-registry.js";
+import { createOrganizationWorkspaceRecord } from "./workspace-registry-store.js";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -18,7 +20,8 @@ function recordInitialRoleIfAvailable(
   organizationId: string,
   role: "owner" | "member",
   reason: string,
-  occurredAt: string
+  occurredAt: string,
+  changedBy = actorId
 ): void {
   const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_role_events'").get();
   if (!table) return;
@@ -30,7 +33,16 @@ function recordInitialRoleIfAvailable(
     INSERT INTO workspace_role_events
       (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
     VALUES(?,?,?,?,'granted',?,?,?)
-  `).run(randomUUID(), actorId, organizationId, role, actorId, reason, occurredAt);
+  `).run(randomUUID(), actorId, organizationId, role, changedBy, reason, occurredAt);
+  recordOrganizationWorkspaceMembership(db, {
+    actorId,
+    organizationId,
+    role,
+    state: "granted",
+    changedBy,
+    reason,
+    occurredAt
+  });
 }
 
 export function initializeOrganizationStore(db: Database.Database): void {
@@ -103,6 +115,7 @@ export function createOrganization(db: Database.Database, inputValue: unknown, a
   const transaction = db.transaction(() => {
     try { db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)").run(id, input.name, input.slug, actor.id, now); }
     catch (error) { if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "An organization with this slug already exists."); throw error; }
+    createOrganizationWorkspaceRecord(db, { id, name: input.name, status: "active", createdBy: actor.id, createdAt: now });
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,NULL,'granted',?,?,?)").run(randomUUID(), actor.id, id, actor.id, "Organization creator ownership", now);
     recordInitialRoleIfAvailable(db, actor.id, id, "owner", "Organization creator ownership", now);
     return { id, name: input.name, slug: input.slug, status: "active" as const, createdBy: actor.id, createdAt: now };
@@ -150,8 +163,9 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     const now = new Date().toISOString();
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, now);
+    const currentRole = getWorkspaceRole(db, input.actorId, input.organizationId);
     if (input.state === "granted") {
-      if (input.actorId.startsWith("human:") && !getWorkspaceRole(db, input.actorId, input.organizationId)) {
+      if (input.actorId.startsWith("human:") && !currentRole) {
         recordWorkspaceRole(db, {
           actorId: input.actorId,
           organizationId: input.organizationId,
@@ -161,10 +175,76 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
           reason: "Initial role for granted membership",
           occurredAt: now
         });
+      } else if (currentRole) {
+        // Existing role is preserved when another scope is granted.
+        recordOrganizationWorkspaceMembership(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "granted",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
       } else {
         // Agent and local-founder principals do not have human identity-status
         // rows; preserve their existing membership bootstrap behavior.
-        recordInitialRoleIfAvailable(db, input.actorId, input.organizationId, "member", "Initial role for granted membership", now);
+        recordInitialRoleIfAvailable(
+          db,
+          input.actorId,
+          input.organizationId,
+          "member",
+          "Initial role for granted membership",
+          now,
+          actor.id
+        );
+      }
+    } else {
+      const remainingMembership = db.prepare(`
+        SELECT 1 FROM (
+          SELECT venture_id, event_type,
+            ROW_NUMBER() OVER (PARTITION BY venture_id ORDER BY sequence DESC) AS position
+          FROM scope_membership_events
+          WHERE actor_id=? AND organization_id=?
+        )
+        WHERE position=1 AND event_type='granted'
+        LIMIT 1
+      `).get(input.actorId, input.organizationId);
+      if (!remainingMembership && currentRole) {
+        recordWorkspaceRole(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "revoked",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
+      } else if (remainingMembership && currentRole) {
+        recordOrganizationWorkspaceMembership(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "granted",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
+      } else {
+        const latestRole = db.prepare(
+          "SELECT role FROM workspace_role_events WHERE actor_id=? AND organization_id=? ORDER BY sequence DESC LIMIT 1"
+        ).get(input.actorId, input.organizationId) as Row | undefined;
+        if (latestRole) {
+          recordOrganizationWorkspaceMembership(db, {
+            actorId: input.actorId,
+            organizationId: input.organizationId,
+            role: String(latestRole.role) as "owner" | "administrator" | "manager" | "member" | "guest",
+            state: "revoked",
+            changedBy: actor.id,
+            reason: input.reason,
+            occurredAt: now
+          });
+        }
       }
     }
   });
@@ -203,6 +283,7 @@ export function createWorkspaceWithVenture(db: Database.Database, inputValue: un
     try {
       db.prepare("INSERT INTO organizations(id,name,slug,status,created_by,created_at) VALUES(?,?,?,'active',?,?)")
         .run(organizationId, input.name, input.slug, actor.id, now);
+      createOrganizationWorkspaceRecord(db, { id: organizationId, name: input.name, status: "active", createdBy: actor.id, createdAt: now });
     } catch (error) {
       if (error instanceof Error && error.message.includes("UNIQUE")) throw new OrganizationStoreError("ORGANIZATION_SLUG_EXISTS", "A workspace with this slug already exists.");
       throw error;

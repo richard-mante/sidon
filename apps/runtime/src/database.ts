@@ -65,6 +65,7 @@ const migrations: Record<number, Migration> = {
     initializeWorkspaceRegistry(db);
   },
   12(db) {
+    initializeWorkspaceRegistry(db);
     initializeWorkspaceMembershipRegistry(db);
   }
 };
