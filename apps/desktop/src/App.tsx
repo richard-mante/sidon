@@ -1409,10 +1409,12 @@ export default function App() {
           scopes={scopes}
           workspaces={workspaces}
           selectedWorkspace={selectedWorkspace}
+          personalWorkspace={personalWorkspace}
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+          onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
           onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
