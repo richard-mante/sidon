@@ -27,13 +27,15 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const activeWorkspaceId = useRef(workspaceId);
+  activeWorkspaceId.current = workspaceId;
 
   async function refreshSources() {
     setLoading(true);
     setError("");
     try {
       const response = await invoke<{ sources: WorkspaceKnowledgeSourceRecord[] }>("list_workspace_knowledge_sources", { workspaceId, limit: 50 });
-      setSources(response.sources);
+      if (activeWorkspaceId.current === workspaceId) setSources(response.sources);
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -89,7 +91,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         sourceOrigin: "internal",
         sourceLicense: "original",
         sourceUsageConstraints: "Private to this personal workspace; do not share externally.",
-        sourceAcquiredAt: new Date().toISOString(),
+        sourceOriginalUri: null,\n        sourceAcquiredAt: new Date().toISOString(),
         documentTitle: title.trim(),
         documentMediaType: mediaType,
         content,
@@ -121,7 +123,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
       const response = await invoke<{ results: KnowledgeSearchResult[] }>("search_workspace_knowledge", {
         workspaceId, query: value, limit: 20
       });
-      setResults(response.results);
+      if (activeWorkspaceId.current === workspaceId) setResults(response.results);
     } catch (reason) {
       setResults([]);
       setError(String(reason));
