@@ -112,6 +112,7 @@ export function migrateTasksToWorkspaceContext(db: Database.Database): void {
       WHERE organization_id IS NULL;
     CREATE INDEX tasks_created_at_idx ON tasks(created_at DESC);
     CREATE INDEX tasks_workspace_created_at_idx ON tasks(workspace_id, created_at DESC);
+    CREATE INDEX tasks_scope_created_at_idx ON tasks(organization_id, venture_id, created_at DESC);
   `);
 }
 
