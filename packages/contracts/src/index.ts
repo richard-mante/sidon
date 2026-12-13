@@ -24,9 +24,9 @@ export const workspaceTaskUpdateSchema=z.object({
 export const workspaceTaskStatusSchema=z.object({
   workspaceId:z.string().trim().min(1).max(128),
   taskId:z.string().trim().min(1).max(128),
-  status:z.enum(["queued","completed"])
+  status:z.enum(["queued","completed","archived"])
 }).strict();
-export type WorkspaceTask={id:string;workspaceId:string;title:string;description:string;status:"queued"|"completed";createdAt:string;updatedAt:string};
+export type WorkspaceTask={id:string;workspaceId:string;title:string;description:string;status:"queued"|"completed"|"archived";createdAt:string;updatedAt:string};
 export type RuntimeRequest={version:number;requestId:string;operation:string;payload?:unknown};
 export type RuntimeResponse<T=unknown>={version:number;requestId:string;ok:boolean;result?:T;error?:{code:string;message:string}};
 export * from "./operations.js";
