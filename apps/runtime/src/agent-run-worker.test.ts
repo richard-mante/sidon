@@ -89,7 +89,7 @@ function setup(options: { budget?: boolean; grant?: boolean } = {}) {
       effect: "allow",
       actionTypes: ["repository.read"],
       toolRefs: ["repository.read"],
-      riskCeiling: "low",
+      riskCeiling: "critical",
       environments: ["local"],
       requiresApproval: false,
       issuedBy: founder.id,
