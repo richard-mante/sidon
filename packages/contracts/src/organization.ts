@@ -12,6 +12,12 @@ export const organizationCreateSchema = z.object({
   slug: slugSchema
 }).strict();
 
+export const personalWorkspaceCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120)
+}).strict();
+
+export type PersonalWorkspaceCreate = z.infer<typeof personalWorkspaceCreateSchema>;
+
 export const workspaceCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   slug: slugSchema,
