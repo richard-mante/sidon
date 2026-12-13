@@ -35,3 +35,11 @@
 - Latest Phase 0 run [#49163445280](https://github.com/richard-mante/sidon/actions/runs/49163445280) targets the exact PR head `f35c51d6d8c84019bf4a0b8770257ef43cd3a3bf`. Both jobs failed almost immediately. The raw GitHub jobs response reports `steps: []`, `runner_id: 0`, `runner_name: ""`, and no runner group for both jobs. Their job-log URLs are null and the connector log endpoint returns `BlobNotFound`. This is stronger evidence that the jobs failed before a runner was assigned; it is not evidence of a source-level test failure. The exact platform/account cause remains unknown.
 - The workflow file `.github/workflows/phase-0.yml` is identical on `main` and `implementation/agent-run-leases`. It has normal checkout/setup/install/test/typecheck/build steps. Since the failed jobs have no runner and no steps, changing application code or workflow commands would not address a demonstrated failure.
 - PR #179 remains open and unmerged. Do not merge until CI runs on an assigned runner and passes, or an equivalent reproducible environment independently verifies the changes. Do not claim tests passed merely because tests were authored.
+
+
+### Follow-up verification — latest commit
+
+- The latest branch head is `31f0c569e66d280fb9522a691a6eb15ed26001b4`. Both expected workflow triggers ran for this exact SHA: push run [#49164061413](https://github.com/richard-mante/sidon/actions/runs/49164061413) and pull-request run [#49164065698](https://github.com/richard-mante/sidon/actions/runs/49164065698).
+- All four jobs (runtime and desktop in each run) completed as failures within approximately 1–3 seconds. Raw job metadata for each reports `steps: []`, `runner_id: 0`, empty `runner_name`, and zero/empty runner-group fields. The job-steps endpoint returns empty arrays; downloadable logs return `BlobNotFound`.
+- Both triggers target the same branch head and PR #179. This independently reproduces the pre-runner failure on both push and pull-request events. It still does not identify the precise GitHub/account/platform cause and provides no source-level test output.
+- No application or workflow changes were made in response. PR #179 remains unmerged pending an assigned runner and passing checks, or equivalent reproducible verification.
