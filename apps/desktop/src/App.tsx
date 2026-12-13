@@ -40,6 +40,7 @@ import type {
   ScopeResponse,
   Workspace,
   WorkspaceDiscoveryResponse,
+  WorkspaceTask,
   Task,
   OllamaStatus,
   OllamaModelSummary,
@@ -111,6 +112,7 @@ export default function App() {
   const [credentialResetPasswordConfirm, setCredentialResetPasswordConfirm] = useState("");
   const [credentialResetReason, setCredentialResetReason] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<WorkspaceTask[]>([]);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [operations, setOperations] = useState<Operation[]>([]);
@@ -210,6 +212,8 @@ export default function App() {
   const [ventureName, setVentureName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
+  const [personalTaskTitle, setPersonalTaskTitle] = useState("");
+  const [personalTaskDescription, setPersonalTaskDescription] = useState("");
   const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
@@ -302,6 +306,14 @@ export default function App() {
         setActiveConversationId("");
         setConversationMessages([]);
         setConversationError("");
+        setPersonalTasks([]);
+        if (nextWorkspace?.kind === "personal") {
+          const personalTaskResponse = await invoke<{ tasks: WorkspaceTask[] }>("list_workspace_tasks", {
+            workspaceId: nextWorkspace.id
+          });
+          if (generation !== refreshGeneration.current) return;
+          setPersonalTasks(personalTaskResponse.tasks);
+        }
       }
       setMessage("");
     } catch (error) {
@@ -1425,6 +1437,36 @@ export default function App() {
 
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
+
+  async function createPersonalTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || selectedWorkspace?.kind !== "personal") return;
+    const parsed = taskInputSchema.safeParse({
+      title: personalTaskTitle,
+      description: personalTaskDescription
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ task: WorkspaceTask; replayed: boolean }>("create_workspace_task", {
+        workspaceId: selectedWorkspace.id,
+        title: parsed.data.title,
+        description: parsed.data.description,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setPersonalTasks(previous => [result.task, ...previous.filter(task => task.id !== result.task.id)]);
+      setPersonalTaskTitle("");
+      setPersonalTaskDescription("");
+      setMessage("Personal task created.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function createFirstVenture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
