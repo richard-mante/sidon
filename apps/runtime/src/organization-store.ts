@@ -160,8 +160,9 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     const now = new Date().toISOString();
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, now);
+    const currentRole = getWorkspaceRole(db, input.actorId, input.organizationId);
     if (input.state === "granted") {
-      if (input.actorId.startsWith("human:") && !getWorkspaceRole(db, input.actorId, input.organizationId)) {
+      if (input.actorId.startsWith("human:") && !currentRole) {
         recordWorkspaceRole(db, {
           actorId: input.actorId,
           organizationId: input.organizationId,
@@ -175,6 +176,50 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
         // Agent and local-founder principals do not have human identity-status
         // rows; preserve their existing membership bootstrap behavior.
         recordInitialRoleIfAvailable(db, input.actorId, input.organizationId, "member", "Initial role for granted membership", now);
+        const role = currentRole ?? getWorkspaceRole(db, input.actorId, input.organizationId);
+        if (role) {
+          recordOrganizationWorkspaceMembership(db, {
+            actorId: input.actorId,
+            organizationId: input.organizationId,
+            role,
+            state: "granted",
+            changedBy: actor.id,
+            reason: input.reason,
+            occurredAt: now
+          });
+        }
+      }
+    } else {
+      const remainingMembership = db.prepare(`
+        SELECT 1 FROM (
+          SELECT venture_id, event_type,
+            ROW_NUMBER() OVER (PARTITION BY venture_id ORDER BY sequence DESC) AS position
+          FROM scope_membership_events
+          WHERE actor_id=? AND organization_id=?
+        )
+        WHERE position=1 AND event_type='granted'
+        LIMIT 1
+      `).get(input.actorId, input.organizationId);
+      if (!remainingMembership && currentRole) {
+        recordWorkspaceRole(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "revoked",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
+      } else if (remainingMembership && currentRole) {
+        recordOrganizationWorkspaceMembership(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "granted",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
       }
     }
   });
