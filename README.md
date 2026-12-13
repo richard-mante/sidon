@@ -55,7 +55,7 @@ The organization runtime is not yet an executing AI workforce. Agent assignments
 
 Knowledge Universe is partially implemented: personal ingestion, lexical retrieval, local Markdown vault synchronization, workspace-scoped evidence graphs and personal-assistant retrieval are present. Semantic retrieval and complete venture/agent-run retrieval remain outstanding.
 
-The latest inspected GitHub Actions push run for main commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` failed in both runtime and desktop jobs. GitHub returned no job steps or downloadable logs, so the cause is unknown. Local frozen install, tests, typecheck, desktop build, Rust checks and Zorin visual verification have not been confirmed. A merged change or authored test is not proof of a passing build. See [current project state](docs/continuity/current-state.md) for the live handoff and verification evidence.
+The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` failed in both runtime and desktop jobs. GitHub returned no job steps or downloadable logs, so the cause is unknown. Local frozen install, tests, typecheck, desktop build, Rust checks and Zorin visual verification have not been confirmed. A merged change or authored test is not proof of a passing build. See [current project state](docs/continuity/current-state.md) for the live handoff and verification evidence.
 
 ## Documentation
 
