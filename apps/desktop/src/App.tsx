@@ -37,6 +37,8 @@ import type {
   Scope,
   ScopeRef,
   ScopeResponse,
+  Workspace,
+  WorkspaceDiscoveryResponse,
   Task,
   OllamaStatus,
   OllamaModelSummary,
@@ -161,6 +163,7 @@ export default function App() {
   const [reviewReportRef, setReviewReportRef] = useState("");
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [workspacePermissions, setWorkspacePermissions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -204,9 +207,10 @@ export default function App() {
     setProcedureHistoryKey("");
     setReviewFormKey("");
     try {
-      const [runtimeHealth, scopeResponse] = await Promise.all([
+      const [runtimeHealth, scopeResponse, workspaceResponse] = await Promise.all([
         invoke<Health>("runtime_health"),
-        invoke<ScopeResponse>("list_scopes")
+        invoke<ScopeResponse>("list_scopes"),
+        invoke<WorkspaceDiscoveryResponse>("list_workspaces")
       ]);
       if (generation !== refreshGeneration.current) return;
       const requestedKey = scopeKey(preferredScope ?? selectedScope ?? scopeResponse.defaultScope);
@@ -217,6 +221,7 @@ export default function App() {
 
       setHealth(runtimeHealth);
       setScopes(scopeResponse.scopes);
+      setWorkspaces(workspaceResponse.workspaces);
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
@@ -1326,11 +1331,11 @@ export default function App() {
             <div className="mb-5 flex items-center gap-3 text-xs font-semibold tracking-[0.24em] text-emerald-200"><span className="grid h-10 w-10 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-200/10 text-lg">S</span> SIDON</div>
             <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Your operating environment</span>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Let’s create your workspace.</h1>
-            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Start with a personal workspace and its first venture. You can add more ventures as your work grows.</p>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Create an organisation workspace and its first venture. Personal workspaces are being introduced separately; this setup creates an organisation environment.</p>
           </div>
           <form className="space-y-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8" onSubmit={createInitialWorkspace}>
             <div className="space-y-2">
-              <Label htmlFor="initial-workspace-name" className="text-xs text-white/65">Workspace name</Label>
+              <Label htmlFor="initial-workspace-name" className="text-xs text-white/65">Organisation workspace name</Label>
               <Input id="initial-workspace-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="e.g. Richard’s workspace" minLength={2} maxLength={120} required className="h-12 rounded-xl border-white/10 bg-black/20 text-white placeholder:text-white/25" />
               {workspaceSlugPreview && <p className="text-xs text-white/35">Identifier: {workspaceSlugPreview}</p>}
             </div>
@@ -1343,7 +1348,7 @@ export default function App() {
             <Button type="submit" disabled={busy || workspaceName.trim().length < 2 || firstVentureName.trim().length < 2 || workspaceSlugPreview.length < 2 || ventureSlugPreview.length < 2} className="h-12 w-full rounded-xl bg-emerald-200 font-semibold text-[#10201b] hover:bg-emerald-100">
               {busy ? "Creating workspace…" : "Create workspace and continue"} <AppIcon name="arrow" />
             </Button>
-            <p className="text-center text-[11px] leading-5 text-white/35">Your workspace starts with access limited to you.</p>
+            <p className="text-center text-[11px] leading-5 text-white/35">Your organisation workspace starts with access limited to you.</p>
           </form>
         </section>
       </main>
@@ -1351,6 +1356,7 @@ export default function App() {
   }
 
   const isPortfolio = activePath === "/ventures";
+  const selectedWorkspace = workspaces.find(workspace => workspace.organizationId === selectedScope?.organizationId) ?? null;
 
   return (
     <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
@@ -1364,6 +1370,8 @@ export default function App() {
           title={getRouteTitle(activePath)}
           health={health}
           scopes={scopes}
+          workspaces={workspaces}
+          selectedWorkspace={selectedWorkspace}
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
