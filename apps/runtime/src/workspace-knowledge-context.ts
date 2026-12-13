@@ -24,13 +24,28 @@ export function buildPersonalWorkspaceKnowledgeContext(
   const passages = query
     ? searchWorkspaceKnowledge(db, { workspaceId, query, limit: 6 })
     : [];
-  const claims = listGraphClaims(db, { workspaceId, limit: 100 })
-    .filter(claim => claim.status === "accepted")
-    .slice(0, 8);
-  const entities = claims.length
+  const acceptedClaims = listGraphClaims(db, { workspaceId, limit: 100 })
+    .filter(claim => claim.status === "accepted");
+  const entities = acceptedClaims.length
     ? listWorkspaceKnowledgeEntities(db, { workspaceId, limit: 100 })
     : [];
   const entityNames = new Map(entities.map(entity => [entity.id, entity.canonicalName]));
+  const passageDocumentIds = new Set(passages.map(item => item.documentId));
+  const queryTerms = query.split(" ").filter(Boolean);
+  const claims = acceptedClaims.map(claim => {
+    const subject = entityNames.get(claim.subjectEntityId) ?? "";
+    const object = claim.objectEntityId
+      ? entityNames.get(claim.objectEntityId) ?? ""
+      : claim.objectText ?? "";
+    const searchable = [subject, claim.predicate, object, ...claim.evidence.map(item => item.excerpt)]
+      .join(" ").toLocaleLowerCase("en");
+    const relevance = queryTerms.filter(term => searchable.includes(term)).length;
+    const sharesRetrievedDocument = claim.evidence.some(item => passageDocumentIds.has(item.documentId));
+    return { claim, relevance, sharesRetrievedDocument };
+  }).filter(item => item.relevance > 0 || item.sharesRetrievedDocument)
+    .sort((left, right) => Number(right.sharesRetrievedDocument) - Number(left.sharesRetrievedDocument) || right.relevance - left.relevance)
+    .slice(0, 8)
+    .map(item => item.claim);
   const sections: string[] = [];
 
   if (passages.length) {
