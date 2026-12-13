@@ -51,7 +51,7 @@ export function initializeWorkspaceMembershipRegistry(db: Database.Database): vo
   // venture membership, matching the existing assertScopeAccess semantics.
   db.exec(`
     WITH latest_roles AS (
-      SELECT actor_id, organization_id, role, event_type,
+      SELECT actor_id, organization_id, role, event_type, changed_by, reason, occurred_at,
         ROW_NUMBER() OVER (
           PARTITION BY actor_id, organization_id ORDER BY sequence DESC
         ) AS position
@@ -83,8 +83,8 @@ export function initializeWorkspaceMembershipRegistry(db: Database.Database): vo
     INSERT INTO workspace_membership_events
       (id, workspace_id, actor_id, role, event_type, changed_by, reason, occurred_at, source)
     SELECT lower(hex(randomblob(16))), workspace.id, roles.actor_id, roles.role,
-      'granted', roles.actor_id, 'Canonical membership backfilled from legacy organization and venture grants',
-      workspace.created_at, 'legacy_backfill'
+      'granted', roles.changed_by, roles.reason,
+      roles.occurred_at, 'legacy_backfill'
     FROM latest_roles AS roles
     JOIN effective_memberships AS membership
       ON membership.actor_id=roles.actor_id
