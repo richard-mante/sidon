@@ -615,6 +615,103 @@ fn create_conversation_message(
 
 
 #[tauri::command]
+fn create_workspace_conversation(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    title: Option<String>,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.conversations.create", json!({
+        "workspaceId": workspace_id,
+        "title": title.unwrap_or_else(|| "New conversation".to_string()),
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_conversations(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.conversations.list", json!({
+        "workspaceId": workspace_id,
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_conversation_messages(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    conversation_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.conversations.messages.list", json!({
+        "workspaceId": workspace_id,
+        "conversationId": conversation_id,
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn create_workspace_conversation_message(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    conversation_id: String,
+    content: String,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.conversations.messages.create", json!({
+        "workspaceId": workspace_id,
+        "conversationId": conversation_id,
+        "content": content,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn reply_to_workspace_conversation(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    conversation_id: String,
+    user_message_id: String,
+    model_id: String,
+    provider_type: String,
+    cloud_consent: bool,
+) -> Result<Value, String> {
+    let mut payload = json!({
+        "workspaceId": workspace_id,
+        "providerType": provider_type,
+        "conversationId": conversation_id,
+        "userMessageId": user_message_id,
+        "modelId": model_id
+    });
+    match provider_type.as_str() {
+        "ollama" => {
+            if cloud_consent {
+                return Err("Cloud consent must not be enabled for a local Ollama request.".to_string());
+            }
+        }
+        "nvidia-nim" => {
+            if !cloud_consent {
+                return Err("Confirm that this conversation may be sent to NVIDIA before using a hosted model.".to_string());
+            }
+            require_founder(&state)?;
+            let api_key = provider_credentials::nvidia_api_key_for_runtime()?;
+            payload["apiKey"] = json!(api_key);
+        }
+        _ => return Err("SIDON does not support this conversation provider.".to_string()),
+    }
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.conversations.reply", payload)
+}
+
+#[tauri::command]
 fn create_knowledge_document(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1614,6 +1711,11 @@ pub fn run() {
             get_conversation,
             list_conversation_messages,
             create_conversation_message,
+            create_workspace_conversation,
+            list_workspace_conversations,
+            list_workspace_conversation_messages,
+            create_workspace_conversation_message,
+            reply_to_workspace_conversation,
             create_knowledge_document,
             list_knowledge_sources,
             search_knowledge,

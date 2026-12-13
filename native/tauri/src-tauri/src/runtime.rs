@@ -201,7 +201,7 @@ impl RuntimeManager {
             capability: self.capability.clone(),
             session_token: session_token.map(str::to_string),
         };
-        let timeout = if operation == "conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
+        let timeout = if operation == "conversations.reply" || operation == "workspace.conversations.reply" { Duration::from_secs(150) } else { Duration::from_secs(3) };
         context.request(operation, payload, timeout)
     }
 

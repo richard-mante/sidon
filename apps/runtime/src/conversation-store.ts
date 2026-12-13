@@ -108,7 +108,7 @@ function findConversationRow(db: Database.Database, conversationId: string): Row
       (SELECT COUNT(*) FROM conversation_messages m WHERE m.conversation_id=c.id) AS message_count,
       (SELECT m.created_at FROM conversation_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_at,
       (SELECT substr(m.content, 1, 240) FROM conversation_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_preview
-    FROM conversations c WHERE c.id=?
+    FROM conversations c WHERE c.id=? AND c.organization_id IS NOT NULL
   `).get(conversationId) as Row | undefined;
 }
 
@@ -133,9 +133,9 @@ export function createConversation(
   const id = randomUUID();
   const now = new Date().toISOString();
   db.prepare(`
-    INSERT INTO conversations(id, organization_id, venture_id, target_type, target_id, title, created_by, idempotency_key, created_at, updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?)
-  `).run(id, parsed.scope.organizationId, parsed.scope.ventureId, parsed.target.type, parsed.target.targetId ?? null, parsed.title, actorId, parsed.idempotencyKey, now, now);
+    INSERT INTO conversations(id, workspace_id, organization_id, venture_id, target_type, target_id, title, created_by, idempotency_key, created_at, updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)
+  `).run(id, parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.target.type, parsed.target.targetId ?? null, parsed.title, actorId, parsed.idempotencyKey, now, now);
   return { conversation: mapConversation(findConversationRow(db, id)!), replayed: false };
 }
 
@@ -210,13 +210,13 @@ export function getConversationReply(
 
 export function appendTrustedConversationReply(
   db: Database.Database,
-  input: { conversationId: string; userMessageId: string; content: string; modelId: string }
+  input: { conversationId: string; userMessageId: string; content: string; modelId: string; providerType?: "ollama" | "nvidia-nim" }
 ): { message: ConversationMessage; replayed: boolean } {
   const existing = getConversationReply(db, input.conversationId, input.userMessageId);
   if (existing) return { message: existing, replayed: true };
   const id = randomUUID();
   const now = new Date().toISOString();
-  const authorId = `model:ollama:${input.modelId}`;
+  const authorId = `model:${input.providerType ?? "ollama"}:${input.modelId}`;
   db.prepare(`
     INSERT INTO conversation_messages(id, conversation_id, role, content, author_id, idempotency_key, created_at)
     VALUES(?,?,'assistant',?,?,?,?)

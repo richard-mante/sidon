@@ -218,3 +218,16 @@ export type ConversationMessage = {
   authorId: string;
   createdAt: string;
 };
+
+
+export type WorkspaceConversation = {
+  id: string;
+  workspaceId: string;
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  lastMessageAt?: string;
+  lastMessagePreview?: string;
+};

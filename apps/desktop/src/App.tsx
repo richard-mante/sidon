@@ -47,7 +47,8 @@ import type {
   NvidiaCredentialStatus,
   NvidiaConnectionTest,
   Conversation,
-  ConversationMessage
+  ConversationMessage,
+  WorkspaceConversation
 } from "@/app/contracts";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
@@ -59,6 +60,7 @@ import { VentureOverviewPage } from "@/components/ventures/venture-overview-page
 import { AgentsPage } from "@/components/agents/agents-page";
 import { ModelHubPage } from "@/components/models/model-hub-page";
 import { ConversationWorkspace } from "@/components/conversations/conversation-workspace";
+import { PersonalConversationWorkspace } from "@/components/conversations/personal-conversation-workspace";
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
@@ -125,6 +127,8 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState("");
   const [conversationMessages, setConversationMessages] = useState<ConversationMessage[]>([]);
+  const [personalConversations, setPersonalConversations] = useState<WorkspaceConversation[]>([]);
+  const [activePersonalConversationId, setActivePersonalConversationId] = useState("");
   const [conversationLoading, setConversationLoading] = useState(false);
   const [conversationSending, setConversationSending] = useState(false);
   const [conversationError, setConversationError] = useState("");
@@ -414,6 +418,125 @@ export default function App() {
       setConversationError(String(error));
     }
   }, [selectedScope, conversationLoading, conversationSending, refreshConversations, workspacePermissions]);
+
+  const personalWorkspaceForConversations = workspaces.find(item => item.id === selectedWorkspaceId && item.kind === "personal");
+
+  const refreshPersonalConversations = useCallback(async (workspaceId: string, preferredId?: string) => {
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversations: WorkspaceConversation[] }>("list_workspace_conversations", { workspaceId, limit: 50 });
+      setPersonalConversations(result.conversations);
+      const nextId = preferredId
+        ?? (result.conversations.some(item => item.id === activePersonalConversationId) ? activePersonalConversationId : result.conversations[0]?.id)
+        ?? "";
+      setActivePersonalConversationId(nextId);
+      if (nextId) {
+        const history = await invoke<{ messages: ConversationMessage[] }>("list_workspace_conversation_messages", {
+          workspaceId, conversationId: nextId, limit: 50
+        });
+        setConversationMessages(history.messages);
+      } else {
+        setConversationMessages([]);
+      }
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationLoading(false);
+    }
+  }, [activePersonalConversationId]);
+
+  const openPersonalConversation = useCallback(async (conversationId: string) => {
+    if (!personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal") return;
+    setActivePersonalConversationId(conversationId);
+    setConversationLoading(true);
+    setConversationError("");
+    try {
+      const result = await invoke<{ messages: ConversationMessage[] }>("list_workspace_conversation_messages", {
+        workspaceId: personalWorkspaceForConversations.id, conversationId, limit: 50
+      });
+      setConversationMessages(result.messages);
+    } catch (error) {
+      setConversationError(String(error));
+      setConversationMessages([]);
+    } finally {
+      setConversationLoading(false);
+    }
+  }, [personalWorkspaceForConversations?.id]);
+
+  const createPersonalConversationThread = useCallback(async () => {
+    if (!personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal" || conversationLoading || conversationSending) return;
+    setConversationError("");
+    try {
+      const result = await invoke<{ conversation: WorkspaceConversation }>("create_workspace_conversation", {
+        workspaceId: personalWorkspaceForConversations.id, title: "New conversation", idempotencyKey: crypto.randomUUID()
+      });
+      await refreshPersonalConversations(personalWorkspaceForConversations.id, result.conversation.id);
+    } catch (error) {
+      setConversationError(String(error));
+    }
+  }, [personalWorkspaceForConversations, conversationLoading, conversationSending, refreshPersonalConversations]);
+
+  async function sendPersonalConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
+    event.preventDefault();
+    const content = conversationDraft.trim();
+    if (!content || conversationSending || !personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal" || !activePersonalConversationId || !modelId) return;
+    const navigationIntent = resolveNavigationCommand(content);
+    if (navigationIntent) {
+      setConversationDraft("");
+      setConversationError("");
+      navigate(navigationIntent.path);
+      toast.success("Opening " + navigationIntent.label);
+      return;
+    }
+    if (provider === "nvidia-nim" && !nvidiaConversationSharingEnabled) {
+      setConversationError("NVIDIA conversation sharing is disabled. Enable it in Model Settings to use hosted inference.");
+      return;
+    }
+    setConversationSending(true);
+    setConversationError("");
+    try {
+      const created = await invoke<{ message: ConversationMessage }>("create_workspace_conversation_message", {
+        workspaceId: personalWorkspaceForConversations.id,
+        conversationId: activePersonalConversationId,
+        content,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setConversationMessages(previous => [...previous, created.message]);
+      setConversationDraft("");
+      let replyError = "";
+      try {
+        const reply = await invoke<{ message: ConversationMessage }>("reply_to_workspace_conversation", {
+          workspaceId: personalWorkspaceForConversations.id,
+          conversationId: activePersonalConversationId,
+          userMessageId: created.message.id,
+          modelId,
+          providerType: provider,
+          cloudConsent: provider === "nvidia-nim" && nvidiaConversationSharingEnabled
+        });
+        setConversationMessages(previous => [...previous, reply.message]);
+      } catch (error) {
+        replyError = String(error);
+      }
+      await refreshPersonalConversations(personalWorkspaceForConversations.id, activePersonalConversationId);
+      if (replyError) setConversationError(replyError);
+    } catch (error) {
+      setConversationError(String(error));
+    } finally {
+      setConversationSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (personalWorkspaceForConversations?.kind !== "personal" || activePath !== "/conversations") {
+      if (personalWorkspaceForConversations?.kind !== "personal") {
+        setPersonalConversations([]);
+        setActivePersonalConversationId("");
+      }
+      return;
+    }
+    void refreshPersonalConversations(personalWorkspaceForConversations.id);
+  }, [personalWorkspaceForConversations?.id, personalWorkspaceForConversations?.kind, activePath, refreshPersonalConversations]);
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
@@ -1660,10 +1783,33 @@ export default function App() {
                   <span>{workspace.name}</span><span className="text-xs text-muted-foreground">{workspace.kind} · {workspace.role}</span>
                 </Button>)}
               </section>}
-              {selectedWorkspace?.kind === "personal" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
+              {selectedWorkspace?.kind === "personal" && activePath === "/conversations" && <PersonalConversationWorkspace
+                workspaceName={selectedWorkspace.name}
+                conversations={personalConversations}
+                activeConversationId={activePersonalConversationId}
+                messages={conversationMessages}
+                models={ollamaModels}
+                selectedModelId={selectedModelId}
+                nvidiaModels={nvidiaFreeEndpoints.filter(model => (model.integrationStatus === "chat_api_integrated" && model.apiOperation === "chat_completions") || (model.integrationStatus === "specialist_api_integrated" && model.apiOperation === "multimodal_chat"))}
+                nvidiaConfigured={nvidiaConfigured}
+                providerMode={providerMode}
+                selectedNvidiaModelId={selectedNvidiaModelId}
+                loading={conversationLoading}
+                sending={conversationSending}
+                error={conversationError}
+                draft={conversationDraft}
+                onDraftChange={setConversationDraft}
+                onCreate={() => void createPersonalConversationThread()}
+                onSelect={conversationId => void openPersonalConversation(conversationId)}
+                onModelChange={setSelectedModelId}
+                onProviderChange={setProviderMode}
+                onNvidiaModelChange={setSelectedNvidiaModelId}
+                onSend={sendPersonalConversationMessage}
+              />}
+              {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
-                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture, and personal task capture is available here. Conversations, knowledge and file operations are still scoped to organisation workspaces while their workspace-level storage is being migrated.</p>
+                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture. Personal tasks and SIDON conversations are available here; personal knowledge and file operations are the next workspace capabilities to migrate.</p>
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
                   <form className="grid content-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-5" onSubmit={createPersonalTask}>
                     <div><span className="section-kicker">PERSONAL TASKS</span><h2 className="mt-2 text-lg font-semibold text-white">Capture a task</h2></div>

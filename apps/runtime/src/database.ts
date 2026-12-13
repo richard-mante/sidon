@@ -10,6 +10,7 @@ import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
 import { initializeTaskStore, migrateTaskIdempotencyScope, migrateTasksToWorkspaceContext, migrateTasksToStatusLifecycle, initializeWorkspaceTaskEditHistory, migrateTasksToArchiveLifecycle } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
+import { migrateConversationsToWorkspaceContext } from "./workspace-conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { initializeKnowledgeGraph } from "./knowledge-graph.js";
@@ -82,6 +83,9 @@ const migrations: Record<number, Migration> = {
   },
   17(db) {
     migrateTasksToArchiveLifecycle(db);
+  },
+  18(db) {
+    migrateConversationsToWorkspaceContext(db);
   }
 };
 
