@@ -29,6 +29,6 @@
 ## Verification
 
 - Tests were added for claim/one-owner behavior, concurrent assignment run exclusion, token hashing, heartbeat, stale token rejection, expired lease recovery, reservation release, missing/revoked grants, missing budget, emergency stop, append-only lease events and migration bootstrap/reopen.
-- No local tests, typecheck, frozen install, desktop build or Rust checks were run in this environment.
-- Phase 0 run [#49159476644](https://github.com/richard-mante/sidon/actions/runs/49159476644) failed in runtime and desktop jobs. GitHub returned `steps: null`, `logs_url: null`, and the job-log endpoint returned `BlobNotFound` for both jobs. Failed jobs were retried, but logs remained unavailable. The cause is unknown.
+- No local tests, typecheck, frozen install, desktop build or Rust checks were run in this environment. Subsequent source review tightened assignment-level concurrency, grant/tool matching, authorization revalidation during heartbeats and the maximum initial lease duration.
+- Phase 0 run [#49159476644](https://github.com/richard-mante/sidon/actions/runs/49159476644), associated with an earlier PR head commit, failed in runtime and desktop jobs. The job-step endpoint returned no steps, `logs_url` was null, and the job-log endpoint returned `BlobNotFound` for both jobs. Failed jobs were retried, but logs remained unavailable. No workflow run is currently visible for the latest branch head. The cause of the earlier failure is unknown.
 - Do not merge this implementation until CI is green or the failure is independently diagnosed and the code is verified through an equivalent reproducible environment. Do not claim tests passed merely because tests were authored.
