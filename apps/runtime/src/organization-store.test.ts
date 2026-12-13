@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
 import { initializeIdentityStore } from "./identity-store.js";
-import { initializeWorkspaceAuthorization } from "./workspace-authorization.js";
+import { getWorkspaceRole, initializeWorkspaceAuthorization, recordWorkspaceRole } from "./workspace-authorization.js";
 import { createOrganization, createVenture, createWorkspaceWithVenture, initializeOrganizationStore, assertScopeAccess, listAccessibleScopes, setScopeMembership, resolveDefaultScope, OrganizationStoreError } from "./organization-store.js";
 
 const founder = { type: "founder" as const, id: "founder:local" };
@@ -128,6 +128,21 @@ test("refuses to grant scope membership to a suspended human identity", () => {
     reason: "Active identity receives membership"
   }, founder);
   assertScopeAccess(db, "human:active-member", { organizationId: "founder", ventureId: "sandbox" });
+  recordWorkspaceRole(db, {
+    actorId: "human:active-member",
+    organizationId: "founder",
+    role: "manager",
+    state: "granted",
+    changedBy: founder.id,
+    reason: "Promote active fixture"
+  });
+  setScopeMembership(db, {
+    actorId: "human:active-member",
+    organizationId: "founder",
+    state: "granted",
+    reason: "Repeated membership grant must preserve role"
+  }, founder);
+  assert.equal(getWorkspaceRole(db, "human:active-member", "founder"), "manager");
 
   db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
     .run("human:suspended-member", "Suspended Member", "suspended@example.test", founder.id, now);
