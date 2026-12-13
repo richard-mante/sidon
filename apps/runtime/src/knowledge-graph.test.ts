@@ -31,7 +31,6 @@ function setup(migrateGraph = true) {
     INSERT INTO ventures(organization_id, id) VALUES ('founder', 'private');
   `);
   initializeKnowledgeStore(db);
-  initializeKnowledgeSearch(db);
   initializeKnowledgeGraph(db);
   migrateKnowledgeToWorkspaceContext(db);
   initializeKnowledgeSearch(db);
