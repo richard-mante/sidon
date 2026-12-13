@@ -1,6 +1,6 @@
 # Workspace Authorization Architecture
 
-**Status:** Proposed target architecture — not implemented or approved as a migration plan  
+**Status:** Target architecture with partially implemented identity, session, membership and role foundations; workspace tenancy migration remains outstanding  
 **Scope:** identity, workspace membership, resource authorization, delegated AI/service principals, sharing and tenant isolation  
 **Evidence baseline:** bounded source inspection of `organization-store.ts`, `principal.ts`, `identity-store.ts`, canonical domain model and runtime router on the discovery branch  
 **Related:** [Canonical domain model](../discovery/canonical-domain-model.md), [Domain reconciliation](../discovery/domain-reconciliation.md), [Governed execution broker](execution-broker-architecture.md), [Threat model](threat-model.md), [SEC-03 diagram](../diagrams/drawio/SEC-03-workspace-authorization-model.drawio)
@@ -32,10 +32,10 @@ The following statements are limited to the files inspected; they are not a comp
 |---|---|---|
 | Organisation and venture storage | `organizations`, `ventures` and append-only `scope_membership_events` are persisted in SQLite. | There is a reusable historical membership ledger, but its subject and scope differ from workspace membership. |
 | Bootstrap | Store initialization seeds a `founder` organization and `sandbox` venture, and grants `founder:local` organization membership. | The default data model assumes a founder-owned organisation and venture. |
-| Principal | `RuntimePrincipal` has actor type `founder | human`, identity, a resolved `defaultScope` and session ID. | Principal construction depends on an implicit organisation/venture default rather than an explicit workspace selected for each request. |
-| Default scope | `resolveDefaultScope` searches active ventures, preferring the `sandbox` venture, and returns the first accessible scope. | A default scope is convenient for the local app but must not become an authorization fallback in a multi-tenant public API. |
+| Principal | `RuntimePrincipal` has actor type `founder | human`, authenticated identity and session ID; it contains no workspace or default scope. | Authentication is workspace-neutral. Workspace/scope selection and authorization remain separate request concerns. |
+| Default scope | `auth.me` and `scopes.list` may still expose an optional legacy default scope for UI continuity. | This value is informational convenience only; protected task and operation routes inspected require explicit scope and reauthorize it. |
 | Access checks | `assertOrganizationAccess` and `assertScopeAccess` inspect active organization/venture state and latest membership events. | Preserve the explicit active-state and revocation checks; generalize them to workspace/resource authorization. |
-| Administration | Organisation creation, venture creation and membership changes require the local founder actor. | Public workspace ownership, delegated administration and support access are not established by these functions. |
+| Administration | Legacy organisation/venture creation and `scope.membership.set` remain local-founder operations. Workspace membership, role grants, invitations and ownership transfers now have dedicated stores and runtime permission checks. | Basic workspace administration is implemented, but public workspace provisioning, personal workspaces, delegated support access and a full workspace tenant boundary remain outstanding. |
 | Workspace creation route | `createWorkspaceWithVenture` creates an organization plus an initial venture in one transaction. | The existing “workspace” concept is coupled to a company-like organization and cannot represent a personal workspace as-is. |
 | Human identity | `human_identities` stores human login identities; credentials and sessions have separate records and append-only event histories. | Retain the identity/session foundations; workspace membership must not be conflated with authentication identity. |
 
