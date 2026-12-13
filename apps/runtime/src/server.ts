@@ -65,6 +65,7 @@ import {
   taskListSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
+  personalWorkspaceCreateSchema,
   workspaceRoleChangeSchema,
   workspaceInvitationCreateSchema,
   workspaceInvitationListSchema,
@@ -102,6 +103,7 @@ import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorks
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
+import { createPersonalWorkspace, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
@@ -987,6 +989,12 @@ async function handle(
         return { ...base, ok: true, result: workspace };
       }
 
+      case "workspaces.personal.create": {
+        const input = personalWorkspaceCreateSchema.parse(request.payload);
+        const workspace = createPersonalWorkspace(db, principal.actor, input.name);
+        return { ...base, ok: true, result: { workspace } };
+      }
+
       case "organizations.create": {
         const input = organizationCreateSchema.parse(request.payload);
         const organization = createOrganization(db, input, requireFounderActor(principal));
@@ -1168,6 +1176,9 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
+    if (error instanceof WorkspaceMembershipRegistryError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof WorkspaceMembershipError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
