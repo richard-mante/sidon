@@ -19,6 +19,33 @@ function latestStatus(db: Database.Database, transferId: string): TransferStatus
   return row ? String(row.event_type) as TransferStatus : "pending";
 }
 
+function assertActiveIdentity(
+  db: Database.Database,
+  actorId: string,
+  errorCode = "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+): void {
+  const active = db.prepare(`
+    SELECT identity.id FROM human_identities AS identity
+    JOIN identity_status_events AS status ON status.identity_id=identity.id
+    WHERE identity.id=?
+      AND status.sequence=(
+        SELECT MAX(latest.sequence) FROM identity_status_events AS latest
+        WHERE latest.identity_id=identity.id
+      )
+      AND status.status='active'
+  `).get(actorId);
+  if (!active) {
+    throw new WorkspaceOwnerTransferError(errorCode, "The account is not active and cannot participate in an ownership transfer.");
+  }
+}
+
+function assertActiveWorkspace(db: Database.Database, organizationId: string): void {
+  const active = db.prepare("SELECT 1 FROM organizations WHERE id=? AND status='active'").get(organizationId);
+  if (!active) {
+    throw new WorkspaceOwnerTransferError("WORKSPACE_UNAVAILABLE", "The workspace is not available for ownership changes.");
+  }
+}
+
 function hasActiveWorkspaceMembership(db: Database.Database, actorId: string, organizationId: string): boolean {
   return Boolean(db.prepare(`
     SELECT 1 FROM scope_membership_events AS event
@@ -101,6 +128,8 @@ export function createWorkspaceOwnerTransfer(
   now = new Date()
 ): WorkspaceOwnerTransferRecord {
   const transaction = db.transaction(() => {
+    assertActiveWorkspace(db, input.scope.organizationId);
+    assertActiveIdentity(db, fromActorId);
     if (getWorkspaceRole(db, fromActorId, input.scope.organizationId) !== "owner" ||
         !hasActiveWorkspaceMembership(db, fromActorId, input.scope.organizationId)) {
       throw new WorkspaceOwnerTransferError("WORKSPACE_OWNER_REQUIRED", "Only an active workspace owner can initiate an ownership transfer.");
@@ -115,15 +144,7 @@ export function createWorkspaceOwnerTransfer(
     if (targetRole === "owner") {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_ALREADY_OWNER", "The selected member is already a workspace owner.");
     }
-    const targetIdentity = db.prepare(`
-      SELECT identity.id FROM human_identities AS identity
-      JOIN identity_status_events AS status ON status.identity_id=identity.id
-      WHERE identity.id=? AND status.sequence=(SELECT MAX(latest.sequence) FROM identity_status_events AS latest WHERE latest.identity_id=identity.id)
-        AND status.status='active'
-    `).get(input.targetActorId);
-    if (!targetIdentity) {
-      throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_TARGET_INACTIVE", "The selected account is not active.");
-    }
+    assertActiveIdentity(db, input.targetActorId, "OWNER_TRANSFER_TARGET_INACTIVE");
     const pending = db.prepare(`
       SELECT transfer.id FROM workspace_owner_transfers AS transfer
       WHERE transfer.organization_id=? AND transfer.from_actor_id=?
@@ -172,6 +193,9 @@ export function acceptWorkspaceOwnerTransfer(
     if (String(row.to_actor_id) !== actorId) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_RECIPIENT_ONLY", "Only the nominated member can accept this ownership transfer.");
     }
+    assertActiveWorkspace(db, String(row.organization_id));
+    assertActiveIdentity(db, String(row.from_actor_id));
+    assertActiveIdentity(db, actorId, "OWNER_TRANSFER_TARGET_INACTIVE");
     if (latestStatus(db, transferId) !== "pending") {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_NOT_PENDING", "This ownership transfer has already been completed or cancelled.");
     }
@@ -226,7 +250,10 @@ export function cancelWorkspaceOwnerTransfer(
     const row = db.prepare("SELECT * FROM workspace_owner_transfers WHERE id=? AND organization_id=?")
       .get(transferId, organizationId) as Row | undefined;
     if (!row) throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_NOT_FOUND", "The ownership transfer does not exist.");
-    if (String(row.from_actor_id) !== actorId || getWorkspaceRole(db, actorId, organizationId) !== "owner") {
+    assertActiveWorkspace(db, organizationId);
+    assertActiveIdentity(db, actorId);
+    if (String(row.from_actor_id) !== actorId || getWorkspaceRole(db, actorId, organizationId) !== "owner" ||
+        !hasActiveWorkspaceMembership(db, actorId, organizationId)) {
       throw new WorkspaceOwnerTransferError("OWNER_TRANSFER_INITIATOR_ONLY", "Only the initiating owner may cancel this transfer.");
     }
     if (latestStatus(db, transferId) !== "pending") {

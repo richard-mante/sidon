@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
-import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity } from "./identity-store.js";
+import { initializeIdentityStore, bootstrapFounderIdentity, createHumanIdentity, setHumanIdentityStatus } from "./identity-store.js";
 import { initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
 import { initializeWorkspaceAuthorization, getWorkspaceRole, recordWorkspaceRole } from "./workspace-authorization.js";
 import {
@@ -199,5 +199,73 @@ test("only an owner can initiate an ownership transfer and target must be a memb
     );
   } finally {
     db.close();
+  }
+});
+
+test("suspended recipient cannot accept an ownership transfer", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    setHumanIdentityStatus(db, {
+      identityId: target.id,
+      status: "suspended",
+      reason: "Recipient suspended before acceptance"
+    }, { type: "founder", id: "founder:local" });
+
+    assert.throws(
+      () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_TARGET_INACTIVE"
+    );
+    assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
+    assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
+    assert.equal(listWorkspaceOwnerTransfers(db, "founder", target.id)[0].status, "pending");
+  } finally {
+    db.close();
+  }
+});
+
+test("suspending the initiating owner blocks a pending ownership transfer from being accepted", () => {
+  const { db, target } = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(db, { ...input, targetActorId: target.id }, "founder:local");
+    db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-fixture", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+
+    assert.throws(
+      () => acceptWorkspaceOwnerTransfer(db, transfer.id, target.id),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+    assert.equal(getWorkspaceRole(db, "founder:local", "founder"), "owner");
+    assert.equal(getWorkspaceRole(db, target.id, "founder"), "member");
+  } finally {
+    db.close();
+  }
+});
+
+test("inactive initiating owner cannot create or cancel an ownership transfer", () => {
+  const first = setup();
+  try {
+    first.db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-create", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+    assert.throws(
+      () => createWorkspaceOwnerTransfer(first.db, { ...input, targetActorId: first.target.id }, "founder:local"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+  } finally {
+    first.db.close();
+  }
+
+  const second = setup();
+  try {
+    const transfer = createWorkspaceOwnerTransfer(second.db, { ...input, targetActorId: second.target.id }, "founder:local");
+    second.db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+      .run("founder-suspended-cancel", "founder:local", "suspended", "founder:local", "Suspension fixture", new Date().toISOString());
+    assert.throws(
+      () => cancelWorkspaceOwnerTransfer(second.db, transfer.id, "founder", "founder:local", "Cancel"),
+      (error: unknown) => error instanceof WorkspaceOwnerTransferError && error.code === "OWNER_TRANSFER_ACCOUNT_INACTIVE"
+    );
+    assert.equal(listWorkspaceOwnerTransfers(second.db, "founder", second.target.id)[0].status, "pending");
+  } finally {
+    second.db.close();
   }
 });
