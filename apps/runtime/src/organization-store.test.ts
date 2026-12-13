@@ -118,6 +118,18 @@ test("refuses to grant scope membership to a suspended human identity", () => {
   initializeWorkspaceAuthorization(db);
   const now = new Date().toISOString();
   db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
+    .run("human:active-member", "Active Member", "active@example.test", founder.id, now);
+  db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+    .run("active-member-status", "human:active-member", "active", founder.id, "Active fixture", now);
+  setScopeMembership(db, {
+    actorId: "human:active-member",
+    organizationId: "founder",
+    state: "granted",
+    reason: "Active identity receives membership"
+  }, founder);
+  assertScopeAccess(db, "human:active-member", { organizationId: "founder", ventureId: "sandbox" });
+
+  db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
     .run("human:suspended-member", "Suspended Member", "suspended@example.test", founder.id, now);
   db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
     .run("suspended-member-status", "human:suspended-member", "suspended", founder.id, "Suspension fixture", now);
