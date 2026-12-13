@@ -1613,7 +1613,7 @@ export default function App() {
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
           onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
-          showScopeSelector={["/conversations", "/knowledge"].includes(activePath)}
+          showScopeSelector={selectedWorkspace.kind === "organization"}
         />}
 
         <div className={activePath === "/conversations" ? "content sidon-content sidon-assistant-content" : assistantPanelOpen ? "content sidon-content sidon-content-with-assistant" : "content sidon-content"}>
