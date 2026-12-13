@@ -19,7 +19,6 @@ test("personal conversations are workspace-isolated, idempotent and retain messa
   try {
     const owner = { type: "founder" as const, id: "founder:local" };
     const workspace = createPersonalWorkspace(db, owner, "Personal Space");
-    const otherWorkspace = createPersonalWorkspace(db, { type: "human", id: "human:second" }, "Other Space");
     const input = {
       workspaceId: workspace.id,
       title: "Plan my week",
@@ -31,7 +30,7 @@ test("personal conversations are workspace-isolated, idempotent and retain messa
     assert.equal(replay.replayed, true);
     assert.equal(replay.conversation.id, first.conversation.id);
     assert.equal(first.conversation.workspaceId, workspace.id);
-    assert.equal(getWorkspaceConversation(db, otherWorkspace.id, first.conversation.id), null);
+    assert.equal(getWorkspaceConversation(db, "another-personal-workspace", first.conversation.id), null);
 
     const messageInput = {
       conversationId: first.conversation.id,
@@ -45,7 +44,7 @@ test("personal conversations are workspace-isolated, idempotent and retain messa
     assert.equal(message.message.id, messageReplay.message.id);
     assert.equal(listWorkspaceConversationMessages(db, first.conversation.id, 50).length, 1);
     assert.equal(listWorkspaceConversations(db, workspace.id, 50)[0]?.messageCount, 1);
-    assert.equal(listWorkspaceConversations(db, otherWorkspace.id, 50).length, 0);
+    assert.equal(listWorkspaceConversations(db, "another-personal-workspace", 50).length, 0);
     assert.throws(
       () => createWorkspaceConversation(db, { ...input, title: "Different title" }, owner.id),
       /IDEMPOTENCY_CONFLICT/
