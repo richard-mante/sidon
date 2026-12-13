@@ -5,7 +5,8 @@
 **Last updated:** 2026-12-13
 **Default branch:** main
 **Latest implementation merge commit:** fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46
-**Latest merged PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
+**Latest merged PR:** [#177 — Reconcile main and agent worker handoff](https://github.com/richard-mante/sidon/pull/177)
+**Latest implementation PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
 **Recent implementation PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
@@ -20,7 +21,7 @@
 
 This section supersedes older status snapshots below. Historical entries remain as a record of earlier implementation stages; they must not be read as the latest state.
 
-**Main:** commit `e05a8a711df38669500589d43436b74aafccb8a0`, dated 2026-12-13 19:00 UTC. The latest implementation merge remains PR #175 at `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`.
+**Main:** commit `fb9ff8c8e6bd060c85a42cfa6477377869df18c7`, the merge commit for PR #177, dated 2026-12-13 19:31 UTC. The latest implementation merge remains PR #175 at `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`.
 
 ### Implemented on main
 
@@ -41,7 +42,7 @@ This section supersedes older status snapshots below. Historical entries remain 
 
 ### Verification evidence
 
-The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). The latest `main` commit `e05a8a711df38669500589d43436b74aafccb8a0` also has a failed push run [#49150356865](https://github.com/richard-mante/sidon/actions/runs/49150356865). Both runtime and desktop jobs failed; GitHub returned `steps: null` and no logs URL for either run. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
+The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). The latest `main` commit before the documentation-only PR #177 merge, `e05a8a711df38669500589d43436b74aafccb8a0`, has a failed push run [#49150356865](https://github.com/richard-mante/sidon/actions/runs/49150356865). PR #177's documentation-only pull-request run [#49153724219](https://github.com/richard-mante/sidon/actions/runs/49153724219) also failed in both jobs with `steps: null` and no logs URL. Both runtime and desktop jobs failed; GitHub returned `steps: null` and no logs URL for the two main/PR implementation runs noted above. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
 
 ### Current continuation sequence
 
