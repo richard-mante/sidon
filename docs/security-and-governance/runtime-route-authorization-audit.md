@@ -91,6 +91,7 @@ Legend:
 | `tasks.list` | Requires explicit scope; checks `task.read` | Keep explicit venture scope; workspace-owned personal tasks use the separate routes below. |
 | `workspace.tasks.create` | Requires a personal workspace ID; verifies active workspace, immutable owner mapping and current owner membership; creates within the same transaction | Extend to workspace-level task permissions only after shared resource authorization is defined. |
 | `workspace.tasks.list` | Requires a personal workspace ID; verifies active workspace, immutable owner mapping and current owner membership | Extend to workspace-level task permissions only after shared resource authorization is defined. |
+| `workspace.tasks.status.set` | Requires a personal workspace ID; verifies owner access and appends status history in the same transaction | Extend to shared task transition permissions and governed status policies. |
 
 ### AI workforce and assignments
 
@@ -251,7 +252,7 @@ Model calls do not perform the same kind of external business mutation as sendin
 - `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
 - `apps/runtime/src/database.ts` — numbered SQLite migrations 1–14 and migration runner.
 
-The original route inventory counted 68 switch cases and is stale. A fresh source scan on 2026-12-13 found 87 route cases, including workspace discovery, personal workspace creation and personal task operations. Re-run this inventory after every route refactor.
+The original route inventory counted 68 switch cases and is stale. A fresh source scan on 2026-12-13 found 88 route cases, including workspace discovery, personal workspace creation and personal task lifecycle operations. Re-run this inventory after every route refactor.
 
 ## 8. Implementation boundary
 
