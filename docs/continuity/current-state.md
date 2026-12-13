@@ -4,9 +4,9 @@
 
 **Last updated:** 2026-12-13
 **Default branch:** main
-**Latest main commit:** 30900d4c7dabb2009e057ddfd5095f884c7bfd26
-**Latest merged PR:** [#174 — Ground personal SIDON replies in Knowledge Universe](https://github.com/richard-mante/sidon/pull/174)
-**Recent implementation PR:** [#174 — Ground personal SIDON replies in Knowledge Universe](https://github.com/richard-mante/sidon/pull/174)
+**Latest main commit:** fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46
+**Latest merged PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
+**Recent implementation PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
@@ -20,13 +20,13 @@
 
 This section supersedes older status snapshots below. Historical entries remain as a record of earlier implementation stages; they must not be read as the latest state.
 
-**Main:** commit `30900d4c7dabb2009e057ddfd5095f884c7bfd26`, the merge commit for PR #174, dated 2026-12-13 04:06 UTC.
+**Main:** commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`, the merge commit for PR #175, dated 2026-12-13 18:59 UTC.
 
 ### Implemented on main
 
 - **Founder/JARVIS shell:** Tauri 2 + React desktop, authenticated native/runtime boundary, immersive central assistant, conversation dock, navigation and model selection. The full voice, computer-use and telemetry path is still incomplete.
 - **Organization and venture foundation:** scoped organizations/ventures, operations and history, agent profiles/skills, procedure governance, policy/approval stores, budgets and emergency-stop records.
-- **Agent assignment proposals:** durable, scope-checked proposals linked to classified operations, exact acceptance criteria and immutable agent profile versions; founder decisions and append-only assignment history; desktop proposal workspace.
+- **Agent assignment and run records:** durable, scope-checked proposals linked to classified operations, exact acceptance criteria and immutable agent profile versions; founder decisions and append-only assignment history; durable queued run records and append-only run events exposed through authenticated runtime and Tauri commands.
 - **Workspace foundation:** canonical workspace registry/membership, personal workspaces, independent workspace selection, workspace-scoped conversations and tasks. Personal tasks support capture/list, audited edits, completion/reopen, archive/restore.
 - **Personal Knowledge Universe:** scoped Markdown/plain-text ingestion and lexical search, private local Markdown vault export/synchronization, workspace-owned evidence graph, human review, exact cited-source passage inspection and credential-redacted knowledge retrieval in personal assistant replies.
 - **Model Hub:** local Ollama and consent-gated NVIDIA chat/specialist integrations. No paid inference fallback is permitted.
@@ -41,7 +41,7 @@ This section supersedes older status snapshots below. Historical entries remain 
 
 ### Verification evidence
 
-The latest inspected GitHub Actions push run for main commit `30900d4c7dabb2009e057ddfd5095f884c7bfd26` is run [#49064938461](https://github.com/richard-mante/sidon/actions/runs/49064938461). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
+The latest inspected GitHub Actions push run for main commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is run [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
 
 ### Current continuation sequence
 
@@ -54,7 +54,7 @@ The latest inspected GitHub Actions push run for main commit `30900d4c7dabb2009e
 
 ### Current working branch
 
-`feat/durable-agent-run-ledger` is being prepared from current main. It adds a durable, scope-checked queued-run record and append-only queue history for founder-approved assignments. Queue records are not execution: they do not reserve budget, start workers, acquire leases or invoke tools. Budget reservation must occur when a worker is ready to claim a run. This branch has not been merged and its tests/builds have not yet been executed.
+PR #175 merged `feat/durable-agent-run-ledger` into main. It adds a durable, scope-checked queued-run record and append-only queue history for founder-approved assignments. Queue records are not execution: they do not reserve budget, start workers, acquire leases or invoke tools. Budget reservation must occur when a worker is ready to claim a run. Tests/builds have not been executed locally, and the PR Actions run failed without usable job logs.
 
 ## Accepted JARVIS experience and command operation
 
