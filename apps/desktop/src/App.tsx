@@ -63,6 +63,7 @@ import { ConversationWorkspace } from "@/components/conversations/conversation-w
 import { PersonalConversationWorkspace } from "@/components/conversations/personal-conversation-workspace";
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
+import { PersonalKnowledgePage } from "@/components/knowledge/personal-knowledge-page";
 import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
 import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
@@ -1805,6 +1806,10 @@ export default function App() {
                 onProviderChange={setProviderMode}
                 onNvidiaModelChange={setSelectedNvidiaModelId}
                 onSend={sendPersonalConversationMessage}
+              />}
+              {selectedWorkspace?.kind === "personal" && activePath === "/knowledge" && <PersonalKnowledgePage
+                workspaceId={selectedWorkspace.id}
+                workspaceName={selectedWorkspace.name}
               />}
               {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
