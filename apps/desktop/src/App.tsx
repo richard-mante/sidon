@@ -1617,6 +1617,9 @@ export default function App() {
           {activePath === "/conversations" && <ConversationWorkspace
             scope={selectedScope}
             scopes={scopes}
+            workspaces={workspaces}
+            selectedWorkspace={selectedWorkspace}
+            onWorkspaceChange={selectWorkspace}
             onScopeChange={selectScope}
             conversations={conversations}
             messages={conversationMessages}
