@@ -416,7 +416,7 @@ test("project-scoped claims require explicit project membership and heartbeat re
           workerId: "worker:project-denied",
           leaseSeconds: 60
         }, now),
-        (error: unknown) => error instanceof AgentRunWorkerError && error.code === "AGENT_NOT_ACTIVE"
+        (error: unknown) => error instanceof AgentRunWorkerError && error.code === "AGENT_PROJECT_SCOPE_MISMATCH"
       );
       assert.equal(getAgentRun(denied.db, denied.runId)?.status, "queued");
     } finally {
