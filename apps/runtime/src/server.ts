@@ -1555,6 +1555,9 @@ async function handle(
     if (error instanceof ModelGatewayError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
+    if (error instanceof WorkspaceKnowledgeGraphError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof KnowledgeGraphError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
