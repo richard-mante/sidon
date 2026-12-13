@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import test from "node:test";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
 import { createOperation, initializeOperationStore } from "./operation-store.js";
+import { initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import {
   AgentExecutionError,
@@ -13,6 +14,7 @@ import {
   listAgentAssignmentEvents,
   listAgentAssignments
 } from "./agent-execution-store.js";
+import { createAgentRun, initializeAgentRunStore, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 
 const now = "2026-12-08T00:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder:local" };
@@ -31,6 +33,8 @@ function setup() {
   initializeOperationStore(db);
   initializeAgentRegistry(db);
   initializeAgentExecutionStore(db);
+  initializeControlStore(db);
+  initializeAgentRunStore(db);
   const organization = createOrganization(db, { name: "SIDON Test", slug: "sidon-test" }, founder, now);
   const venture = createVenture(db, { organizationId: organization.id, name: "Test Venture", slug: "test-venture" }, founder, now);
   const scope = { organizationId: organization.id, ventureId: venture.id };
@@ -203,6 +207,107 @@ test("assignment event history cannot be updated or deleted", () => {
     const event = db.prepare("SELECT id FROM agent_assignment_events WHERE assignment_id = ?").get(assignment.id) as { id: string };
     assert.throws(() => db.prepare("UPDATE agent_assignment_events SET event_type = 'rewritten' WHERE id = ?").run(event.id), /append-only/);
     assert.throws(() => db.prepare("DELETE FROM agent_assignment_events WHERE id = ?").run(event.id), /append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("queues an approved assignment as a durable run record and replays idempotently", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
+    const approved = decideAgentAssignment(db, {
+      scope, assignmentId: assignment.id, expectedVersion: 1,
+      decision: "approve", reason: "Approve the bounded research run."
+    }, founder.id, now);
+    const input = { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() };
+    const first = createAgentRun(db, input, founder, now);
+    const replay = createAgentRun(db, input, founder, now);
+    assert.equal(first.run.status, "queued");
+    assert.equal(first.run.attempt, 1);
+    assert.equal(first.run.assignmentId, approved.id);
+    assert.equal(first.replayed, false);
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.run.id, first.run.id);
+    assert.equal(listAgentRuns(db, { scope, assignmentId: assignment.id, limit: 10 }).length, 1);
+    assert.equal(listAgentRunEvents(db, first.run.id)[0]?.eventType, "agent.run.queued");
+    assert.throws(
+      () => db.prepare("UPDATE agent_run_events SET event_type='forged' WHERE run_id=?").run(first.run.id)
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("does not queue runs for unapproved assignments or a different approving actor", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
+    assert.throws(
+      () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "ASSIGNMENT_NOT_APPROVED"
+    );
+    decideAgentAssignment(db, {
+      scope, assignmentId: assignment.id, expectedVersion: 1,
+      decision: "approve", reason: "Approve the bounded research run."
+    }, founder.id, now);
+    assert.throws(
+      () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, { type: "founder", id: "founder:other" }, now),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "RUN_CREATION_UNAUTHORIZED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("emergency stop and assignment attempt limits block new run queue entries", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const input = assignmentInput(scope, operationId);
+    const { assignment } = createAgentAssignment(db, { ...input, limits: { ...input.limits, maxAttempts: 1 } }, founder.id, now);
+    decideAgentAssignment(db, {
+      scope, assignmentId: assignment.id, expectedVersion: 1,
+      decision: "approve", reason: "Approve one bounded attempt."
+    }, founder.id, now);
+    setEmergencyControl(db, {
+      organizationId: scope.organizationId, ventureId: scope.ventureId,
+      state: "stopped", actorId: founder.id, reason: "Contain an incident", occurredAt: now
+    }, founder);
+    assert.throws(
+      () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "EMERGENCY_STOP"
+    );
+    setEmergencyControl(db, {
+      organizationId: scope.organizationId, ventureId: scope.ventureId,
+      state: "resumed", actorId: founder.id, reason: "Incident resolved", occurredAt: "2026-12-08T00:10:00.000Z"
+    }, founder);
+    createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, "2026-12-08T00:11:00.000Z");
+    assert.throws(
+      () => createAgentRun(db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, "2026-12-08T00:12:00.000Z"),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "ATTEMPT_LIMIT_REACHED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("queued run records do not reserve budget or imply execution", () => {
+  const { db, scope, operationId } = setup();
+  try {
+    const { assignment } = createAgentAssignment(db, assignmentInput(scope, operationId), founder.id, now);
+    decideAgentAssignment(db, {
+      scope, assignmentId: assignment.id, expectedVersion: 1,
+      decision: "approve", reason: "Approve the bounded research run."
+    }, founder.id, now);
+    const queued = createAgentRun(
+      db, { scope, assignmentId: assignment.id, idempotencyKey: randomUUID() }, founder, now
+    );
+    assert.equal(queued.run.status, "queued");
+    assert.equal(queued.run.startedAt, undefined);
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 0);
+    const event = listAgentRunEvents(db, queued.run.id)[0];
+    assert.equal((event?.payload as { budgetReservation?: string }).budgetReservation, "pending");
   } finally {
     db.close();
   }

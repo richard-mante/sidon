@@ -2,6 +2,7 @@ import { chmodSync } from "node:fs";
 import Database from "better-sqlite3";
 import { initializeAgentRegistry } from "./agent-registry.js";
 import { initializeAgentExecutionStore } from "./agent-execution-store.js";
+import { initializeAgentRunStore } from "./agent-run-store.js";
 import { initializeControlStore } from "./control-store.js";
 import { initializeIdentityStore } from "./identity-store.js";
 import { initializeOperationStore } from "./operation-store.js";
@@ -95,6 +96,9 @@ const migrations: Record<number, Migration> = {
   },
   20(db) {
     migrateKnowledgeGraphToWorkspaceContext(db);
+  },
+  21(db) {
+    initializeAgentRunStore(db);
   }
 };
 

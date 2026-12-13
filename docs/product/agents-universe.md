@@ -37,21 +37,21 @@ The runtime and desktop workspace support durable, venture-scoped assignment pro
 - Proposal and decision events are append-only.
 - The desktop workspace displays the real proposal status, limits, capability references and recorded decision events.
 
-An approved assignment is **not** an executing agent. It does not acquire an execution lease, reserve budget, transition to ready/active, or create a run. Those transitions remain blocked until the corresponding capability, budget, lease, verification and worker runtime controls are implemented.
+An approved assignment is **not** an executing agent. The founder who approved it can create a durable queued run record. Queueing respects the assignment attempt limit and is blocked by an active organization/venture emergency stop. Budget reservation is deliberately deferred until a worker is ready to acquire an execution lease, so abandoned queue records cannot hold funds indefinitely. Run records and their events are persisted and scope-checked. A queued run does not reserve budget, acquire an execution lease, transition to starting/running, invoke a model or tool, or imply work has begun. A worker, trusted lease, capability revalidation, tool broker and independent verification are still outstanding.
 
 ## Governance boundaries
 
-- Creating a profile does not activate an agent, start a run, grant tools or permissions, create a budget, or authorize spending.
+- Creating a profile does not activate an agent, grant tools or permissions, create a budget, or authorize spending. Only the founder who approved an assignment may queue a run. Queueing does not reserve budget; a worker must reserve budget before execution can begin.
 - A reference count is not proof that a capability is available, healthy or authorized at runtime.
 - A lifecycle label is displayed exactly from the runtime's persisted value; the UI does not synthesize activity.
 - Venture and project scope remains owned by the runtime. Portfolio-level summaries must not widen an agent's access.
-- Agent runs, execution traces, artifacts, evidence, handoffs, pause/cancel controls and outcomes must be backed by their governed runtime records before they are presented as live. Assignment proposals and founder decisions are persisted; execution is not yet implemented.
+- Queued run records and append-only queue events are persisted. They are not execution traces or proof of agent activity. Workers, execution leases, tool invocation, artifacts, evidence, handoffs, pause/cancel controls and verified outcomes remain unimplemented.
 
 ## Next increments
 
 1. Agent detail view with explicit version history and linked skills, procedures, knowledge collections, tools and permission grants.
-2. Expand the assignment workspace with dependency selection, linked capability inspection and explicit budget reservation once the policy/budget runtime is connected.
-3. Execution timeline sourced from append-only run events, with evidence and artifact navigation.
+2. Connect queued runs to a durable worker with leases, crash recovery, cancellation and policy/capability revalidation before execution.
+3. Build the execution timeline from append-only run events, then add evidence and artifact navigation.
 4. Human approval and bounded control surfaces for pause, resume or cancel where the runtime contract supports them.
 5. Department/role-family views driven by explicit persisted taxonomy, not guessed from labels.
 6. Agent-to-agent handoffs and cross-agent collaboration, scoped to the same venture unless an explicit policy allows otherwise.

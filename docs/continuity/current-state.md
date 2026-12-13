@@ -2,11 +2,11 @@
 
 > Live handoff snapshot. Recheck GitHub, open PRs and CI before relying on time-sensitive status.
 
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-13
 **Default branch:** main
-**Latest main commit:** dff271868e0d7d7740d6e4305cb46ccca0550bed
-**Latest merged PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
-**Recent implementation PR:** [#127 — Rebuild SIDON's primary interface as a JARVIS cockpit](https://github.com/richard-mante/sidon/pull/127)
+**Latest main commit:** 30900d4c7dabb2009e057ddfd5095f884c7bfd26
+**Latest merged PR:** [#174 — Ground personal SIDON replies in Knowledge Universe](https://github.com/richard-mante/sidon/pull/174)
+**Recent implementation PR:** [#174 — Ground personal SIDON replies in Knowledge Universe](https://github.com/richard-mante/sidon/pull/174)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
 **Recent product direction PR:** [#122 — Define SIDON JARVIS presence and governed computer operation](https://github.com/richard-mante/sidon/pull/122)
 **Recent documentation PR:** [#118 — Document SIDON's organization operating model and AI handoff](https://github.com/richard-mante/sidon/pull/118)
@@ -16,19 +16,45 @@
 **Latest source-level implementation audit:** [Runtime and organization implementation reconciliation](../architecture/implementation-reconciliation.md)
 **Mandatory AI handoff:** [AI-HANDOFF.md](AI-HANDOFF.md)
 
-## Current reorientation — read before older historical status
+## Reconciled implementation state — 2026-12-13
 
-The 2026-12-08 source-level reconciliation confirms that the main foundations exist but are not yet joined into an executable organization. A first assignment/run contract and pure lifecycle state-machine layer has since been added; it is not yet persisted or exposed through runtime IPC. In particular, operation intake/history, agent profiles, policy/procedure registries, conversations and Knowledge are separate capabilities; there is no durable assignment → run → tool broker → evidence → independent validation chain. See the implementation reconciliation for the exact route/store map and next vertical slice.
+This section supersedes older status snapshots below. Historical entries remain as a record of earlier implementation stages; they must not be read as the latest state.
 
-SIDON is a private AI-operated organization workspace. The founder is CEO; SIDON Central coordinates departments and specialized agents across multiple independent ventures. The chat is the front door; the organization is the product. The canonical product model defines the organization, venture lifecycle, repository onboarding, interactive agent workspaces and delivery slices.
+**Main:** commit `30900d4c7dabb2009e057ddfd5095f884c7bfd26`, the merge commit for PR #174, dated 2026-12-13 04:06 UTC.
 
-PR #117 merged runtime-owned identity and active organization/venture context into Ollama and NVIDIA inference. This fixes a foundational identity/context gap; it does not implement the organization runtime or executable agents. Its authored tests have not been run in this session.
+### Implemented on main
 
-Preserve existing foundations: Tauri 2/React desktop and authenticated runtime boundary; SQLite organization/venture scopes; persistent conversations and Ollama/NVIDIA inference; Model Hub and specialist adapters; operation/task records and event history; agent profile/skill registry; Knowledge source/document/chunk ingestion, lexical search and evidence-backed entity/claim graph; Jarvis particle presence; Base UI + Animate UI.
+- **Founder/JARVIS shell:** Tauri 2 + React desktop, authenticated native/runtime boundary, immersive central assistant, conversation dock, navigation and model selection. The full voice, computer-use and telemetry path is still incomplete.
+- **Organization and venture foundation:** scoped organizations/ventures, operations and history, agent profiles/skills, procedure governance, policy/approval stores, budgets and emergency-stop records.
+- **Agent assignment proposals:** durable, scope-checked proposals linked to classified operations, exact acceptance criteria and immutable agent profile versions; founder decisions and append-only assignment history; desktop proposal workspace.
+- **Workspace foundation:** canonical workspace registry/membership, personal workspaces, independent workspace selection, workspace-scoped conversations and tasks. Personal tasks support capture/list, audited edits, completion/reopen, archive/restore.
+- **Personal Knowledge Universe:** scoped Markdown/plain-text ingestion and lexical search, private local Markdown vault export/synchronization, workspace-owned evidence graph, human review, exact cited-source passage inspection and credential-redacted knowledge retrieval in personal assistant replies.
+- **Model Hub:** local Ollama and consent-gated NVIDIA chat/specialist integrations. No paid inference fallback is permitted.
 
-**SIDON is not yet a functioning autonomous organization or computer-operating assistant.** Complete agent harness, secure tool broker, durable multi-agent orchestration, department routing, repository scanning, safe tool installation, Knowledge retrieval in agent runs, event-derived Operations Universe, autonomous opportunity discovery and unified live agent workspaces, general natural-language action planning, computer-use adapters, push-to-talk capture/STT/TTS playback, runtime-driven presence states and system telemetry remain incomplete or not connected.
+### Important remaining gaps
 
-**Verification:** PR #127 merged. PR #128 has now been merged. It vendors the actual MIT-licensed `mmdalipour/particle-morph` engine and replaces the initial custom renderer. The package adds Three.js, React Three Fiber 9 and GSAP workspace dependencies, but `pnpm-lock.yaml` has not yet been regenerated. Therefore `pnpm install --frozen-lockfile` may fail until the lockfile is refreshed. No local install, typecheck, desktop build or visual review has been performed; GitHub Actions runner attempts failed before exposing job steps/logs, so no source-level CI diagnosis is available. The cockpit and particle morph must be visually checked on the founder's Zorin Linux desktop.
+- Agent assignment approval is not agent execution. Main does not yet have a durable run worker, execution lease/heartbeat, crash recovery, checkpoints, retries, cancellation, secure tool broker, artifact/evidence store or independent acceptance verifier.
+- Budget, permission, approval and emergency-stop foundations exist, but they are not yet joined into a complete per-tool execution path. A worker must reserve budget and re-evaluate authorization immediately before every side effect.
+- Organization-wide department identity/routing, agent handoffs, repository onboarding, event-derived Operations Universe, opportunity discovery and a complete autonomous venture lifecycle remain incomplete or disconnected.
+- JARVIS push-to-talk, STT/TTS, interruption, runtime-driven listening/speaking/executing presence, external computer-use adapters and Linux telemetry remain incomplete.
+- The full Knowledge Universe is not finished: personal lexical retrieval is connected to personal replies, but semantic retrieval, complete venture retrieval in agent runs, broader source connectors/versioning and a complete learning pipeline remain outstanding.
+
+### Verification evidence
+
+The latest inspected GitHub Actions push run for main commit `30900d4c7dabb2009e057ddfd5095f884c7bfd26` is run [#49064938461](https://github.com/richard-mante/sidon/actions/runs/49064938461). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
+
+### Current continuation sequence
+
+1. Complete the durable agent run lifecycle without enabling model/tool side effects prematurely.
+2. Add a recoverable worker with atomic budget reservation, execution leases, emergency-stop and permission revalidation, cancellation and immutable run events.
+3. Add the fail-closed tool broker and bounded read-only repository inspection as the first real execution capability.
+4. Connect run evidence/artifacts to independent acceptance verification and operation outcomes.
+5. Integrate scoped Knowledge retrieval into venture conversations and agent runs.
+6. Build event-derived Operations Universe and department/agent routing on canonical records.
+
+### Current working branch
+
+`feat/durable-agent-run-ledger` is being prepared from current main. It adds a durable, scope-checked queued-run record and append-only queue history for founder-approved assignments. Queue records are not execution: they do not reserve budget, start workers, acquire leases or invoke tools. Budget reservation must occur when a worker is ready to claim a run. This branch has not been merged and its tests/builds have not yet been executed.
 
 ## Accepted JARVIS experience and command operation
 
