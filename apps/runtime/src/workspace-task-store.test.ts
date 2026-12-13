@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
-import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, migrateTasksToArchiveLifecycle, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 
 test("personal workspace tasks are stored against the workspace and idempotent", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-tasks-"));
@@ -99,6 +99,18 @@ test("personal workspace tasks are stored against the workspace and idempotent",
     assert.throws(
       () => db.prepare("DELETE FROM workspace_task_edit_events WHERE id=?").run(editEventId),
       /append-only/
+    );
+    migrateTasksToArchiveLifecycle(db);
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      5
+    );
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_edit_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      1
     );
     const eventId = (db.prepare("SELECT id FROM workspace_task_status_events WHERE task_id=? ORDER BY occurred_at DESC LIMIT 1")
       .get(first.task.id) as { id: string }).id;
