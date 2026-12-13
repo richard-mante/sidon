@@ -9,7 +9,7 @@ import {
 } from "@sidon/contracts";
 import { getAgentProfile } from "./agent-registry.js";
 import { getAgentAssignment } from "./agent-execution-store.js";
-import { getOperation } from "./operation-store.js";
+import { getOperation, transitionOperation } from "./operation-store.js";
 import {
   isEmergencyStopActive,
   releaseBudgetReservation,
@@ -160,7 +160,8 @@ function activeAssignmentGrants(
 function assertAssignmentCanStart(
   db: Database.Database,
   assignment: AgentAssignmentRecord,
-  now: string
+  now: string,
+  expectedOperationStatus: "ready" | "running"
 ): void {
   if (assignment.status !== "approved" || !assignment.approvedAt || !assignment.approvedBy) {
     throw new AgentRunWorkerError("ASSIGNMENT_NOT_APPROVED", "Only a currently approved assignment can be claimed.");
@@ -170,8 +171,13 @@ function assertAssignmentCanStart(
       operation.scope.organizationId !== assignment.scope.organizationId ||
       operation.scope.ventureId !== assignment.scope.ventureId ||
       (operation.scope.projectId ?? null) !== (assignment.scope.projectId ?? null) ||
-      ["needs_clarification", "awaiting_approval", "blocked", "completed", "partially_completed", "rejected", "failed", "cancelled", "suspended"].includes(operation.status)) {
-    throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation is missing, out of scope or no longer executable.");
+      operation.status !== expectedOperationStatus) {
+    throw new AgentRunWorkerError(
+      "OPERATION_NOT_EXECUTABLE",
+      expectedOperationStatus === "ready"
+        ? "The linked operation must be ready before a worker can acquire its first lease."
+        : "The linked operation must remain running while its worker lease is active."
+    );
   }
   const registered = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
   if (!registered ||
@@ -257,7 +263,7 @@ export function claimAgentRun(
     const assignment = getAgentAssignment(db, run.assignmentId);
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The approved assignment no longer exists.");
     assertScopeMatches(assignment.scope, input.scope);
-    assertAssignmentCanStart(db, assignment, now);
+    assertAssignmentCanStart(db, assignment, now, "ready");
 
     const queuedEvent = db.prepare(`
       SELECT payload_json FROM agent_run_events
@@ -313,6 +319,19 @@ export function claimAgentRun(
     if (update.changes !== 1) {
       throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed while the worker was acquiring its lease.");
     }
+    const currentOperation = getOperation(db, assignment.operationId);
+    if (!currentOperation || currentOperation.status !== "ready") {
+      throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation is no longer ready for execution.");
+    }
+    transitionOperation(db, {
+      operationId: currentOperation.id,
+      expectedVersion: currentOperation.version,
+      from: "ready",
+      to: "running",
+      actorId: `worker:${input.workerId}`,
+      reason: "A governed agent run acquired its execution lease.",
+      occurredAt: now
+    }, { authorizationSatisfied: true, executionLeaseAcquired: true });
     db.prepare(`
       INSERT INTO agent_run_leases(
         run_id, worker_id, token_hash, acquired_at, heartbeat_at, expires_at,
@@ -390,7 +409,7 @@ export function heartbeatAgentRunLease(
     }
     const assignment = getAgentAssignment(db, String(run.assignment_id));
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
-    assertAssignmentCanStart(db, assignment, now);
+    assertAssignmentCanStart(db, assignment, now, "running");
     const queueEvent = db.prepare(`
       SELECT payload_json FROM agent_run_events
       WHERE run_id = ? AND event_type = 'agent.run.queued'
@@ -435,6 +454,21 @@ export function recoverExpiredAgentRunLease(
     if (!runRow || String(runRow.status) !== "running") {
       throw new AgentRunWorkerError("RUN_STATE_INVALID", "An expired lease must belong to a running run.");
     }
+    const operation = getOperation(db, String(runRow.assignment_id) === "" ? "" : String(
+      (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(String(runRow.assignment_id)) as Row | undefined)?.operation_id ?? ""
+    ));
+    if (!operation || operation.status !== "running") {
+      throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The interrupted run's operation must still be running for recovery.");
+    }
+    transitionOperation(db, {
+      operationId: operation.id,
+      expectedVersion: operation.version,
+      from: "running",
+      to: "blocked",
+      actorId: "system:agent-run-recovery",
+      reason: "The worker lease expired; execution is interrupted and requires reconciliation before the operation can resume.",
+      occurredAt: now
+    }, {});
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : undefined;
     if (reservationGroupId) {
       releaseBudgetReservation(db, {
