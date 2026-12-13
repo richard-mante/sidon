@@ -268,6 +268,8 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
           });
       if (activeScopeKey.current === requestedScopeKey) {
         setSelectedClaimId(result.claim.id);
+        setSourcePreview(null);
+        setDocumentDetail(null);
         setClaimFormOpen(false);
         setPredicate("");
         setObjectText("");
@@ -470,7 +472,7 @@ export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
             if (!source || !target) return null;
             const sourceName = entityById.get(edge.sourceEntityId)?.canonicalName ?? "Entity";
             const targetName = entityById.get(edge.targetEntityId)?.canonicalName ?? "entity";
-            return <g key={edge.id} role="button" tabIndex={0} aria-label={sourceName + " " + edge.predicate + " " + targetName} onClick={() => { setSelectedClaimId(edge.id); setRationale(""); setSourcePreview(null); setDocumentDetail(null); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { setSelectedClaimId(edge.id); setRationale(""); } }} className="cursor-pointer">
+            return <g key={edge.id} role="button" tabIndex={0} aria-label={sourceName + " " + edge.predicate + " " + targetName} onClick={() => { setSelectedClaimId(edge.id); setRationale(""); setSourcePreview(null); setDocumentDetail(null); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { setSelectedClaimId(edge.id); setRationale(""); setSourcePreview(null); setDocumentDetail(null); } }} className="cursor-pointer">
               <line x1={source.x} y1={source.y} x2={target.x} y2={target.y} stroke="#456b6c" strokeWidth="2" markerEnd="url(#knowledge-graph-arrow)" />
               <text x={(source.x + target.x) / 2} y={(source.y + target.y) / 2 - 8} fill="#a8c4bd" fontSize="11" textAnchor="middle">{edge.predicate.slice(0, 28)}</text>
             </g>;
