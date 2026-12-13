@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { initializeKnowledgeGraph } from "./knowledge-graph.js";
+import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { migrateKnowledgeToWorkspaceContext } from "./workspace-knowledge-store.js";
 
 test("knowledge workspace migration preserves venture sources, documents and chunks", () => {
@@ -51,6 +52,7 @@ test("knowledge workspace migration preserves venture sources, documents and chu
       title: "Legacy document"
     });
     assert.equal((db.prepare("SELECT content FROM knowledge_chunks WHERE id='chunk-legacy'").get() as { content: string }).content, "Preserve this knowledge.");
+    assert.equal(searchKnowledgeChunks(db, { scope: { organizationId: "legacy-org", ventureId: "legacy-venture" }, query: "preserve", limit: 20 }).length, 1);
     assert.deepEqual(db.pragma("foreign_key_check"), []);
     assert.throws(
       () => db.prepare("UPDATE knowledge_chunks SET content='tampered' WHERE id='chunk-legacy'").run(),
