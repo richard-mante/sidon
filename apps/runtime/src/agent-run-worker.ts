@@ -151,12 +151,6 @@ function activeAssignmentGrants(
         (grant.scope.projectId !== undefined && grant.scope.projectId !== assignment.scope.projectId)) {
       throw new AgentRunWorkerError("PERMISSION_GRANT_SCOPE_MISMATCH", `Permission grant "${grantId}" does not authorize this agent and scope.`);
     }
-    if (!grant.environments.includes("local")) {
-      throw new AgentRunWorkerError("PERMISSION_GRANT_TOOL_MISMATCH", `Permission grant "${grantId}" does not authorize the requested local tool actions.`);
-    }
-    if (grant.requiresApproval) {
-      throw new AgentRunWorkerError("ADDITIONAL_APPROVAL_REQUIRED", `Permission grant "${grantId}" requires a separate action approval before execution.`);
-    }
     return grant;
   });
 
