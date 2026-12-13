@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createKnowledgeDocument, initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
+import { migrateKnowledgeToWorkspaceContext, createWorkspaceKnowledgeDocument } from "./workspace-knowledge-store.js";
+import { migrateKnowledgeGraphToWorkspaceContext, createWorkspaceKnowledgeClaim, createWorkspaceKnowledgeEntity, getWorkspaceKnowledgeGraph, listWorkspaceKnowledgeClaims, listWorkspaceKnowledgeEntities, reviewWorkspaceKnowledgeClaim } from "./workspace-knowledge-graph-store.js";
 import {
   createKnowledgeClaim,
   createKnowledgeEntity,
@@ -21,6 +23,9 @@ function setup() {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   db.exec(`
+    CREATE TABLE workspaces (id TEXT PRIMARY KEY, organization_id TEXT, kind TEXT NOT NULL);
+    INSERT INTO workspaces(id, organization_id, kind) VALUES ('founder', 'founder', 'organization');
+    INSERT INTO workspaces(id, organization_id, kind) VALUES ('personal-founder', NULL, 'personal');
     CREATE TABLE ventures (organization_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (organization_id, id));
     INSERT INTO ventures(organization_id, id) VALUES ('founder', 'sandbox');
     INSERT INTO ventures(organization_id, id) VALUES ('founder', 'private');
@@ -28,6 +33,9 @@ function setup() {
   initializeKnowledgeStore(db);
   initializeKnowledgeSearch(db);
   initializeKnowledgeGraph(db);
+  migrateKnowledgeToWorkspaceContext(db);
+  initializeKnowledgeSearch(db);
+  migrateKnowledgeGraphToWorkspaceContext(db);
   return db;
 }
 
@@ -162,5 +170,49 @@ test("knowledge entities, claims, evidence and review history are append-only", 
     assert.throws(() => db.prepare("DELETE FROM knowledge_claims WHERE id=?").run(created.claim.id), /retained/);
     assert.throws(() => db.prepare("UPDATE knowledge_evidence SET excerpt='Changed' WHERE claim_id=?").run(created.claim.id), /immutable/);
     assert.throws(() => db.prepare("DELETE FROM knowledge_claim_reviews WHERE claim_id=?").run(created.claim.id), /retained/);
+  } finally { db.close(); }
+});
+
+test("personal workspace graph uses same-workspace entities, exact evidence, idempotency and human review", () => {
+  const db = setup();
+  try {
+    const source = createWorkspaceKnowledgeDocument(db, {
+      workspaceId: "personal-founder",
+      source: { title: "Personal SIDON notes", type: "internal_artifact", origin: "internal", license: "original", usageConstraints: "Private to this personal workspace.", acquiredAt },
+      document: { title: "SIDON overview", mediaType: "text/markdown" },
+      content: "SIDON connects personal knowledge through evidence-backed relationships.",
+      idempotencyKey: randomUUID()
+    }, "founder");
+    const sidon = createWorkspaceKnowledgeEntity(db, { workspaceId: "personal-founder", entityType: "project", canonicalName: "SIDON" }, "founder");
+    const concept = createWorkspaceKnowledgeEntity(db, { workspaceId: "personal-founder", entityType: "concept", canonicalName: "Evidence-backed knowledge" }, "founder");
+    const duplicate = createWorkspaceKnowledgeEntity(db, { workspaceId: "personal-founder", entityType: "project", canonicalName: " sidon " }, "founder");
+    assert.equal(duplicate.id, sidon.id);
+    assert.equal(listWorkspaceKnowledgeEntities(db, { workspaceId: "personal-founder" }).length, 2);
+    const excerpt = "SIDON connects personal knowledge through evidence-backed relationships.";
+    const chunk = source.chunks[0]!;
+    const startOffset = chunk.content.indexOf(excerpt);
+    const payload = {
+      workspaceId: "personal-founder", subjectEntityId: sidon.id, predicate: "connects through",
+      object: { type: "entity" as const, entityId: concept.id },
+      evidence: [{ documentId: source.document.id, chunkId: chunk.id, startOffset: chunk.startOffset + startOffset, endOffset: chunk.startOffset + startOffset + excerpt.length, excerpt }],
+      idempotencyKey: randomUUID()
+    };
+    const created = createWorkspaceKnowledgeClaim(db, payload, "founder");
+    const replay = createWorkspaceKnowledgeClaim(db, payload, "founder");
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.claim.id, created.claim.id);
+    assert.equal(created.claim.status, "proposed");
+    assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 0);
+    const accepted = reviewWorkspaceKnowledgeClaim(db, { workspaceId: "personal-founder", claimId: created.claim.id, decision: "accepted", rationale: "The source passage directly supports this relationship." }, "founder");
+    assert.equal(accepted.status, "accepted");
+    assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 1);
+    assert.equal(listWorkspaceKnowledgeClaims(db, { workspaceId: "personal-founder" }).length, 1);
+    reviewWorkspaceKnowledgeClaim(db, { workspaceId: "personal-founder", claimId: created.claim.id, decision: "rejected", rationale: "A later review supersedes the earlier acceptance." }, "founder");
+    assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 0);
+    const ventureEntity = createKnowledgeEntity(db, { scope, entityType: "project", canonicalName: "Venture-only entity" }, "founder");
+    assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), subjectEntityId: ventureEntity.id }, "founder"), /subject entity does not exist in this personal workspace/);
+    assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), evidence: [{ ...payload.evidence[0]!, excerpt: "X".repeat(excerpt.length) }] }, "founder"), /Evidence excerpt must exactly match/);
+    assert.equal(listWorkspaceKnowledgeEntities(db, { workspaceId: "personal-founder" }).length, 2);
+    assert.equal(listWorkspaceKnowledgeEntities(db, { workspaceId: "founder" }).length, 0);
   } finally { db.close(); }
 });
