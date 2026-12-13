@@ -41,7 +41,7 @@ An approved assignment is **not** an executing agent. The founder who approved i
 
 ## Governance boundaries
 
-- Creating a profile does not activate an agent, grant tools or permissions, create a budget, or authorize spending. Only the founder who approved an assignment may queue a run, and queueing requires a successful budget reservation.
+- Creating a profile does not activate an agent, grant tools or permissions, create a budget, or authorize spending. Only the founder who approved an assignment may queue a run. Queueing does not reserve budget; a worker must reserve budget before execution can begin.
 - A reference count is not proof that a capability is available, healthy or authorized at runtime.
 - A lifecycle label is displayed exactly from the runtime's persisted value; the UI does not synthesize activity.
 - Venture and project scope remains owned by the runtime. Portfolio-level summaries must not widen an agent's access.
