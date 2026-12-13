@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 15);
+    assert.equal(db.pragma("user_version", { simple: true }), 16);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
@@ -33,7 +33,7 @@ test("runtime database migration is safe to run again on an existing database", 
 
     const second = openRuntimeDatabase(databasePath);
     try {
-      assert.equal(second.pragma("user_version", { simple: true }), 15);
+      assert.equal(second.pragma("user_version", { simple: true }), 16);
       assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
       assert.equal(
         second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
@@ -59,6 +59,7 @@ test("runtime database migration is safe to run again on an existing database", 
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'personal_workspace_owners'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tasks'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_task_status_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_task_edit_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM pragma_table_info('tasks') WHERE name='workspace_id'").get() !== undefined, true);
       assert.equal(getWorkspaceRole(second, "founder:local", "founder"), "owner");
       const workspace = second.prepare("SELECT id,kind,organization_id,name FROM workspaces WHERE organization_id='founder'").get() as {
