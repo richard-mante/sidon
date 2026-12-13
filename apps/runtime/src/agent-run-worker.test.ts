@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import Database from "better-sqlite3";
+import test from "node:test";
+import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
+import { createOperation, initializeOperationStore } from "./operation-store.js";
+import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
+import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
+import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
+import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
+import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents } from "./agent-run-store.js";
+import {
+  AgentRunWorkerError,
+  claimAgentRun,
+  heartbeatAgentRunLease,
+  initializeAgentRunWorkerStore,
+  recoverExpiredAgentRunLease
+} from "./agent-run-worker.js";
+
+const now = "2026-12-13T20:00:00.000Z";
+const founder = { type: "founder" as const, id: "founder:local" };
+const criteria = [{
+  id: "deliverable",
+  description: "Produce a reviewed deliverable with evidence",
+  mandatory: true,
+  verificationMethod: "human" as const,
+  evidenceType: "review-report"
+}];
+
+function setup(options: { budget?: boolean; grant?: boolean } = {}) {
+  const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
+  initializeOrganizationStore(db);
+  initializeOperationStore(db);
+  initializeAgentRegistry(db);
+  initializeAgentExecutionStore(db);
+  initializeControlStore(db);
+  initializePolicyStore(db);
+  initializeAgentRunStore(db);
+  initializeAgentRunWorkerStore(db);
+
+  const organization = createOrganization(db, { name: "SIDON Worker Test", slug: "sidon-worker-test" }, founder, now);
+  const venture = createVenture(db, {
+    organizationId: organization.id, name: "Worker Test Venture", slug: "worker-test-venture"
+  }, founder, now);
+  const scope = { organizationId: organization.id, ventureId: venture.id };
+  const operationResult = createOperation(db, {
+    scope,
+    objective: "Inspect a repository and produce an evidence-backed report",
+    category: "research",
+    priority: "normal",
+    requestedBy: founder.id,
+    idempotencyKey: randomUUID()
+  }, now);
+  db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
+    .run(JSON.stringify(criteria), operationResult.operation.id);
+
+  registerAgentProfile(db, {
+    agentId: "agent:research",
+    profileVersion: 1,
+    name: "Research Analyst",
+    role: "research-analyst",
+    lifecycle: "proposed",
+    scope: { organizationId: organization.id, ventureIds: [venture.id], projectIds: [] },
+    skills: [],
+    knowledgeCollectionRefs: [],
+    procedureRefs: [],
+    toolRefs: ["repository.read"],
+    permissionGrantRefs: ["grant:repository.read"],
+    learningObjectives: ["Produce evidence-backed research"],
+    budgetPolicyRef: "budget:research",
+    createdBy: founder.id,
+    createdAt: now,
+    updatedAt: now
+  });
+  db.prepare(`
+    INSERT INTO agent_lifecycle_events(
+      id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at
+    ) VALUES (?, 'agent:research', 1, 'proposed', 'active', ?, 'Worker test fixture activation', '{}', ?)
+  `).run(randomUUID(), founder.id, now);
+
+  if (options.grant !== false) {
+    createPermissionGrant(db, {
+      id: "grant:repository.read",
+      version: 1,
+      scope,
+      subjectType: "agent",
+      subjectId: "agent:research",
+      effect: "allow",
+      actionTypes: ["repository.read"],
+      toolRefs: ["repository.read"],
+      riskCeiling: "low",
+      environments: ["local"],
+      requiresApproval: false,
+      issuedBy: founder.id,
+      issuedAt: now,
+      expiresAt: "2027-01-01T00:00:00.000Z"
+    }, founder, "Authorize bounded repository read access in the test fixture.");
+  }
+  if (options.budget !== false) {
+    createBudgetLimit(db, {
+      id: "budget:venture",
+      version: 1,
+      scope,
+      scopeType: "venture",
+      scopeId: venture.id,
+      amount: 50,
+      currency: "USD",
+      startsAt: "2026-12-13T00:00:00.000Z",
+      endsAt: "2027-01-01T00:00:00.000Z",
+      createdBy: founder.id,
+      createdAt: now
+    }, founder);
+  }
+
+  const { assignment } = createAgentAssignment(db, {
+    scope,
+    operationId: operationResult.operation.id,
+    agentId: "agent:research",
+    profileVersion: 1,
+    objective: "Inspect the approved repository and produce a cited findings brief",
+    inputRefs: ["repository://workspace/project"],
+    dependsOnAssignmentIds: [],
+    acceptanceCriteria: criteria,
+    allowedToolRefs: ["repository.read"],
+    permissionGrantRefs: ["grant:repository.read"],
+    budgetPolicyRef: "budget:research",
+    limits: {
+      maxAttempts: 2,
+      maxDurationSeconds: 3600,
+      maxCost: { amount: 5, currency: "USD" }
+    },
+    idempotencyKey: randomUUID()
+  }, founder.id, now);
+  decideAgentAssignment(db, {
+    scope,
+    assignmentId: assignment.id,
+    expectedVersion: 1,
+    decision: "approve",
+    reason: "Approve the bounded, read-only repository inspection."
+  }, founder.id, now);
+  const queued = createAgentRun(db, {
+    scope, assignmentId: assignment.id, idempotencyKey: randomUUID()
+  }, founder, now);
+  return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
+}
+
+test("claims a queued run once, stores only a token digest and reserves its approved cost ceiling", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:test-a", leaseSeconds: 60
+    }, now);
+    assert.equal(lease.run.status, "running");
+    assert.equal(lease.workerId, "worker:test-a");
+    assert.equal(lease.expiresAt, "2026-12-13T20:01:00.000Z");
+    assert.equal(lease.reservationGroupId !== undefined, true);
+    const stored = db.prepare("SELECT token_hash FROM agent_run_leases WHERE run_id = ?").get(runId) as { token_hash: string };
+    assert.notEqual(stored.token_hash, lease.leaseToken);
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations WHERE group_id = ?").get(lease.reservationGroupId) as { count: number }).count, 1);
+    assert.throws(
+      () => claimAgentRun(db, { runId, scope, workerId: "worker:test-b", leaseSeconds: 60 }, now),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "RUN_NOT_QUEUED"
+    );
+    assert.equal(listAgentRunEvents(db, runId).some(event => event.eventType === "agent.run.claimed"), true);
+  } finally {
+    db.close();
+  }
+});
+
+test("renews only the current lease and rejects stale tokens and workers", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:test-a", leaseSeconds: 60 }, now);
+    const heartbeat = heartbeatAgentRunLease(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken, leaseSeconds: 60
+    }, "2026-12-13T20:00:30.000Z");
+    assert.equal(heartbeat.expiresAt, "2026-12-13T20:01:30.000Z");
+    assert.throws(
+      () => heartbeatAgentRunLease(db, {
+        runId, workerId: lease.workerId, leaseToken: "stale-token", leaseSeconds: 60
+      }, "2026-12-13T20:00:40.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "LEASE_NOT_OWNED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("an expired lease is interrupted, its unused budget is released and its token can no longer heartbeat", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:crashed", leaseSeconds: 10 }, now);
+    const recovered = recoverExpiredAgentRunLease(db, runId, "2026-12-13T20:00:11.000Z");
+    assert.equal(recovered.recovered, true);
+    assert.equal(recovered.run?.status, "interrupted");
+    assert.equal(recovered.run?.finishedAt, "2026-12-13T20:00:11.000Z");
+    const reservationEvents = db.prepare(`
+      SELECT e.status FROM budget_reservation_events e
+      JOIN budget_reservations r ON r.id = e.reservation_id
+      WHERE r.group_id = ? ORDER BY e.sequence
+    `).all(lease.reservationGroupId) as Array<{ status: string }>;
+    assert.deepEqual(reservationEvents.map(event => event.status), ["reserved", "released"]);
+    assert.equal(recoverExpiredAgentRunLease(db, runId, "2026-12-13T20:00:12.000Z").recovered, false);
+    assert.throws(
+      () => heartbeatAgentRunLease(db, {
+        runId, workerId: lease.workerId, leaseToken: lease.leaseToken, leaseSeconds: 60
+      }, "2026-12-13T20:00:12.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "LEASE_NOT_OWNED"
+    );
+    assert.equal(getAgentRun(db, runId)?.status, "interrupted");
+  } finally {
+    db.close();
+  }
+});
+
+test("claim fails closed when the permission grant is absent or revoked", () => {
+  const missing = setup({ grant: false });
+  try {
+    assert.throws(
+      () => claimAgentRun(missing.db, {
+        runId: missing.runId, scope: missing.scope, workerId: "worker:no-grant", leaseSeconds: 60
+      }, now),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "PERMISSION_GRANT_INACTIVE"
+    );
+  } finally {
+    missing.db.close();
+  }
+
+  const revoked = setup();
+  try {
+    revoked.db.prepare(`
+      INSERT INTO permission_grant_events(id, grant_id, grant_version, event_type, actor_id, reason, occurred_at)
+      VALUES (?, 'grant:repository.read', 1, 'revoked', ?, 'Test revocation', ?)
+    `).run(randomUUID(), founder.id, now);
+    assert.throws(
+      () => claimAgentRun(revoked.db, {
+        runId: revoked.runId, scope: revoked.scope, workerId: "worker:revoked", leaseSeconds: 60
+      }, "2026-12-13T20:00:01.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "PERMISSION_GRANT_INACTIVE"
+    );
+  } finally {
+    revoked.db.close();
+  }
+});
+
+test("claim fails closed without an active budget or during emergency stop", () => {
+  const noBudget = setup({ budget: false });
+  try {
+    assert.throws(
+      () => claimAgentRun(noBudget.db, {
+        runId: noBudget.runId, scope: noBudget.scope, workerId: "worker:no-budget", leaseSeconds: 60
+      }, now),
+      /No active budget covers this scope/
+    );
+  } finally {
+    noBudget.db.close();
+  }
+
+  const stopped = setup();
+  try {
+    setEmergencyControl(stopped.db, {
+      organizationId: stopped.scope.organizationId,
+      ventureId: stopped.scope.ventureId,
+      state: "stopped",
+      actorId: founder.id,
+      reason: "Test emergency stop",
+      occurredAt: now
+    }, founder);
+    assert.throws(
+      () => claimAgentRun(stopped.db, {
+        runId: stopped.runId, scope: stopped.scope, workerId: "worker:stopped", leaseSeconds: 60
+      }, "2026-12-13T20:00:01.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "EMERGENCY_STOP"
+    );
+  } finally {
+    stopped.db.close();
+  }
+});
+
+test("lease history is append-only", () => {
+  const { db, scope, runId } = setup();
+  try {
+    claimAgentRun(db, { runId, scope, workerId: "worker:history", leaseSeconds: 60 }, now);
+    const event = db.prepare("SELECT id FROM agent_run_lease_events WHERE run_id = ?").get(runId) as { id: string };
+    assert.throws(() => db.prepare("UPDATE agent_run_lease_events SET event_type = 'forged' WHERE id = ?").run(event.id), /append-only/);
+    assert.throws(() => db.prepare("DELETE FROM agent_run_lease_events WHERE id = ?").run(event.id), /append-only/);
+  } finally {
+    db.close();
+  }
+});
