@@ -13,6 +13,10 @@
 - Added tests for idempotency, approval and actor checks, attempt limits, emergency stop, append-only history and schema migration.
 - Updated the Agents Universe specification, README, changelog and current-state handoff.
 
+## Merge outcome
+- PR [#175](https://github.com/richard-mante/sidon/pull/175) was merged to `main` at `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` on 2026-12-13 18:59 UTC.
+- The push workflow run [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017) failed in both runtime and desktop jobs. GitHub exposed no job steps or downloadable logs; the cause is unknown.
+
 ## Safety boundary
 A queued record is not execution. This slice does not reserve budget, start a worker, acquire a lease, invoke a model/tool, create artifacts or mark work complete. Budget reservation is deliberately deferred until a worker is ready to claim the run, avoiding indefinite reservations for abandoned queue records. The future worker must re-check permissions, approval, budget and emergency stop immediately before side effects and must acquire a trusted lease.
 
