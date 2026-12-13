@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { listAccessibleWorkspaces } from "./workspace-registry-store.js";
+import { getWorkspaceMembership, listCurrentWorkspaceMemberships } from "./workspace-membership-registry.js";
 
 test("workspace discovery returns only workspaces with active membership and role", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-discovery-"));
@@ -23,6 +24,16 @@ test("workspace discovery returns only workspaces with active membership and rol
       { id: "founder", kind: "organization", organizationId: "founder", role: "owner" }
     );
     assert.deepEqual(listAccessibleWorkspaces(db, "human:without-membership"), []);
+    assert.deepEqual(getWorkspaceMembership(db, "founder", "founder:local"), {
+      workspaceId: "founder",
+      actorId: "founder:local",
+      role: "owner",
+      status: "active",
+      changedBy: "founder:local",
+      reason: "Canonical membership backfilled from legacy organization and venture grants",
+      occurredAt: founderWorkspaces[0]?.createdAt
+    });
+    assert.equal(listCurrentWorkspaceMemberships(db, "founder:local").length, 1);
   } finally {
     db.close();
     rmSync(directory, { recursive: true, force: true });
