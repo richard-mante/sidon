@@ -857,7 +857,7 @@ fn export_personal_knowledge_vault(
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let listing = runtime.request("workspace.knowledge.documents.list", json!({
         "workspaceId": workspace_id,
-        "limit": 100
+        "limit": 1000
     }))?;
     let document_ids = listing.get("documentIds").and_then(Value::as_array)
         .ok_or_else(|| "Runtime returned an invalid personal knowledge document list.".to_string())?;
