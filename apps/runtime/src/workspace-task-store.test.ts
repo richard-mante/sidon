@@ -49,10 +49,24 @@ test("personal workspace tasks are stored against the workspace and idempotent",
     }))();
     assert.equal(reopened.changed, true);
     assert.equal(reopened.task.status, "queued");
+    const archived = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "archived",
+      actorId: "founder:local"
+    }))();
+    assert.equal(archived.task.status, "archived");
+    const restored = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "queued",
+      actorId: "founder:local"
+    }))();
+    assert.equal(restored.task.status, "queued");
     assert.equal(
       (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
         .get(first.task.id) as { count: number }).count,
-      3
+      5
     );
     const edited = db.transaction(() => updateWorkspaceTask(db, {
       workspaceId: workspace.id,
