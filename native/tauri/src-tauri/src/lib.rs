@@ -921,6 +921,116 @@ fn search_workspace_knowledge(
     }))
 }
 
+
+#[tauri::command]
+fn list_workspace_knowledge_documents(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let listing = runtime.request("workspace.knowledge.documents.list", json!({
+        "workspaceId": workspace_id, "limit": limit.unwrap_or(100), "offset": 0
+    }))?;
+    let ids = listing.get("documentIds").and_then(Value::as_array)
+        .ok_or_else(|| "Runtime returned an invalid personal knowledge document list.".to_string())?;
+    let mut documents = Vec::with_capacity(ids.len());
+    for value in ids {
+        let document_id = value.as_str().ok_or_else(|| "Runtime returned an invalid document identifier.".to_string())?;
+        let detail = runtime.request("workspace.knowledge.documents.get", json!({
+            "workspaceId": workspace_id, "documentId": document_id
+        }))?;
+        let document = detail.get("document").ok_or_else(|| "Runtime returned no document metadata.".to_string())?;
+        let source = detail.get("source").ok_or_else(|| "Runtime returned no source metadata.".to_string())?;
+        documents.push(json!({
+            "id": document.get("id"),
+            "title": document.get("title"),
+            "mediaType": document.get("mediaType"),
+            "sourceTitle": source.get("title")
+        }));
+    }
+    Ok(json!({ "documents": documents }))
+}
+
+#[tauri::command]
+fn get_workspace_knowledge_document(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    document_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.documents.get", json!({
+        "workspaceId": workspace_id, "documentId": document_id
+    }))
+}
+
+#[tauri::command]
+fn create_workspace_knowledge_entity(
+    state: State<'_, AppState>, workspace_id: String, entity_type: String, canonical_name: String, description: String
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.entities.create", json!({
+        "workspaceId": workspace_id, "entityType": entity_type, "canonicalName": canonical_name, "description": description
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_knowledge_entities(
+    state: State<'_, AppState>, workspace_id: String, limit: Option<u32>
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.entities.list", json!({ "workspaceId": workspace_id, "limit": limit.unwrap_or(100) }))
+}
+
+#[tauri::command]
+fn create_workspace_knowledge_claim(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    subject_entity_id: String,
+    predicate: String,
+    object_type: String,
+    object_entity_id: Option<String>,
+    object_text: Option<String>,
+    evidence: Vec<Value>,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let object = match object_type.as_str() {
+        "entity" => json!({ "type": "entity", "entityId": object_entity_id.ok_or_else(|| "An object entity is required.".to_string())? }),
+        "text" => json!({ "type": "text", "text": object_text.ok_or_else(|| "Object text is required.".to_string())? }),
+        _ => return Err("The knowledge claim object type is invalid.".to_string()),
+    };
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.claims.create", json!({
+        "workspaceId": workspace_id, "subjectEntityId": subject_entity_id, "predicate": predicate,
+        "object": object, "evidence": evidence, "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_knowledge_claims(
+    state: State<'_, AppState>, workspace_id: String, limit: Option<u32>
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.claims.list", json!({ "workspaceId": workspace_id, "limit": limit.unwrap_or(100) }))
+}
+
+#[tauri::command]
+fn review_workspace_knowledge_claim(
+    state: State<'_, AppState>, workspace_id: String, claim_id: String, decision: String, rationale: String
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.claims.review", json!({
+        "workspaceId": workspace_id, "claimId": claim_id, "decision": decision, "rationale": rationale
+    }))
+}
+
+#[tauri::command]
+fn get_workspace_knowledge_graph(
+    state: State<'_, AppState>, workspace_id: String, limit: Option<u32>
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.graph.get", json!({ "workspaceId": workspace_id, "limit": limit.unwrap_or(100) }))
+}
 #[tauri::command]
 fn create_knowledge_document(
     state: State<'_, AppState>,
@@ -1930,6 +2040,14 @@ pub fn run() {
             create_workspace_knowledge_document,
             export_personal_knowledge_vault,
             list_workspace_knowledge_sources,
+            list_workspace_knowledge_documents,
+            get_workspace_knowledge_document,
+            create_workspace_knowledge_entity,
+            list_workspace_knowledge_entities,
+            create_workspace_knowledge_claim,
+            list_workspace_knowledge_claims,
+            review_workspace_knowledge_claim,
+            get_workspace_knowledge_graph,
             search_workspace_knowledge,
             list_knowledge_sources,
             search_knowledge,

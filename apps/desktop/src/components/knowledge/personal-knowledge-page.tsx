@@ -4,6 +4,7 @@ import type { KnowledgeSearchResult, WorkspaceKnowledgeSourceRecord } from "@sid
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { KnowledgeGraphPanel } from "./knowledge-graph-panel.js";
 
 type Props = { workspaceId: string; workspaceName: string };
 
@@ -208,6 +209,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         {searched && !loading && results.length === 0 && !error && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center"><p className="text-sm text-white/55">No matching passages found.</p><p className="mt-2 text-xs text-white/30">Try different words or add more source material.</p></div>}
         {searched && results.map(result => <article key={result.chunkId} className="rounded-2xl border border-white/[0.08] bg-[#0e1519] p-4 sm:p-5"><div className="flex flex-wrap items-center gap-2 text-[10px] text-white/35"><span className="rounded-full border border-emerald-200/15 bg-emerald-100/[0.05] px-2 py-1 text-emerald-100/70">{result.sourceType.replaceAll("_", " ")}</span><span>{result.sourceTitle}</span></div><h3 className="mt-3 text-sm font-medium text-white/90">{result.documentTitle}</h3><p className="mt-2 whitespace-pre-wrap break-words text-xs leading-6 text-white/55">{renderSnippet(result.snippet)}</p><div className="mt-3 text-[10px] text-white/25">Passage {result.chunkOrdinal + 1} · {result.mediaType}</div></article>)}
       </div>
+      <KnowledgeGraphPanel scope={null} workspaceId={workspaceId} />
     </section>
   );
 }

@@ -7,22 +7,29 @@ import type {
   KnowledgeDocumentSummaryRecord,
   KnowledgeEntityRecord,
   KnowledgeGraphResult,
-  KnowledgeSourceRecord
+  KnowledgeSourceRecord,
+  WorkspaceKnowledgeClaimRecord,
+  WorkspaceKnowledgeEntityRecord,
+  WorkspaceKnowledgeDocumentRecord,
+  WorkspaceKnowledgeSourceRecord
 } from "@sidon/contracts";
 import type { Scope } from "@/app/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-type Props = { scope: Scope | null };
+type Props = { scope: Scope | null; workspaceId?: string };
 type Position = { x: number; y: number };
+type GraphEntity = KnowledgeEntityRecord | WorkspaceKnowledgeEntityRecord;
+type GraphClaim = KnowledgeClaimRecord | WorkspaceKnowledgeClaimRecord;
+type GraphDocumentSummary = Pick<KnowledgeDocumentSummaryRecord, "id" | "title" | "mediaType">;
 type DocumentDetail = {
-  source: KnowledgeSourceRecord;
-  document: KnowledgeDocumentRecord;
+  source: KnowledgeSourceRecord | WorkspaceKnowledgeSourceRecord;
+  document: KnowledgeDocumentRecord | WorkspaceKnowledgeDocumentRecord;
   chunks: KnowledgeChunkRecord[];
 };
 
-function getLayout(entities: KnowledgeEntityRecord[]) {
+function getLayout(entities: GraphEntity[]) {
   const columns = Math.max(1, Math.ceil(Math.sqrt(entities.length)));
   const rows = Math.max(1, Math.ceil(entities.length / columns));
   const positions = new Map<string, Position>();
@@ -36,11 +43,11 @@ function getLayout(entities: KnowledgeEntityRecord[]) {
 
 const selectClassName = "h-10 w-full rounded-lg border border-white/10 bg-[#101b20] px-3 text-xs text-white";
 
-export function KnowledgeGraphPanel({ scope }: Props) {
+export function KnowledgeGraphPanel({ scope, workspaceId }: Props) {
   const [graph, setGraph] = useState<KnowledgeGraphResult | null>(null);
-  const [entities, setEntities] = useState<KnowledgeEntityRecord[]>([]);
-  const [claims, setClaims] = useState<KnowledgeClaimRecord[]>([]);
-  const [documents, setDocuments] = useState<KnowledgeDocumentSummaryRecord[]>([]);
+  const [entities, setEntities] = useState<GraphEntity[]>([]);
+  const [claims, setClaims] = useState<GraphClaim[]>([]);
+  const [documents, setDocuments] = useState<GraphDocumentSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [documentLoading, setDocumentLoading] = useState(false);
   const [reviewingId, setReviewingId] = useState("");
@@ -67,9 +74,10 @@ export function KnowledgeGraphPanel({ scope }: Props) {
   const [chunkId, setChunkId] = useState("");
   const [evidenceExcerpt, setEvidenceExcerpt] = useState("");
 
-  const scopeKey = (scope?.organizationId ?? "") + ":" + (scope?.ventureId ?? "");
+  const scopeKey = workspaceId ? "personal:" + workspaceId : (scope?.organizationId ?? "") + ":" + (scope?.ventureId ?? "");
   const activeScopeKey = useRef(scopeKey);
   const activeDocumentId = useRef("");
+  const isPersonalWorkspace = Boolean(workspaceId);
   activeScopeKey.current = scopeKey;
 
   useEffect(() => {
@@ -98,40 +106,47 @@ export function KnowledgeGraphPanel({ scope }: Props) {
     setChunkId("");
     setEvidenceExcerpt("");
     activeDocumentId.current = "";
-    if (scope) void refresh(scope, scopeKey);
+    if (scope || workspaceId) void refresh(scope, workspaceId, scopeKey);
   }, [scopeKey]);
 
-  async function refresh(targetScope: Scope, requestedScopeKey: string) {
+  async function refresh(targetScope: Scope | null, targetWorkspaceId: string | undefined, requestedScopeKey: string) {
     setLoading(true);
     setError("");
     try {
-      const [graphResult, entityResult, claimResult, documentResult] = await Promise.all([
-        invoke<KnowledgeGraphResult>("get_knowledge_graph", {
-          organizationId: targetScope.organizationId,
-          ventureId: targetScope.ventureId,
-          limit: 100
-        }),
-        invoke<{ entities: KnowledgeEntityRecord[] }>("list_knowledge_entities", {
-          organizationId: targetScope.organizationId,
-          ventureId: targetScope.ventureId,
-          limit: 100
-        }),
-        invoke<{ claims: KnowledgeClaimRecord[] }>("list_knowledge_claims", {
-          organizationId: targetScope.organizationId,
-          ventureId: targetScope.ventureId,
-          limit: 100
-        }),
-        invoke<{ documents: KnowledgeDocumentSummaryRecord[] }>("list_knowledge_documents", {
-          organizationId: targetScope.organizationId,
-          ventureId: targetScope.ventureId,
-          limit: 100
-        })
-      ]);
-      if (activeScopeKey.current === requestedScopeKey) {
-        setGraph(graphResult);
-        setEntities(entityResult.entities);
-        setClaims(claimResult.claims);
-        setDocuments(documentResult.documents);
+      if (targetWorkspaceId) {
+        const [graphResult, entityResult, claimResult, documentResult] = await Promise.all([
+          invoke<KnowledgeGraphResult>("get_workspace_knowledge_graph", { workspaceId: targetWorkspaceId, limit: 100 }),
+          invoke<{ entities: WorkspaceKnowledgeEntityRecord[] }>("list_workspace_knowledge_entities", { workspaceId: targetWorkspaceId, limit: 100 }),
+          invoke<{ claims: WorkspaceKnowledgeClaimRecord[] }>("list_workspace_knowledge_claims", { workspaceId: targetWorkspaceId, limit: 100 }),
+          invoke<{ documents: GraphDocumentSummary[] }>("list_workspace_knowledge_documents", { workspaceId: targetWorkspaceId, limit: 100 })
+        ]);
+        if (activeScopeKey.current === requestedScopeKey) {
+          setGraph(graphResult);
+          setEntities(entityResult.entities);
+          setClaims(claimResult.claims);
+          setDocuments(documentResult.documents);
+        }
+      } else if (targetScope) {
+        const [graphResult, entityResult, claimResult, documentResult] = await Promise.all([
+          invoke<KnowledgeGraphResult>("get_knowledge_graph", {
+            organizationId: targetScope.organizationId, ventureId: targetScope.ventureId, limit: 100
+          }),
+          invoke<{ entities: KnowledgeEntityRecord[] }>("list_knowledge_entities", {
+            organizationId: targetScope.organizationId, ventureId: targetScope.ventureId, limit: 100
+          }),
+          invoke<{ claims: KnowledgeClaimRecord[] }>("list_knowledge_claims", {
+            organizationId: targetScope.organizationId, ventureId: targetScope.ventureId, limit: 100
+          }),
+          invoke<{ documents: KnowledgeDocumentSummaryRecord[] }>("list_knowledge_documents", {
+            organizationId: targetScope.organizationId, ventureId: targetScope.ventureId, limit: 100
+          })
+        ]);
+        if (activeScopeKey.current === requestedScopeKey) {
+          setGraph(graphResult);
+          setEntities(entityResult.entities);
+          setClaims(claimResult.claims);
+          setDocuments(documentResult.documents);
+        }
       }
     } catch (reason) {
       if (activeScopeKey.current === requestedScopeKey) setError(String(reason));
@@ -147,12 +162,14 @@ export function KnowledgeGraphPanel({ scope }: Props) {
     setChunkId("");
     setEvidenceExcerpt("");
     setDocumentLoading(false);
-    if (!scope || !nextDocumentId) return;
+    if ((!scope && !workspaceId) || !nextDocumentId) return;
     const requestedScopeKey = scopeKey;
     setDocumentLoading(true);
     setError("");
     try {
-      const detail = await invoke<DocumentDetail>("get_knowledge_document", { documentId: nextDocumentId });
+      const detail = workspaceId
+        ? await invoke<DocumentDetail>("get_workspace_knowledge_document", { workspaceId, documentId: nextDocumentId })
+        : await invoke<DocumentDetail>("get_knowledge_document", { documentId: nextDocumentId });
       if (activeScopeKey.current === requestedScopeKey && activeDocumentId.current === nextDocumentId) {
         setDocumentDetail(detail);
         const firstChunk = detail.chunks[0];
@@ -170,24 +187,28 @@ export function KnowledgeGraphPanel({ scope }: Props) {
 
   async function createEntity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || creatingEntity || !entityName.trim()) return;
+    if ((!scope && !workspaceId) || creatingEntity || !entityName.trim()) return;
     const targetScope = scope;
+    const targetWorkspaceId = workspaceId;
     const requestedScopeKey = scopeKey;
     setCreatingEntity(true);
     setError("");
     try {
-      await invoke("create_knowledge_entity", {
-        organizationId: targetScope.organizationId,
-        ventureId: targetScope.ventureId,
-        entityType,
-        canonicalName: entityName.trim(),
-        description: entityDescription.trim()
-      });
+      if (targetWorkspaceId) {
+        await invoke("create_workspace_knowledge_entity", {
+          workspaceId: targetWorkspaceId, entityType, canonicalName: entityName.trim(), description: entityDescription.trim()
+        });
+      } else if (targetScope) {
+        await invoke("create_knowledge_entity", {
+          organizationId: targetScope.organizationId, ventureId: targetScope.ventureId,
+          entityType, canonicalName: entityName.trim(), description: entityDescription.trim()
+        });
+      }
       if (activeScopeKey.current === requestedScopeKey) {
         setEntityName("");
         setEntityDescription("");
         setEntityFormOpen(false);
-        await refresh(targetScope, requestedScopeKey);
+        await refresh(targetScope, targetWorkspaceId, requestedScopeKey);
       }
     } catch (reason) {
       if (activeScopeKey.current === requestedScopeKey) setError(String(reason));
@@ -200,7 +221,7 @@ export function KnowledgeGraphPanel({ scope }: Props) {
 
   async function createClaim(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scope || !selectedChunk || !documentDetail || creatingClaim) return;
+    if ((!scope && !workspaceId) || !selectedChunk || !documentDetail || creatingClaim) return;
     const excerptStart = selectedChunk.content.indexOf(evidenceExcerpt);
     if (!evidenceExcerpt.trim() || excerptStart < 0) {
       setError("The evidence excerpt must exactly match text inside the selected source chunk.");
@@ -210,27 +231,32 @@ export function KnowledgeGraphPanel({ scope }: Props) {
     if (objectType === "entity" && !objectEntityId) return;
     if (objectType === "text" && !objectText.trim()) return;
     const targetScope = scope;
+    const targetWorkspaceId = workspaceId;
     const requestedScopeKey = scopeKey;
     setCreatingClaim(true);
     setError("");
     try {
-      const result = await invoke<{ claim: KnowledgeClaimRecord; replayed: boolean }>("create_knowledge_claim", {
-        organizationId: targetScope.organizationId,
-        ventureId: targetScope.ventureId,
-        subjectEntityId,
-        predicate: predicate.trim(),
-        objectType,
-        objectEntityId: objectType === "entity" ? objectEntityId : null,
-        objectText: objectType === "text" ? objectText.trim() : null,
-        evidence: [{
-          documentId: documentDetail.document.id,
-          chunkId: selectedChunk.id,
-          startOffset: selectedChunk.startOffset + excerptStart,
-          endOffset: selectedChunk.startOffset + excerptStart + evidenceExcerpt.length,
-          excerpt: evidenceExcerpt
-        }],
-        idempotencyKey: crypto.randomUUID()
-      });
+      const evidence = [{
+        documentId: documentDetail.document.id,
+        chunkId: selectedChunk.id,
+        startOffset: selectedChunk.startOffset + excerptStart,
+        endOffset: selectedChunk.startOffset + excerptStart + evidenceExcerpt.length,
+        excerpt: evidenceExcerpt
+      }];
+      const result = targetWorkspaceId
+        ? await invoke<{ claim: GraphClaim; replayed: boolean }>("create_workspace_knowledge_claim", {
+            workspaceId: targetWorkspaceId, subjectEntityId, predicate: predicate.trim(), objectType,
+            objectEntityId: objectType === "entity" ? objectEntityId : null,
+            objectText: objectType === "text" ? objectText.trim() : null,
+            evidence, idempotencyKey: crypto.randomUUID()
+          })
+        : await invoke<{ claim: GraphClaim; replayed: boolean }>("create_knowledge_claim", {
+            organizationId: targetScope!.organizationId, ventureId: targetScope!.ventureId,
+            subjectEntityId, predicate: predicate.trim(), objectType,
+            objectEntityId: objectType === "entity" ? objectEntityId : null,
+            objectText: objectType === "text" ? objectText.trim() : null,
+            evidence, idempotencyKey: crypto.randomUUID()
+          });
       if (activeScopeKey.current === requestedScopeKey) {
         setSelectedClaimId(result.claim.id);
         setClaimFormOpen(false);
@@ -241,7 +267,7 @@ export function KnowledgeGraphPanel({ scope }: Props) {
         setChunkId("");
         setEvidenceExcerpt("");
         activeDocumentId.current = "";
-        await refresh(targetScope, requestedScopeKey);
+        await refresh(targetScope, targetWorkspaceId, requestedScopeKey);
       }
     } catch (reason) {
       if (activeScopeKey.current === requestedScopeKey) setError(String(reason));
@@ -250,24 +276,28 @@ export function KnowledgeGraphPanel({ scope }: Props) {
     }
   }
 
-  async function reviewClaim(claim: KnowledgeClaimRecord, decision: "accepted" | "rejected") {
-    if (!scope || !rationale.trim() || reviewingId) return;
+  async function reviewClaim(claim: GraphClaim, decision: "accepted" | "rejected") {
+    if ((!scope && !workspaceId) || !rationale.trim() || reviewingId) return;
     const requestedScopeKey = scopeKey;
     const targetScope = scope;
+    const targetWorkspaceId = workspaceId;
     setReviewingId(claim.id);
     setError("");
     try {
-      await invoke("review_knowledge_claim", {
-        organizationId: targetScope.organizationId,
-        ventureId: targetScope.ventureId,
-        claimId: claim.id,
-        decision,
-        rationale: rationale.trim()
-      });
+      if (targetWorkspaceId) {
+        await invoke("review_workspace_knowledge_claim", {
+          workspaceId: targetWorkspaceId, claimId: claim.id, decision, rationale: rationale.trim()
+        });
+      } else if (targetScope) {
+        await invoke("review_knowledge_claim", {
+          organizationId: targetScope.organizationId, ventureId: targetScope.ventureId,
+          claimId: claim.id, decision, rationale: rationale.trim()
+        });
+      }
       if (activeScopeKey.current === requestedScopeKey) {
         setSelectedClaimId(claim.id);
         setRationale("");
-        await refresh(targetScope, requestedScopeKey);
+        await refresh(targetScope, targetWorkspaceId, requestedScopeKey);
       }
     } catch (reason) {
       if (activeScopeKey.current === requestedScopeKey) setError(String(reason));
@@ -283,15 +313,15 @@ export function KnowledgeGraphPanel({ scope }: Props) {
   const pendingClaims = claims.filter(claim => claim.status === "proposed");
   const acceptedCount = graph?.edges.length ?? 0;
 
-  if (!scope) {
-    return <div className="rounded-2xl border border-white/10 p-8 text-center text-sm text-white/45">Choose a venture to explore its knowledge graph.</div>;
+  if (!scope && !workspaceId) {
+    return <div className="rounded-2xl border border-white/10 p-8 text-center text-sm text-white/45">Choose a workspace to explore its knowledge graph.</div>;
   }
 
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / Graph</p>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-100/55">Knowledge Universe / {isPersonalWorkspace ? "Personal graph" : "Venture graph"}</p>
           <h2 className="mt-2 text-base font-medium text-white/90">Evidence-backed relationships</h2>
           <p className="mt-1 text-xs text-white/40">Create entities and cite source passages to build a graph. Only human-accepted claims appear as links.</p>
         </div>
@@ -309,12 +339,12 @@ export function KnowledgeGraphPanel({ scope }: Props) {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-rose-200/15 bg-rose-200/[0.04] px-3 py-2 text-xs text-rose-100/80">{error}</p>}
-      {loading && <p className="rounded-xl border border-white/10 px-4 py-3 text-xs text-white/40">Loading the venture graph…</p>}
+      {loading && <p className="rounded-xl border border-white/10 px-4 py-3 text-xs text-white/40">Loading the knowledge graph…</p>}
 
       {entityFormOpen && <form onSubmit={createEntity} className="space-y-3 rounded-2xl border border-white/10 bg-[#0e1519] p-4">
         <div>
           <h3 className="text-sm font-medium text-white/85">Create entity</h3>
-          <p className="mt-1 text-[11px] text-white/35">Entities are canonical records within this venture.</p>
+          <p className="mt-1 text-[11px] text-white/35">Entities are canonical records within this workspace.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
           <label className="space-y-1 text-[10px] text-white/45">Type
@@ -346,7 +376,7 @@ export function KnowledgeGraphPanel({ scope }: Props) {
       {claimFormOpen && <form onSubmit={createClaim} className="space-y-3 rounded-2xl border border-white/10 bg-[#0e1519] p-4">
         <div>
           <h3 className="text-sm font-medium text-white/85">Create evidence-backed claim</h3>
-          <p className="mt-1 text-[11px] text-white/35">Every claim must cite an exact passage from a source in this venture. New claims start as proposed.</p>
+          <p className="mt-1 text-[11px] text-white/35">Every claim must cite an exact passage from a source in this workspace. New claims start as proposed.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-[10px] text-white/45">Subject entity
@@ -419,7 +449,7 @@ export function KnowledgeGraphPanel({ scope }: Props) {
       </div>}
 
       {!loading && !error && entities.length > 0 && <div className="overflow-auto rounded-2xl border border-white/[0.08] bg-[#0b1317] p-3">
-        <svg width={layout.width} height={layout.height} viewBox={"0 0 " + layout.width + " " + layout.height} role="group" aria-label="Venture knowledge graph. Use the entity and relationship lists below for keyboard navigation.">
+        <svg width={layout.width} height={layout.height} viewBox={"0 0 " + layout.width + " " + layout.height} role="group" aria-label="Knowledge graph. Use the entity and relationship lists below for keyboard navigation.">
           <defs>
             <marker id="knowledge-graph-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L0,6 L6,3 z" fill="#5d8b88" />
@@ -461,7 +491,7 @@ export function KnowledgeGraphPanel({ scope }: Props) {
             <h3 className="text-sm font-medium text-white/85">Claims and review queue</h3>
             <span className="text-[10px] text-white/35">{claims.length} claims</span>
           </div>
-          {claims.length === 0 && <p className="py-5 text-xs text-white/35">No source-backed claims have been recorded for this venture yet.</p>}
+          {claims.length === 0 && <p className="py-5 text-xs text-white/35">No source-backed claims have been recorded for this workspace yet.</p>}
           {claims.map(claim => {
             const subject = entityById.get(claim.subjectEntityId)?.canonicalName ?? "Unknown entity";
             const object = claim.objectEntityId
