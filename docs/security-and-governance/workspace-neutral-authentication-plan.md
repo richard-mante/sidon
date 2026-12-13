@@ -1,6 +1,6 @@
 # Workspace-neutral authentication: implementation sequence
 
-**Status:** staged implementation plan; identity/principal decoupling and explicit task/operation scope are implemented, while first-class workspace discovery, personal workspace lifecycle and desktop empty-workspace onboarding remain outstanding.  
+**Status:** identity/principal decoupling and explicit task/operation scope are implemented. An additive first-class workspace identity registry now maps every legacy organisation to a stable organisation workspace; workspace discovery, canonical workspace membership, personal workspace lifecycle and desktop empty-workspace onboarding remain outstanding.  
 **Evidence baseline:** source inspection of `apps/runtime/src/principal.ts`, `server.ts`, `identity-store.ts`, `organization-store.ts`, `database.ts`, `packages/contracts/src/index.ts`, `packages/contracts/src/organization.ts`, and `apps/desktop/src/app/contracts.ts` on `main` (2026-12-13).
 
 ## Why this must be a staged migration
@@ -83,7 +83,7 @@ Do not remove the legacy `ScopeResponse.defaultScope` until all supported client
 
 ## Phase 5 — workspace lifecycle and authority
 
-**Status: not implemented as a first-class workspace model.** The current `workspaces.create` contract is organisation-plus-initial-venture and founder-only. Do not relabel it as personal workspace creation. Introduce explicit workspace lifecycle operations and ownership/membership rules only after the workspace storage model and migration are reviewed. Keep organisation, business profile, venture and workspace as distinct concepts.
+**Status: additive identity registry implemented; lifecycle and membership remain incomplete.** Migration 11 creates `workspaces` and deterministically backfills one organisation workspace per existing `organizations` row. The legacy organisation ID is reused as the workspace ID and retained in `organization_id`, so existing venture, task, operation, conversation, knowledge and membership references are not rewritten. The migration is transactional through the existing numbered migration runner and is idempotent. Workspace identity fields and legacy mapping are immutable; workspace rows are retained. The store exposes lookup by workspace ID, lookup by legacy organisation ID and batch lookup for already-authorized organisation IDs.\n\nThis slice does not create personal workspaces, introduce canonical workspace membership events, change authorization decisions, add workspace discovery routes, or change desktop selection. Existing role and membership events remain authoritative during this compatibility phase. The current `workspaces.create` contract is still organisation-plus-initial-venture and founder-only. Do not relabel it as personal workspace creation. Keep organisation, business profile, venture and workspace as distinct concepts.
 
 Founder-only guards on organisation, venture, membership, agent profile and assignment routes must be replaced through a central, typed authorization service—not by deleting guards or widening access. Platform support access must be separately scoped, time-bound, justified and audited.
 
