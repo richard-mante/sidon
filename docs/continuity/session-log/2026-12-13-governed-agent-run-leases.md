@@ -52,3 +52,12 @@
 - A second main-branch run [#49153780118](https://github.com/richard-mante/sidon/actions/runs/49153780118) shows the same two-job failure pattern. This establishes that the failure is not isolated to PR #179 or its changed code. It points to a repository/workflow/account-level runner allocation or Actions configuration problem, but the available evidence does not identify which one.
 - Repository metadata confirms the repository is not disabled and Actions run records continue to be created. The Actions permissions endpoint is not exposed by the available GitHub integration, so workflow permissions/runner settings could not be inspected here.
 - Do not alter application code or add retries to address this symptom. Restore/inspect Actions runner availability and repository Actions settings first, then run a known-good `main` baseline before using CI to judge PR #179.
+
+
+### Follow-up verification — 21:35 UTC
+
+- Refreshed PR #179 at head `16476f3bda7dcf8329ea7069c9701d3914677ac1`. The PR remains open, unmerged, and based on main at `f89c75273a8438e6821deb6d734ac6b38fcdb8ff`.
+- New pull-request workflow run [#49166479713](https://github.com/richard-mante/sidon/actions/runs/49166479713) again failed both runtime and desktop jobs. The jobs endpoint returned `steps: null` for both jobs; the steps endpoint returned empty arrays, and fetching the runtime job log returned `BlobNotFound`.
+- This is consistent with the previously observed pre-runner failure. It does not establish whether the PR code or tests pass. No local checkout or executable test environment is available in this session.
+- Re-read `.github/workflows/phase-0.yml` on the feature branch: it remains the same ordinary Ubuntu-hosted workflow shape as main. No workflow edits are justified by the available evidence.
+- Keep PR #179 unmerged. The next useful action is restoring GitHub-hosted runner execution / checking repository Actions settings, then obtaining a passing main baseline and running the PR checks. Until then, do not stack further runtime lifecycle work on top of unverified lease code.
