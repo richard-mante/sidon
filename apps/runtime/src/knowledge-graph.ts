@@ -216,13 +216,13 @@ export function createKnowledgeEntity(db: Database.Database, input: unknown, act
     return mapEntity(existing);
   }
   const record = {
-    id: randomUUID(), organization_id: parsed.scope.organizationId, venture_id: parsed.scope.ventureId,
+    id: randomUUID(), workspace_id: parsed.scope.organizationId, organization_id: parsed.scope.organizationId, venture_id: parsed.scope.ventureId,
     entity_type: parsed.entityType, canonical_name: parsed.canonicalName, normalized_name: normalizedName,
     description: parsed.description, created_by: actorId, created_at: new Date().toISOString()
   };
   db.prepare(`
-    INSERT INTO knowledge_entities(id,organization_id,venture_id,entity_type,canonical_name,normalized_name,description,created_by,created_at)
-    VALUES(@id,@organization_id,@venture_id,@entity_type,@canonical_name,@normalized_name,@description,@created_by,@created_at)
+    INSERT INTO knowledge_entities(id,workspace_id,organization_id,venture_id,entity_type,canonical_name,normalized_name,description,created_by,created_at)
+    VALUES(@id,@workspace_id,@organization_id,@venture_id,@entity_type,@canonical_name,@normalized_name,@description,@created_by,@created_at)
   `).run(record);
   return mapEntity(record);
 }
@@ -253,7 +253,7 @@ export function createKnowledgeClaim(db: Database.Database, input: unknown, acto
 
   for (const evidence of parsed.evidence) {
     const chunk = db.prepare(`
-      SELECT c.content, c.document_id, d.organization_id, d.venture_id
+      SELECT c.content, c.document_id, c.start_offset, c.end_offset, d.organization_id, d.venture_id
       FROM knowledge_chunks c JOIN knowledge_documents d ON d.id=c.document_id
       WHERE c.id=?
     `).get(evidence.chunkId) as Row | undefined;
@@ -263,7 +263,10 @@ export function createKnowledgeClaim(db: Database.Database, input: unknown, acto
       throw new KnowledgeGraphError("KNOWLEDGE_EVIDENCE_NOT_FOUND", "Evidence must reference a chunk in this venture.");
     }
     const content = String(chunk.content);
-    if (evidence.endOffset > content.length || content.slice(evidence.startOffset, evidence.endOffset) !== evidence.excerpt) {
+    const localStart = evidence.startOffset - Number(chunk.start_offset);
+    const localEnd = evidence.endOffset - Number(chunk.start_offset);
+    if (localStart < 0 || localEnd > content.length || evidence.endOffset > Number(chunk.end_offset) ||
+        content.slice(localStart, localEnd) !== evidence.excerpt) {
       throw new KnowledgeGraphError("KNOWLEDGE_EVIDENCE_MISMATCH", "Evidence excerpt must exactly match the cited source chunk offsets.");
     }
   }
@@ -272,23 +275,23 @@ export function createKnowledgeClaim(db: Database.Database, input: unknown, acto
   const claimId = randomUUID();
   db.prepare(`
     INSERT INTO knowledge_claims(
-      id,organization_id,venture_id,subject_entity_id,predicate,object_entity_id,object_text,
+      id,workspace_id,organization_id,venture_id,subject_entity_id,predicate,object_entity_id,object_text,
       request_digest,idempotency_key,created_by,created_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
-    claimId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.subjectEntityId, parsed.predicate,
+    claimId, parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.subjectEntityId, parsed.predicate,
     parsed.object.type === "entity" ? parsed.object.entityId : null,
     parsed.object.type === "text" ? parsed.object.text : null,
     requestDigest, parsed.idempotencyKey, actorId, now
   );
   const insertEvidence = db.prepare(`
     INSERT INTO knowledge_evidence(
-      id,organization_id,venture_id,claim_id,document_id,chunk_id,start_offset,end_offset,excerpt,created_by,created_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+      id,workspace_id,organization_id,venture_id,claim_id,document_id,chunk_id,start_offset,end_offset,excerpt,created_by,created_at
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
   `);
   for (const evidence of parsed.evidence) {
     insertEvidence.run(
-      randomUUID(), parsed.scope.organizationId, parsed.scope.ventureId, claimId,
+      randomUUID(), parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, claimId,
       evidence.documentId, evidence.chunkId, evidence.startOffset, evidence.endOffset,
       evidence.excerpt, actorId, now
     );
@@ -309,10 +312,10 @@ export function reviewKnowledgeClaim(db: Database.Database, input: unknown, acto
   if (!claim) throw new KnowledgeGraphError("KNOWLEDGE_CLAIM_NOT_FOUND", "The knowledge claim does not exist.");
   if (Number(claim.evidence_count) < 1) throw new KnowledgeGraphError("KNOWLEDGE_EVIDENCE_REQUIRED", "A claim cannot be reviewed without source evidence.");
   db.prepare(`
-    INSERT INTO knowledge_claim_reviews(id,organization_id,venture_id,claim_id,decision,rationale,reviewed_by,created_at)
-    VALUES(?,?,?,?,?,?,?,?)
+    INSERT INTO knowledge_claim_reviews(id,workspace_id,organization_id,venture_id,claim_id,decision,rationale,reviewed_by,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?)
   `).run(
-    randomUUID(), parsed.scope.organizationId, parsed.scope.ventureId, parsed.claimId,
+    randomUUID(), parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.claimId,
     parsed.decision, parsed.rationale, actorId, new Date().toISOString()
   );
   const updated = db.prepare(`

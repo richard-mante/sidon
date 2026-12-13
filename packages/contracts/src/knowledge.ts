@@ -312,6 +312,66 @@ export const knowledgeGraphResultSchema = z.object({
   edges: z.array(knowledgeGraphEdgeSchema).max(100)
 }).strict();
 
+
+export const workspaceKnowledgeEntityCreateCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  entityType: knowledgeEntityTypeSchema,
+  canonicalName: metadataText(200),
+  description: z.string().trim().max(1000).refine(value => !/[\\u0000-\\u001f\\u007f]/u.test(value), "Description contains unsupported control characters.").default("")
+}).strict();
+
+export const workspaceKnowledgeEntityListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceKnowledgeEntityRecordSchema = z.object({
+  id: z.string().uuid(),
+  workspaceId: z.string().trim().min(1).max(128),
+  entityType: knowledgeEntityTypeSchema,
+  canonicalName: z.string().min(1).max(200),
+  normalizedName: z.string().min(1).max(200),
+  description: z.string().max(1000),
+  createdBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const workspaceKnowledgeClaimCreateCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  subjectEntityId: z.string().uuid(),
+  predicate: metadataText(120),
+  object: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("entity"), entityId: z.string().uuid() }).strict(),
+    z.object({ type: z.literal("text"), text: metadataText(500) }).strict()
+  ]),
+  evidence: z.array(knowledgeEvidenceInputSchema).min(1).max(20),
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export const workspaceKnowledgeClaimReviewCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  claimId: z.string().uuid(),
+  decision: z.enum(["accepted", "rejected"]),
+  rationale: metadataText(1000)
+}).strict();
+
+export const workspaceKnowledgeClaimListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceKnowledgeGraphQueryCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceKnowledgeClaimRecordSchema = knowledgeClaimRecordSchema.omit({ scope: true }).extend({
+  workspaceId: z.string().trim().min(1).max(128)
+}).strict();
+
+export type WorkspaceKnowledgeEntityRecord = z.infer<typeof workspaceKnowledgeEntityRecordSchema>;
+export type WorkspaceKnowledgeClaimRecord = z.infer<typeof workspaceKnowledgeClaimRecordSchema>;
+
 export type KnowledgeEntityRecord = z.infer<typeof knowledgeEntityRecordSchema>;
 export type KnowledgeClaimRecord = z.infer<typeof knowledgeClaimRecordSchema>;
 export type KnowledgeEvidenceRecord = z.infer<typeof knowledgeEvidenceRecordSchema>;

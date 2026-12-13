@@ -12,6 +12,7 @@ import { initializeTaskStore, migrateTaskIdempotencyScope, migrateTasksToWorkspa
 import { initializeConversationStore } from "./conversation-store.js";
 import { migrateConversationsToWorkspaceContext } from "./workspace-conversation-store.js";
 import { migrateKnowledgeToWorkspaceContext } from "./workspace-knowledge-store.js";
+import { migrateKnowledgeGraphToWorkspaceContext } from "./workspace-knowledge-graph-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
 import { initializeKnowledgeGraph } from "./knowledge-graph.js";
@@ -91,6 +92,9 @@ const migrations: Record<number, Migration> = {
   19(db) {
     migrateKnowledgeToWorkspaceContext(db);
     initializeKnowledgeSearch(db);
+  },
+  20(db) {
+    migrateKnowledgeGraphToWorkspaceContext(db);
   }
 };
 
