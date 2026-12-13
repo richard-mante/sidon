@@ -612,6 +612,9 @@ export default function App() {
       setScopes([]);
       setWorkspaces([]);
       setPersonalTasks([]);
+      setEditingPersonalTaskId(null);
+      setEditingPersonalTaskTitle("");
+      setEditingPersonalTaskDescription("");
       setSelectedWorkspaceId("");
       setSelectedScope(null);
       setConversations([]);
@@ -1144,6 +1147,9 @@ export default function App() {
     setWorkspacePermissions([]);
     setTasks([]);
     setPersonalTasks([]);
+    setEditingPersonalTaskId(null);
+    setEditingPersonalTaskTitle("");
+    setEditingPersonalTaskDescription("");
     setOperations([]);
     setProcedures([]);
     setPublicationRequests([]);
