@@ -36,5 +36,6 @@ Record significant product and architecture decisions here. One file per decisio
 | 0016 | Task-oriented desktop interaction model | Accepted for task/record surfaces; overarching experience clarified by 0017 |
 | 0017 | Founder-first immersive and conversational product experience | Accepted |
 | 0018 | Provider-neutral Model Hub and multi-provider inference | Accepted direction; implementation phased |
+| 0022 | Workspace-scoped Knowledge Universe graph | Accepted implementation direction |
 
 The founder experience architecture in docs/product/experience-architecture.md is the authoritative product interaction specification. The project-wide implementation blueprint is the authoritative delivery sequence. A decision's status in this register must match its document.
