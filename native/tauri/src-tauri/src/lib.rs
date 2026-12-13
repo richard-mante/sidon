@@ -1983,6 +1983,56 @@ fn decide_agent_assignment(
 }
 
 #[tauri::command]
+fn create_agent_run(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    assignment_id: String,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.runs.create", json!({
+        "scope": scope,
+        "assignmentId": assignment_id,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_agent_runs(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    assignment_id: Option<String>,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let mut payload = json!({ "scope": scope, "limit": limit.unwrap_or(50) });
+    if let Some(assignment_id) = assignment_id { payload["assignmentId"] = json!(assignment_id); }
+    runtime.request("agents.runs.list", payload)
+}
+
+#[tauri::command]
+fn list_agent_run_history(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    run_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.runs.history", json!({
+        "scope": scope,
+        "runId": run_id
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.restart()
@@ -2114,6 +2164,9 @@ pub fn run() {
             list_agent_assignments,
             list_agent_assignment_history,
             decide_agent_assignment,
+            create_agent_run,
+            list_agent_runs,
+            list_agent_run_history,
             restart_runtime,
             simulate_runtime_crash
         ])
