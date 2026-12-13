@@ -4,6 +4,7 @@ import {
   knowledgeChunkRecordSchema,
   knowledgeSearchResultSchema,
   workspaceKnowledgeDocumentCreateCommandSchema,
+  workspaceKnowledgeDocumentsListCommandSchema,
   workspaceKnowledgeDocumentRecordSchema,
   workspaceKnowledgeSearchCommandSchema,
   workspaceKnowledgeSourceRecordSchema,
@@ -367,4 +368,31 @@ export function searchWorkspaceKnowledge(db: Database.Database, input: unknown):
     mediaType:String(row.media_type),chunkOrdinal:Number(row.chunk_ordinal),snippet:String(row.snippet),
     startOffset:Number(row.start_offset),endOffset:Number(row.end_offset),relevance:Number(row.relevance),createdAt:String(row.created_at)
   }));
+}
+
+
+export function listWorkspaceKnowledgeDocumentIds(db: Database.Database, input: unknown): string[] {
+  const parsed = workspaceKnowledgeDocumentsListCommandSchema.parse(input);
+  const rows = db.prepare(`
+    SELECT d.id
+    FROM knowledge_documents d
+    WHERE d.workspace_id=? AND d.organization_id IS NULL
+    ORDER BY d.created_at DESC,d.id DESC LIMIT ? OFFSET ?
+  `).all(parsed.workspaceId, parsed.limit, parsed.offset) as Row[];
+  return rows.map(row => String(row.id));
+}
+
+export function getWorkspaceKnowledgeDocumentContent(
+  db: Database.Database,
+  workspaceId: string,
+  documentId: string
+): { source: WorkspaceKnowledgeSourceRecord; document: WorkspaceKnowledgeDocumentRecord; content: string } | null {
+  const detail = documentRows(db, documentId);
+  if (!detail || detail.document.workspaceId !== workspaceId) return null;
+  const row = db.prepare(`
+    SELECT content FROM knowledge_documents
+    WHERE id=? AND workspace_id=? AND organization_id IS NULL
+  `).get(documentId, workspaceId) as Row | undefined;
+  if (!row) return null;
+  return { source: detail.source, document: detail.document, content: String(row.content) };
 }

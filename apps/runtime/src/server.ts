@@ -72,6 +72,7 @@ import {
   workspaceConversationMessageCreateCommandSchema,
   workspaceConversationReplyCommandSchema,
   workspaceKnowledgeDocumentCreateCommandSchema,
+  workspaceKnowledgeDocumentsListCommandSchema,
   workspaceKnowledgeSourcesListCommandSchema,
   workspaceKnowledgeSearchCommandSchema,
   workspaceTaskUpdateSchema,
@@ -121,7 +122,7 @@ import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipReg
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { appendWorkspaceConversationMessage, createWorkspaceConversation, getWorkspaceConversation, listWorkspaceConversationMessages, listWorkspaceConversations } from "./workspace-conversation-store.js";
-import { createWorkspaceKnowledgeDocument, listWorkspaceKnowledgeSources, searchWorkspaceKnowledge } from "./workspace-knowledge-store.js";
+import { createWorkspaceKnowledgeDocument, getWorkspaceKnowledgeDocumentContent, listWorkspaceKnowledgeDocumentIds, listWorkspaceKnowledgeSources, searchWorkspaceKnowledge } from "./workspace-knowledge-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
@@ -1113,6 +1114,28 @@ async function handle(
           return listWorkspaceKnowledgeSources(db, input);
         }).deferred();
         return { ...base, ok: true, result: { sources } };
+      }
+
+      case "workspace.knowledge.documents.list": {
+        const input = workspaceKnowledgeDocumentsListCommandSchema.parse(request.payload);
+        const documentIds = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return listWorkspaceKnowledgeDocumentIds(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { documentIds } };
+      }
+
+      case "workspace.knowledge.documents.get": {
+        const input = z.object({
+          workspaceId: z.string().trim().min(1).max(128),
+          documentId: z.string().uuid()
+        }).strict().parse(request.payload);
+        const detail = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return getWorkspaceKnowledgeDocumentContent(db, input.workspaceId, input.documentId);
+        }).deferred();
+        if (!detail) return { ...base, ok: false, error: { code: "KNOWLEDGE_DOCUMENT_NOT_FOUND", message: "This personal knowledge document does not exist in the selected workspace." } };
+        return { ...base, ok: true, result: detail };
       }
 
       case "workspace.knowledge.search": {

@@ -711,8 +711,94 @@ fn reply_to_workspace_conversation(
     runtime.request("workspace.conversations.reply", payload)
 }
 
+fn write_personal_knowledge_vault_document(
+    app: &AppHandle,
+    workspace_id: &str,
+    source_id: &str,
+    document_id: &str,
+    title: &str,
+    media_type: &str,
+    content: &str,
+    content_digest: &str,
+    created_at: &str,
+) -> Result<String, String> {
+    uuid::Uuid::parse_str(document_id).map_err(|_| "Runtime returned an invalid knowledge document identifier.".to_string())?;
+    uuid::Uuid::parse_str(source_id).map_err(|_| "Runtime returned an invalid knowledge source identifier.".to_string())?;
+    if !matches!(media_type, "text/markdown" | "text/plain") {
+        return Err("SIDON cannot export this knowledge document media type.".to_string());
+    }
+    if content.len() > 32_000 || content_digest.len() != 64 {
+        return Err("Knowledge document exceeds the local vault export limits or has an invalid digest.".to_string());
+    }
+
+    let workspace_key = workspace_id.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let mut slug = title.chars().map(|character| {
+        if character.is_ascii_alphanumeric() { character.to_ascii_lowercase() } else { '-' }
+    }).collect::<String>();
+    while slug.contains("--") { slug = slug.replace("--", "-"); }
+    let slug = slug.trim_matches('-').chars().take(64).collect::<String>();
+    let slug = if slug.is_empty() { "knowledge-note".to_string() } else { slug };
+    let extension = if media_type == "text/markdown" { "md" } else { "txt" };
+
+    let app_data_dir = app.path().app_data_dir().map_err(|_| "SIDON's application data directory is unavailable.".to_string())?;
+    let vault_dir = app_data_dir.join("knowledge-vault").join(format!("workspace-{workspace_key}"));
+    std::fs::create_dir_all(&vault_dir).map_err(|error| format!("Could not create the local Knowledge Vault: {error}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&vault_dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| format!("Could not secure the local Knowledge Vault directory: {error}"))?;
+    }
+
+    let file_name = format!("{slug}-{document_id}.{extension}");
+    let destination = vault_dir.join(&file_name);
+    let frontmatter = format!(
+        "---\nsidon_document_id: {}\nsidon_source_id: {}\nsidon_workspace_id: {}\ntitle: {}\nmedia_type: {}\ncontent_digest: {}\ncreated_at: {}\n---\n\n",
+        serde_json::to_string(document_id).map_err(|error| error.to_string())?,
+        serde_json::to_string(source_id).map_err(|error| error.to_string())?,
+        serde_json::to_string(workspace_id).map_err(|error| error.to_string())?,
+        serde_json::to_string(title).map_err(|error| error.to_string())?,
+        serde_json::to_string(media_type).map_err(|error| error.to_string())?,
+        serde_json::to_string(content_digest).map_err(|error| error.to_string())?,
+        serde_json::to_string(created_at).map_err(|error| error.to_string())?,
+    );
+    let vault_content = format!("{frontmatter}{content}");
+
+    if destination.exists() {
+        let existing = std::fs::read_to_string(&destination)
+            .map_err(|error| format!("Could not verify the existing vault document: {error}"))?;
+        if existing == vault_content {
+            return Ok(destination.to_string_lossy().into_owned());
+        }
+        return Err("A different file already exists for this knowledge document identifier.".to_string());
+    }
+
+    let temporary = vault_dir.join(format!(".{document_id}.{}.tmp", uuid::Uuid::new_v4()));
+    let write_result = (|| -> Result<(), String> {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary)
+            .map_err(|error| format!("Could not create a temporary vault document: {error}"))?;
+        file.write_all(vault_content.as_bytes()).map_err(|error| format!("Could not write the vault document: {error}"))?;
+        file.sync_all().map_err(|error| format!("Could not flush the vault document: {error}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o600))
+                .map_err(|error| format!("Could not secure the vault document: {error}"))?;
+        }
+        std::fs::rename(&temporary, &destination).map_err(|error| format!("Could not commit the vault document: {error}"))?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    write_result?;
+    Ok(destination.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn create_workspace_knowledge_document(
+    app: AppHandle,
     state: State<'_, AppState>,
     workspace_id: String,
     source_title: String,
@@ -738,14 +824,73 @@ fn create_workspace_knowledge_document(
     });
     if let Some(owner) = source_owner { source["owner"] = json!(owner); }
     if let Some(original_uri) = source_original_uri { source["originalUri"] = json!(original_uri); }
+
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.request("workspace.knowledge.documents.create", json!({
+    let result = runtime.request("workspace.knowledge.documents.create", json!({
         "workspaceId": workspace_id,
         "source": source,
         "document": { "title": document_title, "mediaType": document_media_type },
         "content": content,
         "idempotencyKey": idempotency_key
-    }))
+    }))?;
+
+    let document = result.get("document").ok_or_else(|| "Runtime saved the knowledge source but returned no document record.".to_string())?;
+    let source_record = result.get("source").ok_or_else(|| "Runtime saved the knowledge source but returned no source record.".to_string())?;
+    let document_id = document.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge document identifier.".to_string())?;
+    let source_id = source_record.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge source identifier.".to_string())?;
+    let title = document.get("title").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge document title.".to_string())?;
+    let media_type = document.get("mediaType").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge document media type.".to_string())?;
+    let content_digest = document.get("contentDigest").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge document digest.".to_string())?;
+    let created_at = document.get("createdAt").and_then(Value::as_str).ok_or_else(|| "Runtime returned no knowledge document timestamp.".to_string())?;
+    let _vault_path = write_personal_knowledge_vault_document(
+        &app, &workspace_id, source_id, document_id, title, media_type, &content, content_digest, created_at
+    )?;
+    Ok(json!({ "knowledge": result, "vaultSaved": true }))
+}
+
+#[tauri::command]
+fn export_personal_knowledge_vault(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut exported = 0usize;
+    let mut offset = 0usize;
+    loop {
+        let listing = runtime.request("workspace.knowledge.documents.list", json!({
+            "workspaceId": workspace_id,
+            "limit": 100,
+            "offset": offset
+        }))?;
+        let document_ids = listing.get("documentIds").and_then(Value::as_array)
+            .ok_or_else(|| "Runtime returned an invalid personal knowledge document list.".to_string())?;
+        if document_ids.is_empty() { break; }
+        let batch_size = document_ids.len();
+        for document_id in document_ids {
+            let document_id = document_id.as_str().ok_or_else(|| "Runtime returned an invalid document identifier.".to_string())?;
+            let detail = runtime.request("workspace.knowledge.documents.get", json!({
+                "workspaceId": workspace_id,
+                "documentId": document_id
+            }))?;
+            let source = detail.get("source").ok_or_else(|| "Runtime returned no source metadata for a vault document.".to_string())?;
+            let document = detail.get("document").ok_or_else(|| "Runtime returned no document metadata for a vault document.".to_string())?;
+            let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no source identifier.".to_string())?;
+            let document_id = document.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document identifier.".to_string())?;
+            let title = document.get("title").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document title.".to_string())?;
+            let media_type = document.get("mediaType").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document media type.".to_string())?;
+            let content_digest = document.get("contentDigest").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document digest.".to_string())?;
+            let created_at = document.get("createdAt").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document timestamp.".to_string())?;
+            let content = detail.get("content").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document content.".to_string())?;
+            let _path = write_personal_knowledge_vault_document(
+                &app, &workspace_id, source_id, document_id, title, media_type, content, content_digest, created_at
+            )?;
+            exported += 1;
+        }
+        offset += batch_size;
+        if batch_size < 100 { break; }
+    }
+    Ok(json!({ "exportedCount": exported }))
 }
 
 #[tauri::command]
@@ -1783,6 +1928,7 @@ pub fn run() {
             reply_to_workspace_conversation,
             create_knowledge_document,
             create_workspace_knowledge_document,
+            export_personal_knowledge_vault,
             list_workspace_knowledge_sources,
             search_workspace_knowledge,
             list_knowledge_sources,

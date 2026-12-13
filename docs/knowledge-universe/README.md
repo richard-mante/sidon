@@ -1,8 +1,8 @@
 # Knowledge Universe
 
-**Status:** Accepted product direction; implementation and technology choices remain staged and evidence-driven.
+**Status:** Accepted product direction; local personal source-vault foundation and workspace-scoped lexical retrieval are implemented. Graph and semantic capabilities remain staged and evidence-driven.
 
-**Implementation status (under review in [PR #94](https://github.com/richard-mante/sidon/pull/94); not yet merged):** the first bounded local ingestion slice adds scoped source metadata, immutable Markdown/plain-text document records, SHA-256 content digests, deterministic addressable text chunks, SQLite migration 3, authenticated runtime operations and native Tauri commands. Documents are capped at 8,000 characters to fit the current local IPC frame budget. This is not the complete Stage A: file-backed Markdown vault/export, multi-document source versioning, entities, claims, relationships, evidence records, review workflow, full-text search, embeddings and retrieval remain outstanding. No cloud provider is called by this local ingestion path.
+**Implementation status:** the local ingestion foundation stores scoped source metadata, immutable Markdown/plain-text document records, SHA-256 content digests and addressable text chunks. Personal workspace documents are also written to a private, app-managed Markdown-compatible vault under the desktop application data directory. Vault paths are derived from workspace and document identifiers; workspace folders are owner-only and files are owner-readable/writable. Existing personal records can be synchronized into the vault through an owner-authorized export operation. The runtime remains the authorization and canonical-record boundary; vault files are a portable human-readable representation, not an alternate source of authority. Documents are currently capped at 8,000 characters. Personal and venture-scoped full-text search use SQLite FTS5. This is not the complete Stage A: multi-document source versioning, richer import/export, entities, claims, relationships, evidence records, review workflow and semantic retrieval remain outstanding. No cloud provider is called by this local ingestion path.
 
 Knowledge Universe is SIDON's first-class knowledge environment: a provenance-aware knowledge system with an interactive, Obsidian-inspired graph interface. It makes the knowledge SIDON acquires, creates, validates and uses inspectable by the founder. It is a primary perspective inside each Venture Environment, not an isolated knowledge-management application. Its product interaction, visual and conversational context follow [Founder Experience Architecture](../product/experience-architecture.md).
 
@@ -121,6 +121,14 @@ Do not begin the polished graph visualization before the canonical graph, proven
 - Import/export formats and connector priorities.
 
 These choices should be recorded in follow-up ADRs after small, representative benchmarks. See [ADR 0012](../decisions/0012-knowledge-universe.md).
+
+
+
+## Personal local source vault
+
+The desktop client writes each newly ingested personal Markdown or plain-text document into an app-managed local vault beneath the operating system's SIDON application-data directory. Workspace directories are derived from the UTF-8 workspace identifier encoded as hexadecimal; filenames include a sanitized title and stable document UUID. Files include a small YAML-compatible frontmatter block with SIDON source/document/workspace IDs, media type, content digest and creation timestamp. Content is committed through a temporary file and atomic rename. On Unix, workspace directories are mode 0700 and document files are mode 0600.
+
+The runtime remains authoritative: each write or vault synchronization first retrieves document content through owner-authorized workspace knowledge operations. The desktop command never accepts an arbitrary destination path. Re-running synchronization is idempotent; an existing file is accepted only when its complete contents match the canonical record. A conflicting file is reported rather than overwritten. The vault is a portable local representation and does not yet replace database backups or implement two-way external file watching.
 
 
 ## Local full-text search

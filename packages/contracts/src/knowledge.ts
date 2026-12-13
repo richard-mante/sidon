@@ -350,6 +350,12 @@ export const workspaceKnowledgeSourcesListCommandSchema = z.object({
   limit: z.number().int().min(1).max(100).default(50)
 }).strict();
 
+export const workspaceKnowledgeDocumentsListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(100),
+  offset: z.number().int().min(0).max(1_000_000_000).default(0)
+}).strict();
+
 export const workspaceKnowledgeSearchCommandSchema = z.object({
   workspaceId: z.string().trim().min(1).max(128),
   query: z.string().trim().min(1).max(200)
