@@ -419,6 +419,8 @@ export default function App() {
     }
   }, [selectedScope, conversationLoading, conversationSending, refreshConversations, workspacePermissions]);
 
+  const personalWorkspaceForConversations = workspaces.find(item => item.id === personalWorkspaceForConversationsId && item.kind === "personal");
+
   const refreshPersonalConversations = useCallback(async (workspaceId: string, preferredId?: string) => {
     setConversationLoading(true);
     setConversationError("");
@@ -445,13 +447,13 @@ export default function App() {
   }, [activePersonalConversationId]);
 
   const openPersonalConversation = useCallback(async (conversationId: string) => {
-    if (!selectedWorkspace || selectedWorkspace.kind !== "personal") return;
+    if (!personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal") return;
     setActivePersonalConversationId(conversationId);
     setConversationLoading(true);
     setConversationError("");
     try {
       const result = await invoke<{ messages: ConversationMessage[] }>("list_workspace_conversation_messages", {
-        workspaceId: selectedWorkspace.id, conversationId, limit: 50
+        workspaceId: personalWorkspaceForConversations.id, conversationId, limit: 50
       });
       setConversationMessages(result.messages);
     } catch (error) {
@@ -460,25 +462,25 @@ export default function App() {
     } finally {
       setConversationLoading(false);
     }
-  }, [selectedWorkspace]);
+  }, [personalWorkspaceForConversations?.id]);
 
   const createPersonalConversationThread = useCallback(async () => {
-    if (!selectedWorkspace || selectedWorkspace.kind !== "personal" || conversationLoading || conversationSending) return;
+    if (!personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal" || conversationLoading || conversationSending) return;
     setConversationError("");
     try {
       const result = await invoke<{ conversation: WorkspaceConversation }>("create_workspace_conversation", {
-        workspaceId: selectedWorkspace.id, title: "New conversation", idempotencyKey: crypto.randomUUID()
+        workspaceId: personalWorkspaceForConversations.id, title: "New conversation", idempotencyKey: crypto.randomUUID()
       });
-      await refreshPersonalConversations(selectedWorkspace.id, result.conversation.id);
+      await refreshPersonalConversations(personalWorkspaceForConversations.id, result.conversation.id);
     } catch (error) {
       setConversationError(String(error));
     }
-  }, [selectedWorkspace, conversationLoading, conversationSending, refreshPersonalConversations]);
+  }, [personalWorkspaceForConversations, conversationLoading, conversationSending, refreshPersonalConversations]);
 
   async function sendPersonalConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
     const content = conversationDraft.trim();
-    if (!content || conversationSending || !selectedWorkspace || selectedWorkspace.kind !== "personal" || !activePersonalConversationId || !modelId) return;
+    if (!content || conversationSending || !personalWorkspaceForConversations || personalWorkspaceForConversations.kind !== "personal" || !activePersonalConversationId || !modelId) return;
     const navigationIntent = resolveNavigationCommand(content);
     if (navigationIntent) {
       setConversationDraft("");
@@ -495,7 +497,7 @@ export default function App() {
     setConversationError("");
     try {
       const created = await invoke<{ message: ConversationMessage }>("create_workspace_conversation_message", {
-        workspaceId: selectedWorkspace.id,
+        workspaceId: personalWorkspaceForConversations.id,
         conversationId: activePersonalConversationId,
         content,
         idempotencyKey: crypto.randomUUID()
@@ -505,7 +507,7 @@ export default function App() {
       let replyError = "";
       try {
         const reply = await invoke<{ message: ConversationMessage }>("reply_to_workspace_conversation", {
-          workspaceId: selectedWorkspace.id,
+          workspaceId: personalWorkspaceForConversations.id,
           conversationId: activePersonalConversationId,
           userMessageId: created.message.id,
           modelId,
@@ -516,7 +518,7 @@ export default function App() {
       } catch (error) {
         replyError = String(error);
       }
-      await refreshPersonalConversations(selectedWorkspace.id, activePersonalConversationId);
+      await refreshPersonalConversations(personalWorkspaceForConversations.id, activePersonalConversationId);
       if (replyError) setConversationError(replyError);
     } catch (error) {
       setConversationError(String(error));
@@ -526,15 +528,15 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (selectedWorkspace?.kind !== "personal" || activePath !== "/conversations") {
-      if (selectedWorkspace?.kind !== "personal") {
+    if (personalWorkspaceForConversations?.kind !== "personal" || activePath !== "/conversations") {
+      if (personalWorkspaceForConversations?.kind !== "personal") {
         setPersonalConversations([]);
         setActivePersonalConversationId("");
       }
       return;
     }
-    void refreshPersonalConversations(selectedWorkspace.id);
-  }, [selectedWorkspace?.id, selectedWorkspace?.kind, activePath, refreshPersonalConversations]);
+    void refreshPersonalConversations(personalWorkspaceForConversations.id);
+  }, [personalWorkspaceForConversations?.id, personalWorkspaceForConversations?.kind, activePath, refreshPersonalConversations]);
 
   async function sendConversationMessage(event: FormEvent<HTMLFormElement>, provider: "ollama" | "nvidia-nim", modelId: string) {
     event.preventDefault();
