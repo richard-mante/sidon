@@ -95,9 +95,8 @@ export function listOrganizationWorkspaces(db: Database.Database, organizationId
 export type AccessibleWorkspaceRecord = WorkspaceRecord & { role: WorkspaceRole };
 
 /**
- * Lists only organization workspaces for which the actor has both an active
- * role grant and at least one active legacy organization/venture membership.
- * The authenticated principal is checked by the request boundary; this query
+ * Lists active workspaces with a current canonical membership grant. The
+ * authenticated principal is checked by the request boundary; this query
  * deliberately does not infer or select a default workspace.
  */
 export function listAccessibleWorkspaces(db: Database.Database, actorId: string): AccessibleWorkspaceRecord[] {
