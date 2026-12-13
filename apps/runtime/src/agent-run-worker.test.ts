@@ -56,7 +56,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     requestedBy: founder.id,
     idempotencyKey: randomUUID()
   }, now);
-  db.prepare("UPDATE operations SET status = ?, procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
+  db.prepare("UPDATE operations SET status = ?, risk = 'low', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
     .run(options.operationStatus ?? "ready", JSON.stringify(criteria), operationResult.operation.id);
 
   registerAgentProfile(db, {
