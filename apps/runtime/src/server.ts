@@ -102,6 +102,7 @@ import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorks
 import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { openRuntimeDatabase } from "./database.js";
+import { listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
@@ -1000,6 +1001,13 @@ async function handle(
           return createVenture(db, input, principal.actor);
         })();
         return { ...base, ok: true, result: { venture } };
+      }
+
+      case "workspaces.list": {
+        const workspaces = db.transaction(() =>
+          listAccessibleWorkspaces(db, principal.actor.id)
+        ).deferred();
+        return { ...base, ok: true, result: { workspaces } };
       }
 
       case "scopes.list": {

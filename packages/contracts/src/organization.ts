@@ -173,3 +173,22 @@ export const scopeMembershipChangeSchema = z.object({
 
 export type OrganizationRecord = z.infer<typeof organizationRecordSchema>;
 export type VentureRecord = z.infer<typeof ventureRecordSchema>;
+
+
+export const accessibleWorkspaceSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  kind: z.enum(["personal", "organization"]),
+  name: z.string().trim().min(1).max(120),
+  status: z.enum(["active", "suspended", "archived"]),
+  role: z.enum(["owner", "administrator", "manager", "member", "guest"]),
+  createdBy: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime(),
+  organizationId: z.string().trim().min(1).max(128).nullable()
+}).strict();
+
+export const workspaceDiscoveryResponseSchema = z.object({
+  workspaces: z.array(accessibleWorkspaceSchema)
+}).strict();
+
+export type AccessibleWorkspace = z.infer<typeof accessibleWorkspaceSchema>;
+export type WorkspaceDiscoveryResponse = z.infer<typeof workspaceDiscoveryResponseSchema>;
