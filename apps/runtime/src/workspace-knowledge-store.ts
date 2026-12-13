@@ -4,6 +4,7 @@ import {
   knowledgeChunkRecordSchema,
   knowledgeSearchResultSchema,
   workspaceKnowledgeDocumentCreateCommandSchema,
+  workspaceKnowledgeDocumentsListCommandSchema,
   workspaceKnowledgeDocumentRecordSchema,
   workspaceKnowledgeSearchCommandSchema,
   workspaceKnowledgeSourceRecordSchema,
@@ -371,7 +372,7 @@ export function searchWorkspaceKnowledge(db: Database.Database, input: unknown):
 
 
 export function listWorkspaceKnowledgeDocumentIds(db: Database.Database, input: unknown): string[] {
-  const parsed = workspaceKnowledgeSourcesListCommandSchema.parse(input);
+  const parsed = workspaceKnowledgeDocumentsListCommandSchema.parse(input);
   const rows = db.prepare(`
     SELECT d.id
     FROM knowledge_documents d
