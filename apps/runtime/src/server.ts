@@ -66,6 +66,10 @@ import {
   workspaceTaskCreateSchema,
   workspaceTaskListSchema,
   workspaceTaskStatusSchema,
+  workspaceConversationCreateCommandSchema,
+  workspaceConversationListCommandSchema,
+  workspaceConversationMessagesListCommandSchema,
+  workspaceConversationMessageCreateCommandSchema,
   workspaceTaskUpdateSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
@@ -112,11 +116,12 @@ import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWork
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
+import { appendWorkspaceConversationMessage, createWorkspaceConversation, getWorkspaceConversation, listWorkspaceConversationMessages, listWorkspaceConversations } from "./workspace-conversation-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
 import { generateModelResponse, ModelGatewayError } from "./model-gateway.js";
-import { buildSidonSystemPrompt } from "./sidon-context.js";
+import { buildPersonalSidonSystemPrompt, buildSidonSystemPrompt } from "./sidon-context.js";
 import { detectNvidiaPii, generateNvidiaEmbeddings, NvidiaSpecialistProviderError, rerankNvidiaPassages } from "./nvidia-specialist-provider.js";
 import { enhanceNvidiaBnrAudio } from "./nvidia-bnr-grpc-provider.js";
 import { analyzeNvidiaImage, analyzeNvidiaIsingCalibrationPlot, classifyNvidiaContentSafety, parseNvidiaDocumentPage } from "./nvidia-vision-safety-provider.js";
@@ -965,6 +970,117 @@ async function handle(
       case "health.get":
         return { ...base, ok: true, result: { status: "ready", protocolVersion: PROTOCOL_VERSION, storage: "sqlite" } };
 
+      case "workspace.conversations.create": {
+        const input = workspaceConversationCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          try {
+            return { kind: "success" as const, ...createWorkspaceConversation(db, input, principal.actor.id) };
+          } catch (error) {
+            if (error instanceof Error && error.message === "IDEMPOTENCY_CONFLICT") return { kind: "conflict" as const };
+            throw error;
+          }
+        })();
+        if (outcome.kind === "conflict") return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This idempotency key was already used with different conversation data in this workspace." } };
+        return { ...base, ok: true, result: { conversation: outcome.conversation, replayed: outcome.replayed } };
+      }
+
+      case "workspace.conversations.list": {
+        const input = workspaceConversationListCommandSchema.parse(request.payload);
+        const conversations = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return listWorkspaceConversations(db, input.workspaceId, input.limit);
+        }).deferred();
+        return { ...base, ok: true, result: { conversations } };
+      }
+
+      case "workspace.conversations.messages.list": {
+        const input = workspaceConversationMessagesListCommandSchema.parse(request.payload);
+        const result = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          const conversation = getWorkspaceConversation(db, input.workspaceId, input.conversationId);
+          if (!conversation) return null;
+          return { conversation, messages: listWorkspaceConversationMessages(db, input.conversationId, input.limit) };
+        }).deferred();
+        if (!result) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The personal conversation does not exist." } };
+        return { ...base, ok: true, result };
+      }
+
+      case "workspace.conversations.messages.create": {
+        const input = workspaceConversationMessageCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          const conversation = getWorkspaceConversation(db, input.workspaceId, input.conversationId);
+          if (!conversation) return null;
+          try {
+            return { kind: "success" as const, ...appendWorkspaceConversationMessage(db, input, principal.actor.id) };
+          } catch (error) {
+            if (error instanceof Error && error.message === "IDEMPOTENCY_CONFLICT") return { kind: "conflict" as const };
+            throw error;
+          }
+        })();
+        if (!outcome) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The personal conversation does not exist." } };
+        if (outcome.kind === "conflict") return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This message request key was already used with different content." } };
+        return { ...base, ok: true, result: { message: outcome.message, replayed: outcome.replayed } };
+      }
+
+      case "workspace.conversations.reply": {
+        const input = conversationReplyCommandSchema.parse(request.payload);
+        const workspaceId = z.string().trim().min(1).max(128).parse((request.payload as { workspaceId?: unknown }).workspaceId);
+        const context = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, workspaceId);
+          const conversation = getWorkspaceConversation(db, workspaceId, input.conversationId);
+          if (!conversation) return null;
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The user message does not exist in this personal conversation.");
+          }
+          const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+          if (existing) return { existing, messages: [] as Array<{ role: "user" | "assistant"; content: string }>, workspaceName: "" };
+          const history = listWorkspaceConversationMessages(db, input.conversationId, 49);
+          if (history[history.length - 1]?.id !== input.userMessageId) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_LATEST", "Only the latest user message can request a model reply.");
+          }
+          const messages = history.filter(message => message.role === "user" || message.role === "assistant")
+            .map(message => ({ role: message.role as "user" | "assistant", content: message.content }));
+          const workspace = getWorkspaceById(db, workspaceId);
+          if (!workspace || workspace.kind !== "personal" || workspace.status !== "active") return null;
+          return { existing: null, messages, workspaceName: workspace.name };
+        }).deferred();
+        if (!context) return { ...base, ok: false, error: { code: "CONVERSATION_NOT_FOUND", message: "The personal conversation does not exist." } };
+        if (context.existing) return { ...base, ok: true, result: { message: context.existing, replayed: true } };
+
+        const generated = await generateModelResponse({
+          providerType: input.providerType,
+          modelId: input.modelId,
+          messages: [
+            { role: "system" as const, content: buildPersonalSidonSystemPrompt({ actorType: principal.actor.type, workspaceName: context.workspaceName }) },
+            ...context.messages
+          ],
+          ...(input.apiKey ? { apiKey: input.apiKey } : {})
+        });
+        const persisted = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, workspaceId);
+          const conversation = getWorkspaceConversation(db, workspaceId, input.conversationId);
+          if (!conversation) throw new ConversationStoreError("CONVERSATION_NOT_FOUND", "The personal conversation does not exist.");
+          const userMessage = getConversationMessage(db, input.userMessageId);
+          if (!userMessage || userMessage.conversationId !== input.conversationId ||
+              userMessage.role !== "user" || userMessage.authorId !== principal.actor.id) {
+            throw new ConversationStoreError("CONVERSATION_MESSAGE_NOT_FOUND", "The user message does not exist in this personal conversation.");
+          }
+          const existing = getConversationReply(db, input.conversationId, input.userMessageId);
+          if (existing) return { message: existing, replayed: true };
+          return appendTrustedConversationReply(db, {
+            conversationId: input.conversationId,
+            userMessageId: input.userMessageId,
+            content: generated.content,
+            modelId: generated.modelId
+          });
+        })();
+        return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
+      }
+
       case "workspace.tasks.create": {
         const input = workspaceTaskCreateSchema.parse(request.payload);
         const outcome = db.transaction(() => {
@@ -1439,7 +1555,7 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
         return;
       }
       const requestPrincipal = principal;
-      const requestTimeout = request.operation === "conversations.reply" ? 150_000 : 15_000;
+      const requestTimeout = request.operation === "conversations.reply" || request.operation === "workspace.conversations.reply" ? 150_000 : 15_000;
       socket.setTimeout(requestTimeout);
       requestQueue = requestQueue.then(async () => {
         if (requestPrincipal && sessionToken) {
