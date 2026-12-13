@@ -38,6 +38,12 @@ test("personal workspace tasks are stored against the workspace and idempotent",
       organization_id: null,
       venture_id: null
     });
+    db.prepare(`
+      INSERT INTO tasks
+        (id, workspace_id, organization_id, venture_id, title, description, status, idempotency_key, created_at, updated_at)
+      VALUES('legacy-task', 'founder', 'founder', 'sandbox', 'Legacy venture task', '', 'queued', 'legacy-task-key', ?, ?)
+    `).run(new Date().toISOString(), new Date().toISOString());
+    assert.equal(listWorkspaceTasks(db, workspace.id).length, 1);
     assert.throws(
       () => db.transaction(() => createWorkspaceTask(db, { ...input, title: "Different task" }))(),
       /IDEMPOTENCY_CONFLICT/
