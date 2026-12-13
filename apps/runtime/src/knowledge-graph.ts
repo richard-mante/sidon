@@ -253,7 +253,7 @@ export function createKnowledgeClaim(db: Database.Database, input: unknown, acto
 
   for (const evidence of parsed.evidence) {
     const chunk = db.prepare(`
-      SELECT c.content, c.document_id, d.organization_id, d.venture_id
+      SELECT c.content, c.document_id, c.start_offset, c.end_offset, d.organization_id, d.venture_id
       FROM knowledge_chunks c JOIN knowledge_documents d ON d.id=c.document_id
       WHERE c.id=?
     `).get(evidence.chunkId) as Row | undefined;
@@ -263,7 +263,10 @@ export function createKnowledgeClaim(db: Database.Database, input: unknown, acto
       throw new KnowledgeGraphError("KNOWLEDGE_EVIDENCE_NOT_FOUND", "Evidence must reference a chunk in this venture.");
     }
     const content = String(chunk.content);
-    if (evidence.endOffset > content.length || content.slice(evidence.startOffset, evidence.endOffset) !== evidence.excerpt) {
+    const localStart = evidence.startOffset - Number(chunk.start_offset);
+    const localEnd = evidence.endOffset - Number(chunk.start_offset);
+    if (localStart < 0 || localEnd > content.length || evidence.endOffset > Number(chunk.end_offset) ||
+        content.slice(localStart, localEnd) !== evidence.excerpt) {
       throw new KnowledgeGraphError("KNOWLEDGE_EVIDENCE_MISMATCH", "Evidence excerpt must exactly match the cited source chunk offsets.");
     }
   }
