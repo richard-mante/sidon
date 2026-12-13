@@ -7,6 +7,8 @@ import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
 import {
   createWorkspaceKnowledgeDocument,
+  getWorkspaceKnowledgeDocumentContent,
+  listWorkspaceKnowledgeDocumentIds,
   listWorkspaceKnowledgeSources,
   searchWorkspaceKnowledge
 } from "./workspace-knowledge-store.js";
@@ -38,6 +40,9 @@ test("personal knowledge sources are workspace-isolated, searchable and idempote
     assert.equal(first.source.workspaceId, workspace.id);
     assert.equal(first.document.workspaceId, workspace.id);
     assert.equal(first.chunks.length, 1);
+    assert.deepEqual(listWorkspaceKnowledgeDocumentIds(db, { workspaceId: workspace.id, limit: 50 }), [first.document.id]);
+    assert.equal(getWorkspaceKnowledgeDocumentContent(db, workspace.id, first.document.id)?.content, input.content);
+    assert.equal(getWorkspaceKnowledgeDocumentContent(db, "another-workspace", first.document.id), null);
     assert.equal(listWorkspaceKnowledgeSources(db, { workspaceId: workspace.id, limit: 50 }).length, 1);
     const results = searchWorkspaceKnowledge(db, { workspaceId: workspace.id, query: "personal knowledge", limit: 20 });
     assert.equal(results.length, 1);
