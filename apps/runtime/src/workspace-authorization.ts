@@ -133,8 +133,24 @@ export function listWorkspacePermissions(
   actorId: string,
   organizationId: string
 ): WorkspacePermission[] {
+  assertIdentityActiveWhenStatusStorePresent(db, actorId);
   const role = getWorkspaceRole(db, actorId, organizationId);
   return role ? [...rolePermissions[role]] : [];
+}
+
+function assertIdentityActiveWhenStatusStorePresent(db: Database.Database, actorId: string): void {
+  const statusStore = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='identity_status_events'"
+  ).get();
+  // Isolated domain-store tests may omit the identity subsystem. The runtime
+  // always initializes it, so production authorization fails closed.
+  if (!statusStore) return;
+  const status = db.prepare(
+    "SELECT status FROM identity_status_events WHERE identity_id=? ORDER BY sequence DESC LIMIT 1"
+  ).get(actorId) as Row | undefined;
+  if (status?.status !== "active") {
+    throw new WorkspaceAuthorizationError("IDENTITY_NOT_ACTIVE", "The authenticated identity is not active.");
+  }
 }
 
 export function assertWorkspacePermission(
@@ -143,6 +159,7 @@ export function assertWorkspacePermission(
   organizationId: string,
   permission: WorkspacePermission
 ): WorkspaceRole {
+  assertIdentityActiveWhenStatusStorePresent(db, actorId);
   const role = getWorkspaceRole(db, actorId, organizationId);
   if (!role) {
     throw new WorkspaceAuthorizationError("WORKSPACE_MEMBERSHIP_REQUIRED", "An active workspace role is required for this action.");
@@ -166,6 +183,9 @@ export function recordWorkspaceRole(
     occurredAt?: string;
   }
 ): void {
+  if (input.state === "granted") {
+    assertIdentityActiveWhenStatusStorePresent(db, input.actorId);
+  }
   const organization = db.prepare("SELECT 1 FROM organizations WHERE id=? AND status='active'").get(input.organizationId);
   if (!organization) {
     throw new WorkspaceAuthorizationError("WORKSPACE_UNAVAILABLE", "The workspace is not available.");

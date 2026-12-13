@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { test } from "node:test";
+import { initializeIdentityStore } from "./identity-store.js";
 import { createWorkspaceWithVenture, initializeOrganizationStore, setScopeMembership } from "./organization-store.js";
 import {
   assertWorkspacePermission,
@@ -163,5 +164,44 @@ test("new personal workspace creator receives owner role in the same creation fl
   }, creator);
   assert.equal(getWorkspaceRole(db, creator.id, workspace.organization.id), "owner");
   assert.doesNotThrow(() => assertWorkspacePermission(db, creator.id, workspace.organization.id, "workspace.roles.assign"));
+  db.close();
+});
+
+test("suspended identities cannot use workspace permissions or receive new roles", () => {
+  const db = database();
+  initializeIdentityStore(db);
+  const now = new Date().toISOString();
+  db.prepare("INSERT INTO human_identities(id,display_name,email,created_by,created_at) VALUES(?,?,?,?,?)")
+    .run("human:status-check", "Status Check", "status-check@example.test", "founder:local", now);
+  db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+    .run("status-check-active", "human:status-check", "active", "founder:local", "Test identity", now);
+  initializeWorkspaceAuthorization(db);
+  recordWorkspaceRole(db, {
+    actorId: "human:status-check",
+    organizationId: "founder",
+    role: "member",
+    state: "granted",
+    changedBy: "founder:local",
+    reason: "Active identity fixture"
+  });
+
+  db.prepare("INSERT INTO identity_status_events(id,identity_id,status,actor_id,reason,occurred_at) VALUES(?,?,?,?,?,?)")
+    .run("status-check-suspended", "human:status-check", "suspended", "founder:local", "Suspension fixture", now);
+
+  assert.throws(
+    () => assertWorkspacePermission(db, "human:status-check", "founder", "task.read"),
+    (error: unknown) => error instanceof WorkspaceAuthorizationError && error.code === "IDENTITY_NOT_ACTIVE"
+  );
+  assert.throws(
+    () => recordWorkspaceRole(db, {
+      actorId: "human:status-check",
+      organizationId: "founder",
+      role: "administrator",
+      state: "granted",
+      changedBy: "founder:local",
+      reason: "Must not restore access"
+    }),
+    (error: unknown) => error instanceof WorkspaceAuthorizationError && error.code === "IDENTITY_NOT_ACTIVE"
+  );
   db.close();
 });
