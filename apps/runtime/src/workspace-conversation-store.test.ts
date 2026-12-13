@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,5 +54,80 @@ test("personal conversations are workspace-isolated, idempotent and retain messa
   } finally {
     db.close();
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("conversation workspace migration preserves existing venture conversations and messages", () => {
+  const db = new Database(":memory:");
+  try {
+    db.pragma("foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE workspaces(id TEXT PRIMARY KEY);
+      CREATE TABLE ventures(
+        organization_id TEXT NOT NULL,
+        id TEXT NOT NULL,
+        PRIMARY KEY(organization_id, id)
+      );
+      CREATE TABLE conversations (
+        id TEXT PRIMARY KEY,
+        organization_id TEXT NOT NULL,
+        venture_id TEXT NOT NULL,
+        target_type TEXT NOT NULL CHECK(target_type IN ('central','venture','department','agent')),
+        target_id TEXT,
+        title TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(organization_id, idempotency_key),
+        FOREIGN KEY(organization_id, venture_id) REFERENCES ventures(organization_id, id),
+        CHECK(
+          (target_type IN ('central','venture') AND target_id IS NULL) OR
+          (target_type IN ('department','agent') AND target_id IS NOT NULL)
+        )
+      );
+      CREATE TABLE conversation_messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL REFERENCES conversations(id),
+        role TEXT NOT NULL CHECK(role IN ('user','assistant','agent','system')),
+        content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 16000),
+        author_id TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(conversation_id, idempotency_key)
+      );
+      INSERT INTO workspaces(id) VALUES('org-legacy');
+      INSERT INTO ventures(organization_id,id) VALUES('org-legacy','venture-legacy');
+      INSERT INTO conversations
+        (id,organization_id,venture_id,target_type,target_id,title,created_by,idempotency_key,created_at,updated_at)
+      VALUES
+        ('conversation-legacy','org-legacy','venture-legacy','central',NULL,'Legacy thread','founder:local','legacy-key','2026-12-13T00:00:00.000Z','2026-12-13T00:00:00.000Z');
+      INSERT INTO conversation_messages
+        (id,conversation_id,role,content,author_id,idempotency_key,created_at)
+      VALUES
+        ('message-legacy','conversation-legacy','user','Keep this message','founder:local','message-key','2026-12-13T00:00:00.000Z');
+    `);
+
+    migrateConversationsToWorkspaceContext(db);
+    const conversation = db.prepare("SELECT workspace_id, organization_id, venture_id, title FROM conversations WHERE id='conversation-legacy'")
+      .get() as { workspace_id: string; organization_id: string; venture_id: string; title: string };
+    assert.deepEqual(conversation, {
+      workspace_id: "org-legacy",
+      organization_id: "org-legacy",
+      venture_id: "venture-legacy",
+      title: "Legacy thread"
+    });
+    assert.equal(
+      (db.prepare("SELECT content FROM conversation_messages WHERE id='message-legacy'").get() as { content: string }).content,
+      "Keep this message"
+    );
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+    assert.throws(
+      () => db.prepare("DELETE FROM conversation_messages WHERE id='message-legacy'").run(),
+      /append-only/
+    );
+  } finally {
+    db.close();
   }
 });
