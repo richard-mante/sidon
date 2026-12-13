@@ -330,3 +330,70 @@ export function setWorkspaceTaskStatus(
   const updated = db.prepare("SELECT * FROM tasks WHERE id=?").get(input.taskId) as Record<string, unknown>;
   return { task: mapWorkspaceTask(updated), changed: true };
 }
+
+
+export function initializeWorkspaceTaskEditHistory(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspace_task_edit_events (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL REFERENCES tasks(id),
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+      actor_id TEXT NOT NULL,
+      previous_title TEXT NOT NULL,
+      previous_description TEXT NOT NULL,
+      next_title TEXT NOT NULL,
+      next_description TEXT NOT NULL,
+      changed_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS workspace_task_edit_events_task_idx
+      ON workspace_task_edit_events(task_id, changed_at DESC);
+    CREATE TRIGGER IF NOT EXISTS workspace_task_edit_events_no_update
+      BEFORE UPDATE ON workspace_task_edit_events
+      BEGIN SELECT RAISE(ABORT, 'task edit history is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS workspace_task_edit_events_no_delete
+      BEFORE DELETE ON workspace_task_edit_events
+      BEGIN SELECT RAISE(ABORT, 'task edit history is append-only'); END;
+  `);
+}
+
+export function updateWorkspaceTask(
+  db: Database.Database,
+  input: {
+    workspaceId: string;
+    taskId: string;
+    title: string;
+    description: string;
+    actorId: string;
+  },
+  now = new Date().toISOString()
+): { task: WorkspaceTaskRecord; changed: boolean } {
+  const existing = db.prepare(`
+    SELECT * FROM tasks
+    WHERE id=? AND workspace_id=? AND organization_id IS NULL
+  `).get(input.taskId, input.workspaceId) as Record<string, unknown> | undefined;
+  if (!existing) throw new Error("TASK_NOT_FOUND");
+  if (String(existing.title) === input.title && String(existing.description) === input.description) {
+    return { task: mapWorkspaceTask(existing), changed: false };
+  }
+  db.prepare(`
+    UPDATE tasks SET title=?, description=?, updated_at=?
+    WHERE id=? AND workspace_id=? AND organization_id IS NULL
+  `).run(input.title, input.description, now, input.taskId, input.workspaceId);
+  db.prepare(`
+    INSERT INTO workspace_task_edit_events
+      (id, task_id, workspace_id, actor_id, previous_title, previous_description, next_title, next_description, changed_at)
+    VALUES(?,?,?,?,?,?,?,?,?)
+  `).run(
+    randomUUID(),
+    input.taskId,
+    input.workspaceId,
+    input.actorId,
+    String(existing.title),
+    String(existing.description),
+    input.title,
+    input.description,
+    now
+  );
+  const updated = db.prepare("SELECT * FROM tasks WHERE id=?").get(input.taskId) as Record<string, unknown>;
+  return { task: mapWorkspaceTask(updated), changed: true };
+}
