@@ -99,3 +99,14 @@
 - Expired-lease recovery now transitions the linked operation from `running` to `blocked` before marking the run interrupted, preserving the need for reconciliation/founder review rather than leaving an operation falsely marked as running.
 - Added test coverage for rejecting a classified operation without consuming budget or changing the queued run, successful ready-to-running transition, and running-to-blocked transition on recovery. Updated the worker fixture to set an explicit low risk value required by permission risk checks.
 - These tests are authored but unexecuted; no claim of a passing build or test suite is made.
+
+
+### Follow-up static review — 22:35 UTC
+
+- Re-read the complete lease claim, heartbeat and expired-lease recovery paths, the assignment approval/queue path, budget reservation helpers and the operation state machine at the current branch head.
+- Confirmed the operation state machine explicitly permits `ready → running` only with authorization and an execution lease, and permits `running → blocked` for recovery without claiming the operation completed. The worker passes those guards only after checking the linked operation state.
+- Confirmed the nested store transactions execute inside the worker's outer immediate SQLite transaction; better-sqlite3 implements nested transactions with savepoints, so reservation, run status, operation transition, lease row and append-only events roll back together if a later step throws.
+- Confirmed the queue attempt counter starts at 1 and the claim check rejects attempts greater than the assignment's configured maximum; no automatic retry path is introduced by lease recovery.
+- No additional source change was justified by this read-only pass. This is static inspection only, not proof of runtime correctness; migration, transaction behavior and test suite still need execution.
+- Refreshed the latest commit's push workflow record [#49170700127](https://github.com/richard-mante/sidon/actions/runs/49170700127): it remains failed. Combined commit status contains no status contexts. This does not change the existing finding that GitHub Actions has not provided runner-backed test output.
+- PR #179 remains open and unmerged. Do not start the policy broker or model/tool execution until this slice has reproducible verification.
