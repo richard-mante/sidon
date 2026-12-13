@@ -249,41 +249,52 @@ Model calls do not perform the same kind of external business mutation as sendin
 - `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
 - `apps/runtime/src/database.ts` — numbered SQLite migrations 1–6 and migration runner.
 
-The route inventory is based on the 68 switch cases in the inspected server source at the audit commit. Re-run the inventory after any route refactor.
+The original route inventory counted 68 switch cases and is now stale. A fresh source scan on 2026-12-13 found 83 route cases, including the newer workspace membership, invitation and ownership-transfer operations. Re-run this inventory after every route refactor.
 
 ## 8. Implementation boundary
 
-This document records the current route surface and proposes a migration plan. It does **not** change runtime behaviour, database schema, API contracts, permissions or tests. The first code change should be a narrow P0 vertical slice with explicit regression tests: authenticate an active identity without resolving a default venture, list accessible legacy scopes/workspaces separately, and require explicit scope on the three implicit-fallback routes while retaining their existing `assertScopeAccess` checks.
+This document records a source-inspected route surface and migration risks; it is not proof that every persistence query or downstream provider is tenant-isolated. Since the original audit, principal construction has become workspace-neutral and task creation/listing plus operation listing now require explicit legacy scope. Those changes do not establish a first-class workspace entity or complete tenant isolation across all data and provider paths.
 
 
-## 9. Desktop client compatibility audit
+## 9. Updated desktop and route compatibility audit (2026-12-13)
 
-A follow-up inspection of the current desktop client confirms that the existing UI is coupled to the legacy scope/default response. This makes a server-only principal change unsafe.
+The desktop remains coupled to legacy organisation/venture scope, but the runtime changes have progressed beyond the original audit.
 
-Verified client dependencies:
+Verified current client dependencies:
 - `apps/desktop/src/app/contracts.ts` defines `ScopeRef`, `Scope`, and `ScopeResponse = { scopes, defaultScope }`.
-- `apps/desktop/src/App.tsx` stores `scopes` and `selectedScope` as local state. During refresh it chooses `preferredScope ?? selectedScope ?? scopeResponse.defaultScope`, then falls back to the server default and finally the first available scope.
-- The same refresh loads tasks and operations using selected organization/venture IDs. Task creation sends organization/venture identifiers in its legacy payload shape.
-- `WorkspaceHeader` presents the selected venture as the active workspace selector.
-- `packages/contracts/src/organization.ts` currently defines `workspaceCreateSchema` with an obligatory `initialVenture`; the legacy “workspace” creation contract therefore still means organization plus venture.
-- `packages/contracts/src/index.ts` defines task create/list scopes as optional, which matches the runtime's implicit default fallback.
+- `WorkspaceHeader` presents the selected venture as the active venture selector; the UI does not yet represent first-class workspace selection.
+- `workspaceCreateSchema` still requires `initialVenture`; `workspaces.create` still creates an organization and its initial venture. This is not personal-workspace creation.
+- The desktop has no completed first-class zero-workspace onboarding and workspace-discovery flow.
 
-**Migration implication:** do not simply delete `defaultScope` from `RuntimePrincipal` or remove the field from `scopes.list`. The UI and command bridge currently consume this behaviour. Introduce a versioned, additive workspace discovery/selection contract first; update the client to handle zero workspaces and explicit selection; then remove server-side default-scope authorization only after all clients have migrated.
+Verified current runtime behaviour:
+- `RuntimePrincipal` contains actor, identity and session ID only; it does not resolve a default scope.
+- `auth.me` and `scopes.list` preserve nullable legacy `defaultScope` for compatibility. `scopes.list` can return an empty array.
+- `taskCreateSchema` and `taskListSchema` in `packages/contracts/src/index.ts` require a strict `scope`; the runtime task handlers authorize that explicit scope.
+- `operations.create` and `operations.list` authorize explicit scope. Object-based operation reads and mutations load the object, derive its stored scope and reauthorize it.
+- Agent, procedure, conversation and knowledge route groups inspected require explicit scope and workspace permission checks. Object-based conversation and knowledge reads additionally check the stored object's scope before returning data.
+- Workspace membership, invitations and ownership-transfer routes have dedicated server-side checks and store-level invariants.
 
-### Safe compatibility sequence
+Provider utility boundary:
+- The `models.nvidia.*` and `models.ollama.*` utility routes are authenticated by the runtime session but do not currently accept a workspace selector or enforce workspace-level model permissions, attribution, data classification, quota, consent/disclosure or per-workspace audit.
+- These routes are not the same as governed business-action dispatch, but they can process sensitive input and incur cost. Do not expose them as a public multi-tenant API until inference policy and attribution are implemented.
 
-1. Add a new workspace-neutral identity/session response and workspace discovery command without removing legacy scope responses.
-2. Update desktop app state to distinguish account identity, accessible workspaces, selected workspace and selected legacy venture context. Do not conflate the selected UI value with an authorization grant.
-3. Add explicit workspace/legacy scope to protected command payloads. Keep strict Zod schemas and reject caller-supplied ownership fields that are not part of the command contract.
-4. Change task/operation routes to require explicit scope, but only after the desktop client sends it consistently. Keep `assertScopeAccess` as the authorization gate during this transitional release.
-5. Add tests for an account with zero accessible scopes: authentication and account-level settings must still work; workspace data commands must fail closed with a clear context/access error.
-6. Remove `defaultScope` from principal construction only when all runtime consumers and supported clients no longer depend on it. If protocol version changes are required, support an intentional migration window and reject unsupported protocol versions clearly.
+### Remaining migration sequence
 
-### Client acceptance tests
+1. Define a distinct workspace entity and workspace discovery contract. Keep personal workspace, organisation, business profile and venture as separate concepts.
+2. Add a migration that maps existing organization/venture records without changing their IDs or breaking existing memberships, procedures, tasks, conversations, knowledge, agent profiles or idempotency namespaces.
+3. Introduce workspace membership and resource scope contracts without weakening existing legacy `assertScopeAccess` checks.
+4. Update desktop state and the Tauri bridge for zero, one and many workspaces; clear cached data on selection change or revocation.
+5. Migrate each data domain with composite tenant keys, non-enumerating object reads, cross-tenant negative tests and rollback coverage.
+6. Add workspace-attributed inference policy: data classification, provider allowlist/consent, quotas, rate limits, retention, and audit before any provider request.
+7. Only remove legacy default-scope response fields after supported clients have migrated.
 
-- A newly authenticated account with no workspace can reach an empty-workspace onboarding state instead of being treated as an invalid principal.
-- A user with several workspaces can select one explicitly and switch without stale data from the previous workspace remaining in UI state.
-- A stale or revoked selection is rejected by the server and the client refreshes accessible workspaces.
-- No task, operation, conversation, agent or knowledge request silently uses the first workspace in the list.
-- Account-level identity/session actions remain available without a workspace selection.
-- Legacy venture selection is represented as a context within a workspace during transition, not as the workspace itself.
+### Acceptance gates
+
+- Authenticated identities with no workspace can reach account-level settings and an explicit onboarding state.
+- Workspace discovery returns only accessible workspaces and supports an empty result.
+- Switching or revoking a workspace clears cached data and does not leak content from the previous selection.
+- Every data-bearing route derives or validates resource scope server-side; client-supplied IDs never grant access.
+- Provider utility calls are attributed to a workspace and pass data-handling and cost policy before dispatch.
+- Existing SQLite data survives forward migration and rollback rehearsal.
+- CI passes the relevant tests, typechecks and builds before public multi-tenant release.
+
