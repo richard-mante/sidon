@@ -214,7 +214,7 @@ test("personal workspace graph uses same-workspace entities, exact evidence, ide
     reviewWorkspaceKnowledgeClaim(db, { workspaceId: "personal-founder", claimId: created.claim.id, decision: "rejected", rationale: "A later review supersedes the earlier acceptance." }, "founder");
     assert.equal(getWorkspaceKnowledgeGraph(db, { workspaceId: "personal-founder" }).edges.length, 0);
     const rejectedContext = buildPersonalWorkspaceKnowledgeContext(db, "personal-founder", "How does SIDON connect personal knowledge?");
-    assert.doesNotMatch(rejectedContext, /\\[G1\\]/);
+    assert.doesNotMatch(rejectedContext, /\[G1\]/);
     const ventureEntity = createKnowledgeEntity(db, { scope, entityType: "project", canonicalName: "Venture-only entity" }, "founder");
     assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), subjectEntityId: ventureEntity.id }, "founder"), /subject entity does not exist in this personal workspace/);
     assert.throws(() => createWorkspaceKnowledgeClaim(db, { ...payload, idempotencyKey: randomUUID(), evidence: [{ ...payload.evidence[0]!, excerpt: "X".repeat(excerpt.length) }] }, "founder"), /Evidence excerpt must exactly match/);
