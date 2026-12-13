@@ -377,8 +377,8 @@ export function listWorkspaceKnowledgeDocumentIds(db: Database.Database, input: 
     SELECT d.id
     FROM knowledge_documents d
     WHERE d.workspace_id=? AND d.organization_id IS NULL
-    ORDER BY d.created_at DESC,d.id DESC LIMIT ?
-  `).all(parsed.workspaceId, parsed.limit) as Row[];
+    ORDER BY d.created_at DESC,d.id DESC LIMIT ? OFFSET ?
+  `).all(parsed.workspaceId, parsed.limit, parsed.offset) as Row[];
   return rows.map(row => String(row.id));
 }
 
