@@ -1411,6 +1411,45 @@ export default function App() {
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
+  async function createFirstVenture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      busy ||
+      selectedWorkspace?.kind !== "organization" ||
+      !selectedWorkspace.organizationId ||
+      !["owner", "administrator"].includes(selectedWorkspace.role)
+    ) return;
+    const slug = ventureName.trim().toLowerCase().normalize("NFKD")
+      .replace(/\\p{Diacritic}/gu, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+      .replace(/-+$/g, "");
+    const parsed = ventureInputSchema.safeParse({ name: ventureName, slug });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the venture details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ venture: { id: string } }>("create_venture", {
+        organizationId: selectedWorkspace.organizationId,
+        name: parsed.data.name,
+        slug: parsed.data.slug
+      });
+      setVentureName("");
+      await refresh(
+        { organizationId: selectedWorkspace.organizationId, ventureId: result.venture.id },
+        selectedWorkspace.id
+      );
+      navigate("/dashboard");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (workspaces.length === 0 && scopes.length === 0 && !selectedScope) {
     const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
@@ -1519,7 +1558,12 @@ export default function App() {
               {selectedWorkspace?.kind === "organization" && !selectedScope && <section className="panel mx-auto mt-10 max-w-3xl space-y-4 p-8">
                 <span className="section-kicker">ORGANISATION WORKSPACE</span>
                 <h1 className="text-2xl font-semibold text-white">{selectedWorkspace.name}</h1>
-                <p className="text-sm leading-7 text-white/55">You have workspace membership, but no active venture scope is available to this identity. Ask a workspace owner to grant access to a venture. Venture-scoped tools stay unavailable until that access exists.</p>
+                <p className="text-sm leading-7 text-white/55">You have workspace membership, but no active venture scope is available to this identity. Venture-scoped tools stay unavailable until a venture exists and access is granted.</p>
+                {["owner", "administrator"].includes(selectedWorkspace.role) ? <form className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4" onSubmit={createFirstVenture}>
+                  <Label htmlFor="first-workspace-venture">Create the first venture</Label>
+                  <Input id="first-workspace-venture" value={ventureName} onChange={event => setVentureName(event.target.value)} minLength={2} maxLength={120} placeholder="e.g. Product Studio" required />
+                  <Button type="submit" disabled={busy || ventureName.trim().length < 2}>Create venture</Button>
+                </form> : <p className="text-xs text-white/40">Ask a workspace owner or administrator to create a venture or grant you access to an existing one.</p>}
               </section>}
             </PageTransition>
           </div>
