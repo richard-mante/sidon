@@ -4,7 +4,7 @@
 
 **Last updated:** 2026-12-13
 **Default branch:** main
-**Latest main commit:** fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46
+**Latest implementation merge commit:** fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46
 **Latest merged PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
 **Recent implementation PR:** [#175 — Add durable agent run queue records](https://github.com/richard-mante/sidon/pull/175)
 **Recent command implementation PR:** [#123 — Add explicit SIDON navigation commands](https://github.com/richard-mante/sidon/pull/123)
