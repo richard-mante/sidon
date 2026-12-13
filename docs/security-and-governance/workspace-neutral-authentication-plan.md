@@ -12,7 +12,7 @@ The remaining compatibility and product-model constraints are:
 - `auth.me` retains `identity`, nullable `defaultScope` and `sessionId` for existing desktop clients.
 - `scopes.list` returns accessible legacy organisation/venture scopes plus a nullable `defaultScope`; an identity with no accessible venture can receive an empty list rather than fail authentication.
 - task create/list and operation list require explicit scope payloads and reauthorize the selected scope. They no longer silently infer a default scope.
-- the desktop `ScopeResponse` still requires a `defaultScope` property and its selector is a venture selector. The UI has not yet been migrated to first-class workspace discovery or an intentional zero-workspace onboarding state.
+- the desktop now requests `workspaces.list` alongside legacy `scopes.list`, displays the active organisation workspace and role, and filters venture choices against accessible workspaces. `ScopeResponse.defaultScope` remains for compatibility; the desktop has not yet gained independent workspace selection or a complete zero-workspace flow.
 - `workspaceCreateSchema` still requires an `initialVenture`; `workspaces.create` creates an organisation and venture. It is not personal workspace creation.
 
 The remaining migration must preserve old-client compatibility while introducing a distinct workspace model and explicit discovery/selection.
@@ -70,11 +70,11 @@ Migrate conversations, knowledge, agents, procedures and provider utilities in s
 
 ## Phase 4 — desktop empty-workspace and selection flow
 
-**Status: not implemented.** The desktop still consumes legacy organisation/venture scopes and expects a nullable `defaultScope` field. Update the Tauri command bridge and desktop contracts together:
+**Status: partial.** The Tauri bridge and desktop contracts now expose workspace discovery, and the header displays the organisation workspace associated with the selected venture. The selected context is still a legacy venture scope, and the client still uses `defaultScope` for compatibility. Complete independent workspace selection and zero-workspace onboarding:
 
-- represent workspace discovery as a list plus optional selection; never require `defaultScope`;
+- [x] expose workspace discovery as a list without requiring or returning `defaultScope`; independent selection remains outstanding.
 - retain the user's last selected workspace only if it remains in the accessible list;
-- show an intentional empty state when the list is empty, with create/join actions only when the caller is authorised;
+- show an intentional empty state when the workspace list is empty, with create/join actions only when the caller is authorised;
 - do not silently fall back to the first workspace when a previously selected workspace becomes inaccessible;
 - pass explicit selected context to every protected command;
 - clear cached workspace data immediately when selection changes or membership is revoked.
