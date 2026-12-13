@@ -1806,7 +1806,7 @@ export default function App() {
                 onNvidiaModelChange={setSelectedNvidiaModelId}
                 onSend={sendPersonalConversationMessage}
               />}
-              {selectedWorkspace?.kind === "personal" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
+              {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
                 <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture, and personal task capture is available here. Conversations, knowledge and file operations are still scoped to organisation workspaces while their workspace-level storage is being migrated.</p>
