@@ -297,6 +297,10 @@ export default function App() {
         setPublicationRequests([]);
         setAgents([]);
         setAgentAssignments([]);
+        setConversations([]);
+        setActiveConversationId("");
+        setConversationMessages([]);
+        setConversationError("");
       }
       setMessage("");
     } catch (error) {
@@ -1114,6 +1118,21 @@ export default function App() {
     }
   }
 
+  function selectWorkspace(workspace: Workspace) {
+    setVentureRequestText("");
+    setOperationDetailTarget(null);
+    setOperationHistory(null);
+    setOperationHistoryError("");
+    const nextScope = workspace.kind === "organization"
+      ? scopes.find(scope => scope.organizationId === workspace.organizationId && scope.organizationId === selectedScope?.organizationId)
+        ?? scopes.find(scope => scope.organizationId === workspace.organizationId)
+        ?? null
+      : null;
+    setSelectedWorkspaceId(workspace.id);
+    void refresh(nextScope, workspace.id);
+    if (workspace.kind === "personal") navigate("/dashboard");
+  }
+
   async function createPersonalWorkspace() {
     if (busy || workspaces.some(workspace => workspace.kind === "personal")) return;
     const parsed = personalWorkspaceInputSchema.safeParse({ name: personalWorkspaceName });
@@ -1370,9 +1389,10 @@ export default function App() {
     />;
   }
 
+  const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
-  if (scopes.length === 0 && !selectedScope) {
+  if (workspaces.length === 0 && scopes.length === 0 && !selectedScope) {
     const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     return (
@@ -1421,7 +1441,6 @@ export default function App() {
   }
 
   const isPortfolio = activePath === "/ventures";
-  const selectedWorkspace = workspaces.find(workspace => workspace.organizationId === selectedScope?.organizationId) ?? null;
 
   return (
     <main className={isPortfolio ? "sidon-shell is-portfolio" : activePath === "/conversations" ? "sidon-shell is-venture is-chat" : "sidon-shell is-venture"}>
