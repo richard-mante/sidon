@@ -148,6 +148,10 @@ export function recordOrganizationWorkspaceMembership(
     occurredAt: string;
   }
 ): void {
+  const registry = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspaces'"
+  ).get();
+  if (!registry) return;
   const workspace = db.prepare(
     "SELECT id FROM workspaces WHERE organization_id=? AND kind='organization'"
   ).get(input.organizationId) as { id: string } | undefined;
