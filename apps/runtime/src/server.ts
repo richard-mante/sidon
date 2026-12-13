@@ -71,6 +71,9 @@ import {
   workspaceConversationMessagesListCommandSchema,
   workspaceConversationMessageCreateCommandSchema,
   workspaceConversationReplyCommandSchema,
+  workspaceKnowledgeDocumentCreateCommandSchema,
+  workspaceKnowledgeSourcesListCommandSchema,
+  workspaceKnowledgeSearchCommandSchema,
   workspaceTaskUpdateSchema,
   ventureCreateSchema,
   workspaceCreateSchema,
@@ -118,6 +121,7 @@ import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipReg
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
 import { appendTrustedConversationReply, appendUserConversationMessage, ConversationStoreError, createConversation, getConversation, getConversationMessage, getConversationReply, listConversationMessages, listConversations } from "./conversation-store.js";
 import { appendWorkspaceConversationMessage, createWorkspaceConversation, getWorkspaceConversation, listWorkspaceConversationMessages, listWorkspaceConversations } from "./workspace-conversation-store.js";
+import { createWorkspaceKnowledgeDocument, listWorkspaceKnowledgeSources, searchWorkspaceKnowledge } from "./workspace-knowledge-store.js";
 import { createKnowledgeDocument, getKnowledgeDocument, KnowledgeStoreError, listKnowledgeDocuments, listKnowledgeSources } from "./knowledge-store.js";
 import { searchKnowledgeChunks } from "./knowledge-search.js";
 import { createKnowledgeClaim, createKnowledgeEntity, getKnowledgeGraph, KnowledgeGraphError, listKnowledgeClaims, listKnowledgeEntities, reviewKnowledgeClaim } from "./knowledge-graph.js";
@@ -1082,6 +1086,42 @@ async function handle(
           });
         })();
         return { ...base, ok: true, result: { ...persisted, providerType: generated.providerType, modelId: generated.modelId } };
+      }
+
+      case "workspace.knowledge.documents.create": {
+        if (principal.actor.type !== "founder" && principal.actor.type !== "human") {
+          throw new KnowledgeStoreError("KNOWLEDGE_HUMAN_INGESTION_REQUIRED", "Only an authenticated human may add personal knowledge.");
+        }
+        const input = workspaceKnowledgeDocumentCreateCommandSchema.parse(request.payload);
+        const outcome = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          try {
+            return { kind: "success" as const, result: createWorkspaceKnowledgeDocument(db, input, principal.actor.id) };
+          } catch (error) {
+            if (error instanceof Error && error.message === "IDEMPOTENCY_CONFLICT") return { kind: "conflict" as const };
+            throw error;
+          }
+        })();
+        if (outcome.kind === "conflict") return { ...base, ok: false, error: { code: "IDEMPOTENCY_CONFLICT", message: "This knowledge ingestion key was already used with different source or document data." } };
+        return { ...base, ok: true, result: outcome.result };
+      }
+
+      case "workspace.knowledge.sources.list": {
+        const input = workspaceKnowledgeSourcesListCommandSchema.parse(request.payload);
+        const sources = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return listWorkspaceKnowledgeSources(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { sources } };
+      }
+
+      case "workspace.knowledge.search": {
+        const input = workspaceKnowledgeSearchCommandSchema.parse(request.payload);
+        const results = db.transaction(() => {
+          assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
+          return searchWorkspaceKnowledge(db, input);
+        }).deferred();
+        return { ...base, ok: true, result: { results } };
       }
 
       case "workspace.tasks.create": {

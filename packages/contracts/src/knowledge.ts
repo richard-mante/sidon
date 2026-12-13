@@ -316,3 +316,47 @@ export type KnowledgeEntityRecord = z.infer<typeof knowledgeEntityRecordSchema>;
 export type KnowledgeClaimRecord = z.infer<typeof knowledgeClaimRecordSchema>;
 export type KnowledgeEvidenceRecord = z.infer<typeof knowledgeEvidenceRecordSchema>;
 export type KnowledgeGraphResult = z.infer<typeof knowledgeGraphResultSchema>;
+
+
+export const workspaceKnowledgeSourceRecordSchema = knowledgeSourceInputSchema.extend({
+  id: z.string().uuid(),
+  workspaceId: z.string().trim().min(1).max(128),
+  createdBy: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime(),
+  documentCount: z.number().int().nonnegative()
+}).strict();
+
+export const workspaceKnowledgeDocumentRecordSchema = knowledgeDocumentInputSchema.extend({
+  id: z.string().uuid(),
+  sourceId: z.string().uuid(),
+  workspaceId: z.string().trim().min(1).max(128),
+  contentDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  characterCount: z.number().int().positive().max(MAX_KNOWLEDGE_DOCUMENT_CHARS),
+  chunkCount: z.number().int().positive(),
+  createdBy: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime()
+}).strict();
+
+export const workspaceKnowledgeDocumentCreateCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  source: knowledgeSourceInputSchema,
+  document: knowledgeDocumentInputSchema,
+  content: documentText,
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export const workspaceKnowledgeSourcesListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceKnowledgeSearchCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  query: z.string().trim().min(1).max(200)
+    .refine(value => /[\p{L}\p{N}]/u.test(value), "Search query must contain at least one letter or number.")
+    .refine(value => (value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) <= 12, "Search query may contain at most 12 terms."),
+  limit: z.number().int().min(1).max(50).default(20)
+}).strict();
+
+export type WorkspaceKnowledgeSourceRecord = z.infer<typeof workspaceKnowledgeSourceRecordSchema>;
+export type WorkspaceKnowledgeDocumentRecord = z.infer<typeof workspaceKnowledgeDocumentRecordSchema>;

@@ -712,6 +712,71 @@ fn reply_to_workspace_conversation(
 }
 
 #[tauri::command]
+fn create_workspace_knowledge_document(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    source_title: String,
+    source_type: String,
+    source_origin: String,
+    source_owner: Option<String>,
+    source_license: String,
+    source_usage_constraints: String,
+    source_original_uri: Option<String>,
+    source_acquired_at: String,
+    document_title: String,
+    document_media_type: String,
+    content: String,
+    idempotency_key: String,
+) -> Result<Value, String> {
+    let mut source = json!({
+        "title": source_title,
+        "type": source_type,
+        "origin": source_origin,
+        "license": source_license,
+        "usageConstraints": source_usage_constraints,
+        "acquiredAt": source_acquired_at
+    });
+    if let Some(owner) = source_owner { source["owner"] = json!(owner); }
+    if let Some(original_uri) = source_original_uri { source["originalUri"] = json!(original_uri); }
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.documents.create", json!({
+        "workspaceId": workspace_id,
+        "source": source,
+        "document": { "title": document_title, "mediaType": document_media_type },
+        "content": content,
+        "idempotencyKey": idempotency_key
+    }))
+}
+
+#[tauri::command]
+fn list_workspace_knowledge_sources(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.sources.list", json!({
+        "workspaceId": workspace_id,
+        "limit": limit.unwrap_or(50)
+    }))
+}
+
+#[tauri::command]
+fn search_workspace_knowledge(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    query: String,
+    limit: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspace.knowledge.search", json!({
+        "workspaceId": workspace_id,
+        "query": query,
+        "limit": limit.unwrap_or(20)
+    }))
+}
+
+#[tauri::command]
 fn create_knowledge_document(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1717,6 +1782,9 @@ pub fn run() {
             create_workspace_conversation_message,
             reply_to_workspace_conversation,
             create_knowledge_document,
+            create_workspace_knowledge_document,
+            list_workspace_knowledge_sources,
+            search_workspace_knowledge,
             list_knowledge_sources,
             search_knowledge,
             get_knowledge_document,

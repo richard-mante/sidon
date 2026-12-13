@@ -63,6 +63,7 @@ import { ConversationWorkspace } from "@/components/conversations/conversation-w
 import { PersonalConversationWorkspace } from "@/components/conversations/personal-conversation-workspace";
 import { JarvisConversationDock } from "@/components/conversations/jarvis-conversation-dock";
 import { KnowledgePage } from "@/components/knowledge/knowledge-page";
+import { PersonalKnowledgePage } from "@/components/knowledge/personal-knowledge-page";
 import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
 import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
 import type { AgentTemplate } from "@/components/agents/agent-library";
@@ -1806,7 +1807,11 @@ export default function App() {
                 onNvidiaModelChange={setSelectedNvidiaModelId}
                 onSend={sendPersonalConversationMessage}
               />}
-              {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
+              {selectedWorkspace?.kind === "personal" && activePath === "/knowledge" && <PersonalKnowledgePage
+                workspaceId={selectedWorkspace.id}
+                workspaceName={selectedWorkspace.name}
+              />}
+              {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && activePath !== "/knowledge" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
                 <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture. Personal tasks and SIDON conversations are available here; personal knowledge and file operations are the next workspace capabilities to migrate.</p>
