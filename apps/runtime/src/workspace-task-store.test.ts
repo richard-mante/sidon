@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
-import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, setWorkspaceTaskStatus } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 
 test("personal workspace tasks are stored against the workspace and idempotent", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-tasks-"));
@@ -53,6 +53,28 @@ test("personal workspace tasks are stored against the workspace and idempotent",
       (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
         .get(first.task.id) as { count: number }).count,
       3
+    );
+    const edited = db.transaction(() => updateWorkspaceTask(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      title: "Plan the week",
+      description: "Review priorities, schedule the week and assign focus blocks.",
+      actorId: "founder:local"
+    }))();
+    assert.equal(edited.changed, true);
+    assert.equal(edited.task.title, "Plan the week");
+    const unchanged = db.transaction(() => updateWorkspaceTask(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      title: "Plan the week",
+      description: "Review priorities, schedule the week and assign focus blocks.",
+      actorId: "founder:local"
+    }))();
+    assert.equal(unchanged.changed, false);
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_edit_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      1
     );
     const eventId = (db.prepare("SELECT id FROM workspace_task_status_events WHERE task_id=? ORDER BY occurred_at DESC LIMIT 1")
       .get(first.task.id) as { id: string }).id;
