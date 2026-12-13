@@ -121,11 +121,11 @@ export function createAgentRun(
       throw new AgentExecutionError("ASSIGNMENT_NOT_FOUND", "The approved assignment does not exist in this venture.");
     }
 
-    if (actor.type !== "founder" || actor.id !== assignment.approvedBy) {
-      throw new AgentExecutionError("RUN_CREATION_UNAUTHORIZED", "Only the founder who approved this assignment may queue its first run.");
-    }
     if (assignment.status !== "approved" || !assignment.approvedAt || !assignment.approvedBy) {
       throw new AgentExecutionError("ASSIGNMENT_NOT_APPROVED", "A founder-approved assignment is required before a run can be queued.");
+    }
+    if (actor.type !== "founder" || actor.id !== assignment.approvedBy) {
+      throw new AgentExecutionError("RUN_CREATION_UNAUTHORIZED", "Only the founder who approved this assignment may queue its first run.");
     }
 
     const existing = db.prepare(
