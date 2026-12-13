@@ -1156,7 +1156,7 @@ export default function App() {
     setVentureRequestText("");
     clearWorkspaceContextData();
     const nextScope = workspace.kind === "organization"
-      ? scopes.find(scope => scope.organizationId === workspace.organizationId && scope.organizationId === selectedScope?.organizationId)
+      ? scopes.find(scope => scope.organizationId === workspace.organizationId && scopeKey(scope) === scopeKey(selectedScope))
         ?? scopes.find(scope => scope.organizationId === workspace.organizationId)
         ?? null
       : null;
