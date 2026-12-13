@@ -82,3 +82,42 @@ export const conversationReplyCommandSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["apiKey"], message: "Local Ollama requests must not contain cloud credentials." });
   }
 });
+
+
+export const workspaceConversationRecordSchema = z.object({
+  id: z.string().uuid(),
+  workspaceId: z.string().trim().min(1).max(128),
+  title: z.string().trim().min(1).max(160),
+  createdBy: z.string().trim().min(1).max(128),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  messageCount: z.number().int().nonnegative(),
+  lastMessageAt: z.string().datetime().optional(),
+  lastMessagePreview: z.string().max(240).optional()
+}).strict();
+
+export const workspaceConversationCreateCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  title: z.string().trim().min(1).max(160).default("New conversation"),
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export const workspaceConversationListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceConversationMessagesListCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  conversationId: z.string().uuid(),
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
+export const workspaceConversationMessageCreateCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  conversationId: z.string().uuid(),
+  content: z.string().trim().min(1).max(16000),
+  idempotencyKey: z.string().uuid()
+}).strict();
+
+export type WorkspaceConversationRecord = z.infer<typeof workspaceConversationRecordSchema>;
