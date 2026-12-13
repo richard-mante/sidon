@@ -121,17 +121,17 @@ export function createAgentRun(
       throw new AgentExecutionError("ASSIGNMENT_NOT_FOUND", "The approved assignment does not exist in this venture.");
     }
 
-    const existing = db.prepare(
-      "SELECT * FROM agent_runs WHERE assignment_id = ? AND idempotency_key = ?"
-    ).get(input.assignmentId, input.idempotencyKey) as Row | undefined;
-    if (existing) return { run: mapRun(existing), replayed: true };
-
     if (actor.type !== "founder" || actor.id !== assignment.approvedBy) {
       throw new AgentExecutionError("RUN_CREATION_UNAUTHORIZED", "Only the founder who approved this assignment may queue its first run.");
     }
     if (assignment.status !== "approved" || !assignment.approvedAt || !assignment.approvedBy) {
       throw new AgentExecutionError("ASSIGNMENT_NOT_APPROVED", "A founder-approved assignment is required before a run can be queued.");
     }
+
+    const existing = db.prepare(
+      "SELECT * FROM agent_runs WHERE assignment_id = ? AND idempotency_key = ?"
+    ).get(input.assignmentId, input.idempotencyKey) as Row | undefined;
+    if (existing) return { run: mapRun(existing), replayed: true };
     if (isEmergencyStopActive(db, input.scope)) {
       throw new AgentExecutionError("EMERGENCY_STOP", "The organization or venture emergency stop blocks new agent runs.");
     }
