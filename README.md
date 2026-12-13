@@ -49,7 +49,7 @@ SIDON does **not** initially operate physical businesses or replace the people a
 
 ## Current status
 
-The latest main commit is `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` (PR #175, 2026-12-13). SIDON now has a founder-first JARVIS desktop shell, scoped organization/venture foundations, persistent conversations and tasks, agent profiles and governed assignment proposals, plus personal workspaces with a private Knowledge Vault, evidence-backed graph, source inspection and knowledge-grounded personal replies.
+The latest implementation merge is PR #175 (2026-12-13), with merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46`. SIDON now has a founder-first JARVIS desktop shell, scoped organization/venture foundations, persistent conversations and tasks, agent profiles and governed assignment proposals, plus personal workspaces with a private Knowledge Vault, evidence-backed graph, source inspection and knowledge-grounded personal replies.
 
 The organization runtime is not yet an executing AI workforce. Agent assignments can be proposed and approved, and approved assignments now have durable queued run records. Durable workers, execution leases, crash recovery, the secure tool broker, artifact/evidence records and independent verification are not yet connected. Budget, permission, approval and emergency-stop foundations exist but must be enforced together immediately before each side effect. Department routing, repository onboarding, event-derived Operations Universe and autonomous opportunity discovery remain future work. JARVIS voice, external computer operation and Linux system awareness are also incomplete.
 
