@@ -1118,6 +1118,18 @@ export default function App() {
     }
   }
 
+  function selectScope(scope: Scope) {
+    const workspace = workspaces.find(item => item.organizationId === scope.organizationId);
+    if (!workspace || workspace.kind !== "organization") return;
+    setVentureRequestText("");
+    setOperationDetailTarget(null);
+    setOperationHistory(null);
+    setOperationHistoryError("");
+    setSelectedWorkspaceId(workspace.id);
+    setSelectedScope(scope);
+    void refresh(scope, workspace.id);
+  }
+
   function selectWorkspace(workspace: Workspace) {
     setVentureRequestText("");
     setOperationDetailTarget(null);
@@ -1466,7 +1478,7 @@ export default function App() {
             identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
             busy={busy}
             onWorkspaceChange={selectWorkspace}
-            onScopeChange={scope => { setSelectedScope(scope); void refresh(scope, selectedWorkspace?.id); }}
+            onScopeChange={selectScope}
             onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
             onSignOut={() => void logout()}
             assistantPanelOpen={assistantPanelOpen}
@@ -1522,7 +1534,7 @@ export default function App() {
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
           onWorkspaceChange={selectWorkspace}
-          onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope, selectedWorkspace.id); }}
+          onScopeChange={selectScope}
           onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
@@ -1590,7 +1602,7 @@ export default function App() {
           {activePath === "/conversations" && <ConversationWorkspace
             scope={selectedScope}
             scopes={scopes}
-            onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+            onScopeChange={selectScope}
             conversations={conversations}
             messages={conversationMessages}
             activeConversationId={activeConversationId}
