@@ -135,7 +135,10 @@ test("refuses to grant scope membership to a suspended human identity", () => {
     () => assertScopeAccess(db, "human:suspended-member", { organizationId: "founder", ventureId: "sandbox" }),
     (error: unknown) => error instanceof OrganizationStoreError && error.code === "SCOPE_FORBIDDEN"
   );
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM workspace_role_events WHERE actor_id='human:suspended-member'")
-    .get() && (db.prepare("SELECT COUNT(*) AS count FROM workspace_role_events WHERE actor_id='human:suspended-member'").get() as { count: number }).count, 0);
+  assert.equal(
+    (db.prepare("SELECT COUNT(*) AS count FROM workspace_role_events WHERE actor_id='human:suspended-member'")
+      .get() as { count: number }).count,
+    0
+  );
   db.close();
 });
