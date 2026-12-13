@@ -849,6 +849,45 @@ fn create_workspace_knowledge_document(
 }
 
 #[tauri::command]
+fn export_personal_knowledge_vault(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let listing = runtime.request("workspace.knowledge.documents.list", json!({
+        "workspaceId": workspace_id,
+        "limit": 100
+    }))?;
+    let document_ids = listing.get("documentIds").and_then(Value::as_array)
+        .ok_or_else(|| "Runtime returned an invalid personal knowledge document list.".to_string())?;
+    let mut exported = 0usize;
+    let mut paths = Vec::new();
+    for document_id in document_ids {
+        let document_id = document_id.as_str().ok_or_else(|| "Runtime returned an invalid document identifier.".to_string())?;
+        let detail = runtime.request("workspace.knowledge.documents.get", json!({
+            "workspaceId": workspace_id,
+            "documentId": document_id
+        }))?;
+        let source = detail.get("source").ok_or_else(|| "Runtime returned no source metadata for a vault document.".to_string())?;
+        let document = detail.get("document").ok_or_else(|| "Runtime returned no document metadata for a vault document.".to_string())?;
+        let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no source identifier.".to_string())?;
+        let document_id = document.get("id").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document identifier.".to_string())?;
+        let title = document.get("title").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document title.".to_string())?;
+        let media_type = document.get("mediaType").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document media type.".to_string())?;
+        let content_digest = document.get("contentDigest").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document digest.".to_string())?;
+        let created_at = document.get("createdAt").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document timestamp.".to_string())?;
+        let content = detail.get("content").and_then(Value::as_str).ok_or_else(|| "Runtime returned no document content.".to_string())?;
+        let path = write_personal_knowledge_vault_document(
+            &app, &workspace_id, source_id, document_id, title, media_type, content, content_digest, created_at
+        )?;
+        paths.push(path);
+        exported += 1;
+    }
+    Ok(json!({ "exportedCount": exported, "paths": paths }))
+}
+
+#[tauri::command]
 fn list_workspace_knowledge_sources(
     state: State<'_, AppState>,
     workspace_id: String,
@@ -1883,6 +1922,7 @@ pub fn run() {
             reply_to_workspace_conversation,
             create_knowledge_document,
             create_workspace_knowledge_document,
+            export_personal_knowledge_vault,
             list_workspace_knowledge_sources,
             search_workspace_knowledge,
             list_knowledge_sources,
