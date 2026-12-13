@@ -1671,14 +1671,28 @@ export default function App() {
                     <div className="flex items-center justify-between gap-3"><div><span className="section-kicker">YOUR WORK</span><h2 className="mt-2 text-lg font-semibold text-white">Personal tasks</h2></div><span className="text-xs text-white/40">{personalTasks.length} total</span></div>
                     {personalTasks.length === 0 ? <p className="mt-6 rounded-xl border border-dashed border-white/10 p-5 text-sm leading-6 text-white/40">No personal tasks yet. Add your first task to start organising work outside an organisation workspace.</p> : <div className="mt-4 grid gap-2">
                       {personalTasks.map(task => <article key={task.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
-                        <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
-                        {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
-                        <div className="mt-3 flex items-center justify-between gap-3">
-                          <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
-                          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
-                            {task.status === "completed" ? "Reopen" : "Mark complete"}
-                          </Button>
-                        </div>
+                        {editingPersonalTaskId === task.id ? <form className="grid gap-3" onSubmit={savePersonalTaskEdit}>
+                          <Label htmlFor={`edit-personal-task-title-${task.id}`}>Task title</Label>
+                          <Input id={`edit-personal-task-title-${task.id}`} value={editingPersonalTaskTitle} onChange={event => setEditingPersonalTaskTitle(event.target.value)} maxLength={120} required />
+                          <Label htmlFor={`edit-personal-task-description-${task.id}`}>Details</Label>
+                          <Textarea id={`edit-personal-task-description-${task.id}`} value={editingPersonalTaskDescription} onChange={event => setEditingPersonalTaskDescription(event.target.value)} maxLength={2000} rows={3} />
+                          <div className="flex justify-end gap-2">
+                            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setEditingPersonalTaskId(null)}>Cancel</Button>
+                            <Button type="submit" size="sm" disabled={busy || editingPersonalTaskTitle.trim().length < 1}>Save changes</Button>
+                          </div>
+                        </form> : <>
+                          <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
+                          {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
+                            <div className="flex items-center gap-1">
+                              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => beginPersonalTaskEdit(task)}>Edit</Button>
+                              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
+                                {task.status === "completed" ? "Reopen" : "Mark complete"}
+                              </Button>
+                            </div>
+                          </div>
+                        </>}
                       </article>)}
                     </div>}
                   </section>
