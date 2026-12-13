@@ -41,7 +41,7 @@ This section supersedes older status snapshots below. Historical entries remain 
 
 ### Verification evidence
 
-The latest inspected GitHub Actions push run for main commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is run [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
+The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e5b2138bc46` is [#49150251017](https://github.com/richard-mante/sidon/actions/runs/49150251017). Both runtime and desktop jobs failed; GitHub returned no job steps or downloadable logs. The cause is unknown. No local Zorin frozen install, runtime tests, typecheck, desktop build, Rust checks or native visual review have been confirmed. Do not report them as passing.
 
 ### Current continuation sequence
 
