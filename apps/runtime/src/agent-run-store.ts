@@ -6,7 +6,7 @@ import {
   agentRunRecordSchema,
   type AgentRunRecord
 } from "@sidon/contracts";
-import { reserveActionBudget, isEmergencyStopActive } from "./control-store.js";
+import { isEmergencyStopActive } from "./control-store.js";
 import { getAgentAssignment, AgentExecutionError } from "./agent-execution-store.js";
 
 type Row = Record<string, unknown>;
@@ -101,9 +101,10 @@ function appendRunEvent(
 }
 
 /**
- * Creates a durable, budget-reserved queue entry for an approved assignment.
- * This does not start a worker or authorize tool execution. Runs remain queued
- * until a separately implemented worker obtains a trusted execution lease.
+ * Creates a durable queue entry for an approved assignment.
+ * This does not reserve budget, start a worker or authorize tool execution.
+ * A future worker must reserve budget and obtain a trusted execution lease
+ * before any model or tool activity can begin.
  */
 export function createAgentRun(
   db: Database.Database,
@@ -145,17 +146,6 @@ export function createAgentRun(
     }
 
     const id = randomUUID();
-    reserveActionBudget(db, {
-      groupId: id,
-      operationId: assignment.operationId,
-      scope: input.scope,
-      agentRunId: id,
-      amount: assignment.limits.maxCost.amount,
-      currency: assignment.limits.maxCost.currency,
-      actorId: actor.id,
-      reason: "Reserve the approved assignment's maximum run budget before queueing.",
-      occurredAt: now
-    });
 
     const run = agentRunRecordSchema.parse({
       id,
@@ -179,8 +169,9 @@ export function createAgentRun(
     appendRunEvent(db, id, assignment.id, "agent.run.queued", actor.id, {
       attempt,
       assignmentVersion: assignment.version,
-      budgetReservationGroupId: id,
-      reason: "Run queued; execution awaits a worker and trusted lease."
+      budgetLimit: assignment.limits.maxCost,
+      budgetReservation: "pending",
+      reason: "Run queued; execution awaits worker-side budget reservation and a trusted lease."
     }, now);
     return { run, replayed: false };
   });
