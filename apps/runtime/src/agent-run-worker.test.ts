@@ -27,7 +27,7 @@ const criteria = [{
   evidenceType: "review-report"
 }];
 
-function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string } = {}) {
+function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string; projectId?: string; profileProjectIds?: string[] } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
@@ -43,7 +43,11 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   const venture = createVenture(db, {
     organizationId: organization.id, name: "Worker Test Venture", slug: "worker-test-venture"
   }, founder, now);
-  const scope = { organizationId: organization.id, ventureId: venture.id };
+  const scope = {
+    organizationId: organization.id,
+    ventureId: venture.id,
+    ...(options.projectId ? { projectId: options.projectId } : {})
+  };
   const operationResult = createOperation(db, {
     scope,
     objective: "Inspect a repository and produce an evidence-backed report",
@@ -61,7 +65,11 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     name: "Research Analyst",
     role: "research-analyst",
     lifecycle: "proposed",
-    scope: { organizationId: organization.id, ventureIds: [venture.id], projectIds: [] },
+    scope: {
+      organizationId: organization.id,
+      ventureIds: [venture.id],
+      projectIds: options.profileProjectIds ?? []
+    },
     skills: [],
     knowledgeCollectionRefs: [],
     procedureRefs: [],
@@ -368,5 +376,51 @@ test("lease history is append-only", () => {
     assert.throws(() => db.prepare("DELETE FROM agent_run_lease_events WHERE id = ?").run(event.id), /append-only/);
   } finally {
     db.close();
+  }
+});
+
+
+test("project-scoped claims require explicit project membership and heartbeat rechecks it", () => {
+  const allowed = setup({
+    projectId: "project:allowed",
+    profileProjectIds: ["project:allowed"]
+  });
+  try {
+    const lease = claimAgentRun(allowed.db, {
+      runId: allowed.runId,
+      scope: allowed.scope,
+      workerId: "worker:project-allowed",
+      leaseSeconds: 60
+    }, now);
+    const heartbeat = heartbeatAgentRunLease(allowed.db, {
+      runId: allowed.runId,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      leaseSeconds: 60
+    }, "2026-12-13T20:00:20.000Z");
+    assert.equal(heartbeat.expiresAt, "2026-12-13T20:01:20.000Z");
+  } finally {
+    allowed.db.close();
+  }
+
+  for (const options of [
+    { projectId: "project:outside", profileProjectIds: ["project:allowed"] },
+    { projectId: "project:unlisted", profileProjectIds: [] }
+  ]) {
+    const denied = setup(options);
+    try {
+      assert.throws(
+        () => claimAgentRun(denied.db, {
+          runId: denied.runId,
+          scope: denied.scope,
+          workerId: "worker:project-denied",
+          leaseSeconds: 60
+        }, now),
+        (error: unknown) => error instanceof AgentRunWorkerError && error.code === "AGENT_NOT_ACTIVE"
+      );
+      assert.equal(getAgentRun(denied.db, denied.runId)?.status, "queued");
+    } finally {
+      denied.db.close();
+    }
   }
 });
