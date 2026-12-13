@@ -282,12 +282,12 @@ function createKnowledgeDocumentInTransaction(
 
   const insertSource = db.prepare(`
     INSERT INTO knowledge_sources(
-      id, organization_id, venture_id, title, source_type, origin, owner, license,
+      id, workspace_id, organization_id, venture_id, title, source_type, origin, owner, license,
       usage_constraints, original_uri, acquired_at, created_by, idempotency_key, created_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `);
   insertSource.run(
-    sourceId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.source.title,
+    sourceId, parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId, parsed.source.title,
     parsed.source.type, parsed.source.origin, parsed.source.owner ?? null, parsed.source.license,
     parsed.source.usageConstraints, parsed.source.originalUri ?? null, parsed.source.acquiredAt,
     actorId, parsed.idempotencyKey, now
@@ -295,11 +295,11 @@ function createKnowledgeDocumentInTransaction(
 
   db.prepare(`
     INSERT INTO knowledge_documents(
-      id, source_id, organization_id, venture_id, title, media_type, content,
+      id, source_id, workspace_id, organization_id, venture_id, title, media_type, content,
       content_digest, character_count, chunk_count, created_by, created_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
-    documentId, sourceId, parsed.scope.organizationId, parsed.scope.ventureId,
+    documentId, sourceId, parsed.scope.organizationId, parsed.scope.organizationId, parsed.scope.ventureId,
     parsed.document.title, parsed.document.mediaType, parsed.content, contentDigest,
     parsed.content.length, chunks.length, actorId, now
   );
