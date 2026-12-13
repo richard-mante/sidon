@@ -169,6 +169,14 @@ export function createPersonalWorkspace(
       if (existing.kind !== "personal" || existing.organization_id !== null || existing.status !== "active") {
         throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_MAPPING_INVALID", "The personal workspace ownership record is inconsistent.");
       }
+      const membership = db.prepare(`
+        SELECT role, event_type FROM workspace_membership_events
+        WHERE workspace_id=? AND actor_id=?
+        ORDER BY sequence DESC LIMIT 1
+      `).get(String(existing.id), actor.id) as { role: string; event_type: string } | undefined;
+      if (!membership || membership.role !== "owner" || membership.event_type !== "granted") {
+        throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_MEMBERSHIP_INVALID", "The personal workspace owner membership is not active.");
+      }
       return {
         id: String(existing.id),
         kind: "personal" as const,
