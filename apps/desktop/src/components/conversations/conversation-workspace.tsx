@@ -87,11 +87,11 @@ export function ConversationWorkspace(props: Props) {
             <Button type="button" variant="ghost" size="sm" className="jarvis-history-trigger" onClick={() => setHistoryOpen(true)} aria-label="Open conversation history">☰</Button>
             <div className="jarvis-wordmark"><span className="jarvis-wordmark-icon">S</span><strong>SIDON</strong><small>INTELLIGENCE SYSTEM</small></div>
             <span className="jarvis-topbar-divider" />
-            <Select value={selectedWorkspace.id} onValueChange={value => { const next = workspaces.find(item => item.id === value); if (next) onWorkspaceChange(next); }}>
+            <Select value={selectedWorkspace.id} disabled={loading || sending} onValueChange={value => { const next = workspaces.find(item => item.id === value); if (next) onWorkspaceChange(next); }}>
               <SelectTrigger aria-label="Active workspace" className="jarvis-venture-select"><SelectValue /></SelectTrigger>
               <SelectContent>{workspaces.map(item => <SelectItem key={item.id} value={item.id}>{item.name} · {item.kind === "personal" ? "Personal" : "Organisation"}</SelectItem>)}</SelectContent>
             </Select>
-            <Select value={scopeKey(scope)} onValueChange={value => { const next = scopes.find(item => item.organizationId === selectedWorkspace.organizationId && scopeKey(item) === value); if (next) onScopeChange(next); }}>
+            <Select value={scopeKey(scope)} disabled={loading || sending} onValueChange={value => { const next = scopes.find(item => item.organizationId === selectedWorkspace.organizationId && scopeKey(item) === value); if (next) onScopeChange(next); }}>
               <SelectTrigger aria-label="Active venture" className="jarvis-venture-select"><SelectValue /></SelectTrigger>
               <SelectContent>{scopes.filter(item => item.organizationId === selectedWorkspace.organizationId).map(item => <SelectItem key={scopeKey(item)} value={scopeKey(item)}>{item.ventureName}</SelectItem>)}</SelectContent>
             </Select>
