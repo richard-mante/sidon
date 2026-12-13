@@ -143,7 +143,9 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
 
     CREATE TRIGGER knowledge_entities_scope_insert
       BEFORE INSERT ON knowledge_entities
-      WHEN (NEW.organization_id IS NULL AND NEW.venture_id IS NOT NULL)
+      WHEN (NEW.organization_id IS NULL AND (NEW.venture_id IS NOT NULL OR NOT EXISTS (
+          SELECT 1 FROM workspaces w WHERE w.id=NEW.workspace_id AND w.kind='personal'
+        )))
         OR (NEW.organization_id IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM workspaces w WHERE w.id=NEW.workspace_id AND w.organization_id=NEW.organization_id AND w.kind='organization'
         ))
@@ -167,8 +169,20 @@ export function migrateKnowledgeGraphToWorkspaceContext(db: Database.Database): 
         WHERE c.id=NEW.chunk_id AND c.document_id=NEW.document_id
           AND d.workspace_id=NEW.workspace_id
           AND d.organization_id IS NEW.organization_id AND d.venture_id IS NEW.venture_id
+      ) OR NOT EXISTS (
+        SELECT 1 FROM knowledge_claims cl
+        WHERE cl.id=NEW.claim_id AND cl.workspace_id=NEW.workspace_id
+          AND cl.organization_id IS NEW.organization_id AND cl.venture_id IS NEW.venture_id
       )
-      BEGIN SELECT RAISE(ABORT,'knowledge evidence must reference a chunk in the same workspace'); END;
+      BEGIN SELECT RAISE(ABORT,'knowledge evidence must reference a chunk and claim in the same workspace'); END;
+    CREATE TRIGGER knowledge_claim_reviews_scope_insert
+      BEFORE INSERT ON knowledge_claim_reviews
+      WHEN NOT EXISTS (
+        SELECT 1 FROM knowledge_claims cl
+        WHERE cl.id=NEW.claim_id AND cl.workspace_id=NEW.workspace_id
+          AND cl.organization_id IS NEW.organization_id AND cl.venture_id IS NEW.venture_id
+      )
+      BEGIN SELECT RAISE(ABORT,'knowledge claim review must match its claim workspace'); END;
 
     CREATE TRIGGER knowledge_entities_no_update BEFORE UPDATE ON knowledge_entities
       BEGIN SELECT RAISE(ABORT,'knowledge entities are immutable'); END;
