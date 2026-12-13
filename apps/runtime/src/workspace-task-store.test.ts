@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openRuntimeDatabase } from "./database.js";
 import { createPersonalWorkspace } from "./workspace-membership-registry.js";
-import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
+import { createWorkspaceTask, listWorkspaceTasks, migrateTasksToWorkspaceContext, migrateTasksToArchiveLifecycle, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 
 test("personal workspace tasks are stored against the workspace and idempotent", () => {
   const directory = mkdtempSync(join(tmpdir(), "sidon-workspace-tasks-"));
@@ -49,10 +49,31 @@ test("personal workspace tasks are stored against the workspace and idempotent",
     }))();
     assert.equal(reopened.changed, true);
     assert.equal(reopened.task.status, "queued");
+    const completedAgain = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "completed",
+      actorId: "founder:local"
+    }))();
+    assert.equal(completedAgain.task.status, "completed");
+    const archived = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "archived",
+      actorId: "founder:local"
+    }))();
+    assert.equal(archived.task.status, "archived");
+    const restored = db.transaction(() => setWorkspaceTaskStatus(db, {
+      workspaceId: workspace.id,
+      taskId: first.task.id,
+      status: "queued",
+      actorId: "founder:local"
+    }))();
+    assert.equal(restored.task.status, "completed");
     assert.equal(
       (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
         .get(first.task.id) as { count: number }).count,
-      3
+      6
     );
     const edited = db.transaction(() => updateWorkspaceTask(db, {
       workspaceId: workspace.id,
@@ -85,6 +106,18 @@ test("personal workspace tasks are stored against the workspace and idempotent",
     assert.throws(
       () => db.prepare("DELETE FROM workspace_task_edit_events WHERE id=?").run(editEventId),
       /append-only/
+    );
+    migrateTasksToArchiveLifecycle(db);
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_status_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      6
+    );
+    assert.equal(
+      (db.prepare("SELECT COUNT(*) AS count FROM workspace_task_edit_events WHERE task_id=?")
+        .get(first.task.id) as { count: number }).count,
+      1
     );
     const eventId = (db.prepare("SELECT id FROM workspace_task_status_events WHERE task_id=? ORDER BY occurred_at DESC LIMIT 1")
       .get(first.task.id) as { id: string }).id;

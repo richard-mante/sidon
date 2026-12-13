@@ -1693,9 +1693,12 @@ export default function App() {
                             <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
                             <div className="flex items-center gap-1">
                               <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => beginPersonalTaskEdit(task)}>Edit</Button>
-                              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
-                                {task.status === "completed" ? "Reopen" : "Mark complete"}
-                              </Button>
+                              {task.status === "archived" ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, "queued")}>Restore</Button> : <>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
+                                  {task.status === "completed" ? "Reopen" : "Mark complete"}
+                                </Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, "archived")}>Archive</Button>
+                              </>}
                             </div>
                           </div>
                         </>}

@@ -251,7 +251,7 @@ Model calls do not perform the same kind of external business mutation as sendin
 - `apps/runtime/src/principal.ts` — workspace-neutral actor, identity and session principal.
 - `apps/runtime/src/organization-store.ts` — organization/venture records, scope membership events, access checks, default scope and founder-only creation.
 - `apps/runtime/src/identity-store.ts` — account identities, status, credentials and session lifecycle.
-- `apps/runtime/src/database.ts` — numbered SQLite migrations 1–16 and migration runner.
+- `apps/runtime/src/database.ts` — numbered SQLite migrations 1–17 and migration runner.
 
 The original route inventory counted 68 switch cases and is stale. A fresh source scan on 2026-12-13 found 89 route cases, including workspace discovery, personal workspace creation and personal task lifecycle operations. Re-run this inventory after every route refactor.
 
