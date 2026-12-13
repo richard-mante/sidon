@@ -210,6 +210,7 @@ export default function App() {
   const [ventureName, setVentureName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
+  const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
@@ -1504,6 +1505,16 @@ export default function App() {
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
                 <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is created and available independently of any organisation or venture. Personal tasks, conversations, knowledge and file operations are still being migrated to workspace-level storage; those features currently run inside organisation workspaces.</p>
                 <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 text-xs leading-6 text-white/45">Your organisation workspaces remain separate. Use the workspace selector above to switch back to an organisation and its ventures.</div>
+                <Button type="button" className="secondary-button" onClick={() => setOrganizationSetupOpen(value => !value)}>
+                  {organizationSetupOpen ? "Close organisation setup" : "Create an organisation workspace"}
+                </Button>
+                {organizationSetupOpen && <form className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4" onSubmit={createInitialWorkspace}>
+                  <Label htmlFor="personal-org-name">Organisation workspace name</Label>
+                  <Input id="personal-org-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} minLength={2} maxLength={120} required />
+                  <Label htmlFor="personal-org-venture">First venture name</Label>
+                  <Input id="personal-org-venture" value={firstVentureName} onChange={event => setFirstVentureName(event.target.value)} minLength={2} maxLength={120} required />
+                  <Button type="submit" disabled={busy || workspaceName.trim().length < 2 || firstVentureName.trim().length < 2}>Create workspace and venture</Button>
+                </form>}
               </section>}
               {selectedWorkspace?.kind === "organization" && !selectedScope && <section className="panel mx-auto mt-10 max-w-3xl space-y-4 p-8">
                 <span className="section-kicker">ORGANISATION WORKSPACE</span>
