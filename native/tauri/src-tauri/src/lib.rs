@@ -203,6 +203,12 @@ fn list_scopes(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn list_workspaces(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("workspaces.list", Value::Null)
+}
+
+#[tauri::command]
 fn list_tasks(
     state: State<'_, AppState>,
     organization_id: String,
@@ -1535,6 +1541,7 @@ pub fn run() {
             get_ollama_status,
             list_ollama_models,
             list_scopes,
+            list_workspaces,
             create_conversation,
             list_conversations,
             get_conversation,
