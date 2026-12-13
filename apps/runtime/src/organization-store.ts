@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { organizationCreateSchema, ventureCreateSchema, workspaceCreateSchema, type OrganizationRecord, type PrincipalScope, type VentureRecord } from "@sidon/contracts";
+import { recordWorkspaceRole } from "./workspace-authorization.js";
 
 type Row = Record<string, unknown>;
 type FounderActor = { type: "founder"; id: string };
@@ -133,7 +134,7 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
       if (!venture) throw new OrganizationStoreError("VENTURE_NOT_AVAILABLE", "The venture does not exist in this organization or is not active.");
     }
 
-    if (input.state === "granted" && input.actorId !== "founder:local") {
+    if (input.state === "granted" && input.actorId.startsWith("human:")) {
       const identity = db.prepare(`
         SELECT identity.id,
           (SELECT status FROM identity_status_events
@@ -150,15 +151,21 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
     db.prepare("INSERT INTO scope_membership_events(id,actor_id,organization_id,venture_id,event_type,changed_by,reason,occurred_at) VALUES(?,?,?,?,?,?,?,?)")
       .run(randomUUID(), input.actorId, input.organizationId, input.ventureId ?? null, input.state, actor.id, input.reason, now);
     if (input.state === "granted") {
-      recordWorkspaceRole(db, {
-        actorId: input.actorId,
-        organizationId: input.organizationId,
-        role: "member",
-        state: "granted",
-        changedBy: actor.id,
-        reason: "Initial role for granted membership",
-        occurredAt: now
-      });
+      if (input.actorId.startsWith("human:")) {
+        recordWorkspaceRole(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: "member",
+          state: "granted",
+          changedBy: actor.id,
+          reason: "Initial role for granted membership",
+          occurredAt: now
+        });
+      } else {
+        // Agent and local-founder principals do not have human identity-status
+        // rows; preserve their existing membership bootstrap behavior.
+        recordInitialRoleIfAvailable(db, input.actorId, input.organizationId, "member", "Initial role for granted membership", now);
+      }
     }
   });
   transaction();
