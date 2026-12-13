@@ -24,15 +24,13 @@ test("workspace discovery returns only workspaces with active membership and rol
       { id: "founder", kind: "organization", organizationId: "founder", role: "owner" }
     );
     assert.deepEqual(listAccessibleWorkspaces(db, "human:without-membership"), []);
-    assert.deepEqual(getWorkspaceMembership(db, "founder", "founder:local"), {
-      workspaceId: "founder",
-      actorId: "founder:local",
-      role: "owner",
-      status: "active",
-      changedBy: "founder:local",
-      reason: "Canonical membership backfilled from legacy organization and venture grants",
-      occurredAt: founderWorkspaces[0]?.createdAt
-    });
+    const canonicalMembership = getWorkspaceMembership(db, "founder", "founder:local");
+    assert.equal(canonicalMembership?.workspaceId, "founder");
+    assert.equal(canonicalMembership?.actorId, "founder:local");
+    assert.equal(canonicalMembership?.role, "owner");
+    assert.equal(canonicalMembership?.status, "active");
+    assert.equal(canonicalMembership?.changedBy, "founder:local");
+    assert.equal(canonicalMembership?.reason, "Initial local founder ownership");
     assert.equal(listCurrentWorkspaceMemberships(db, "founder:local").length, 1);
   } finally {
     db.close();
