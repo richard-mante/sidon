@@ -1235,8 +1235,7 @@ export default function App() {
 
   function openVenture(scope: Scope) {
     setVentureRequestText("");
-    setSelectedScope(scope);
-    void refresh(scope);
+    selectScope(scope);
     navigate("/dashboard");
   }
 
