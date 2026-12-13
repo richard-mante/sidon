@@ -1814,7 +1814,7 @@ export default function App() {
               {selectedWorkspace?.kind === "personal" && activePath !== "/conversations" && activePath !== "/knowledge" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
                 <span className="section-kicker">PERSONAL WORKSPACE</span>
                 <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
-                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture. Personal tasks and SIDON conversations are available here; personal knowledge and file operations are the next workspace capabilities to migrate.</p>
+                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is independent of any organisation or venture. Personal tasks, SIDON conversations and Knowledge Universe are available here. The local Knowledge Vault keeps personal knowledge documents as private, portable files.</p>
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
                   <form className="grid content-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-5" onSubmit={createPersonalTask}>
                     <div><span className="section-kicker">PERSONAL TASKS</span><h2 className="mt-2 text-lg font-semibold text-white">Capture a task</h2></div>
