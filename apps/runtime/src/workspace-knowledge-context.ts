@@ -1,9 +1,9 @@
 import Database from "better-sqlite3";
+import { searchWorkspaceKnowledge } from "./workspace-knowledge-store.js";
 import {
-  listWorkspaceKnowledgeEntities,
-  searchWorkspaceKnowledge
-} from "./workspace-knowledge-store.js";
-import { listWorkspaceKnowledgeClaims as listGraphClaims } from "./workspace-knowledge-graph-store.js";
+  listWorkspaceKnowledgeClaims as listGraphClaims,
+  listWorkspaceKnowledgeEntities
+} from "./workspace-knowledge-graph-store.js";
 
 function retrievalQuery(message: string): string {
   const tokens = message.normalize("NFKC").match(/[\p{L}\p{N}]+/gu) ?? [];
