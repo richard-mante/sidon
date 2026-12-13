@@ -43,3 +43,12 @@
 - All four jobs (runtime and desktop in each run) completed as failures within approximately 1–3 seconds. Raw job metadata for each reports `steps: []`, `runner_id: 0`, empty `runner_name`, and zero/empty runner-group fields. The job-steps endpoint returns empty arrays; downloadable logs return `BlobNotFound`.
 - Both triggers target the same branch head and PR #179. This independently reproduces the pre-runner failure on both push and pull-request events. It still does not identify the precise GitHub/account/platform cause and provides no source-level test output.
 - No application or workflow changes were made in response. PR #179 remains unmerged pending an assigned runner and passing checks, or equivalent reproducible verification.
+
+
+### Repository-wide control comparison
+
+- Checked the latest available Phase 0 run on `main`, not only the feature branch: [#49153817046](https://github.com/richard-mante/sidon/actions/runs/49153817046), for baseline SHA `f89c75273a8438e6821deb6d734ac6b38fcdb8ff`.
+- Both baseline jobs (desktop and runtime) also completed as failures within 2–3 seconds. Raw job metadata reports `steps: []`, `runner_id: 0`, empty runner name and no runner group, matching the feature-branch failures.
+- A second main-branch run [#49153780118](https://github.com/richard-mante/sidon/actions/runs/49153780118) shows the same two-job failure pattern. This establishes that the failure is not isolated to PR #179 or its changed code. It points to a repository/workflow/account-level runner allocation or Actions configuration problem, but the available evidence does not identify which one.
+- Repository metadata confirms the repository is not disabled and Actions run records continue to be created. The Actions permissions endpoint is not exposed by the available GitHub integration, so workflow permissions/runner settings could not be inspected here.
+- Do not alter application code or add retries to address this symptom. Restore/inspect Actions runner availability and repository Actions settings first, then run a known-good `main` baseline before using CI to judge PR #179.
