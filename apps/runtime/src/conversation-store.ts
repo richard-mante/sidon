@@ -108,7 +108,7 @@ function findConversationRow(db: Database.Database, conversationId: string): Row
       (SELECT COUNT(*) FROM conversation_messages m WHERE m.conversation_id=c.id) AS message_count,
       (SELECT m.created_at FROM conversation_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_at,
       (SELECT substr(m.content, 1, 240) FROM conversation_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_preview
-    FROM conversations c WHERE c.id=?
+    FROM conversations c WHERE c.id=? AND c.organization_id IS NOT NULL
   `).get(conversationId) as Row | undefined;
 }
 
