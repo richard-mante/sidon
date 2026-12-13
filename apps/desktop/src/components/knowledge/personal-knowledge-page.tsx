@@ -97,8 +97,10 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     setNotice("");
     try {
       const fingerprint = JSON.stringify([title.trim(), mediaType, content]);
-      if (!idempotencyKey.current || idempotencyKey.current.fingerprint !== fingerprint) {
-        idempotencyKey.current = { key: crypto.randomUUID(), fingerprint, acquiredAt: new Date().toISOString() };
+      let pendingIngestion = idempotencyKey.current;
+      if (!pendingIngestion || pendingIngestion.fingerprint !== fingerprint) {
+        pendingIngestion = { key: crypto.randomUUID(), fingerprint, acquiredAt: new Date().toISOString() };
+        idempotencyKey.current = pendingIngestion;
       }
       await invoke("create_workspace_knowledge_document", {
         workspaceId,
@@ -109,11 +111,11 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
         sourceUsageConstraints: "Private to this personal workspace; do not share externally.",
         sourceOwner: null,
         sourceOriginalUri: null,
-        sourceAcquiredAt: idempotencyKey.current.acquiredAt,
+        sourceAcquiredAt: pendingIngestion.acquiredAt,
         documentTitle: title.trim(),
         documentMediaType: mediaType,
         content,
-        idempotencyKey: idempotencyKey.current.key
+        idempotencyKey: pendingIngestion.key
       });
       if (activeWorkspaceId.current !== workspaceId) return;
       idempotencyKey.current = null;
@@ -140,7 +142,7 @@ export function PersonalKnowledgePage({ workspaceId, workspaceName }: Props) {
     try {
       const response = await invoke<{ exportedCount: number }>("export_personal_knowledge_vault", { workspaceId });
       if (activeWorkspaceId.current !== workspaceId) return;
-      setNotice(\`Local Knowledge Vault synchronized: \${response.exportedCount} documents exported.\`);
+      setNotice(`Local Knowledge Vault synchronized: ${response.exportedCount} documents exported.`);
     } catch (reason) {
       if (activeWorkspaceId.current === workspaceId) setError(String(reason));
     } finally {
