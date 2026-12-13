@@ -20,6 +20,7 @@ import {
   taskInputSchema,
   ventureInputSchema,
   workspaceInputSchema,
+  personalWorkspaceInputSchema,
   agentInputSchema
 } from "@/app/contracts";
 import type {
@@ -196,6 +197,7 @@ export default function App() {
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
+  const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
@@ -1084,6 +1086,25 @@ export default function App() {
     }
   }
 
+  async function createPersonalWorkspace() {
+    if (busy || workspaces.some(workspace => workspace.kind === "personal")) return;
+    const parsed = personalWorkspaceInputSchema.safeParse({ name: personalWorkspaceName });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the personal workspace name.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke("create_personal_workspace", { name: parsed.data.name });
+      await refresh();
+      setMessage("Your personal workspace has been created. Venture-scoped tools remain available through organisation workspaces.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createInitialWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -1321,6 +1342,8 @@ export default function App() {
     />;
   }
 
+  const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
+
   if (scopes.length === 0 && !selectedScope) {
     const workspaceSlugPreview = workspaceName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
     const ventureSlugPreview = firstVentureName.trim().toLowerCase().normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/g, "");
@@ -1330,8 +1353,8 @@ export default function App() {
           <div className="mb-10">
             <div className="mb-5 flex items-center gap-3 text-xs font-semibold tracking-[0.24em] text-emerald-200"><span className="grid h-10 w-10 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-200/10 text-lg">S</span> SIDON</div>
             <span className="text-[10px] uppercase tracking-[0.22em] text-white/40">Your operating environment</span>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Let’s create your workspace.</h1>
-            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">Create an organisation workspace and its first venture. Personal workspaces are being introduced separately; this setup creates an organisation environment.</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{personalWorkspace ? "Your personal workspace is ready." : "Let’s set up your workspace."}</h1>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">{personalWorkspace ? "Your private workspace is registered. Create an organisation workspace and its first venture to start using venture-scoped operations." : "Create a personal workspace for your own space, or set up an organisation workspace with its first venture."}</p>
           </div>
           <form className="space-y-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8" onSubmit={createInitialWorkspace}>
             <div className="space-y-2">
@@ -1350,6 +1373,20 @@ export default function App() {
             </Button>
             <p className="text-center text-[11px] leading-5 text-white/35">Your organisation workspace starts with access limited to you.</p>
           </form>
+          {!personalWorkspace && <section className="mt-5 rounded-3xl border border-emerald-200/15 bg-emerald-200/[0.04] p-6 sm:p-8">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/65">PERSONAL SPACE</span>
+            <h2 className="mt-2 text-lg font-semibold text-white">Start with a personal workspace</h2>
+            <p className="mt-2 text-sm leading-6 text-white/50">Create a private workspace that belongs to your identity. You can set up an organisation workspace separately whenever you need venture operations.</p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <Input value={personalWorkspaceName} onChange={event => setPersonalWorkspaceName(event.target.value)} minLength={2} maxLength={120} aria-label="Personal workspace name" className="h-11 rounded-xl border-white/10 bg-black/20 text-white placeholder:text-white/25" />
+              <Button type="button" onClick={() => void createPersonalWorkspace()} disabled={busy || personalWorkspaceName.trim().length < 2} className="h-11 shrink-0 rounded-xl border border-emerald-200/20 bg-emerald-200/10 text-emerald-100 hover:bg-emerald-200/15">Create personal workspace</Button>
+            </div>
+          </section>}
+          {personalWorkspace && <section className="mt-5 rounded-3xl border border-emerald-200/15 bg-emerald-200/[0.04] p-6">
+            <span className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/65">PERSONAL SPACE CREATED</span>
+            <h2 className="mt-2 text-lg font-semibold text-white">{personalWorkspace.name}</h2>
+            <p className="mt-2 text-sm leading-6 text-white/50">Owned by your identity. Organisation workspaces remain separate and can be created above.</p>
+          </section>}
         </section>
       </main>
     );
@@ -1372,10 +1409,12 @@ export default function App() {
           scopes={scopes}
           workspaces={workspaces}
           selectedWorkspace={selectedWorkspace}
+          personalWorkspace={personalWorkspace}
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
           onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+          onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
           onToggleAssistant={() => setAssistantPanelOpen(value => !value)}

@@ -10,10 +10,12 @@ type WorkspaceHeaderProps = {
   scopes: Scope[];
   workspaces: Workspace[];
   selectedWorkspace: Workspace | null;
+  personalWorkspace: Workspace | null;
   selectedScope: Scope | null;
   identityName: string;
   busy: boolean;
   onScopeChange: (scope: Scope) => void;
+  onCreatePersonalWorkspace: () => void;
   onSignOut: () => void;
   assistantPanelOpen: boolean;
   onToggleAssistant: () => void;
@@ -26,10 +28,12 @@ export function WorkspaceHeader({
   scopes,
   workspaces,
   selectedWorkspace,
+  personalWorkspace,
   selectedScope,
   identityName,
   busy,
   onScopeChange,
+  onCreatePersonalWorkspace,
   onSignOut,
   assistantPanelOpen,
   onToggleAssistant,
@@ -43,7 +47,8 @@ export function WorkspaceHeader({
       </div>
       <div className="topbar-right jarvis-workspace-controls">
         <div className="jarvis-runtime-indicator"><i className={health ? "online" : "offline"} />{health ? "CORE CONNECTED" : "CORE UNAVAILABLE"}</div>
-        {selectedWorkspace && <div className="jarvis-workspace-identity" aria-label="Active workspace"><span>WORKSPACE</span><strong>{selectedWorkspace.name}</strong><small>{selectedWorkspace.role}</small></div>}
+        {selectedWorkspace && <div className="jarvis-workspace-identity hidden min-w-0 flex-col gap-0.5 border-l border-white/10 pl-3 lg:flex" aria-label="Active workspace"><span className="text-[7px] uppercase tracking-[0.14em] text-cyan-200/55">WORKSPACE</span><strong className="max-w-[120px] truncate text-[10px] font-medium text-slate-100">{selectedWorkspace.name}</strong><small className="text-[8px] uppercase tracking-wider text-slate-500">{selectedWorkspace.role}</small></div>}
+        {personalWorkspace ? <div className="jarvis-workspace-identity hidden min-w-0 flex-col gap-0.5 border-l border-white/10 pl-3 lg:flex" aria-label="Personal workspace"><span className="text-[7px] uppercase tracking-[0.14em] text-emerald-200/55">PERSONAL SPACE</span><strong className="max-w-[120px] truncate text-[10px] font-medium text-slate-100">{personalWorkspace.name}</strong><small className="text-[8px] uppercase tracking-wider text-slate-500">owner</small></div> : <Button type="button" className="quiet-button" onClick={onCreatePersonalWorkspace} disabled={busy}>Create personal space</Button>}
         {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select

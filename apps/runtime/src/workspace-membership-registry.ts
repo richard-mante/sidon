@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import type { WorkspaceRole } from "./workspace-authorization.js";
 
@@ -101,6 +101,135 @@ export function initializeWorkspaceMembershipRegistry(db: Database.Database): vo
           AND existing.actor_id=roles.actor_id
       );
   `);
+}
+
+export class WorkspaceMembershipRegistryError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = "WorkspaceMembershipRegistryError";
+  }
+}
+
+export function initializePersonalWorkspaceRegistry(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS personal_workspace_owners (
+      actor_id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL UNIQUE REFERENCES workspaces(id),
+      created_at TEXT NOT NULL
+    );
+    CREATE TRIGGER IF NOT EXISTS personal_workspace_owners_no_update
+      BEFORE UPDATE ON personal_workspace_owners
+      BEGIN SELECT RAISE(ABORT, 'personal workspace ownership is immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS personal_workspace_owners_no_delete
+      BEFORE DELETE ON personal_workspace_owners
+      BEGIN SELECT RAISE(ABORT, 'personal workspace ownership is retained'); END;
+  `);
+}
+
+export function createPersonalWorkspace(
+  db: Database.Database,
+  actor: { type: "founder" | "human"; id: string },
+  name: string,
+  now = new Date().toISOString()
+): {
+  id: string;
+  kind: "personal";
+  name: string;
+  status: "active";
+  createdBy: string;
+  createdAt: string;
+  organizationId: null;
+  role: "owner";
+} {
+  if (actor.type === "founder" && actor.id !== "founder:local") {
+    throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_FORBIDDEN", "The authenticated founder identity is not available.");
+  }
+  const workspaceId = `personal_${createHash("sha256").update(actor.id).digest("hex").slice(0, 40)}`;
+  const transaction = db.transaction(() => {
+    if (actor.type === "human") {
+      const identity = db.prepare(`
+        SELECT identity.id,
+          (SELECT status FROM identity_status_events
+            WHERE identity_id=identity.id ORDER BY sequence DESC LIMIT 1) AS status
+        FROM human_identities AS identity
+        WHERE identity.id=?
+      `).get(actor.id) as { id: string; status: string | null } | undefined;
+      if (!identity || identity.status !== "active") {
+        throw new WorkspaceMembershipRegistryError("IDENTITY_NOT_ACTIVE", "Only an active identity can create a personal workspace.");
+      }
+    }
+    const existing = db.prepare(`
+      SELECT workspace.id, workspace.kind, workspace.name, workspace.status,
+        workspace.created_by, workspace.created_at, workspace.organization_id
+      FROM personal_workspace_owners AS owner
+      JOIN workspaces AS workspace ON workspace.id=owner.workspace_id
+      WHERE owner.actor_id=?
+    `).get(actor.id) as Row | undefined;
+    if (existing) {
+      if (existing.kind !== "personal" || existing.organization_id !== null || existing.status !== "active") {
+        throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_MAPPING_INVALID", "The personal workspace ownership record is inconsistent.");
+      }
+      const membership = db.prepare(`
+        SELECT role, event_type FROM workspace_membership_events
+        WHERE workspace_id=? AND actor_id=?
+        ORDER BY sequence DESC LIMIT 1
+      `).get(String(existing.id), actor.id) as { role: string; event_type: string } | undefined;
+      if (!membership || membership.role !== "owner" || membership.event_type !== "granted") {
+        throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_MEMBERSHIP_INVALID", "The personal workspace owner membership is not active.");
+      }
+      return {
+        id: String(existing.id),
+        kind: "personal" as const,
+        name: String(existing.name),
+        status: String(existing.status) as "active",
+        createdBy: String(existing.created_by),
+        createdAt: String(existing.created_at),
+        organizationId: null,
+        role: "owner" as const
+      };
+    }
+
+    db.prepare(`
+      INSERT OR IGNORE INTO workspaces
+        (id, kind, name, status, created_by, created_at, organization_id)
+      VALUES(?, 'personal', ?, 'active', ?, ?, NULL)
+    `).run(workspaceId, name, actor.id, now);
+    const workspace = db.prepare("SELECT id, kind FROM workspaces WHERE id=?").get(workspaceId) as { id: string; kind: string } | undefined;
+    if (!workspace || workspace.kind !== "personal") {
+      throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_ID_CONFLICT", "The personal workspace identifier is already assigned to another workspace.");
+    }
+    db.prepare("INSERT OR IGNORE INTO personal_workspace_owners(actor_id,workspace_id,created_at) VALUES(?,?,?)")
+      .run(actor.id, workspaceId, now);
+    const owner = db.prepare("SELECT workspace_id FROM personal_workspace_owners WHERE actor_id=?").get(actor.id) as { workspace_id: string } | undefined;
+    if (!owner || owner.workspace_id !== workspaceId) {
+      throw new WorkspaceMembershipRegistryError("PERSONAL_WORKSPACE_OWNER_CONFLICT", "A personal workspace already exists for this identity.");
+    }
+    const membership = db.prepare(
+      "SELECT 1 FROM workspace_membership_events WHERE workspace_id=? AND actor_id=? LIMIT 1"
+    ).get(workspaceId, actor.id);
+    if (!membership) {
+      recordCanonicalWorkspaceMembership(db, {
+        workspaceId,
+        actorId: actor.id,
+        role: "owner",
+        state: "granted",
+        changedBy: actor.id,
+        reason: "Personal workspace created",
+        occurredAt: now
+      });
+    }
+    return {
+      id: workspaceId,
+      kind: "personal" as const,
+      name,
+      status: "active" as const,
+      createdBy: actor.id,
+      createdAt: now,
+      organizationId: null,
+      role: "owner" as const
+    };
+  });
+  return transaction.immediate();
 }
 
 export function recordCanonicalWorkspaceMembership(
