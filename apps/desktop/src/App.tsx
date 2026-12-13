@@ -165,6 +165,10 @@ export default function App() {
   const [reviewFindings, setReviewFindings] = useState("");
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(() => {
+    try { return window.localStorage.getItem("sidon.selectedWorkspaceId") ?? ""; }
+    catch { return ""; }
+  });
   const [selectedScope, setSelectedScope] = useState<Scope | null>(null);
   const [workspacePermissions, setWorkspacePermissions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -193,6 +197,14 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => { if (message) toast(message); }, [message]);
+  useEffect(() => {
+    try {
+      if (selectedWorkspaceId) window.localStorage.setItem("sidon.selectedWorkspaceId", selectedWorkspaceId);
+      else window.localStorage.removeItem("sidon.selectedWorkspaceId");
+    } catch {
+      // Workspace selection remains available for the current session.
+    }
+  }, [selectedWorkspaceId]);
   const [diagnostics, setDiagnostics] = useState(false);
   const [ventureFormOpen, setVentureFormOpen] = useState(false);
   const [ventureName, setVentureName] = useState("");
@@ -202,7 +214,7 @@ export default function App() {
   const [ventureRequestText, setVentureRequestText] = useState("");
   const refreshGeneration = useRef(0);
 
-  const refresh = useCallback(async (preferredScope?: ScopeRef) => {
+  const refresh = useCallback(async (preferredScope?: ScopeRef | null, preferredWorkspaceId?: string) => {
     const generation = ++refreshGeneration.current;
     setWorkspacePermissions([]);
     setProcedureHistory(null);
@@ -215,15 +227,31 @@ export default function App() {
         invoke<WorkspaceDiscoveryResponse>("list_workspaces")
       ]);
       if (generation !== refreshGeneration.current) return;
-      const requestedKey = scopeKey(preferredScope ?? selectedScope ?? scopeResponse.defaultScope);
-      const nextScope = scopeResponse.scopes.find(scope => scopeKey(scope) === requestedKey)
-        ?? scopeResponse.scopes.find(scope => scopeKey(scope) === scopeKey(scopeResponse.defaultScope))
-        ?? scopeResponse.scopes[0]
-        ?? null;
+      const requestedWorkspaceId = preferredWorkspaceId ?? selectedWorkspaceId;
+      const defaultWorkspace = scopeResponse.defaultScope
+        ? workspaceResponse.workspaces.find(workspace => workspace.organizationId === scopeResponse.defaultScope?.organizationId) ?? null
+        : null;
+      const nextWorkspace = requestedWorkspaceId
+        ? workspaceResponse.workspaces.find(workspace => workspace.id === requestedWorkspaceId) ?? null
+        : defaultWorkspace ?? (workspaceResponse.workspaces.length === 1 ? workspaceResponse.workspaces[0] : null);
+      const scopeCandidate = preferredScope !== undefined ? preferredScope : selectedScope;
+      const nextScope = nextWorkspace?.kind === "organization"
+        ? scopeResponse.scopes.find(scope =>
+            scope.organizationId === nextWorkspace.organizationId &&
+            scopeKey(scope) === scopeKey(scopeCandidate)
+          )
+          ?? scopeResponse.scopes.find(scope =>
+            scope.organizationId === nextWorkspace.organizationId &&
+            scopeKey(scope) === scopeKey(scopeResponse.defaultScope)
+          )
+          ?? scopeResponse.scopes.find(scope => scope.organizationId === nextWorkspace.organizationId)
+          ?? null
+        : null;
 
       setHealth(runtimeHealth);
       setScopes(scopeResponse.scopes);
       setWorkspaces(workspaceResponse.workspaces);
+      setSelectedWorkspaceId(nextWorkspace?.id ?? requestedWorkspaceId);
       setSelectedScope(previous => nextScope && scopeKey(previous) === scopeKey(nextScope) ? previous : nextScope);
 
       if (nextScope) {
@@ -283,7 +311,7 @@ export default function App() {
         // Keep the original runtime error visible; the next explicit refresh can retry.
       }
     }
-  }, [selectedScope]);
+  }, [selectedScope, selectedWorkspaceId]);
 
   const refreshOllama = useCallback(async () => {
     setOllamaLoading(true);
