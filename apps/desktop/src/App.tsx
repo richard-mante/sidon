@@ -1440,6 +1440,65 @@ export default function App() {
     );
   }
 
+  if (!selectedWorkspace || selectedWorkspace.kind === "personal" || !selectedScope) {
+    const emptyTitle = !selectedWorkspace
+      ? "Choose a workspace"
+      : selectedWorkspace.kind === "personal"
+        ? selectedWorkspace.name
+        : "No venture access yet";
+    return (
+      <main className="sidon-shell is-venture">
+        <AppSidebar
+          identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+          ventureName={selectedWorkspace?.name ?? "Workspace"}
+        />
+        <section className="workspace">
+          <WorkspaceHeader
+            title={emptyTitle}
+            health={health}
+            scopes={scopes}
+            workspaces={workspaces}
+            selectedWorkspace={selectedWorkspace}
+            personalWorkspace={personalWorkspace}
+            selectedScope={selectedScope}
+            identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
+            busy={busy}
+            onWorkspaceChange={selectWorkspace}
+            onScopeChange={scope => { setSelectedScope(scope); void refresh(scope, selectedWorkspace?.id); }}
+            onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
+            onSignOut={() => void logout()}
+            assistantPanelOpen={assistantPanelOpen}
+            onToggleAssistant={() => setAssistantPanelOpen(value => !value)}
+            showScopeSelector={selectedWorkspace?.kind === "organization"}
+          />
+          <div className="content sidon-content">
+            <PageTransition routeKey={activePath}>
+              {!selectedWorkspace && <section className="panel mx-auto mt-10 max-w-2xl space-y-4 p-8">
+                <span className="section-kicker">WORKSPACE ACCESS</span>
+                <h1 className="text-2xl font-semibold text-white">Choose where you want to work.</h1>
+                <p className="text-sm leading-7 text-white/55">Select one of your accessible workspaces from the header. If none are available, create a personal workspace or ask an organisation owner to invite you.</p>
+                {workspaces.map(workspace => <Button key={workspace.id} type="button" className="secondary-button w-full justify-between" onClick={() => selectWorkspace(workspace)}>
+                  <span>{workspace.name}</span><span className="text-xs text-muted-foreground">{workspace.kind} · {workspace.role}</span>
+                </Button>)}
+              </section>}
+              {selectedWorkspace?.kind === "personal" && <section className="panel mx-auto mt-10 max-w-3xl space-y-5 p-8">
+                <span className="section-kicker">PERSONAL WORKSPACE</span>
+                <div><h1 className="text-3xl font-semibold text-white">{selectedWorkspace.name}</h1><p className="mt-2 text-sm text-white/50">Private to your authenticated identity · Owner</p></div>
+                <p className="max-w-2xl text-sm leading-7 text-white/60">Your personal workspace is created and available independently of any organisation or venture. Personal tasks, conversations, knowledge and file operations are still being migrated to workspace-level storage; those features currently run inside organisation workspaces.</p>
+                <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 text-xs leading-6 text-white/45">Your organisation workspaces remain separate. Use the workspace selector above to switch back to an organisation and its ventures.</div>
+              </section>}
+              {selectedWorkspace?.kind === "organization" && !selectedScope && <section className="panel mx-auto mt-10 max-w-3xl space-y-4 p-8">
+                <span className="section-kicker">ORGANISATION WORKSPACE</span>
+                <h1 className="text-2xl font-semibold text-white">{selectedWorkspace.name}</h1>
+                <p className="text-sm leading-7 text-white/55">You have workspace membership, but no active venture scope is available to this identity. Ask a workspace owner to grant access to a venture. Venture-scoped tools stay unavailable until that access exists.</p>
+              </section>}
+            </PageTransition>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const isPortfolio = activePath === "/ventures";
 
   return (
@@ -1460,7 +1519,8 @@ export default function App() {
           selectedScope={selectedScope}
           identityName={authStatus.identity?.displayName ?? "Authenticated identity"}
           busy={busy}
-          onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope); }}
+          onWorkspaceChange={selectWorkspace}
+          onScopeChange={scope => { setVentureRequestText(""); setOperationDetailTarget(null); setOperationHistory(null); setOperationHistoryError(""); setSelectedScope(scope); void refresh(scope, selectedWorkspace.id); }}
           onCreatePersonalWorkspace={() => void createPersonalWorkspace()}
           onSignOut={() => void logout()}
           assistantPanelOpen={assistantPanelOpen}
