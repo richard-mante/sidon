@@ -89,3 +89,13 @@
 - Latest branch head: `482c392cd9cf43a5d23a615cfebed44a1db054df`; compare against `main`: 34 commits ahead, 0 behind.
 - Latest pull-request workflow run [#49169866191](https://github.com/richard-mante/sidon/actions/runs/49169866191) again failed both jobs before runner assignment. Raw job metadata reports `runner_id: 0`, empty runner names/group, and empty step arrays. No logs are available. This still blocks source-level verification.
 - PR #179 remains open and unmerged. Do not stack cancellation, shutdown, broker, or execution functionality on this lease slice until CI has real runner execution or equivalent local verification is performed.
+
+
+### Operation lifecycle enforcement follow-up — 22:20 UTC
+
+- Static review found that lease claim previously rejected a list of terminal/blocked operation states but did not require the operation to be `ready`. That could allow a lease to be acquired while the operation was only classified or planning.
+- Updated worker authorization to require `ready` at first claim and `running` for subsequent heartbeats.
+- Claim now transitions the operation from `ready` to `running` through the existing operation state machine, with the execution-lease and authorization guards satisfied inside the same SQLite immediate transaction as the run claim.
+- Expired-lease recovery now transitions the linked operation from `running` to `blocked` before marking the run interrupted, preserving the need for reconciliation/founder review rather than leaving an operation falsely marked as running.
+- Added test coverage for rejecting a classified operation without consuming budget or changing the queued run, successful ready-to-running transition, and running-to-blocked transition on recovery. Updated the worker fixture to set an explicit low risk value required by permission risk checks.
+- These tests are authored but unexecuted; no claim of a passing build or test suite is made.
