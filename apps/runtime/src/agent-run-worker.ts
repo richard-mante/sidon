@@ -454,9 +454,11 @@ export function recoverExpiredAgentRunLease(
     if (!runRow || String(runRow.status) !== "running") {
       throw new AgentRunWorkerError("RUN_STATE_INVALID", "An expired lease must belong to a running run.");
     }
-    const operation = getOperation(db, String(runRow.assignment_id) === "" ? "" : String(
-      (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(String(runRow.assignment_id)) as Row | undefined)?.operation_id ?? ""
-    ));
+    const assignment = getAgentAssignment(db, String(runRow.assignment_id));
+    if (!assignment) {
+      throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The interrupted run's assignment no longer exists.");
+    }
+    const operation = getOperation(db, assignment.operationId);
     if (!operation || operation.status !== "running") {
       throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The interrupted run's operation must still be running for recovery.");
     }
