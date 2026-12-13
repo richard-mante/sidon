@@ -214,6 +214,9 @@ export default function App() {
   const [personalWorkspaceName, setPersonalWorkspaceName] = useState("Personal workspace");
   const [personalTaskTitle, setPersonalTaskTitle] = useState("");
   const [personalTaskDescription, setPersonalTaskDescription] = useState("");
+  const [editingPersonalTaskId, setEditingPersonalTaskId] = useState<string | null>(null);
+  const [editingPersonalTaskTitle, setEditingPersonalTaskTitle] = useState("");
+  const [editingPersonalTaskDescription, setEditingPersonalTaskDescription] = useState("");
   const [organizationSetupOpen, setOrganizationSetupOpen] = useState(false);
   const [firstVentureName, setFirstVentureName] = useState("");
   const [ventureRequestText, setVentureRequestText] = useState("");
@@ -609,6 +612,9 @@ export default function App() {
       setScopes([]);
       setWorkspaces([]);
       setPersonalTasks([]);
+      setEditingPersonalTaskId(null);
+      setEditingPersonalTaskTitle("");
+      setEditingPersonalTaskDescription("");
       setSelectedWorkspaceId("");
       setSelectedScope(null);
       setConversations([]);
@@ -1141,6 +1147,9 @@ export default function App() {
     setWorkspacePermissions([]);
     setTasks([]);
     setPersonalTasks([]);
+    setEditingPersonalTaskId(null);
+    setEditingPersonalTaskTitle("");
+    setEditingPersonalTaskDescription("");
     setOperations([]);
     setProcedures([]);
     setPublicationRequests([]);
@@ -1440,6 +1449,41 @@ export default function App() {
   const selectedWorkspace = workspaces.find(workspace => workspace.id === selectedWorkspaceId) ?? null;
   const personalWorkspace = workspaces.find(workspace => workspace.kind === "personal") ?? null;
 
+  function beginPersonalTaskEdit(task: WorkspaceTask) {
+    setEditingPersonalTaskId(task.id);
+    setEditingPersonalTaskTitle(task.title);
+    setEditingPersonalTaskDescription(task.description);
+  }
+
+  async function savePersonalTaskEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || selectedWorkspace?.kind !== "personal" || !editingPersonalTaskId) return;
+    const parsed = taskInputSchema.safeParse({
+      title: editingPersonalTaskTitle,
+      description: editingPersonalTaskDescription
+    });
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? "Check the task details.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await invoke<{ task: WorkspaceTask; changed: boolean }>("update_workspace_task", {
+        workspaceId: selectedWorkspace.id,
+        taskId: editingPersonalTaskId,
+        title: parsed.data.title,
+        description: parsed.data.description
+      });
+      setPersonalTasks(previous => previous.map(task => task.id === result.task.id ? result.task : task));
+      setEditingPersonalTaskId(null);
+      setMessage(result.changed ? "Personal task updated." : "No task changes to save.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function updatePersonalTaskStatus(task: WorkspaceTask, status: WorkspaceTask["status"]) {
     if (busy || selectedWorkspace?.kind !== "personal") return;
     setBusy(true);
@@ -1633,14 +1677,28 @@ export default function App() {
                     <div className="flex items-center justify-between gap-3"><div><span className="section-kicker">YOUR WORK</span><h2 className="mt-2 text-lg font-semibold text-white">Personal tasks</h2></div><span className="text-xs text-white/40">{personalTasks.length} total</span></div>
                     {personalTasks.length === 0 ? <p className="mt-6 rounded-xl border border-dashed border-white/10 p-5 text-sm leading-6 text-white/40">No personal tasks yet. Add your first task to start organising work outside an organisation workspace.</p> : <div className="mt-4 grid gap-2">
                       {personalTasks.map(task => <article key={task.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
-                        <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
-                        {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
-                        <div className="mt-3 flex items-center justify-between gap-3">
-                          <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
-                          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
-                            {task.status === "completed" ? "Reopen" : "Mark complete"}
-                          </Button>
-                        </div>
+                        {editingPersonalTaskId === task.id ? <form className="grid gap-3" onSubmit={savePersonalTaskEdit}>
+                          <Label htmlFor={`edit-personal-task-title-${task.id}`}>Task title</Label>
+                          <Input id={`edit-personal-task-title-${task.id}`} value={editingPersonalTaskTitle} onChange={event => setEditingPersonalTaskTitle(event.target.value)} maxLength={120} required />
+                          <Label htmlFor={`edit-personal-task-description-${task.id}`}>Details</Label>
+                          <Textarea id={`edit-personal-task-description-${task.id}`} value={editingPersonalTaskDescription} onChange={event => setEditingPersonalTaskDescription(event.target.value)} maxLength={2000} rows={3} />
+                          <div className="flex justify-end gap-2">
+                            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setEditingPersonalTaskId(null)}>Cancel</Button>
+                            <Button type="submit" size="sm" disabled={busy || editingPersonalTaskTitle.trim().length < 1}>Save changes</Button>
+                          </div>
+                        </form> : <>
+                          <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-medium text-white">{task.title}</h3><span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-white/45">{task.status}</span></div>
+                          {task.description && <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-white/45">{task.description}</p>}
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <p className="text-[10px] text-white/30">{new Date(task.createdAt).toLocaleString()}</p>
+                            <div className="flex items-center gap-1">
+                              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => beginPersonalTaskEdit(task)}>Edit</Button>
+                              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void updatePersonalTaskStatus(task, task.status === "completed" ? "queued" : "completed")}>
+                                {task.status === "completed" ? "Reopen" : "Mark complete"}
+                              </Button>
+                            </div>
+                          </div>
+                        </>}
                       </article>)}
                     </div>}
                   </section>

@@ -15,6 +15,12 @@ export const workspaceTaskListSchema=z.object({
   workspaceId:z.string().trim().min(1).max(128),
   limit:z.number().int().min(1).max(100).default(50)
 }).strict();
+export const workspaceTaskUpdateSchema=z.object({
+  workspaceId:z.string().trim().min(1).max(128),
+  taskId:z.string().trim().min(1).max(128),
+  title:z.string().trim().min(1).max(120),
+  description:z.string().trim().max(2000).default("")
+}).strict();
 export const workspaceTaskStatusSchema=z.object({
   workspaceId:z.string().trim().min(1).max(128),
   taskId:z.string().trim().min(1).max(128),

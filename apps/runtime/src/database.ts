@@ -8,7 +8,7 @@ import { initializeOperationStore } from "./operation-store.js";
 import { initializeOrganizationStore } from "./organization-store.js";
 import { initializePolicyStore } from "./policy-store.js";
 import { initializeProcedureRegistry } from "./procedure-registry.js";
-import { initializeTaskStore, migrateTaskIdempotencyScope, migrateTasksToWorkspaceContext, migrateTasksToStatusLifecycle } from "./task-store.js";
+import { initializeTaskStore, migrateTaskIdempotencyScope, migrateTasksToWorkspaceContext, migrateTasksToStatusLifecycle, initializeWorkspaceTaskEditHistory } from "./task-store.js";
 import { initializeConversationStore } from "./conversation-store.js";
 import { initializeKnowledgeStore } from "./knowledge-store.js";
 import { initializeKnowledgeSearch } from "./knowledge-search.js";
@@ -76,6 +76,9 @@ const migrations: Record<number, Migration> = {
   },
   15(db) {
     migrateTasksToStatusLifecycle(db);
+  },
+  16(db) {
+    initializeWorkspaceTaskEditHistory(db);
   }
 };
 
