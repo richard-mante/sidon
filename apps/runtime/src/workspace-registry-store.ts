@@ -59,6 +59,27 @@ export function initializeWorkspaceRegistry(db: Database.Database): void {
   `).run();
 }
 
+export function createOrganizationWorkspaceRecord(
+  db: Database.Database,
+  input: {
+    id: string;
+    name: string;
+    status: "active" | "suspended";
+    createdBy: string;
+    createdAt: string;
+  }
+): void {
+  const registry = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspaces'"
+  ).get();
+  if (!registry) return;
+  db.prepare(`
+    INSERT OR IGNORE INTO workspaces
+      (id, kind, name, status, created_by, created_at, organization_id)
+    VALUES(?, 'organization', ?, ?, ?, ?, ?)
+  `).run(input.id, input.name, input.status, input.createdBy, input.createdAt, input.id);
+}
+
 function toWorkspace(row: Row): WorkspaceRecord {
   return {
     id: String(row.id),
