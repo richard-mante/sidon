@@ -121,3 +121,20 @@ export const workspaceConversationMessageCreateCommandSchema = z.object({
 }).strict();
 
 export type WorkspaceConversationRecord = z.infer<typeof workspaceConversationRecordSchema>;
+
+
+export const workspaceConversationReplyCommandSchema = z.object({
+  workspaceId: z.string().trim().min(1).max(128),
+  providerType: z.enum(["ollama", "nvidia-nim"]).default("ollama"),
+  conversationId: z.string().uuid(),
+  userMessageId: z.string().uuid(),
+  modelId: z.string().trim().min(1).max(256),
+  apiKey: z.string().min(24).max(512).optional()
+}).strict().superRefine((value, ctx) => {
+  if (value.providerType === "nvidia-nim" && !value.apiKey) {
+    ctx.addIssue({ code: "custom", path: ["apiKey"], message: "The native host must provide the stored NVIDIA credential." });
+  }
+  if (value.providerType === "ollama" && value.apiKey) {
+    ctx.addIssue({ code: "custom", path: ["apiKey"], message: "Local Ollama requests must not contain cloud credentials." });
+  }
+});
