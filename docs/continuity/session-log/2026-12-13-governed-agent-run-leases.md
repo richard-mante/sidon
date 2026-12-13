@@ -68,3 +68,12 @@
 - Static review found that `agentCapabilityProfileSchema.scope` carries both venture IDs and project IDs, but `assertAssignmentCanStart` currently checks the profile's organization and venture membership without checking a project-scoped assignment against `profile.scope.projectIds`.
 - The intended meaning of an empty `projectIds` list is not explicit in the inspected contract/tests (for example, venture-wide authority versus no project-level authority). Do not silently assume either interpretation. Before enabling the worker or approving this slice, define the semantics and add tests for both a project explicitly in scope and a project outside scope; enforce the chosen rule at claim and heartbeat time.
 - This is a static review observation, not an executed test failure. It does not authorize broader tool execution.
+
+
+### Project authorization semantics — explicit fail-closed rule
+
+- A venture-scoped assignment (no `projectId`) remains bounded by the agent profile's `ventureIds`.
+- A project-scoped assignment requires that exact project ID to appear in the immutable agent profile's `scope.projectIds`.
+- An empty `projectIds` list therefore grants no project-scoped assignment authority; it does not expand to every project in the venture.
+- Assignment creation rejects out-of-profile project scopes. Worker claim and every heartbeat repeat the check against the exact profile version, so a queued assignment cannot bypass the boundary.
+- Added authored tests for explicitly allowed project access, outside-project denial, empty-list denial, heartbeat revalidation, and assignment-creation denial. These tests have not yet been executed because the repository's Actions jobs are failing before runner assignment and no local checkout is available.
