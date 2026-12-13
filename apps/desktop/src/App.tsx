@@ -419,7 +419,7 @@ export default function App() {
     }
   }, [selectedScope, conversationLoading, conversationSending, refreshConversations, workspacePermissions]);
 
-  const personalWorkspaceForConversations = workspaces.find(item => item.id === personalWorkspaceForConversationsId && item.kind === "personal");
+  const personalWorkspaceForConversations = workspaces.find(item => item.id === selectedWorkspaceId && item.kind === "personal");
 
   const refreshPersonalConversations = useCallback(async (workspaceId: string, preferredId?: string) => {
     setConversationLoading(true);
