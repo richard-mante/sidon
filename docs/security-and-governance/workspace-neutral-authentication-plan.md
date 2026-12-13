@@ -1,21 +1,21 @@
 # Workspace-neutral authentication: implementation sequence
 
-**Status:** implementation plan, not an approved migration or implemented runtime behaviour.  
-**Evidence baseline:** source inspection of `apps/runtime/src/principal.ts`, `server.ts`, `identity-store.ts`, `organization-store.ts`, `database.ts`, `packages/contracts/src/index.ts`, `packages/contracts/src/organization.ts`, and `apps/desktop/src/app/contracts.ts` on `main`.
+**Status:** staged implementation plan; identity/principal decoupling and explicit task/operation scope are implemented, while first-class workspace discovery, personal workspace lifecycle and desktop empty-workspace onboarding remain outstanding.  
+**Evidence baseline:** source inspection of `apps/runtime/src/principal.ts`, `server.ts`, `identity-store.ts`, `organization-store.ts`, `database.ts`, `packages/contracts/src/index.ts`, `packages/contracts/src/organization.ts`, and `apps/desktop/src/app/contracts.ts` on `main` (2026-12-13).
 
 ## Why this must be a staged migration
 
-The current authenticated principal is not identity-only. `createRuntimePrincipal` immediately calls `resolveDefaultScope`; that resolver searches active ventures and throws `NO_ACCESSIBLE_VENTURE` when none is available. Socket authentication therefore depends on a venture membership existing.
+The original authentication/scope coupling has been removed from principal construction. `createRuntimePrincipal(identity, sessionId)` now creates a principal containing only actor, identity and session ID; it does not call `resolveDefaultScope`.
 
-The coupling continues through the protocol and desktop client:
+The remaining compatibility and product-model constraints are:
 
-- `auth.me` returns `identity`, `defaultScope` and `sessionId`.
-- `scopes.list` returns `scopes` and a mandatory `defaultScope`, and itself calls the throwing resolver.
-- task create/list and operation list accept omitted scope and silently resolve the actor's default venture.
-- the desktop `ScopeResponse` requires `defaultScope`; refresh selects the preferred scope, previous scope, server default, then first scope.
-- the current `workspaceCreateSchema` requires an `initialVenture`; the runtime's `workspaces.create` creates an organisation and venture under founder-only authority. It is not personal workspace creation.
+- `auth.me` retains `identity`, nullable `defaultScope` and `sessionId` for existing desktop clients.
+- `scopes.list` returns accessible legacy organisation/venture scopes plus a nullable `defaultScope`; an identity with no accessible venture can receive an empty list rather than fail authentication.
+- task create/list and operation list require explicit scope payloads and reauthorize the selected scope. They no longer silently infer a default scope.
+- the desktop `ScopeResponse` still requires a `defaultScope` property and its selector is a venture selector. The UI has not yet been migrated to first-class workspace discovery or an intentional zero-workspace onboarding state.
+- `workspaceCreateSchema` still requires an `initialVenture`; `workspaces.create` creates an organisation and venture. It is not personal workspace creation.
 
-Removing default scope in one place would break the client and could leave protected operations with implicit tenant selection. The migration must be additive first.
+The remaining migration must preserve old-client compatibility while introducing a distinct workspace model and explicit discovery/selection.
 
 ## Target invariants
 
@@ -35,6 +35,8 @@ Do not assume the route audit is exhaustive: repeat the inventory against the cu
 
 ## Phase 1 — additive identity and discovery contracts
 
+**Status: partial.** `auth.me` and `scopes.list` already tolerate a nullable default scope and an empty accessible-scope list. A distinct first-class workspace discovery operation and workspace contract have not been implemented.
+
 Add versioned, additive response contracts without removing legacy fields:
 
 - `auth.me`: retain `identity`, `defaultScope`, `sessionId` for the compatibility window; add an explicit identity/session representation that does not require workspace context.
@@ -46,7 +48,7 @@ A protocol-version bump is not automatically required for additive fields, but a
 
 ## Phase 2 — make the runtime principal workspace-neutral
 
-Change principal construction to include only the authenticated actor, immutable identity snapshot and session identity. Do not eagerly resolve a workspace. Keep workspace/scope selection in request context and authorization helpers.
+**Status: implemented at principal construction.** `RuntimePrincipal` contains only the authenticated actor, immutable identity snapshot and session identity. Workspace/scope selection remains separate. End-to-end regression coverage for a valid identity with zero memberships is still required.
 
 Required regression tests:
 - active identity with no memberships authenticates and can call `auth.me`;
@@ -60,7 +62,7 @@ The identity/session store must remain the source of authentication truth; do no
 
 ## Phase 3 — remove implicit scope from protected operations
 
-Make scope explicit for task create/list and operation list first. Missing scope should return a stable validation/context-required error, not invoke `resolveDefaultScope`. Preserve `assertScopeAccess` during this transition; a future workspace authorizer may replace it only after equivalent tests exist.
+**Status: implemented for task create, task list and operation list.** These contracts require explicit scope, and the inspected handlers authorize the supplied scope rather than calling `resolveDefaultScope`. Preserve `assertScopeAccess` during the transition; a future workspace authorizer may replace it only after equivalent tests exist. This does not establish tenant isolation for every other data domain.
 
 Also review task idempotency: namespace keys by authenticated tenant/workspace context (or enforce a globally unique key without cross-tenant existence/replay leakage). A replay from another tenant must not disclose whether a key exists or return another tenant's task.
 
@@ -68,7 +70,7 @@ Migrate conversations, knowledge, agents, procedures and provider utilities in s
 
 ## Phase 4 — desktop empty-workspace and selection flow
 
-Update the Tauri command bridge and desktop contracts together:
+**Status: not implemented.** The desktop still consumes legacy organisation/venture scopes and expects a nullable `defaultScope` field. Update the Tauri command bridge and desktop contracts together:
 
 - represent workspace discovery as a list plus optional selection; never require `defaultScope`;
 - retain the user's last selected workspace only if it remains in the accessible list;
@@ -81,7 +83,7 @@ Do not remove the legacy `ScopeResponse.defaultScope` until all supported client
 
 ## Phase 5 — workspace lifecycle and authority
 
-The current `workspaces.create` contract is organisation-plus-initial-venture and founder-only. Do not relabel it as personal workspace creation. Introduce explicit workspace lifecycle operations and ownership/membership rules only after the workspace storage model and migration are reviewed. Keep organisation, business profile, venture and workspace as distinct concepts.
+**Status: not implemented as a first-class workspace model.** The current `workspaces.create` contract is organisation-plus-initial-venture and founder-only. Do not relabel it as personal workspace creation. Introduce explicit workspace lifecycle operations and ownership/membership rules only after the workspace storage model and migration are reviewed. Keep organisation, business profile, venture and workspace as distinct concepts.
 
 Founder-only guards on organisation, venture, membership, agent profile and assignment routes must be replaced through a central, typed authorization service—not by deleting guards or widening access. Platform support access must be separately scoped, time-bound, justified and audited.
 
