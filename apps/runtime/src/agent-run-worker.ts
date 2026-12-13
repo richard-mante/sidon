@@ -408,7 +408,7 @@ export function heartbeatAgentRunLease(
     const update = db.prepare(`
       UPDATE agent_run_leases SET heartbeat_at = ?, expires_at = ?
       WHERE run_id = ? AND worker_id = ? AND token_hash = ? AND released_at IS NULL AND expires_at > ?
-    `).run(now, expiresAt, input.runId, input.workerId, digestToken(input.leaseToken), now);
+    `).run(now, expiresAt, input.runId, input.workerId, digestToken(input.leaseToken).toString("hex"), now);
     if (update.changes !== 1) throw new AgentRunWorkerError("LEASE_LOST", "The lease expired or was replaced before heartbeat was committed.");
     appendLeaseEvent(db, input.runId, input.workerId, "heartbeat", { leaseExpiresAt: expiresAt }, now);
     return { expiresAt };
