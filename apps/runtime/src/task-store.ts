@@ -311,22 +311,29 @@ export function setWorkspaceTaskStatus(
   `).get(input.taskId, input.workspaceId) as Record<string, unknown> | undefined;
   if (!existing) throw new Error("TASK_NOT_FOUND");
   const currentStatus = String(existing.status) as WorkspaceTaskStatus;
-  if (currentStatus === input.status) {
+  const restoredStatus = currentStatus === "archived" && input.status === "queued"
+    ? (db.prepare(`
+        SELECT to_status FROM workspace_task_status_events
+        WHERE task_id=? AND to_status IN ('queued','completed')
+        ORDER BY rowid DESC LIMIT 1
+      `).get(input.taskId) as { to_status: WorkspaceTaskStatus } | undefined)?.to_status ?? "queued"
+    : input.status;
+  if (currentStatus === restoredStatus) {
     return { task: mapWorkspaceTask(existing), changed: false };
   }
   db.prepare(`
     UPDATE tasks SET status=?, updated_at=?
     WHERE id=? AND workspace_id=? AND organization_id IS NULL AND status=?
-  `).run(input.status, now, input.taskId, input.workspaceId, currentStatus);
+  `).run(restoredStatus, now, input.taskId, input.workspaceId, currentStatus);
   recordTaskStatusEvent(db, {
     taskId: input.taskId,
     workspaceId: input.workspaceId,
     actorId: input.actorId,
     fromStatus: currentStatus,
-    toStatus: input.status,
-    reason: input.status === "completed"
-      ? "Personal task completed by owner"
-      : input.status === "archived"
+    toStatus: restoredStatus,
+    reason: restoredStatus === "completed"
+      ? currentStatus === "archived" ? "Personal task restored to completed by owner" : "Personal task completed by owner"
+      : restoredStatus === "archived"
         ? "Personal task archived by owner"
         : currentStatus === "archived"
           ? "Personal task restored by owner"
