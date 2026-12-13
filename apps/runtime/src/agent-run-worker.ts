@@ -172,7 +172,7 @@ function assertAssignmentCanStart(
       operation.scope.organizationId !== assignment.scope.organizationId ||
       operation.scope.ventureId !== assignment.scope.ventureId ||
       (operation.scope.projectId ?? null) !== (assignment.scope.projectId ?? null) ||
-      ["completed", "partially_completed", "rejected", "failed", "cancelled", "suspended"].includes(operation.status)) {
+      ["needs_clarification", "awaiting_approval", "blocked", "completed", "partially_completed", "rejected", "failed", "cancelled", "suspended"].includes(operation.status)) {
     throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation is missing, out of scope or no longer executable.");
   }
   const registered = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
@@ -186,7 +186,11 @@ function assertAssignmentCanStart(
       assignment.permissionGrantRefs.some((grant) => !registered.profile.permissionGrantRefs.includes(grant))) {
     throw new AgentRunWorkerError("ASSIGNMENT_CAPABILITY_CHANGED", "The assignment requests a tool or permission outside its immutable agent profile.");
   }
-  activeAssignmentGrants(db, assignment, now);
+  const grants = activeAssignmentGrants(db, assignment, now);
+  const riskOrder = { low: 0, moderate: 1, high: 2, critical: 3 } as const;
+  if (grants.some((grant) => riskOrder[operation.risk] > riskOrder[grant.riskCeiling])) {
+    throw new AgentRunWorkerError("PERMISSION_RISK_EXCEEDED", "The operation risk exceeds an active permission grant ceiling.");
+  }
 }
 
 export function claimAgentRun(
