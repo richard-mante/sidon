@@ -14,6 +14,7 @@ type WorkspaceHeaderProps = {
   selectedScope: Scope | null;
   identityName: string;
   busy: boolean;
+  onWorkspaceChange: (workspace: Workspace) => void;
   onScopeChange: (scope: Scope) => void;
   onCreatePersonalWorkspace: () => void;
   onSignOut: () => void;
@@ -32,6 +33,7 @@ export function WorkspaceHeader({
   selectedScope,
   identityName,
   busy,
+  onWorkspaceChange,
   onScopeChange,
   onCreatePersonalWorkspace,
   onSignOut,
@@ -47,22 +49,35 @@ export function WorkspaceHeader({
       </div>
       <div className="topbar-right jarvis-workspace-controls">
         <div className="jarvis-runtime-indicator"><i className={health ? "online" : "offline"} />{health ? "CORE CONNECTED" : "CORE UNAVAILABLE"}</div>
-        {selectedWorkspace && <div className="jarvis-workspace-identity hidden min-w-0 flex-col gap-0.5 border-l border-white/10 pl-3 lg:flex" aria-label="Active workspace"><span className="text-[7px] uppercase tracking-[0.14em] text-cyan-200/55">WORKSPACE</span><strong className="max-w-[120px] truncate text-[10px] font-medium text-slate-100">{selectedWorkspace.name}</strong><small className="text-[8px] uppercase tracking-wider text-slate-500">{selectedWorkspace.role}</small></div>}
-        {personalWorkspace ? <div className="jarvis-workspace-identity hidden min-w-0 flex-col gap-0.5 border-l border-white/10 pl-3 lg:flex" aria-label="Personal workspace"><span className="text-[7px] uppercase tracking-[0.14em] text-emerald-200/55">PERSONAL SPACE</span><strong className="max-w-[120px] truncate text-[10px] font-medium text-slate-100">{personalWorkspace.name}</strong><small className="text-[8px] uppercase tracking-wider text-slate-500">owner</small></div> : <Button type="button" className="quiet-button" onClick={onCreatePersonalWorkspace} disabled={busy}>Create personal space</Button>}
-        {showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
+        <Label className="scope-control" htmlFor="active-workspace">
+          <span>ACTIVE WORKSPACE</span>
+          <Select
+            value={selectedWorkspace?.id ?? ""}
+            disabled={!workspaces.length || busy}
+            onValueChange={value => {
+              const next = workspaces.find(workspace => workspace.id === value);
+              if (next) onWorkspaceChange(next);
+            }}
+          >
+            <SelectTrigger id="active-workspace"><SelectValue placeholder="Choose a workspace" /></SelectTrigger>
+            <SelectContent>{workspaces.map(workspace => <SelectItem key={workspace.id} value={workspace.id}>{workspace.name} · {workspace.kind === "personal" ? "Personal" : "Organisation"}</SelectItem>)}</SelectContent>
+          </Select>
+        </Label>
+        {selectedWorkspace?.kind === "organization" && showScopeSelector && <Label className="scope-control" htmlFor="active-venture">
           <span>ACTIVE VENTURE</span>
           <Select
             value={scopeKey(selectedScope)}
-            disabled={!scopes.length || busy}
+            disabled={!scopes.some(scope => scope.organizationId === selectedWorkspace.organizationId) || busy}
             onValueChange={value => {
-              const next = scopes.find(scope => scopeKey(scope) === value);
+              const next = scopes.find(scope => scope.organizationId === selectedWorkspace.organizationId && scopeKey(scope) === value);
               if (next) onScopeChange(next);
             }}
           >
             <SelectTrigger id="active-venture"><SelectValue placeholder="Select a venture" /></SelectTrigger>
-            <SelectContent>{scopes.filter(scope => workspaces.some(workspace => workspace.organizationId === scope.organizationId)).map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName} · {scope.organizationName}</SelectItem>)}</SelectContent>
+            <SelectContent>{scopes.filter(scope => scope.organizationId === selectedWorkspace.organizationId).map(scope => <SelectItem key={scopeKey(scope)} value={scopeKey(scope)}>{scope.ventureName}</SelectItem>)}</SelectContent>
           </Select>
         </Label>}
+        {!personalWorkspace && <Button type="button" className="quiet-button" onClick={onCreatePersonalWorkspace} disabled={busy}>Create personal space</Button>}
         <Button type="button" className="jarvis-return-assistant" onClick={onToggleAssistant}><AppIcon name="spark" /> {assistantPanelOpen ? "Hide SIDON panel" : "Open SIDON panel"}</Button>
         <div className="owner-chip jarvis-owner-chip"><span className="owner-dot" /> {identityName}</div>
         <Button className="quiet-button sign-out-button" onClick={onSignOut} disabled={busy}>Sign out</Button>
