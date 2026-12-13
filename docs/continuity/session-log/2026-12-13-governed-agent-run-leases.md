@@ -77,3 +77,15 @@
 - An empty `projectIds` list therefore grants no project-scoped assignment authority; it does not expand to every project in the venture.
 - Assignment creation rejects out-of-profile project scopes. Worker claim and every heartbeat repeat the check against the exact profile version, so a queued assignment cannot bypass the boundary.
 - Added authored tests for explicitly allowed project access, outside-project denial, empty-list denial, heartbeat revalidation, and assignment-creation denial. These tests have not yet been executed because the repository's Actions jobs are failing before runner assignment and no local checkout is available.
+
+
+### Project-scope implementation follow-up — 22:05 UTC
+
+- Implemented explicit project membership enforcement in `createAgentAssignment`: a project-scoped assignment is rejected unless its exact project ID appears in the selected immutable profile's `scope.projectIds`.
+- Implemented the same check in worker authorization revalidation. It runs at lease claim and on every heartbeat because both paths call `assertAssignmentCanStart`.
+- The rule is fail-closed for project-scoped work: an empty `projectIds` list means no project-scoped assignment authority. Venture-scoped assignments continue to be governed by `ventureIds`.
+- Added tests for an explicitly allowed project (claim and heartbeat), a project outside the list, an empty list, and rejection at assignment creation. These are authored tests only; no execution result is available.
+- Updated PR #179 with this decision and implementation note.
+- Latest branch head: `482c392cd9cf43a5d23a615cfebed44a1db054df`; compare against `main`: 34 commits ahead, 0 behind.
+- Latest pull-request workflow run [#49169866191](https://github.com/richard-mante/sidon/actions/runs/49169866191) again failed both jobs before runner assignment. Raw job metadata reports `runner_id: 0`, empty runner names/group, and empty step arrays. No logs are available. This still blocks source-level verification.
+- PR #179 remains open and unmerged. Do not stack cancellation, shutdown, broker, or execution functionality on this lease slice until CI has real runner execution or equivalent local verification is performed.
