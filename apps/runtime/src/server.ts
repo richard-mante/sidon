@@ -72,6 +72,7 @@ import {
   workspaceConversationMessageCreateCommandSchema,
   workspaceConversationReplyCommandSchema,
   workspaceKnowledgeDocumentCreateCommandSchema,
+  workspaceKnowledgeDocumentsListCommandSchema,
   workspaceKnowledgeSourcesListCommandSchema,
   workspaceKnowledgeSearchCommandSchema,
   workspaceTaskUpdateSchema,
@@ -1116,7 +1117,7 @@ async function handle(
       }
 
       case "workspace.knowledge.documents.list": {
-        const input = workspaceKnowledgeSourcesListCommandSchema.parse(request.payload);
+        const input = workspaceKnowledgeDocumentsListCommandSchema.parse(request.payload);
         const documentIds = db.transaction(() => {
           assertPersonalWorkspaceTaskAccess(db, principal.actor.id, input.workspaceId);
           return listWorkspaceKnowledgeDocumentIds(db, input);
