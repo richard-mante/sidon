@@ -1006,8 +1006,8 @@ async function handle(
           }
           const now = new Date().toISOString();
           const id = randomUUID();
-          db.prepare("INSERT INTO tasks(id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?,?)")
-            .run(id, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
+          db.prepare("INSERT INTO tasks(id,workspace_id,organization_id,venture_id,title,description,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,?,'queued',?,?,?)")
+            .run(id, scope.organizationId, scope.organizationId, scope.ventureId, input.title, input.description, input.idempotencyKey, now, now);
           const row = db.prepare("SELECT * FROM tasks WHERE id=?").get(id) as Record<string, unknown>;
           return { kind: "success" as const, task: mapTask(row), replayed: false };
         })();
