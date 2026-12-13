@@ -20,7 +20,8 @@ function recordInitialRoleIfAvailable(
   organizationId: string,
   role: "owner" | "member",
   reason: string,
-  occurredAt: string
+  occurredAt: string,
+  changedBy = actorId
 ): void {
   const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_role_events'").get();
   if (!table) return;
@@ -32,13 +33,13 @@ function recordInitialRoleIfAvailable(
     INSERT INTO workspace_role_events
       (id,actor_id,organization_id,role,event_type,changed_by,reason,occurred_at)
     VALUES(?,?,?,?,'granted',?,?,?)
-  `).run(randomUUID(), actorId, organizationId, role, actorId, reason, occurredAt);
+  `).run(randomUUID(), actorId, organizationId, role, changedBy, reason, occurredAt);
   recordOrganizationWorkspaceMembership(db, {
     actorId,
     organizationId,
     role,
     state: "granted",
-    changedBy: actorId,
+    changedBy,
     reason,
     occurredAt
   });
@@ -174,22 +175,29 @@ export function setScopeMembership(db: Database.Database, input: { actorId: stri
           reason: "Initial role for granted membership",
           occurredAt: now
         });
+      } else if (currentRole) {
+        // Existing role is preserved when another scope is granted.
+        recordOrganizationWorkspaceMembership(db, {
+          actorId: input.actorId,
+          organizationId: input.organizationId,
+          role: currentRole,
+          state: "granted",
+          changedBy: actor.id,
+          reason: input.reason,
+          occurredAt: now
+        });
       } else {
         // Agent and local-founder principals do not have human identity-status
         // rows; preserve their existing membership bootstrap behavior.
-        recordInitialRoleIfAvailable(db, input.actorId, input.organizationId, "member", "Initial role for granted membership", now);
-        const role = currentRole ?? getWorkspaceRole(db, input.actorId, input.organizationId);
-        if (role) {
-          recordOrganizationWorkspaceMembership(db, {
-            actorId: input.actorId,
-            organizationId: input.organizationId,
-            role,
-            state: "granted",
-            changedBy: actor.id,
-            reason: input.reason,
-            occurredAt: now
-          });
-        }
+        recordInitialRoleIfAvailable(
+          db,
+          input.actorId,
+          input.organizationId,
+          "member",
+          "Initial role for granted membership",
+          now,
+          actor.id
+        );
       }
     } else {
       const remainingMembership = db.prepare(`
