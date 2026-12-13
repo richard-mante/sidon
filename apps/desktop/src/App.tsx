@@ -1420,7 +1420,7 @@ export default function App() {
       !["owner", "administrator"].includes(selectedWorkspace.role)
     ) return;
     const slug = ventureName.trim().toLowerCase().normalize("NFKD")
-      .replace(/\\p{Diacritic}/gu, "")
+      .replace(/\p{Diacritic}/gu, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 64)
