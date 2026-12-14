@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
+export const ACTION_PAYLOAD_DIGEST_VERSION = "sidon-json-c14n-v1";
+
 const DEFAULT_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const MAX_PAYLOAD_DEPTH = 64;
 
@@ -102,7 +104,7 @@ export function canonicalizeActionPayload(
 /** Computes the SHA-256 digest used to bind approvals and receipts to exact tool input. */
 export function createActionPayloadDigest(value: unknown, maxBytes = DEFAULT_MAX_PAYLOAD_BYTES): string {
   return createHash("sha256")
-    .update(canonicalizeActionPayload(value, maxBytes), "utf8")
+    .update(`${ACTION_PAYLOAD_DIGEST_VERSION}\\0${canonicalizeActionPayload(value, maxBytes)}`, "utf8")
     .digest("hex");
 }
 
