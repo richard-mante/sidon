@@ -34,7 +34,7 @@ This is currently Linux-only and depends on Zenity or KDialog being installed. N
 
 The detailed design is recorded in [Native project repository access boundary](../../architecture/native-project-repository-access.md). In particular, the current native bridge is one-way (Tauri commands call the Node runtime); it does not provide a runtime-to-native filesystem request channel. The implementation must not work around this by giving the renderer or Node runtime arbitrary absolute-path access.
 
-The selected architecture keeps canonical paths and actual file reads inside the native host. The runtime retains governance and requests narrowly scoped reads through a private, capability-authenticated reverse broker. This broker, its lifecycle, and its adversarial protocol tests are prerequisites—not optional implementation details—for the repository inspector.
+The selected architecture keeps canonical paths and actual file reads inside the native host. The new root resolver is only a private lookup primitive, not a filesystem read capability. The runtime retains governance and requests narrowly scoped reads through a private, capability-authenticated reverse broker. This broker, its lifecycle, and its adversarial protocol tests are prerequisites—not optional implementation details—for the repository inspector.
 
 ## Registration and read invariants
 
