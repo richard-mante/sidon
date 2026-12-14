@@ -15,11 +15,11 @@ The registry currently provides internal Rust APIs to:
 - List registrations only for the exact organization/venture/project scope.
 - Revoke only within the exact scope and increment the registration version once.
 - Reject duplicate active registration of the same canonical directory to the same project.
-- Serialize access with an in-process mutex to prevent lost updates.
-- Persist through a bounded JSON registry in the native app-data directory, using a 0700 directory and 0600 file on Unix, exclusive temporary creation, fsync, atomic rename, and no-follow file opens.
+- Serialize access with an in-process mutex and a private OS file lock, preventing lost updates across threads and separate SIDON processes.
+- Persist through a bounded JSON registry in the native app-data directory, using a 0700 directory and 0600 registry/lock files on Unix, exclusive temporary creation, file and parent-directory fsync, atomic rename, and no-follow opens for both registry and lock files. Existing registry and lock files with group/other permissions are rejected.
 - Reject symlinked registry files, oversized registry data, invalid registry JSON, invalid scope identifiers, non-directory selections and non-Unicode paths rather than storing a lossy path.
 
-Unit tests were added for opaque summary output, project isolation, non-directory rejection, duplicate registration, scoped revocation/versioning and registry symlink rejection.
+Unit tests were added for opaque summary output, project isolation, non-directory rejection, duplicate registration, scoped revocation/versioning, concurrent updates through separate registry instances, and symlink rejection for both registry and lock files.
 
 ## Deliberately not exposed yet
 
@@ -33,4 +33,4 @@ The internal registration method is intended to be called only after a future Ru
 
 ## Verification boundary
 
-The source and tests are committed, but they have not been compiled or executed in this environment. No Rust build or test pass is claimed. The dialog plugin dependency and Cargo.lock update remain unresolved until the supported Rust toolchain is pinned and Cargo can resolve the dependency reproducibly.
+The source and tests are committed, but they have not been compiled or executed in this environment. The file-lock implementation currently targets Unix locking semantics; Windows cross-process locking still needs an equivalent implementation before claiming cross-platform concurrency guarantees. No Rust build or test pass is claimed. The dialog plugin dependency and Cargo.lock update remain unresolved until the supported Rust toolchain is pinned and Cargo can resolve the dependency reproducibly.
