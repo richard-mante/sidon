@@ -351,6 +351,42 @@ fn create_venture(
 }
 
 #[tauri::command]
+fn create_project(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    name: String,
+    slug: String,
+    description: Option<String>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(Some(organization_id), Some(venture_id))?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("projects.create", json!({
+        "scope": scope,
+        "name": name,
+        "slug": slug,
+        "description": description.unwrap_or_default()
+    }))
+}
+
+#[tauri::command]
+fn list_projects(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    include_archived: Option<bool>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(Some(organization_id), Some(venture_id))?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("projects.list", json!({
+        "scope": scope,
+        "includeArchived": include_archived.unwrap_or(false)
+    }))
+}
+
+#[tauri::command]
 fn set_scope_membership(
     state: State<'_, AppState>,
     actor_id: String,
@@ -2129,6 +2165,8 @@ pub fn run() {
             update_workspace_task,
             create_organization,
             create_venture,
+            create_project,
+            list_projects,
             set_scope_membership,
             set_workspace_member_role,
             get_workspace_access,
