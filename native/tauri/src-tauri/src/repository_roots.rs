@@ -1,9 +1,10 @@
 //! Native-private registry for founder-selected project roots.
 //!
-//! This module deliberately exposes no Tauri command and no renderer-facing
-//! path value. It is the persistence boundary that a future Rust-only folder
-//! picker will call after authenticating the founder and validating project
-//! scope. Filesystem reads remain disabled until the native broker exists.
+//! This module exposes no Tauri command and no renderer-facing path value.
+//! Scoped Tauri commands use it only after runtime permission and project
+//! checks. It returns opaque summaries to the renderer; the crate-private
+//! resolver is reserved for the future native read broker. Repository content
+//! reads remain disabled until that broker and its bounded protocol exist.
 
 use serde::{Deserialize, Serialize};
 use std::{
