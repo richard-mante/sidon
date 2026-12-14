@@ -1566,10 +1566,10 @@ test("runtime startup marks unfinished tool invocations unknown instead of repla
   );
   db.prepare(`
    INSERT INTO tool_invocation_receipts(
-    id,authorization_id,idempotency_key,adapter_ref,payload_digest,state,
+    id,authorization_id,idempotency_key,adapter_ref,adapter_version,payload_digest,state,
     receipt_json,error_code,started_at,completed_at
-   ) VALUES(?,?,?,?,?,'started',NULL,NULL,?,NULL)
-  `).run(receiptId,authorizationId,idempotencyKey,"repository.read","a".repeat(64),new Date().toISOString());
+   ) VALUES(?,?,?,?,?,?,'started',NULL,NULL,?,NULL)
+  `).run(receiptId,authorizationId,idempotencyKey,"repository.read","1.0.0","a".repeat(64),new Date().toISOString());
   db.prepare(`
    INSERT INTO tool_invocation_receipt_events(id,receipt_id,event_type,actor_id,payload_json,occurred_at)
    VALUES(?,?,'started','agent:research','{}',?)
