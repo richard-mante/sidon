@@ -32,13 +32,13 @@ export function canonicalizeActionPayload(
       throw new ActionPayloadError("PAYLOAD_TOO_DEEP", "The action payload exceeds the maximum nesting depth.");
     }
     if (current === null) return "null";
-    if (typeof current === "string") return JSON.stringify(current);
+    if (typeof current === "string") return JSON.stringify(current)!;
     if (typeof current === "boolean") return current ? "true" : "false";
     if (typeof current === "number") {
       if (!Number.isFinite(current)) {
         throw new ActionPayloadError("INVALID_PAYLOAD_NUMBER", "Action payload numbers must be finite.");
       }
-      return Object.is(current, -0) ? "0" : JSON.stringify(current);
+      return Object.is(current, -0) ? "0" : JSON.stringify(current)!;
     }
     if (typeof current !== "object") {
       throw new ActionPayloadError("INVALID_PAYLOAD_VALUE", "Action payloads may contain only JSON values.");
@@ -84,7 +84,7 @@ export function canonicalizeActionPayload(
         if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
           throw new ActionPayloadError("INVALID_PAYLOAD_OBJECT", "Object accessors and non-enumerable properties are not valid action payloads.");
         }
-        entries.push(`${JSON.stringify(key)}:${serialize(descriptor.value, depth + 1)}`);
+        entries.push(`${JSON.stringify(key)!}:${serialize(descriptor.value, depth + 1)}`);
       }
       return `{${entries.join(",")}}`;
     } finally {
