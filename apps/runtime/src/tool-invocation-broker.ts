@@ -366,6 +366,9 @@ export function completeToolInvocation(
     now: string;
   }
 ): void {
+  if (!input.actorId.trim() || input.actorId.length > 128) {
+    throw new ToolAuthorizationError("INVALID_ADAPTER_IDENTITY", "A non-empty adapter identity of at most 128 characters is required.");
+  }
   const receiptJson = canonicalizeActionPayload(input.receipt, 16 * 1024);
   if (input.errorCode !== undefined && (input.errorCode.trim().length === 0 || input.errorCode.length > 128)) {
     throw new ToolAuthorizationError("INVALID_ERROR_CODE", "Invocation error codes must contain 1–128 characters.");
@@ -429,14 +432,14 @@ export function reconcileUnknownToolInvocation(
     outcome: "succeeded" | "failed";
     receipt: unknown;
     errorCode?: string;
-    reconciledBy: string;
+    reconciledBy: { type: "founder" | "system"; id: string };
     reason: string;
     now: string;
   }
 ): void {
   const receiptJson = canonicalizeActionPayload(input.receipt, 16 * 1024);
-  if (!input.reconciledBy.trim() || input.reconciledBy.length > 128 || !input.reason.trim() || input.reason.length > 2000) {
-    throw new ToolAuthorizationError("RECONCILIATION_CONTEXT_REQUIRED", "A reconciler identity (max 128 characters) and reason (max 2000 characters) are required.");
+  if ((input.reconciledBy.type !== "founder" && input.reconciledBy.type !== "system") || !input.reconciledBy.id.trim() || input.reconciledBy.id.length > 128 || !input.reason.trim() || input.reason.length > 2000) {
+    throw new ToolAuthorizationError("RECONCILIATION_CONTEXT_REQUIRED", "Reconciliation requires a trusted founder/system identity (max 128 characters) and a reason (max 2000 characters).");
   }
   if (input.errorCode !== undefined && (input.errorCode.trim().length === 0 || input.errorCode.length > 128)) {
     throw new ToolAuthorizationError("INVALID_ERROR_CODE", "Invocation error codes must contain 1–128 characters.");
@@ -459,8 +462,8 @@ export function reconcileUnknownToolInvocation(
     `).run(
       randomUUID(),
       input.receiptId,
-      input.reconciledBy,
-      JSON.stringify({ outcome: input.outcome, reason: input.reason, errorCode: input.errorCode ?? null }),
+      input.reconciledBy.id,
+      JSON.stringify({ reconcilerType: input.reconciledBy.type, outcome: input.outcome, reason: input.reason, errorCode: input.errorCode ?? null }),
       input.now
     );
   });
