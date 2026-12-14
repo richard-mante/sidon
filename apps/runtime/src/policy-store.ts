@@ -11,7 +11,7 @@ import {
   type PolicyActionRequest
 } from "@sidon/contracts";
 import { evaluatePolicyAction, type ApprovalSnapshot, type PolicyContext, type PolicyDecision } from "@sidon/domain";
-import { isBudgetAvailable, isEmergencyStopActive } from "./control-store.js";
+import { isBudgetAvailable, isBudgetReservationAvailable, isEmergencyStopActive } from "./control-store.js";
 
 type Row = Record<string, unknown>;
 type PolicyActorType = "founder" | "human" | "agent" | "system";
@@ -27,6 +27,7 @@ export type StoredPolicyContext = Omit<PolicyContext, "approval" | "budgetAvaila
   budgetAvailable?: boolean;
   emergencyStop?: boolean;
   approvalId?: string;
+  budgetReservationGroupId?: string;
 };
 
 export function initializePolicyStore(db: Database.Database): void {
@@ -292,7 +293,10 @@ export function evaluateStoredPolicyAction(
   const request = policyActionRequestSchema.parse(requestValue);
   const grants = listActiveGrants(db, request, context.now);
   const approval = context.approvalId ? getApprovalSnapshot(db, context.approvalId, context.now) ?? undefined : undefined;
-  const budgetAvailable = (context.budgetAvailable ?? true) && isBudgetAvailable(db, request, context.now);
+  const reservationAvailable = context.budgetReservationGroupId
+    ? isBudgetReservationAvailable(db, { ...request, operationId: request.operationId, groupId: context.budgetReservationGroupId }, context.now)
+    : isBudgetAvailable(db, request, context.now);
+  const budgetAvailable = (context.budgetAvailable ?? true) && reservationAvailable;
   const emergencyStop = (context.emergencyStop ?? false) || isEmergencyStopActive(db, request.scope);
   const policyContext: PolicyContext = {
     now: context.now,
