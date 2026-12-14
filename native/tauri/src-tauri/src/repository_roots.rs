@@ -1,0 +1,308 @@
+//! Native-private registry for founder-selected project roots.
+//!
+//! This module deliberately exposes no Tauri command and no renderer-facing
+//! path value. It is the persistence boundary that a future Rust-only folder
+//! picker will call after authenticating the founder and validating project
+//! scope. Filesystem reads remain disabled until the native broker exists.
+
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+};
+use uuid::Uuid;
+
+const REGISTRY_FILE: &str = "repository-roots.json";
+const MAX_REGISTRY_BYTES: u64 = 1024 * 1024;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct RootRecord {
+    id: String,
+    organization_id: String,
+    venture_id: String,
+    project_id: String,
+    display_name: String,
+    canonical_path: String,
+    version: u64,
+    revoked: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct RootSummary {
+    pub id: String,
+    pub organization_id: String,
+    pub venture_id: String,
+    pub project_id: String,
+    pub display_name: String,
+    pub version: u64,
+    pub revoked: bool,
+}
+
+impl From<&RootRecord> for RootSummary {
+    fn from(record: &RootRecord) -> Self {
+        Self {
+            id: record.id.clone(),
+            organization_id: record.organization_id.clone(),
+            venture_id: record.venture_id.clone(),
+            project_id: record.project_id.clone(),
+            display_name: record.display_name.clone(),
+            version: record.version,
+            revoked: record.revoked,
+        }
+    }
+}
+
+pub(crate) struct RepositoryRootRegistry {
+    directory: PathBuf,
+    file_path: PathBuf,
+}
+
+impl RepositoryRootRegistry {
+    pub(crate) fn new(app_data_dir: &Path) -> Result<Self, String> {
+        fs::create_dir_all(app_data_dir)
+            .map_err(|_| "SIDON could not initialize private repository storage.".to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(app_data_dir, fs::Permissions::from_mode(0o700))
+                .map_err(|_| "SIDON could not secure private repository storage.".to_string())?;
+        }
+        Ok(Self {
+            directory: app_data_dir.to_path_buf(),
+            file_path: app_data_dir.join(REGISTRY_FILE),
+        })
+    }
+
+    /// Register a directory selected by trusted native UI code. Never expose
+    /// this method through a renderer command that accepts an arbitrary path.
+    pub(crate) fn register_selected_directory(
+        &self,
+        selected_path: &Path,
+        organization_id: &str,
+        venture_id: &str,
+        project_id: &str,
+    ) -> Result<RootSummary, String> {
+        for value in [organization_id, venture_id, project_id] {
+            if value.trim().is_empty() || value.len() > 128 {
+                return Err("A valid organization, venture and project scope is required.".to_string());
+            }
+        }
+
+        let canonical = fs::canonicalize(selected_path)
+            .map_err(|_| "The selected repository folder is unavailable.".to_string())?;
+        let metadata = fs::metadata(&canonical)
+            .map_err(|_| "The selected repository folder could not be inspected.".to_string())?;
+        if !metadata.is_dir() {
+            return Err("The selected repository location must be a directory.".to_string());
+        }
+
+        let display_name = canonical
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or("Repository")
+            .chars()
+            .take(120)
+            .collect::<String>();
+
+        let mut records = self.read_records()?;
+        if records.iter().any(|record| {
+            !record.revoked
+                && record.project_id == project_id
+                && record.canonical_path == canonical.to_string_lossy()
+        }) {
+            return Err("This folder is already registered to the selected project.".to_string());
+        }
+
+        let record = RootRecord {
+            id: Uuid::new_v4().to_string(),
+            organization_id: organization_id.to_string(),
+            venture_id: venture_id.to_string(),
+            project_id: project_id.to_string(),
+            display_name,
+            canonical_path: canonical.to_string_lossy().into_owned(),
+            version: 1,
+            revoked: false,
+        };
+        let summary = RootSummary::from(&record);
+        records.push(record);
+        self.write_records(&records)?;
+        Ok(summary)
+    }
+
+    pub(crate) fn list(&self, organization_id: &str, venture_id: &str, project_id: &str) -> Result<Vec<RootSummary>, String> {
+        Ok(self.read_records()?.iter()
+            .filter(|record| record.organization_id == organization_id
+                && record.venture_id == venture_id
+                && record.project_id == project_id)
+            .map(RootSummary::from)
+            .collect())
+    }
+
+    pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
+        let mut records = self.read_records()?;
+        let record = records.iter_mut().find(|record| {
+            record.id == root_id
+                && record.organization_id == organization_id
+                && record.venture_id == venture_id
+                && record.project_id == project_id
+        }).ok_or_else(|| "The repository registration was not found in this project.".to_string())?;
+
+        if !record.revoked {
+            record.revoked = true;
+            record.version = record.version.saturating_add(1);
+            self.write_records(&records)?;
+        }
+        Ok(RootSummary::from(record))
+    }
+
+    fn read_records(&self) -> Result<Vec<RootRecord>, String> {
+        let metadata = match fs::symlink_metadata(&self.file_path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(_) => return Err("SIDON could not read its private repository registry.".to_string()),
+        };
+        if metadata.file_type().is_symlink() || metadata.len() > MAX_REGISTRY_BYTES {
+            return Err("The private repository registry failed its safety check.".to_string());
+        }
+
+        let mut options = OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        }
+        let mut file = options.open(&self.file_path)
+            .map_err(|_| "SIDON could not open its private repository registry.".to_string())?;
+        let mut contents = String::new();
+        file.take(MAX_REGISTRY_BYTES + 1).read_to_string(&mut contents)
+            .map_err(|_| "SIDON could not read its private repository registry.".to_string())?;
+        if contents.len() as u64 > MAX_REGISTRY_BYTES {
+            return Err("The private repository registry exceeds its safety limit.".to_string());
+        }
+        serde_json::from_str(&contents)
+            .map_err(|_| "The private repository registry is invalid.".to_string())
+    }
+
+    fn write_records(&self, records: &[RootRecord]) -> Result<(), String> {
+        let contents = serde_json::to_vec(records)
+            .map_err(|_| "SIDON could not encode its private repository registry.".to_string())?;
+        if contents.len() as u64 > MAX_REGISTRY_BYTES {
+            return Err("The private repository registry exceeds its safety limit.".to_string());
+        }
+
+        let temporary_path = self.directory.join(format!(".repository-roots-{}.tmp", Uuid::new_v4()));
+        let result = (|| {
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+            }
+            let mut file: File = options.open(&temporary_path)
+                .map_err(|_| "SIDON could not create a private repository registry update.".to_string())?;
+            file.write_all(&contents)
+                .and_then(|_| file.sync_all())
+                .map_err(|_| "SIDON could not persist the repository registry.".to_string())?;
+            fs::rename(&temporary_path, &self.file_path)
+                .map_err(|_| "SIDON could not publish the repository registry update.".to_string())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&self.file_path, fs::Permissions::from_mode(0o600))
+                    .map_err(|_| "SIDON could not secure the repository registry.".to_string())?;
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(&temporary_path);
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn test_dir() -> PathBuf {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("sidon-root-registry-{nonce}"));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn registration_returns_opaque_project_scoped_metadata_only() {
+        let temp = test_dir();
+        let app_data = temp.join("app-data");
+        let selected = temp.join("source-code");
+        fs::create_dir_all(&selected).unwrap();
+        fs::write(selected.join("secret.txt"), "must never appear in summary").unwrap();
+
+        let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let summary = registry.register_selected_directory(&selected, "org-a", "venture-a", "project-a").unwrap();
+        let encoded = serde_json::to_string(&summary).unwrap();
+
+        assert!(!encoded.contains(selected.to_string_lossy().as_ref()));
+        assert!(!encoded.contains("secret.txt"));
+        assert_eq!(summary.version, 1);
+        assert_eq!(registry.list("org-a", "venture-a", "project-a").unwrap(), vec![summary]);
+        assert!(registry.list("org-b", "venture-a", "project-a").unwrap().is_empty());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_non_directories_and_duplicate_active_registration() {
+        let temp = test_dir();
+        let app_data = temp.join("app-data");
+        let selected = temp.join("source-code");
+        fs::create_dir_all(&selected).unwrap();
+        let file = temp.join("file.txt");
+        fs::write(&file, "not a directory").unwrap();
+
+        let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        assert!(registry.register_selected_directory(&file, "org", "venture", "project").is_err());
+        registry.register_selected_directory(&selected, "org", "venture", "project").unwrap();
+        assert!(registry.register_selected_directory(&selected, "org", "venture", "project").is_err());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn revocation_is_project_scoped_and_increments_version() {
+        let temp = test_dir();
+        let app_data = temp.join("app-data");
+        let selected = temp.join("source-code");
+        fs::create_dir_all(&selected).unwrap();
+
+        let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let root = registry.register_selected_directory(&selected, "org", "venture", "project").unwrap();
+        assert!(registry.revoke(&root.id, "other-org", "venture", "project").is_err());
+        let revoked = registry.revoke(&root.id, "org", "venture", "project").unwrap();
+        assert!(revoked.revoked);
+        assert_eq!(revoked.version, 2);
+        assert_eq!(registry.revoke(&root.id, "org", "venture", "project").unwrap().version, 2);
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_registry_symlinks() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let temp = test_dir();
+            let app_data = temp.join("app-data");
+            fs::create_dir_all(&app_data).unwrap();
+            let target = temp.join("outside.json");
+            fs::write(&target, "[]").unwrap();
+            symlink(&target, app_data.join(REGISTRY_FILE)).unwrap();
+            let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+            assert!(registry.list("org", "venture", "project").is_err());
+            let _ = fs::remove_dir_all(temp);
+        }
+    }
+}
