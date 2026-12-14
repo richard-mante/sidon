@@ -172,6 +172,16 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_root_with_a_stale_directory_identity() {
+        let root = temp_dir();
+        fs::write(root.join("main.rs"), "safe").unwrap();
+        let (device, inode) = root_identity(&root);
+        let result = read_repository_file(&root, "main.rs", device, inode.wrapping_add(1), 128);
+        assert!(result.is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn rejects_absolute_traversal_and_empty_paths() {
         let root = temp_dir();
         assert!(read_repository_file(&root, "/etc/passwd", 0, 0, 128).is_err());
