@@ -80,3 +80,9 @@ test("verifies the exact payload digest and rejects mismatches", () => {
     { code: "INVALID_EXPECTED_DIGEST" }
   );
 });
+
+
+test("accepts dense arrays with multi-digit indices", () => {
+  const values = Array.from({ length: 12 }, (_, index) => index);
+  assert.equal(canonicalizeActionPayload(values), "[0,1,2,3,4,5,6,7,8,9,10,11]");
+});
