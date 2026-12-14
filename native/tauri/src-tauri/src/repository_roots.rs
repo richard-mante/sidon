@@ -154,6 +154,47 @@ impl RepositoryRootRegistry {
             .collect())
     }
 
+    /// Resolve a registered root only for the exact project scope and version.
+    /// This remains crate-private: no renderer or runtime command receives the path.
+    pub(crate) fn resolve_active_root_path(
+        &self,
+        root_id: &str,
+        organization_id: &str,
+        venture_id: &str,
+        project_id: &str,
+        expected_version: u64,
+    ) -> Result<PathBuf, String> {
+        let _guard = self.mutation_lock.lock()
+            .map_err(|_| "The repository registry is unavailable.".to_string())?;
+        let _process_guard = self.acquire_process_lock()?;
+        let records = self.read_records()?;
+        let record = records.iter().find(|record| {
+            record.id == root_id
+                && record.organization_id == organization_id
+                && record.venture_id == venture_id
+                && record.project_id == project_id
+        }).ok_or_else(|| "The repository registration is not available in this project.".to_string())?;
+        if record.revoked {
+            return Err("The repository registration has been revoked.".to_string());
+        }
+        if record.version != expected_version {
+            return Err("The repository registration has changed; refresh project access before continuing.".to_string());
+        }
+
+        let stored_path = PathBuf::from(&record.canonical_path);
+        let current_path = fs::canonicalize(&stored_path)
+            .map_err(|_| "The registered repository folder is no longer available.".to_string())?;
+        if current_path != stored_path {
+            return Err("The registered repository folder no longer resolves to its original location.".to_string());
+        }
+        let metadata = fs::metadata(&current_path)
+            .map_err(|_| "The registered repository folder could not be inspected.".to_string())?;
+        if !metadata.is_dir() {
+            return Err("The registered repository location is no longer a directory.".to_string());
+        }
+        Ok(current_path)
+    }
+
     pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
         let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
         let _process_guard = self.acquire_process_lock()?;
@@ -351,6 +392,26 @@ mod tests {
         assert_eq!(summary.version, 1);
         assert_eq!(registry.list("org-a", "venture-a", "project-a").unwrap(), vec![summary]);
         assert!(registry.list("org-b", "venture-a", "project-a").unwrap().is_empty());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn root_resolution_requires_exact_scope_active_state_and_version() {
+        let temp = test_dir();
+        let app_data = temp.join("app-data");
+        let selected = temp.join("source-code");
+        fs::create_dir_all(&selected).unwrap();
+
+        let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let root = registry.register_selected_directory(&selected, "org", "venture", "project").unwrap();
+        assert_eq!(
+            registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).unwrap(),
+            fs::canonicalize(&selected).unwrap()
+        );
+        assert!(registry.resolve_active_root_path(&root.id, "other-org", "venture", "project", 1).is_err());
+        assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 2).is_err());
+        registry.revoke(&root.id, "org", "venture", "project").unwrap();
+        assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
         let _ = fs::remove_dir_all(temp);
     }
 
