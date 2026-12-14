@@ -1,6 +1,7 @@
 import { chmodSync } from "node:fs";
 import Database from "better-sqlite3";
 import { initializeAgentRegistry } from "./agent-registry.js";
+import { initializeProjectStore } from "./project-store.js";
 import { initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { initializeAgentRunStore } from "./agent-run-store.js";
 import { initializeAgentRunWorkerStore } from "./agent-run-worker.js";
@@ -107,6 +108,9 @@ const migrations: Record<number, Migration> = {
   },
   23(db) {
     initializeToolInvocationBroker(db);
+  },
+  24(db) {
+    initializeProjectStore(db);
   }
 };
 
