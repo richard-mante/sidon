@@ -206,6 +206,55 @@ export function isBudgetAvailable(
   return limits.every(limit => limit.amount - usedBudget(db, limit.id) >= amount);
 }
 
+
+/**
+ * Checks whether an action is covered by an already-active run reservation.
+ * The reservation must cover every currently applicable budget version,
+ * match the operation/scope/currency, and have enough reserved headroom.
+ */
+export function isBudgetReservationAvailable(
+  db: Database.Database,
+  input: {
+    groupId: string;
+    operationId: string;
+    scope: PolicyActionRequest["scope"];
+    workflowId?: string;
+    agentRunId?: string;
+    modelCallId?: string;
+    estimatedCost: PolicyActionRequest["estimatedCost"];
+  },
+  now: string
+): boolean {
+  const limits = applicableBudgetLimits(db, input.scope, input, now);
+  if (limits.length === 0) return false;
+
+  const rows = db.prepare(`
+    SELECT r.*, e.status, e.sequence
+    FROM budget_reservations r
+    JOIN budget_reservation_events e ON e.reservation_id = r.id
+    WHERE r.group_id = ? AND e.sequence = (
+      SELECT MAX(latest.sequence) FROM budget_reservation_events latest
+      WHERE latest.reservation_id = r.id
+    )
+  `).all(input.groupId) as Row[];
+  if (rows.length !== limits.length) return false;
+
+  return limits.every(limit => {
+    const row = rows.find(item =>
+      String(item.budget_limit_id) === limit.id &&
+      Number(item.budget_limit_version) === limit.version
+    );
+    if (!row || row.status !== "reserved") return false;
+    if (String(row.operation_id) !== input.operationId ||
+        String(row.organization_id) !== input.scope.organizationId ||
+        String(row.venture_id) !== input.scope.ventureId) return false;
+    if (String(row.currency).toUpperCase() !== input.estimatedCost.currency.toUpperCase() ||
+        limit.currency.toUpperCase() !== input.estimatedCost.currency.toUpperCase()) return false;
+    if (Number(row.amount) < input.estimatedCost.amount) return false;
+    return limit.amount - usedBudget(db, limit.id) >= 0;
+  });
+}
+
 export function reserveActionBudget(
   db: Database.Database,
   input: {
