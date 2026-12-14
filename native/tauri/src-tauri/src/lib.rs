@@ -69,9 +69,9 @@ fn pick_repository_directory() -> Result<Option<PathBuf>, String> {
         }
         let selected = String::from_utf8(output.stdout)
             .map_err(|_| "The selected folder path uses an unsupported encoding.".to_string())?;
-        let selected = selected.trim_end_matches(['\r', '\n']);
+        let selected = selected.trim_end_matches(char::is_whitespace);
         if selected.is_empty() { return Ok(None); }
-        if selected.contains(['\r', '\n']) {
+        if selected.contains(char::is_whitespace) {
             return Err("The selected folder path contains unsupported line breaks.".to_string());
         }
         return Ok(Some(PathBuf::from(selected)));
