@@ -40,7 +40,7 @@ mod unix {
 
     /// Read one regular file under root without following symlinks.
     /// The root itself must already have been resolved by the private registry.
-    pub(super) fn read_file(root: &Path, relative_path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    pub(super) fn read_file(root: &Path, relative_path: &str, expected_device: u64, expected_inode: u64, max_bytes: usize) -> Result<Vec<u8>, String> {
         if relative_path.is_empty()
             || relative_path.len() > MAX_RELATIVE_PATH_BYTES
             || relative_path.as_bytes().contains(&0)
@@ -62,6 +62,13 @@ mod unix {
         }
 
         let root_handle = open_directory(root)?;
+        let mut root_metadata: libc::stat = unsafe { std::mem::zeroed() };
+        if unsafe { libc::fstat(root_handle.as_raw_fd(), &mut root_metadata) } != 0
+            || root_metadata.st_dev as u64 != expected_device
+            || root_metadata.st_ino as u64 != expected_inode
+        {
+            return Err("The registered repository folder changed before it could be opened.".to_string());
+        }
         let mut current = root_handle;
         for component in &components[..components.len() - 1] {
             let name = CString::new(component.as_bytes()).map_err(|_| invalid_path())?;
@@ -116,15 +123,19 @@ mod unix {
 pub(crate) fn read_repository_file(
     root: &std::path::Path,
     relative_path: &str,
+    expected_device: u64,
+    expected_inode: u64,
     max_bytes: usize,
 ) -> Result<Vec<u8>, String> {
-    unix::read_file(root, relative_path, max_bytes)
+    unix::read_file(root, relative_path, expected_device, expected_inode, max_bytes)
 }
 
 #[cfg(not(unix))]
 pub(crate) fn read_repository_file(
     _root: &std::path::Path,
     _relative_path: &str,
+    _expected_device: u64,
+    _expected_inode: u64,
     _max_bytes: usize,
 ) -> Result<Vec<u8>, String> {
     Err("Safe repository file reads are currently supported on Linux and other Unix platforms only.".to_string())
@@ -147,7 +158,7 @@ mod tests {
         fs::create_dir_all(root.join("src")).unwrap();
         fs::write(root.join("src/main.ts"), "export const safe = true;").unwrap();
         assert_eq!(
-            read_repository_file(&root, "src/main.ts", 128).unwrap(),
+            read_repository_file(&root, "src/main.ts", { let m = fs::metadata(&root).unwrap(); use std::os::unix::fs::MetadataExt; m.dev(), m.ino() }, 128).unwrap(),
             b"export const safe = true;"
         );
         let _ = fs::remove_dir_all(root);
@@ -156,10 +167,10 @@ mod tests {
     #[test]
     fn rejects_absolute_traversal_and_empty_paths() {
         let root = temp_dir();
-        assert!(read_repository_file(&root, "/etc/passwd", 128).is_err());
-        assert!(read_repository_file(&root, "../outside", 128).is_err());
-        assert!(read_repository_file(&root, "src/../../outside", 128).is_err());
-        assert!(read_repository_file(&root, "", 128).is_err());
+        assert!(read_repository_file(&root, "/etc/passwd", 0, 0, 128).is_err());
+        assert!(read_repository_file(&root, "../outside", 0, 0, 128).is_err());
+        assert!(read_repository_file(&root, "src/../../outside", 0, 0, 128).is_err());
+        assert!(read_repository_file(&root, "", 0, 0, 128).is_err());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -170,8 +181,8 @@ mod tests {
         fs::write(outside.join("secret.txt"), "not for SIDON").unwrap();
         symlink(&outside, root.join("linked-dir")).unwrap();
         symlink(outside.join("secret.txt"), root.join("linked-file.txt")).unwrap();
-        assert!(read_repository_file(&root, "linked-dir/secret.txt", 128).is_err());
-        assert!(read_repository_file(&root, "linked-file.txt", 128).is_err());
+        assert!(read_repository_file(&root, "linked-dir/secret.txt", 0, 0, 128).is_err());
+        assert!(read_repository_file(&root, "linked-file.txt", 0, 0, 128).is_err());
         let _ = fs::remove_dir_all(root);
         let _ = fs::remove_dir_all(outside);
     }
@@ -181,8 +192,8 @@ mod tests {
         let root = temp_dir();
         fs::create_dir(root.join("nested")).unwrap();
         fs::write(root.join("large.txt"), "0123456789").unwrap();
-        assert!(read_repository_file(&root, "nested", 128).is_err());
-        assert!(read_repository_file(&root, "large.txt", 5).is_err());
+        assert!(read_repository_file(&root, "nested", 0, 0, 128).is_err());
+        assert!(read_repository_file(&root, "large.txt", 0, 0, 5).is_err());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -193,7 +204,7 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
         assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
-        assert!(read_repository_file(&root, "pipe", 128).is_err());
+        assert!(read_repository_file(&root, "pipe", 0, 0, 128).is_err());
         let _ = fs::remove_dir_all(root);
     }
 }
