@@ -189,6 +189,13 @@ impl RepositoryRootRegistry {
         if !metadata.file_type().is_file() || metadata.len() > MAX_REGISTRY_BYTES {
             return Err("The private repository registry failed its safety check.".to_string());
         }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o077 != 0 {
+                return Err("The private repository registry is not sufficiently restricted.".to_string());
+            }
+        }
 
         let mut options = OpenOptions::new();
         options.read(true);
@@ -238,6 +245,10 @@ impl RepositoryRootRegistry {
             fs::rename(&temporary_path, &self.file_path)
                 .map_err(|_| "SIDON could not publish the repository registry update.".to_string())?;
             #[cfg(unix)]
+            File::open(&self.directory)
+                .and_then(|directory| directory.sync_all())
+                .map_err(|_| "SIDON could not confirm repository registry durability.".to_string())?;
+            #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 fs::set_permissions(&self.file_path, fs::Permissions::from_mode(0o600))
@@ -267,8 +278,17 @@ impl RegistryProcessLock {
         }
         let file = options.open(path)
             .map_err(|_| "SIDON could not secure repository registry coordination.".to_string())?;
-        if !file.metadata().map_err(|_| "SIDON could not inspect repository registry coordination.".to_string())?.file_type().is_file() {
+        let lock_metadata = file.metadata()
+            .map_err(|_| "SIDON could not inspect repository registry coordination.".to_string())?;
+        if !lock_metadata.file_type().is_file() {
             return Err("Repository registry coordination failed its safety check.".to_string());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if lock_metadata.permissions().mode() & 0o077 != 0 {
+                return Err("Repository registry coordination is not private.".to_string());
+            }
         }
 
         #[cfg(unix)]
