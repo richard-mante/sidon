@@ -4,6 +4,7 @@ import { policyActionRequestSchema, type PolicyActionRequest } from "@sidon/cont
 import type { PolicyDecision } from "@sidon/domain";
 import { assertActionPayloadDigest, canonicalizeActionPayload, createActionPayloadDigest } from "./action-payload.js";
 import { evaluateStoredPolicyAction } from "./policy-store.js";
+import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
 
 type Row = Record<string, unknown>;
 
@@ -152,6 +153,9 @@ export function evaluateAndRecordToolAuthorization(
     ...input.request,
     payloadDigest
   });
+  if (request.actorType === "agent" && (!request.agentRunId || !input.budgetReservationGroupId)) {
+    throw new ToolAuthorizationError("AGENT_RUN_CONTEXT_REQUIRED", "Agent tool authorization must be bound to a live run and its reserved budget.");
+  }
 
   const transaction = db.transaction(() => {
     const existing = db.prepare("SELECT id FROM tool_action_authorizations WHERE idempotency_key = ?")
@@ -260,6 +264,8 @@ export function beginToolInvocation(
     adapterRef: string;
     idempotencyKey: string;
     now: string;
+    workerId?: string;
+    leaseToken?: string;
   }
 ): ToolInvocationStartResult {
   if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 128) {
@@ -284,6 +290,26 @@ export function beginToolInvocation(
     }
     if (authorization.outcome !== "allow") {
       throw new ToolAuthorizationError("AUTHORIZATION_NOT_ALLOWED", "A denied or approval-pending authorization cannot start a tool invocation.");
+    }
+
+    if (request.actorType === "agent") {
+      if (!request.agentRunId || !input.workerId || !input.leaseToken) {
+        throw new ToolAuthorizationError("AGENT_RUN_LEASE_REQUIRED", "Agent dispatch requires the live worker ID and lease token.");
+      }
+      const liveLease = assertAgentRunLeaseForInvocation(db, {
+        runId: request.agentRunId,
+        workerId: input.workerId,
+        leaseToken: input.leaseToken,
+        toolRef: request.toolRef,
+        actorId: request.actorId,
+        operationId: request.operationId,
+        scope: request.scope,
+        now: input.now
+      });
+      if (!authorization.budget_reservation_group_id ||
+          String(authorization.budget_reservation_group_id) !== liveLease.reservationGroupId) {
+        throw new ToolAuthorizationError("RUN_BUDGET_RESERVATION_MISMATCH", "The authorization is not bound to the active run's exact budget reservation.");
+      }
     }
 
     const existing = db.prepare(`
