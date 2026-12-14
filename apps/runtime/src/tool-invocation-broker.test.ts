@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
-import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
+import { createBudgetLimit, initializeControlStore, isBudgetAvailable, isBudgetReservationAvailable, reserveActionBudget, setEmergencyControl } from "./control-store.js";
 import {
   createPermissionGrant,
   decideActionApproval,
@@ -456,6 +456,37 @@ test("interrupted invocations become unknown and require explicit reconciliation
       now: "2026-12-14T10:07:00.000Z"
     });
     assert.equal(getToolInvocationReceipt(db, started.receiptId)?.state, "succeeded");
+  } finally {
+    db.close();
+  }
+});
+
+
+test("uses the run's active reservation instead of double-counting reserved budget", () => {
+  const db = setup();
+  try {
+    const actionRequest = { ...request(), estimatedCost: { amount: 2, currency: "USD" } };
+    const groupId = reserveActionBudget(db, {
+      groupId: randomUUID(),
+      operationId: actionRequest.operationId,
+      scope: actionRequest.scope,
+      amount: 100,
+      currency: "USD",
+      actorId: "worker:run-1",
+      reason: "Reserve the approved agent run ceiling",
+      occurredAt: now
+    });
+    assert.equal(isBudgetAvailable(db, actionRequest, now), false);
+    assert.equal(isBudgetReservationAvailable(db, { ...actionRequest, groupId }, now), true);
+
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: actionRequest,
+      payload,
+      budgetReservationGroupId: groupId,
+      now
+    });
+    assert.equal(result.decision.outcome, "allow");
   } finally {
     db.close();
   }
