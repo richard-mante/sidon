@@ -186,3 +186,15 @@
 - Database bootstrap/reopen tests now assert schema version 23 and the new authorization tables.
 - Critical boundary: this is an authorization decision/audit layer, not an execution dispatcher. It does not issue a reusable execution capability or call adapters. The next slice must add one-use invocation intents, durable side-effect receipts, adapter idempotency contracts and interrupted-invocation reconciliation; policy must be re-evaluated immediately before dispatch.
 - Tests and typecheck are authored but have not been executed in this environment. No runtime verification is claimed.
+
+
+### Durable side-effect receipt lifecycle
+
+- Extended migration 23 with durable `tool_invocation_receipts` and append-only `tool_invocation_receipt_events`.
+- `beginToolInvocation` accepts only a previously allowed authorization, recomputes and verifies the exact payload digest, requires the adapter reference to equal the authorized tool reference, and re-evaluates current grant/approval/budget/emergency-stop state inside an immediate transaction immediately before returning a one-use dispatch signal.
+- A new invocation starts with a unique idempotency key and a durable `started` receipt. Reusing that key returns the existing receipt with `dispatch: false`; it never authorizes a second dispatch. A mismatched key binding fails closed.
+- `completeToolInvocation` records bounded JSON receipt metadata and transitions a started invocation to succeeded or failed. Receipt identity is immutable, state transitions are constrained, and receipt events cannot be updated or deleted.
+- `recoverInterruptedToolInvocations` marks unfinished started receipts as `unknown`. Unknown invocations are not retried automatically; `reconcileUnknownToolInvocation` requires a trusted founder/system identity and a reason before recording a reconciled succeeded/failed outcome.
+- The adapter contract is still a boundary, not an implemented adapter: dispatch code must pass the durable idempotency key to an adapter/provider that enforces idempotency, and unknown outcomes must be checked against an external operation log before reconciliation. This store does not call adapters itself.
+- Added tests for one-use dispatch signaling, idempotency replay, payload/adapter mismatch, grant revocation between authorization and dispatch, successful completion, immutable receipt history, interrupted-call recovery and explicit reconciliation. Database bootstrap tests assert both receipt tables exist at schema version 23.
+- Tests and typecheck remain unexecuted. No execution pass is claimed.
