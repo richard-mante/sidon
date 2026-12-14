@@ -244,6 +244,7 @@ export type ToolInvocationStartResult =
       idempotencyKey: string;
       adapterRef: string;
       replayed: boolean;
+      dispatch: boolean;
       decision?: PolicyDecision;
     };
 
@@ -296,7 +297,8 @@ export function beginToolInvocation(
         receiptId: String(existing.id),
         idempotencyKey: String(existing.idempotency_key),
         adapterRef: String(existing.adapter_ref),
-        replayed: true
+        replayed: true,
+        dispatch: false
       } satisfies ToolInvocationStartResult;
     }
 
@@ -345,6 +347,7 @@ export function beginToolInvocation(
       idempotencyKey: input.idempotencyKey,
       adapterRef: input.adapterRef,
       replayed: false,
+      dispatch: true,
       decision
     } satisfies ToolInvocationStartResult;
   });
