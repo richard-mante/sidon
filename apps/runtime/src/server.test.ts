@@ -1594,3 +1594,29 @@ test("runtime startup marks unfinished tool invocations unknown instead of repla
   reopened.close();
  }
 });
+
+
+test("project commands create and discover projects within the selected venture", async () => {
+ const scope = { organizationId: "founder", ventureId: "sandbox" };
+ const created = await request("projects.create", {
+  scope,
+  name: "Runtime Project",
+  slug: "runtime-project",
+  description: "A project registered in the local SIDON runtime."
+ });
+ assert.equal(created.ok, true);
+ const project = (created.result as { project: { id: string; organizationId: string; ventureId: string; status: string } }).project;
+ assert.equal(project.organizationId, scope.organizationId);
+ assert.equal(project.ventureId, scope.ventureId);
+ assert.equal(project.status, "active");
+
+ const listed = await request("projects.list", { scope });
+ assert.equal(listed.ok, true);
+ assert.ok((listed.result as { projects: Array<{ id: string }> }).projects.some(item => item.id === project.id));
+
+ const duplicate = await request("projects.create", {
+  scope, name: "Duplicate Project", slug: "runtime-project"
+ });
+ assert.equal(duplicate.ok, false);
+ assert.equal(duplicate.error?.code, "PROJECT_SLUG_EXISTS");
+});
