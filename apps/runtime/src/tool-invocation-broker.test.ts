@@ -21,25 +21,27 @@ const now = "2026-12-14T10:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder" };
 const payload = { repository: "sidon", paths: ["apps/runtime", "packages/domain"], depth: 2 };
 
-function setup(options: { requiresApproval?: boolean } = {}) {
+function setup(options: { requiresApproval?: boolean; budget?: boolean } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializePolicyStore(db);
   initializeControlStore(db);
   initializeToolInvocationBroker(db);
-  createBudgetLimit(db, {
-    id: "budget:org",
-    version: 1,
-    scope: { organizationId: "founder" },
-    scopeType: "organization",
-    scopeId: "founder",
-    amount: 100,
-    currency: "USD",
-    startsAt: "2026-12-14T00:00:00.000Z",
-    endsAt: "2027-01-01T00:00:00.000Z",
-    createdBy: founder.id,
-    createdAt: now
-  }, founder);
+  if (options.budget !== false) {
+    createBudgetLimit(db, {
+      id: "budget:org",
+      version: 1,
+      scope: { organizationId: "founder" },
+      scopeType: "organization",
+      scopeId: "founder",
+      amount: 100,
+      currency: "USD",
+      startsAt: "2026-12-14T00:00:00.000Z",
+      endsAt: "2027-01-01T00:00:00.000Z",
+      createdBy: founder.id,
+      createdAt: now
+    }, founder);
+  }
   createPermissionGrant(db, {
     id: "grant:repo",
     version: 1,
@@ -235,6 +237,42 @@ test("matching founder approval authorizes only the exact submitted payload dige
     const recordedRequest = JSON.parse(row.request_json) as Record<string, unknown>;
     assert.equal(recordedRequest.payloadDigest, result.payloadDigest);
     assert.equal("payload" in recordedRequest, false);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("records a budget denial even for explicitly zero-cost actions", () => {
+  const db = setup({ budget: false });
+  try {
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    assert.equal(result.decision.code, "BUDGET_EXCEEDED");
+    assert.equal(result.decision.outcome, "deny");
+    assert.equal(getToolAuthorization(db, result.authorizationId)?.decision.code, "BUDGET_EXCEEDED");
+  } finally {
+    db.close();
+  }
+});
+
+test("caller-supplied digest fields cannot override the broker-computed payload digest", () => {
+  const db = setup();
+  try {
+    const untrustedRequest = { ...request(), payloadDigest: "f".repeat(64) };
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: untrustedRequest,
+      payload,
+      now
+    });
+    assert.equal(result.decision.outcome, "allow");
+    assert.equal(result.payloadDigest, createActionPayloadDigest(payload));
+    assert.notEqual(result.payloadDigest, untrustedRequest.payloadDigest);
   } finally {
     db.close();
   }
