@@ -27,7 +27,7 @@ const criteria = [{
   evidenceType: "review-report"
 }];
 
-function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string; projectId?: string; profileProjectIds?: string[]; operationStatus?: "classified" | "ready" } = {}) {
+function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: boolean; grantEnvironment?: string; projectId?: string; profileProjectIds?: string[]; operationStatus?: "classified" | "ready"; maxCost?: number } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
@@ -136,7 +136,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     limits: {
       maxAttempts: 2,
       maxDurationSeconds: 3600,
-      maxCost: { amount: 5, currency: "USD" }
+      maxCost: { amount: options.maxCost ?? 5, currency: "USD" }
     },
     idempotencyKey: randomUUID()
   }, founder.id, now);
@@ -152,6 +152,41 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   }, founder, now);
   return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
 }
+
+test("zero-cost runs still require budget coverage and create an auditable zero-value reservation", () => {
+  const uncovered = setup({ budget: false, maxCost: 0 });
+  try {
+    assert.throws(
+      () => claimAgentRun(uncovered.db, {
+        runId: uncovered.runId, scope: uncovered.scope, workerId: "worker:free-uncovered", leaseSeconds: 60
+      }, now),
+      /No active budget covers this scope/
+    );
+    assert.equal(getAgentRun(uncovered.db, uncovered.runId)?.status, "queued");
+    assert.equal((uncovered.db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 0);
+  } finally {
+    uncovered.db.close();
+  }
+
+  const covered = setup({ maxCost: 0 });
+  try {
+    const lease = claimAgentRun(covered.db, {
+      runId: covered.runId, scope: covered.scope, workerId: "worker:free-covered", leaseSeconds: 60
+    }, now);
+    assert.ok(lease.reservationGroupId);
+    const rows = covered.db.prepare("SELECT amount FROM budget_reservations WHERE group_id = ?")
+      .all(lease.reservationGroupId) as Array<{ amount: number }>;
+    assert.deepEqual(rows, [{ amount: 0 }]);
+    const events = covered.db.prepare(`
+      SELECT e.status FROM budget_reservation_events e
+      JOIN budget_reservations r ON r.id = e.reservation_id
+      WHERE r.group_id = ? ORDER BY e.sequence
+    `).all(lease.reservationGroupId) as Array<{ status: string }>;
+    assert.deepEqual(events, [{ status: "reserved" }]);
+  } finally {
+    covered.db.close();
+  }
+});
 
 test("claims a queued run once, stores only a token digest and reserves its approved cost ceiling", () => {
   const { db, scope, runId } = setup();
