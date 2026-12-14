@@ -555,7 +555,7 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
       payload,
       idempotencyKey: invocationKey,
       workerId: lease.workerId,
-      leaseToken: lease.leaseToken,
+      leaseToken: "stale-token",
       now
     });
     assert.equal(replay.state, "replayed");
