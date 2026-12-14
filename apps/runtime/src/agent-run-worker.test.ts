@@ -9,6 +9,7 @@ import { createPermissionGrant, initializePolicyStore } from "./policy-store.js"
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents } from "./agent-run-store.js";
+import { evaluateAndRecordToolAuthorization, beginToolInvocation, completeToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import {
   AgentRunWorkerError,
   claimAgentRun,
@@ -38,6 +39,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   initializePolicyStore(db);
   initializeAgentRunStore(db);
   initializeAgentRunWorkerStore(db);
+  initializeToolInvocationBroker(db);
 
   const organization = createOrganization(db, { name: "SIDON Worker Test", slug: "sidon-worker-test" }, founder, now);
   const venture = createVenture(db, {
@@ -475,6 +477,115 @@ test("worker claims only ready operations and transitions them to running", () =
     assert.equal(getOperation(db, operationId)?.status, "classified");
     assert.equal(getAgentRun(db, runId)?.status, "queued");
     assert.equal((db.prepare("SELECT COUNT(*) AS count FROM budget_reservations").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("agent tool dispatch is bound to its live run lease, approved assignment and reserved budget", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:broker-integration", leaseSeconds: 120
+    }, now);
+    const payload = { repository: "workspace/project", paths: ["src", "docs"], depth: 2 };
+    const request = {
+      operationId: getOperation(db, (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+        .get(lease.run.assignmentId) as { operation_id: string }).operation_id)!.id,
+      scope,
+      agentRunId: runId,
+      actorType: "agent" as const,
+      actorId: "agent:research",
+      actionClass: "B" as const,
+      actionType: "repository.read",
+      toolRef: "repository.read",
+      risk: "low" as const,
+      environment: "local" as const,
+      estimatedCost: { amount: 1, currency: "USD" },
+      policyVersion: "1.0.0",
+      requestedAt: now
+    };
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request,
+      payload,
+      budgetReservationGroupId: lease.reservationGroupId,
+      now
+    });
+    assert.equal(authorization.decision.outcome, "allow");
+
+    const started = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey: randomUUID(),
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      now
+    });
+    assert.equal(started.state, "started");
+    assert.equal(started.dispatch, true);
+    if (started.state !== "started") throw new Error("Expected the agent invocation to start.");
+
+    completeToolInvocation(db, {
+      receiptId: started.receiptId,
+      outcome: "succeeded",
+      receipt: { filesInspected: 12, reportArtifact: "artifact:research-brief" },
+      actorId: "adapter:repository.read",
+      now: "2026-12-13T20:01:00.000Z"
+    });
+    assert.equal((db.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
+      .get(started.receiptId) as { state: string }).state, "succeeded");
+  } finally {
+    db.close();
+  }
+});
+
+test("agent invocation cannot start without the live worker lease token", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:broker-token", leaseSeconds: 120
+    }, now);
+    const payload = { repository: "workspace/project", paths: ["src"] };
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(lease.run.assignmentId) as { operation_id: string }).operation_id;
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: {
+        operationId,
+        scope,
+        agentRunId: runId,
+        actorType: "agent",
+        actorId: "agent:research",
+        actionClass: "B",
+        actionType: "repository.read",
+        toolRef: "repository.read",
+        risk: "low",
+        environment: "local",
+        estimatedCost: { amount: 1, currency: "USD" },
+        policyVersion: "1.0.0",
+        requestedAt: now
+      },
+      payload,
+      budgetReservationGroupId: lease.reservationGroupId,
+      now
+    });
+    assert.equal(authorization.decision.outcome, "allow");
+    assert.throws(
+      () => beginToolInvocation(db, {
+        authorizationId: authorization.authorizationId,
+        payload,
+        adapterRef: "repository.read",
+        idempotencyKey: randomUUID(),
+        workerId: lease.workerId,
+        leaseToken: "wrong-token",
+        now
+      }),
+      /current, unexpired lease/
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_invocation_receipts").get() as { count: number }).count, 0);
   } finally {
     db.close();
   }
