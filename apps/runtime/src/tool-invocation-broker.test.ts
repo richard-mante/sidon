@@ -491,3 +491,23 @@ test("uses the run's active reservation instead of double-counting reserved budg
     db.close();
   }
 });
+
+
+test("human actions cannot borrow an agent run's reserved budget group", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => evaluateAndRecordToolAuthorization(db, {
+        idempotencyKey: randomUUID(),
+        request: request(),
+        payload,
+        budgetReservationGroupId: randomUUID(),
+        now
+      }),
+      { code: "UNEXPECTED_BUDGET_RESERVATION" }
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorizations").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
