@@ -200,7 +200,6 @@ export function isBudgetAvailable(
   now: string
 ): boolean {
   const { amount, currency } = request.estimatedCost;
-  if (amount === 0) return true;
   const limits = applicableBudgetLimits(db, request.scope, request, now);
   if (limits.length === 0) return false;
   if (limits.some(limit => limit.currency.toUpperCase() !== currency.toUpperCase())) return false;
@@ -227,7 +226,6 @@ export function reserveActionBudget(
   const transaction = db.transaction(() => {
     const existing = db.prepare("SELECT 1 FROM budget_reservations WHERE group_id = ?").get(input.groupId);
     if (existing) throw new ControlStoreError("RESERVATION_EXISTS", "Budget reservation group IDs are idempotent and cannot be reused.");
-    if (input.amount === 0) return input.groupId;
     const limits = applicableBudgetLimits(db, input.scope, input, input.occurredAt);
     if (limits.length === 0) throw new ControlStoreError("BUDGET_NOT_CONFIGURED", "No active budget covers this scope.");
     if (limits.some(limit => limit.currency.toUpperCase() !== input.currency.toUpperCase())) throw new ControlStoreError("BUDGET_CURRENCY_MISMATCH", "All applicable budgets must use the action currency; currency conversion is not enabled.");
