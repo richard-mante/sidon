@@ -142,3 +142,12 @@
 - This is a static contract/path finding, not an executed test failure. I have not changed the shared budget helper yet: its callers and intended semantics for explicitly free local-model work need to be traced before changing a shared policy primitive.
 - Required resolution before any execution is enabled: make budget coverage mandatory even when the approved cost ceiling is zero, persist an auditable zero-value reservation (or reject zero-cost assignments until an explicit free-execution budget policy exists), and add claim/policy tests proving missing coverage fails closed. Preserve the user's free-model-only policy without silently treating zero as unlimited or exempt from budget governance.
 - No model/tool execution is enabled. PR #179 remains open and unmerged pending reproducible verification and resolution of this finding.
+
+
+### Zero-cost budget governance correction
+
+- Fixed the shared budget primitives so a zero-cost action no longer bypasses active-budget coverage checks. `isBudgetAvailable` now resolves applicable limits and validates currency/capacity for zero amounts; `reserveActionBudget` now creates a zero-value reservation and append-only `reserved` event instead of returning early.
+- Updated worker lease acquisition to always create a reservation group, including explicitly zero-cost work. This preserves free local-model execution while requiring an active configured budget and retaining an auditable reservation lifecycle.
+- Added regression coverage in `policy-store.test.ts` for covered and uncovered zero-cost actions, and in `agent-run-worker.test.ts` for lease claim behavior with and without budget coverage.
+- Static inspection confirms the reservation schema permits zero amounts, and the existing release path can append a release event for a zero-value reservation.
+- These tests have been authored but not executed. No CI pass is claimed; the repository's runner-allocation issue remains a verification blocker. PR #179 remains unmerged.
