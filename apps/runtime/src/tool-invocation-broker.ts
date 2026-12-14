@@ -143,6 +143,11 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
  * capability. The future dispatcher must re-authorize immediately before
  * invoking an idempotent adapter and persist its side-effect receipt.
  */
+/** Binds the approved payload digest to the exact registered adapter implementation. */
+export function createToolInvocationPayloadDigest(adapterRef: string, adapterVersion: string, payload: unknown): string {
+  return createActionPayloadDigest({ adapterRef, adapterVersion, payload });
+}
+
 export function evaluateAndRecordToolAuthorization(
   db: Database.Database,
   input: ToolAuthorizationInput
@@ -150,7 +155,11 @@ export function evaluateAndRecordToolAuthorization(
   if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 128) {
     throw new ToolAuthorizationError("INVALID_IDEMPOTENCY_KEY", "A non-empty idempotency key of at most 128 characters is required.");
   }
-  if (!input.adapterVersion.trim() || input.adapterVersion.length > 64) {\n    throw new ToolAuthorizationError("INVALID_ADAPTER_VERSION", "A non-empty adapter version of at most 64 characters is required.");\n  }\n  const canonicalPayload = canonicalizeActionPayload({ adapterRef: input.request.toolRef, adapterVersion: input.adapterVersion, payload: input.payload });\n  const payloadDigest = createToolInvocationPayloadDigest(input.request.toolRef, input.adapterVersion, input.payload);
+  if (!input.adapterVersion.trim() || input.adapterVersion.length > 64) {
+    throw new ToolAuthorizationError("INVALID_ADAPTER_VERSION", "A non-empty adapter version of at most 64 characters is required.");
+  }
+  const canonicalPayload = canonicalizeActionPayload({ adapterRef: input.request.toolRef, adapterVersion: input.adapterVersion, payload: input.payload });
+  const payloadDigest = createToolInvocationPayloadDigest(input.request.toolRef, input.adapterVersion, input.payload);
   const request = policyActionRequestSchema.parse({
     ...input.request,
     payloadDigest
@@ -296,7 +305,10 @@ export function beginToolInvocation(
 
     const request = policyActionRequestSchema.parse(JSON.parse(String(authorization.request_json)));
     const digest = String(authorization.payload_digest);
-    if (String(authorization.adapter_version) !== input.adapterVersion) {\n      throw new ToolAuthorizationError("ADAPTER_VERSION_MISMATCH", "The registered adapter version differs from the version authorized for this payload.");\n    }\n    assertActionPayloadDigest({ adapterRef: input.adapterRef, adapterVersion: input.adapterVersion, payload: input.payload }, digest);
+    if (String(authorization.adapter_version) !== input.adapterVersion) {
+      throw new ToolAuthorizationError("ADAPTER_VERSION_MISMATCH", "The registered adapter version differs from the version authorized for this payload.");
+    }
+    assertActionPayloadDigest({ adapterRef: input.adapterRef, adapterVersion: input.adapterVersion, payload: input.payload }, digest);
     if (input.adapterRef !== request.toolRef) {
       throw new ToolAuthorizationError("ADAPTER_TOOL_MISMATCH", "The selected adapter reference does not match the tool reference authorized by policy.");
     }
