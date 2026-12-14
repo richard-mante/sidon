@@ -451,7 +451,7 @@ test("interrupted invocations become unknown and require explicit reconciliation
       receiptId: started.receiptId,
       outcome: "succeeded",
       receipt: { reconciledFrom: "provider-audit", providerOperationId: "op-123" },
-      reconciledBy: "founder",
+      reconciledBy: { type: "founder", id: founder.id },
       reason: "Confirmed completion in the adapter's durable operation log",
       now: "2026-12-14T10:07:00.000Z"
     });
