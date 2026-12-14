@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import test from "node:test";
 import { z } from "zod";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
+import { createProject, initializeProjectStore } from "./project-store.js";
 import { createOperation, getOperation, initializeOperationStore } from "./operation-store.js";
 import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
@@ -34,6 +35,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializeOrganizationStore(db);
+  initializeProjectStore(db);
   initializeOperationStore(db);
   initializeAgentRegistry(db);
   initializeAgentExecutionStore(db);
@@ -47,10 +49,18 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   const venture = createVenture(db, {
     organizationId: organization.id, name: "Worker Test Venture", slug: "worker-test-venture"
   }, founder, now);
-  const scope = {
+  const ventureScope = {
     organizationId: organization.id,
-    ventureId: venture.id,
-    ...(options.projectId ? { projectId: options.projectId } : {})
+    ventureId: venture.id
+  };
+  const project = options.projectId ? createProject(db, {
+    scope: ventureScope,
+    name: `Project ${options.projectId}`,
+    slug: options.projectId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  }, founder.id, now) : undefined;
+  const scope = {
+    ...ventureScope,
+    ...(project ? { projectId: project.id } : {})
   };
   const operationResult = createOperation(db, {
     scope,
@@ -72,7 +82,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     scope: {
       organizationId: organization.id,
       ventureIds: [venture.id],
-      projectIds: options.profileProjectIds ?? []
+      projectIds: project && options.projectId && options.profileProjectIds?.includes(options.projectId) ? [project.id] : []
     },
     skills: [],
     knowledgeCollectionRefs: [],
