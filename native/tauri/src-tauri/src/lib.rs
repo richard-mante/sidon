@@ -2,7 +2,7 @@ mod runtime;
 
 use runtime::RuntimeManager;
 use serde_json::{json, Value};
-use std::sync::Mutex;
+use std::{path::PathBuf, process::{Command, Stdio}, sync::Mutex};
 use tauri::{AppHandle, Manager, State};
 
 mod provider_credentials;
@@ -10,6 +10,124 @@ mod repository_roots;
 
 struct AppState {
     runtime: Mutex<RuntimeManager>,
+    repository_roots: repository_roots::RepositoryRootRegistry,
+}
+
+
+fn authorize_repository_project(
+    state: &State<'_, AppState>,
+    organization_id: &str,
+    venture_id: &str,
+    project_id: &str,
+    require_manage: bool,
+) -> Result<(), String> {
+    let scope = json!({ "organizationId": organization_id, "ventureId": venture_id });
+    let mut runtime = state.runtime.lock()
+        .map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let access = runtime.request("workspace.access.get", json!({ "scope": scope }))?;
+    let permissions = access.get("permissions").and_then(Value::as_array)
+        .ok_or_else(|| "The runtime did not return project permissions.".to_string())?;
+    let required = if require_manage { "project.manage" } else { "project.read" };
+    if !permissions.iter().any(|permission| permission.as_str() == Some(required)) {
+        return Err("You do not have permission to manage repository access for this project.".to_string());
+    }
+    let listed = runtime.request("projects.list", json!({
+        "scope": scope,
+        "includeArchived": true
+    }))?;
+    let projects = listed.get("projects").and_then(Value::as_array)
+        .ok_or_else(|| "The runtime did not return the selected project's details.".to_string())?;
+    let project = projects.iter().find(|project| {
+        project.get("id").and_then(Value::as_str) == Some(project_id)
+    }).ok_or_else(|| "The selected project is not available in this venture.".to_string())?;
+    if project.get("status").and_then(Value::as_str) != Some("active") {
+        return Err("Repository access cannot be changed for an archived project.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn pick_repository_directory() -> Result<Option<PathBuf>, String> {
+    let candidates = [
+        ("/usr/bin/zenity", vec!["--file-selection", "--directory", "--title=Select project repository"]),
+        ("/bin/zenity", vec!["--file-selection", "--directory", "--title=Select project repository"]),
+        ("/usr/bin/kdialog", vec!["--getexistingdirectory", ".", "--title", "Select project repository"]),
+        ("/bin/kdialog", vec!["--getexistingdirectory", ".", "--title", "Select project repository"]),
+    ];
+    for (program, arguments) in candidates {
+        if !std::path::Path::new(program).is_file() { continue; }
+        let output = Command::new(program).args(arguments)
+            .stdin(Stdio::null()).stderr(Stdio::null()).output()
+            .map_err(|_| "SIDON could not open the desktop folder picker.".to_string())?;
+        if !output.status.success() {
+            if output.status.code() == Some(1) { return Ok(None); }
+            return Err("The desktop folder picker could not complete the selection.".to_string());
+        }
+        if output.stdout.len() > 4096 {
+            return Err("The selected folder path exceeds the supported limit.".to_string());
+        }
+        let selected = String::from_utf8(output.stdout)
+            .map_err(|_| "The selected folder path uses an unsupported encoding.".to_string())?;
+        let selected = selected.trim_end_matches(['\r', '\n']);
+        if selected.is_empty() { return Ok(None); }
+        if selected.contains(['\r', '\n']) {
+            return Err("The selected folder path contains unsupported line breaks.".to_string());
+        }
+        return Ok(Some(PathBuf::from(selected)));
+    }
+    Err("SIDON could not find a supported desktop folder picker (Zenity or KDialog).".to_string())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn pick_repository_directory() -> Result<Option<PathBuf>, String> {
+    Err("The native repository folder picker is currently supported on Linux only.".to_string())
+}
+
+#[tauri::command]
+async fn register_project_repository_root(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    project_id: String,
+) -> Result<Value, String> {
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true)?;
+    let selected = tauri::async_runtime::spawn_blocking(pick_repository_directory)
+        .await.map_err(|_| "SIDON could not complete the folder selection.".to_string())??;
+    let Some(selected) = selected else { return Ok(json!({ "cancelled": true })); };
+    let root = state.repository_roots.register_selected_directory(
+        &selected, &organization_id, &venture_id, &project_id
+    )?;
+    serde_json::to_value(root)
+        .map_err(|_| "SIDON could not format the repository registration.".to_string())
+}
+
+#[tauri::command]
+fn list_project_repository_roots(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    project_id: String,
+) -> Result<Value, String> {
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, false)?;
+    let roots = state.repository_roots.list(&organization_id, &venture_id, &project_id)?;
+    serde_json::to_value(roots)
+        .map_err(|_| "SIDON could not format repository registrations.".to_string())
+}
+
+#[tauri::command]
+fn revoke_project_repository_root(
+    state: State<'_, AppState>,
+    organization_id: String,
+    venture_id: String,
+    project_id: String,
+    root_id: String,
+) -> Result<Value, String> {
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true)?;
+    let root = state.repository_roots.revoke(
+        &root_id, &organization_id, &venture_id, &project_id
+    )?;
+    serde_json::to_value(root)
+        .map_err(|_| "SIDON could not format the revoked repository registration.".to_string())
 }
 
 fn selected_scope(
@@ -2088,8 +2206,10 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+            let repository_roots = repository_roots::RepositoryRootRegistry::new(&dir)
+                .map_err(std::io::Error::other)?;
             let runtime = RuntimeManager::start(dir).map_err(std::io::Error::other)?;
-            app.manage(AppState { runtime: Mutex::new(runtime) });
+            app.manage(AppState { runtime: Mutex::new(runtime), repository_roots });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2168,6 +2288,9 @@ pub fn run() {
             create_venture,
             create_project,
             list_projects,
+            register_project_repository_root,
+            list_project_repository_roots,
+            revoke_project_repository_root,
             set_scope_membership,
             set_workspace_member_role,
             get_workspace_access,
