@@ -1,27 +1,34 @@
 # Repository inspection prerequisites
 
 **Date:** 2026-12-14  
-**Status:** Architecture inspection complete; implementation intentionally blocked on trusted project-root registration.
+**Status:** Project metadata and project-scope enforcement implemented; native trusted-root registration and repository inspection remain outstanding.
 
 ## What the current repository provides
 
-- SIDON has organization and venture scope records, plus personal/organization workspace identities.
-- Agent assignments and run records can carry a venture and optional project identifier.
-- Assignment profiles constrain project IDs, and the tool broker binds an invocation to its adapter version, payload digest, approval and live run lease.
+- SIDON has organization, venture and first-class project records. Projects are scoped to a venture, have UUID identities, unique per-venture slugs and append-only creation history.
+- Operation creation and agent-assignment creation now reject project IDs that do not resolve to an active project in the exact organization and venture.
+- Agent profiles must explicitly include the project ID before receiving a project-scoped assignment.
+- Agent run records and authorization checks carry the optional project scope.
 - The native Tauri host is in `native/tauri/src-tauri`. It supervises the Node runtime and exposes a narrow command bridge.
-- The runtime process currently receives only its own socket path, database path and launch capability. Its current working directory is the monorepo root used to launch SIDON, not a user-selected venture repository.
+- The runtime process currently receives its own socket path, database path and launch capability. Its current working directory is the monorepo root used to launch SIDON, not a user-selected venture repository.
 
 ## Missing prerequisites
 
-The current branch has no first-class project registry that associates a project ID with an organization, venture and trusted local directory. There is also no persisted repository-root mapping, native folder-selection flow, or existing filesystem capability that can be reused safely.
-
-The optional `projectId` on an agent assignment is an authorization scope identifier only. It is not proof that a corresponding local directory exists, and it must never be converted into a path by string concatenation or guessed from a project name.
+There is no persisted repository-root mapping, native folder-selection flow, or production filesystem read capability. A valid project ID proves only that the project exists in SIDON; it does not prove that a local directory has been selected or authorize filesystem access.
 
 ## Security decision
 
 Do not expose a runtime command that accepts an arbitrary filesystem path from a renderer or agent. Do not register the SIDON monorepo root as a project repository by default.
 
-The first repository inspector must be built only after the native host can obtain an explicit folder selection from the founder and register the canonical directory against a real project record. The runtime should receive an opaque root registration ID, not an arbitrary path from an agent.
+The native host must obtain an explicit folder selection from the founder and register the canonical directory against a real project record. The runtime and agents should refer to an opaque root registration ID, not an arbitrary path.
+
+### Native folder-picker integration
+
+Tauri v2's official dialog plugin supports folder selection on Linux, Windows and macOS. The JavaScript `open()` API adds selected paths to filesystem and asset-protocol scopes; the official API reference recommends a dedicated command when security is more important than convenience. SIDON should therefore use the plugin's Rust `DialogExt` API behind a dedicated Tauri command, not expose the generic JavaScript picker or filesystem plugin to the renderer. See the [official Tauri dialog documentation](https://v2.tauri.app/plugin/dialog/) and [JavaScript API security note](https://v2.tauri.app/reference/javascript/dialog/).
+
+The current native Cargo lockfile does not contain `tauri-plugin-dialog` or its `rfd` dependency, and the desktop package lock has no dialog package. The repository does not declare a Rust toolchain pin. Before adding the plugin, resolve it with the project's actual Rust toolchain and package manager, update the native Cargo lockfile, and verify the minimum Rust version and Linux portal behavior. Do not hand-edit dependency lockfiles or leave the native dependency unresolved. The picker should remain a Rust-side API, so the desktop frontend does not need the dialog JavaScript package.
+
+## Registration and read invariants
 
 At registration and every read:
 - Canonicalize the selected root and requested candidate path.
@@ -32,15 +39,16 @@ At registration and every read:
 - Keep the adapter read-only; no shell, writes, process execution or implicit network access.
 - Bind the exact root ID, relative paths, traversal limits and adapter version into the authorized payload digest.
 - Return structured evidence (relative path, content hash, byte count and safe metadata), with secret-aware redaction before model context is built.
+- Revalidate project status, registration status and live agent lease immediately before each read.
 
 ## Correct implementation order
 
-1. Add a first-class project record scoped to organization and venture, with immutable identity and lifecycle events.
-2. Add a native folder-picker command. The renderer may request a folder selection but cannot submit a trusted path directly; the native host owns the selection and canonicalization.
+1. Project registry and project-scope validation — implemented on the current branch.
+2. Resolve the official Tauri dialog dependency and lockfile using the pinned/selected toolchain; implement a dedicated Rust folder-selection command.
 3. Persist an opaque project-to-root registration in the local runtime database. Keep absolute paths out of agent-visible project metadata and tool payloads.
 4. Add a narrowly scoped runtime read service that resolves only registered root IDs and enforces path containment and resource limits.
 5. Register the versioned `repository.read` adapter and test it against temporary roots, traversal, symlink escapes, unregistered roots, size limits, project/venture mismatch and revoked leases.
 
 ## Verification boundary
 
-This is a source inspection, not a runtime test. No filesystem adapter or root registration was added in this change. PR #179 remains open and unmerged; its existing tests have not been executed in this environment.
+This is a source inspection and architecture decision, not a runtime test. The filesystem adapter and root registration have not been implemented. Tests added for project scope enforcement are authored but have not been executed. PR #179 remains open and unmerged.
