@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
 mod provider_credentials;
+mod repository_roots;
 
 struct AppState {
     runtime: Mutex<RuntimeManager>,
