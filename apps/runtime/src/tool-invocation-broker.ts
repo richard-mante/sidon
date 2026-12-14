@@ -21,6 +21,7 @@ export type ToolAuthorizationInput = {
   payload: unknown;
   approvalId?: string;
   budgetReservationGroupId?: string;
+  adapterVersion: string;
   now: string;
 };
 
@@ -42,6 +43,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       actor_type TEXT NOT NULL,
       actor_id TEXT NOT NULL,
       tool_ref TEXT NOT NULL,
+      adapter_version TEXT NOT NULL,
       action_type TEXT NOT NULL,
       payload_digest TEXT NOT NULL,
       policy_version TEXT NOT NULL,
@@ -148,8 +150,7 @@ export function evaluateAndRecordToolAuthorization(
   if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 128) {
     throw new ToolAuthorizationError("INVALID_IDEMPOTENCY_KEY", "A non-empty idempotency key of at most 128 characters is required.");
   }
-  const canonicalPayload = canonicalizeActionPayload(input.payload);
-  const payloadDigest = createActionPayloadDigest(input.payload);
+  if (!input.adapterVersion.trim() || input.adapterVersion.length > 64) {\n    throw new ToolAuthorizationError("INVALID_ADAPTER_VERSION", "A non-empty adapter version of at most 64 characters is required.");\n  }\n  const canonicalPayload = canonicalizeActionPayload({ adapterRef: input.request.toolRef, adapterVersion: input.adapterVersion, payload: input.payload });\n  const payloadDigest = createToolInvocationPayloadDigest(input.request.toolRef, input.adapterVersion, input.payload);
   const request = policyActionRequestSchema.parse({
     ...input.request,
     payloadDigest
@@ -180,9 +181,9 @@ export function evaluateAndRecordToolAuthorization(
     db.prepare(`
       INSERT INTO tool_action_authorizations(
         id, idempotency_key, operation_id, organization_id, venture_id,
-        actor_type, actor_id, tool_ref, action_type, payload_digest,
+        actor_type, actor_id, tool_ref, adapter_version, action_type, payload_digest,
         policy_version, approval_id, budget_reservation_group_id, request_json, outcome, decision_json, requested_at, evaluated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       authorizationId,
       input.idempotencyKey,
@@ -192,6 +193,7 @@ export function evaluateAndRecordToolAuthorization(
       request.actorType,
       request.actorId,
       request.toolRef,
+      input.adapterVersion,
       request.actionType,
       payloadDigest,
       request.policyVersion,
@@ -287,14 +289,14 @@ export function beginToolInvocation(
 
   const transaction = db.transaction(() => {
     const authorization = db.prepare(`
-      SELECT id, request_json, payload_digest, approval_id, budget_reservation_group_id, outcome
+      SELECT id, request_json, payload_digest, approval_id, budget_reservation_group_id, adapter_version, outcome
       FROM tool_action_authorizations WHERE id = ?
     `).get(input.authorizationId) as Row | undefined;
     if (!authorization) throw new ToolAuthorizationError("AUTHORIZATION_NOT_FOUND", "The tool authorization record does not exist.");
 
     const request = policyActionRequestSchema.parse(JSON.parse(String(authorization.request_json)));
     const digest = String(authorization.payload_digest);
-    assertActionPayloadDigest(input.payload, digest);
+    if (String(authorization.adapter_version) !== input.adapterVersion) {\n      throw new ToolAuthorizationError("ADAPTER_VERSION_MISMATCH", "The registered adapter version differs from the version authorized for this payload.");\n    }\n    assertActionPayloadDigest({ adapterRef: input.adapterRef, adapterVersion: input.adapterVersion, payload: input.payload }, digest);
     if (input.adapterRef !== request.toolRef) {
       throw new ToolAuthorizationError("ADAPTER_TOOL_MISMATCH", "The selected adapter reference does not match the tool reference authorized by policy.");
     }
@@ -550,10 +552,11 @@ export function getToolAuthorizationDetails(db: Database.Database, authorization
   request: PolicyActionRequest;
   approvalId: string | null;
   budgetReservationGroupId: string | null;
+  adapterVersion: string;
   decision: PolicyDecision;
 } | null {
   const row = db.prepare(`
-    SELECT id, request_json, approval_id, budget_reservation_group_id, decision_json
+    SELECT id, request_json, approval_id, budget_reservation_group_id, adapter_version, decision_json
     FROM tool_action_authorizations WHERE id = ?
   `).get(authorizationId) as Row | undefined;
   if (!row) return null;
@@ -562,6 +565,7 @@ export function getToolAuthorizationDetails(db: Database.Database, authorization
     request: policyActionRequestSchema.parse(JSON.parse(String(row.request_json))),
     approvalId: row.approval_id === null ? null : String(row.approval_id),
     budgetReservationGroupId: row.budget_reservation_group_id === null ? null : String(row.budget_reservation_group_id),
+    adapterVersion: String(row.adapter_version),
     decision: JSON.parse(String(row.decision_json)) as PolicyDecision
   };
 }
