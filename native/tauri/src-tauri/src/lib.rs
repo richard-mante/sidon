@@ -20,6 +20,7 @@ fn authorize_repository_project(
     venture_id: &str,
     project_id: &str,
     require_manage: bool,
+    require_active: bool,
 ) -> Result<(), String> {
     let scope = json!({ "organizationId": organization_id, "ventureId": venture_id });
     let mut runtime = state.runtime.lock()
@@ -40,8 +41,8 @@ fn authorize_repository_project(
     let project = projects.iter().find(|project| {
         project.get("id").and_then(Value::as_str) == Some(project_id)
     }).ok_or_else(|| "The selected project is not available in this venture.".to_string())?;
-    if project.get("status").and_then(Value::as_str) != Some("active") {
-        return Err("Repository access cannot be changed for an archived project.".to_string());
+    if require_active && project.get("status").and_then(Value::as_str) != Some("active") {
+        return Err("Repository access cannot be added to an archived project.".to_string());
     }
     Ok(())
 }
@@ -90,7 +91,7 @@ async fn register_project_repository_root(
     venture_id: String,
     project_id: String,
 ) -> Result<Value, String> {
-    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true)?;
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true, true)?;
     let selected = tauri::async_runtime::spawn_blocking(pick_repository_directory)
         .await.map_err(|_| "SIDON could not complete the folder selection.".to_string())??;
     let Some(selected) = selected else { return Ok(json!({ "cancelled": true })); };
@@ -108,7 +109,7 @@ fn list_project_repository_roots(
     venture_id: String,
     project_id: String,
 ) -> Result<Value, String> {
-    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, false)?;
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, false, false)?;
     let roots = state.repository_roots.list(&organization_id, &venture_id, &project_id)?;
     serde_json::to_value(roots)
         .map_err(|_| "SIDON could not format repository registrations.".to_string())
@@ -122,7 +123,7 @@ fn revoke_project_repository_root(
     project_id: String,
     root_id: String,
 ) -> Result<Value, String> {
-    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true)?;
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true, false)?;
     let root = state.repository_roots.revoke(
         &root_id, &organization_id, &venture_id, &project_id
     )?;
