@@ -291,20 +291,20 @@ export function claimAgentRun(
       throw new AgentRunWorkerError("EMERGENCY_STOP", "The organization or venture emergency stop blocks worker claims.");
     }
 
-    const reservationGroupId = assignment.limits.maxCost.amount > 0 ? randomUUID() : undefined;
-    if (reservationGroupId) {
-      reserveActionBudget(db, {
-        groupId: reservationGroupId,
-        operationId: assignment.operationId,
-        scope: assignment.scope,
-        agentRunId: run.id,
-        amount: assignment.limits.maxCost.amount,
-        currency: assignment.limits.maxCost.currency,
-        actorId: `worker:${input.workerId}`,
-        reason: "Reserve the founder-approved run cost ceiling before worker execution.",
-        occurredAt: now
-      });
-    }
+    // Even explicitly free local-model work must be covered by an active budget.
+    // A zero-value reservation records that governance check and keeps recovery auditable.
+    const reservationGroupId = randomUUID();
+    reserveActionBudget(db, {
+      groupId: reservationGroupId,
+      operationId: assignment.operationId,
+      scope: assignment.scope,
+      agentRunId: run.id,
+      amount: assignment.limits.maxCost.amount,
+      currency: assignment.limits.maxCost.currency,
+      actorId: `worker:${input.workerId}`,
+      reason: "Reserve the founder-approved run cost ceiling before worker execution.",
+      occurredAt: now
+    });
 
     const leaseToken = randomUUID();
     const expiresAt = new Date(Math.min(
