@@ -173,7 +173,7 @@ impl RepositoryRootRegistry {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(_) => return Err("SIDON could not read its private repository registry.".to_string()),
         };
-        if metadata.file_type().is_symlink() || metadata.len() > MAX_REGISTRY_BYTES {
+        if !metadata.file_type().is_file() || metadata.len() > MAX_REGISTRY_BYTES {
             return Err("The private repository registry failed its safety check.".to_string());
         }
 
@@ -182,10 +182,15 @@ impl RepositoryRootRegistry {
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+            options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
         }
         let mut file = options.open(&self.file_path)
             .map_err(|_| "SIDON could not open its private repository registry.".to_string())?;
+        let opened_metadata = file.metadata()
+            .map_err(|_| "SIDON could not inspect its private repository registry.".to_string())?;
+        if !opened_metadata.file_type().is_file() {
+            return Err("The private repository registry is not a regular file.".to_string());
+        }
         let mut contents = String::new();
         file.take(MAX_REGISTRY_BYTES + 1).read_to_string(&mut contents)
             .map_err(|_| "SIDON could not read its private repository registry.".to_string())?;
