@@ -7,12 +7,18 @@ import {
   createPermissionGrant,
   decideActionApproval,
   initializePolicyStore,
-  requestActionApproval
+  requestActionApproval,
+  revokePermissionGrant
 } from "./policy-store.js";
 import {
+  beginToolInvocation,
+  completeToolInvocation,
   evaluateAndRecordToolAuthorization,
   getToolAuthorization,
+  getToolInvocationReceipt,
   initializeToolInvocationBroker,
+  reconcileUnknownToolInvocation,
+  recoverInterruptedToolInvocations,
   ToolAuthorizationError
 } from "./tool-invocation-broker.js";
 import { createActionPayloadDigest } from "./action-payload.js";
@@ -273,6 +279,175 @@ test("caller-supplied digest fields cannot override the broker-computed payload 
     assert.equal(result.decision.outcome, "allow");
     assert.equal(result.payloadDigest, createActionPayloadDigest(payload));
     assert.notEqual(result.payloadDigest, untrustedRequest.payloadDigest);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("invocation start revalidates policy and creates a one-time durable receipt", () => {
+  const db = setup();
+  try {
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    const idempotencyKey = randomUUID();
+    const started = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey,
+      now
+    });
+    assert.equal(started.state, "started");
+    assert.equal(started.dispatch, true);
+    assert.equal(started.replayed, false);
+    if (started.state !== "started") throw new Error("Expected invocation to start.");
+
+    const replay = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey,
+      now
+    });
+    assert.equal(replay.state, "started");
+    assert.equal(replay.dispatch, false);
+    assert.equal(replay.replayed, true);
+
+    completeToolInvocation(db, {
+      receiptId: started.receiptId,
+      outcome: "succeeded",
+      receipt: { provider: "local-read-adapter", filesRead: 4 },
+      actorId: "adapter:repository.read",
+      now: "2026-12-14T10:01:00.000Z"
+    });
+    assert.equal(getToolInvocationReceipt(db, started.receiptId)?.state, "succeeded");
+    assert.throws(
+      () => completeToolInvocation(db, {
+        receiptId: started.receiptId,
+        outcome: "succeeded",
+        receipt: {},
+        actorId: "adapter:repository.read",
+        now: "2026-12-14T10:02:00.000Z"
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError && error.code === "INVOCATION_NOT_ACTIVE"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("rechecks current grants immediately before invocation start", () => {
+  const db = setup();
+  try {
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    revokePermissionGrant(db, {
+      grantId: "grant:repo",
+      version: 1,
+      reason: "Permission withdrawn before dispatch",
+      occurredAt: now
+    }, founder);
+    const result = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey: randomUUID(),
+      now
+    });
+    assert.equal(result.state, "denied");
+    assert.equal(result.dispatch, false);
+    if (result.state === "denied") assert.equal(result.decision.code, "NO_PERMISSION_GRANT");
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_invocation_receipts").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("payload and adapter references must match the original authorization", () => {
+  const db = setup();
+  try {
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    assert.throws(
+      () => beginToolInvocation(db, {
+        authorizationId: authorization.authorizationId,
+        payload: { ...payload, depth: 3 },
+        adapterRef: "repository.read",
+        idempotencyKey: randomUUID(),
+        now
+      }),
+      { code: "ACTION_PAYLOAD_DIGEST_MISMATCH" }
+    );
+    assert.throws(
+      () => beginToolInvocation(db, {
+        authorizationId: authorization.authorizationId,
+        payload,
+        adapterRef: "deployment.create",
+        idempotencyKey: randomUUID(),
+        now
+      }),
+      { code: "ADAPTER_TOOL_MISMATCH" }
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_invocation_receipts").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("interrupted invocations become unknown and require explicit reconciliation", () => {
+  const db = setup();
+  try {
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    const idempotencyKey = randomUUID();
+    const started = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey,
+      now
+    });
+    if (started.state !== "started") throw new Error("Expected invocation to start.");
+
+    assert.equal(recoverInterruptedToolInvocations(db, "2026-12-14T10:05:00.000Z"), 1);
+    assert.equal(getToolInvocationReceipt(db, started.receiptId)?.state, "unknown");
+
+    const replay = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      idempotencyKey,
+      now: "2026-12-14T10:06:00.000Z"
+    });
+    assert.equal(replay.state, "unknown");
+    assert.equal(replay.dispatch, false);
+
+    reconcileUnknownToolInvocation(db, {
+      receiptId: started.receiptId,
+      outcome: "succeeded",
+      receipt: { reconciledFrom: "provider-audit", providerOperationId: "op-123" },
+      reconciledBy: "founder",
+      reason: "Confirmed completion in the adapter's durable operation log",
+      now: "2026-12-14T10:07:00.000Z"
+    });
+    assert.equal(getToolInvocationReceipt(db, started.receiptId)?.state, "succeeded");
   } finally {
     db.close();
   }
