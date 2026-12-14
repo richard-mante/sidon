@@ -63,6 +63,8 @@ import {
   nvidiaBnrEnhanceCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
+  projectCreateSchema,
+  projectListSchema,
   scopeMembershipChangeSchema,
   taskCreateSchema,
   taskListSchema,
@@ -119,6 +121,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
+import { createProject, listProjects, ProjectStoreError } from "./project-store.js";
 import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
@@ -1375,6 +1378,20 @@ async function handle(
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
       }
 
+      case "projects.create": {
+        const input = projectCreateSchema.parse(request.payload);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.manage");
+        const project = createProject(db, input, principal.actor.id);
+        return { ...base, ok: true, result: { project } };
+      }
+
+      case "projects.list": {
+        const input = projectListSchema.parse(request.payload);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+        const projects = listProjects(db, input.scope, principal.actor.id, input.includeArchived);
+        return { ...base, ok: true, result: { projects } };
+      }
+
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
         const workspace = createWorkspaceWithVenture(db, input, principal.actor);
@@ -1568,7 +1585,7 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
-    if (error instanceof WorkspaceMembershipRegistryError) {
+    if (error instanceof ProjectStoreError) {\n      return { ...base, ok: false, error: { code: error.code, message: error.message } };\n    }\n    if (error instanceof WorkspaceMembershipRegistryError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceMembershipError) {
