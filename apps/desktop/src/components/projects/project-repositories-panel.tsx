@@ -240,7 +240,7 @@ export function ProjectRepositoriesPanel({ scope, health, canRead, canManage }: 
                   {selectedProject.description && <p className="mt-2 text-sm text-white/50">{selectedProject.description}</p>}
                 </div>
                 {canManage && <Button onClick={() => void registerRepository()} disabled={!health || busy || selectedProject.status !== "active"} className="bg-emerald-200 text-[#10201b] hover:bg-emerald-100">
-                  <AppIcon name="folder" /> Add repository folder
+                  <AppIcon name="layers" /> Add repository folder
                 </Button>}
               </div>
 
@@ -253,7 +253,7 @@ export function ProjectRepositoriesPanel({ scope, health, canRead, canManage }: 
                 ) : activeRoots.map(root => (
                   <div key={root.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-cyan-200/10 bg-cyan-200/[0.06] text-cyan-100"><AppIcon name="folder" /></span>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-cyan-200/10 bg-cyan-200/[0.06] text-cyan-100"><AppIcon name="layers" /></span>
                       <div className="min-w-0">
                         <div className="truncate text-sm text-white/85">{root.display_name}</div>
                         <div className="text-[10px] text-white/35">Registration v{root.version} · Native private storage</div>
