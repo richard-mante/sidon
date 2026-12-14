@@ -92,6 +92,52 @@ function approvalRequest() {
   };
 }
 
+test("zero-cost actions still require an active budget and leave an auditable reservation", () => {
+  const covered = setup();
+  try {
+    const zeroCost = { ...action(), estimatedCost: { amount: 0, currency: "USD" } };
+    assert.equal(isBudgetAvailable(covered, zeroCost, timestamp), true);
+    const groupId = reserveActionBudget(covered, {
+      groupId: randomUUID(),
+      operationId: zeroCost.operationId,
+      scope: zeroCost.scope,
+      amount: 0,
+      currency: "USD",
+      actorId: "agent:release",
+      reason: "Record zero-cost governed work",
+      occurredAt: timestamp
+    });
+    const rows = covered.prepare("SELECT amount FROM budget_reservations WHERE group_id = ?").all(groupId) as Array<{ amount: number }>;
+    assert.deepEqual(rows, [{ amount: 0 }]);
+  } finally {
+    covered.close();
+  }
+
+  const uncovered = new Database(":memory:");
+  uncovered.pragma("foreign_keys = ON");
+  initializePolicyStore(uncovered);
+  initializeControlStore(uncovered);
+  try {
+    const zeroCost = { ...action(), estimatedCost: { amount: 0, currency: "USD" } };
+    assert.equal(isBudgetAvailable(uncovered, zeroCost, timestamp), false);
+    assert.throws(
+      () => reserveActionBudget(uncovered, {
+        groupId: randomUUID(),
+        operationId: zeroCost.operationId,
+        scope: zeroCost.scope,
+        amount: 0,
+        currency: "USD",
+        actorId: "agent:release",
+        reason: "Attempt uncovered zero-cost work",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_NOT_CONFIGURED"
+    );
+  } finally {
+    uncovered.close();
+  }
+});
+
 test("currency mismatch across applicable budget scopes fails closed", () => {
   const db = setup();
   try {
