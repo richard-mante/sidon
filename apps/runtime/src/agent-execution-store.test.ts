@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
+import { createProject, initializeProjectStore } from "./project-store.js";
 import { createOperation, initializeOperationStore } from "./operation-store.js";
 import { initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
@@ -315,9 +316,15 @@ test("queued run records do not reserve budget or imply execution", () => {
 
 
 test("rejects a project-scoped assignment unless the agent profile explicitly lists that project", () => {
-  const { db, scope, operationId } = setup();
+  const { db, scope } = setup();
   try {
-    const projectScope = { ...scope, projectId: "project:not-authorized" };
+    initializeProjectStore(db);
+    const project = createProject(db, {
+      scope,
+      name: "Restricted Project",
+      slug: "restricted-project"
+    }, founder.id, now);
+    const projectScope = { ...scope, projectId: project.id };
     const projectOperation = createOperation(db, {
       scope: projectScope,
       objective: "Prepare a project-specific reviewed deliverable",
@@ -337,6 +344,31 @@ test("rejects a project-scoped assignment unless the agent profile explicitly li
         now
       ),
       (error: unknown) => error instanceof AgentExecutionError && error.code === "AGENT_PROJECT_SCOPE_MISMATCH"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("rejects project-scoped assignments when the project does not exist in the requested venture", () => {
+  const { db, scope } = setup();
+  try {
+    initializeProjectStore(db);
+    const projectScope = { ...scope, projectId: randomUUID() };
+    const projectOperation = createOperation(db, {
+      scope: projectScope,
+      objective: "Prepare a project-specific reviewed deliverable",
+      category: "research",
+      priority: "normal",
+      requestedBy: founder.id,
+      idempotencyKey: randomUUID()
+    }, now);
+    db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
+      .run(JSON.stringify(criteria), projectOperation.operation.id);
+
+    assert.throws(
+      () => createAgentAssignment(db, assignmentInput(projectScope, projectOperation.operation.id), founder.id, now),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "PROJECT_SCOPE_UNAVAILABLE"
     );
   } finally {
     db.close();
