@@ -531,3 +531,52 @@ export function getToolInvocationReceipt(db: Database.Database, receiptId: strin
     completedAt: row.completed_at === null ? null : String(row.completed_at)
   };
 }
+
+
+export function getToolAuthorizationDetails(db: Database.Database, authorizationId: string): {
+  authorizationId: string;
+  request: PolicyActionRequest;
+  approvalId: string | null;
+  budgetReservationGroupId: string | null;
+  decision: PolicyDecision;
+} | null {
+  const row = db.prepare(`
+    SELECT id, request_json, approval_id, budget_reservation_group_id, decision_json
+    FROM tool_action_authorizations WHERE id = ?
+  `).get(authorizationId) as Row | undefined;
+  if (!row) return null;
+  return {
+    authorizationId: String(row.id),
+    request: policyActionRequestSchema.parse(JSON.parse(String(row.request_json))),
+    approvalId: row.approval_id === null ? null : String(row.approval_id),
+    budgetReservationGroupId: row.budget_reservation_group_id === null ? null : String(row.budget_reservation_group_id),
+    decision: JSON.parse(String(row.decision_json)) as PolicyDecision
+  };
+}
+
+export function markToolInvocationUnknown(
+  db: Database.Database,
+  input: { receiptId: string; reason: string; actorId: string; now: string }
+): void {
+  if (!input.reason.trim() || input.reason.length > 2000 ||
+      !input.actorId.trim() || input.actorId.length > 128) {
+    throw new ToolAuthorizationError("INVALID_INVOCATION_RECOVERY_CONTEXT", "A bounded actor identity and reason are required.");
+  }
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
+      .get(input.receiptId) as Row | undefined;
+    if (!row) throw new ToolAuthorizationError("INVOCATION_RECEIPT_NOT_FOUND", "The invocation receipt does not exist.");
+    if (row.state !== "started") {
+      throw new ToolAuthorizationError("INVOCATION_NOT_ACTIVE", "Only a started invocation can be marked unknown.");
+    }
+    db.prepare(`
+      UPDATE tool_invocation_receipts SET state = 'unknown', completed_at = ?
+      WHERE id = ? AND state = 'started'
+    `).run(input.now, input.receiptId);
+    db.prepare(`
+      INSERT INTO tool_invocation_receipt_events(id, receipt_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, 'unknown', ?, ?, ?)
+    `).run(randomUUID(), input.receiptId, input.actorId, JSON.stringify({ reason: input.reason }), input.now);
+  });
+  transaction.immediate();
+}
