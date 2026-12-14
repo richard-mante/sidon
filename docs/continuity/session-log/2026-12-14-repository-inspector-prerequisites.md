@@ -34,13 +34,13 @@ This is currently Linux-only and depends on Zenity or KDialog being installed. N
 
 The detailed design is recorded in [Native project repository access boundary](../../architecture/native-project-repository-access.md). In particular, the current native bridge is one-way (Tauri commands call the Node runtime); it does not provide a runtime-to-native filesystem request channel. The implementation must not work around this by giving the renderer or Node runtime arbitrary absolute-path access.
 
-The selected architecture keeps canonical paths and actual file reads inside the native host. The new root resolver is only a private lookup primitive, not a filesystem read capability. The runtime retains governance and requests narrowly scoped reads through a private, capability-authenticated reverse broker. This broker, its lifecycle, and its adversarial protocol tests are prerequisites—not optional implementation details—for the repository inspector.
+The selected architecture keeps canonical paths and actual file reads inside the native host. The new root resolver is only a private lookup primitive, not a filesystem read capability. The runtime retains governance and requests narrowly scoped reads through a private, capability-authenticated reverse broker. A bounded Unix native reader primitive is now authored, but it is not exposed through a command or connected to the runtime. The broker, its lifecycle, and its adversarial protocol tests are prerequisites—not optional implementation details—for the repository inspector.
 
 ## Registration and read invariants
 
 At registration and every read:
-- Canonicalize the selected root and requested candidate path.
-- Resolve symlinks and reject any target outside the canonical root.
+- Canonicalize and identity-bind the selected root at registration. At read time, open that root and verify its device/inode identity.
+- Traverse requested relative paths descriptor-relative with no-follow opens; reject symlinks rather than resolving them.
 - Reject absolute paths, traversal segments, device files, sockets and other non-regular files.
 - Open files without following symlinks where the platform supports it; defend against time-of-check/time-of-use changes.
 - Enforce maximum file count, per-file bytes, aggregate bytes and traversal depth.
@@ -54,16 +54,16 @@ At registration and every read:
 1. Project registry and project-scope validation — implemented on the current branch.
 2. Add a dedicated Rust folder-selection command — Linux implementation completed; other desktop platforms remain outstanding.
 3. Persist an opaque project-to-root registration in the private native app-data registry — implemented; desktop register/list/revoke UI is connected. Keep absolute paths out of agent-visible project metadata and tool payloads.
-4. Add a narrowly scoped runtime read service that resolves only registered root IDs and enforces path containment and resource limits.
-5. Register the versioned `repository.read` adapter and test it against temporary roots, traversal, symlink escapes, unregistered roots, size limits, project/venture mismatch and revoked leases.
+4. Add the authenticated, fixed-operation runtime-to-native reverse broker. The native Unix reader primitive is authored but remains unconnected.
+5. Add safe text decoding, sensitive-path exclusions and secret redaction, then register the versioned `repository.read` adapter behind live lease, authorization, approval, budget and invocation-receipt checks.
 
 ## Verification boundary
 
-This is a source inspection and implementation record, not a runtime test. Native root registration and the Linux picker are implemented in source; the filesystem adapter and reverse broker are not. Tests are authored but have not been executed. PR #179 remains open and unmerged.
+This is a source inspection and implementation record, not a runtime test. Native root registration, the Linux picker, and a private bounded Unix file-reader primitive are implemented in source; the filesystem adapter and reverse broker are not. Tests are authored but have not been executed. PR #179 remains open and unmerged.
 
 ## Native root registry progress
 
 The native crate now includes an internal `RepositoryRootRegistry` foundation in `native/tauri/src-tauri/src/repository_roots.rs`. It persists canonical paths privately, returns opaque root IDs and safe summaries, scopes list/revoke operations to organization + venture + project, versions revocation, and uses restrictive Unix permissions and no-follow registry-file opens. Unit tests are authored for scope isolation, path non-disclosure, duplicate registration, revocation and registry symlink rejection.
 
-The native registry is exposed only through scoped Tauri commands. Registration and revocation are guarded by runtime project permissions and exact project lookup. Linux folder selection uses Zenity/KDialog. The desktop venture overview now lists projects, creates projects for managers with project.manage, lists safe repository summaries for project.read, and exposes native register/revoke actions to project managers. The renderer never receives an absolute path. This is registration only: the authenticated native reverse broker and filesystem reader remain outstanding. See [Desktop project repository management](2026-12-14-desktop-project-repository-ui.md). Rust tests and manual Linux picker behavior remain unverified because no Rust toolchain or target desktop session is available in this implementation environment.
+The native registry is exposed only through scoped Tauri commands. Registration and revocation are guarded by runtime project permissions and exact project lookup. Linux folder selection uses Zenity/KDialog. The desktop venture overview now lists projects, creates projects for managers with project.manage, lists safe repository summaries for project.read, and exposes native register/revoke actions to project managers. The renderer never receives an absolute path. This is registration only: a bounded native Unix file-reader primitive is authored but not connected; the authenticated native reverse broker and end-to-end repository inspection remain outstanding. See [Desktop project repository management](2026-12-14-desktop-project-repository-ui.md). Rust tests and manual Linux picker behavior remain unverified because no Rust toolchain or target desktop session is available in this implementation environment.
 
