@@ -49,7 +49,7 @@ Exit condition: an approved agent can inspect only a registered project, return 
 
 ### Gate 4 — End-to-end governed agent workflow
 
-- [ ] Connect founder-created assignments to real project IDs and validate project scope at assignment creation and dispatch.
+- [x] Connect project-scoped operations and assignments to real project records; validate active project identity/scope at operation creation, assignment creation, lease acquisition, heartbeat and tool invocation.
 - [ ] Complete the lifecycle: create agent/profile, grant scoped permission, assign work, approve, claim lease, execute adapter, record evidence, report result, accept/reject and audit.
 - [ ] Make approval, budget ceilings, permission revocation, emergency stop and run expiry effective at every side-effect boundary.
 - [ ] Provide durable cancellation and graceful shutdown/checkpoint behavior.
