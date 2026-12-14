@@ -30,7 +30,8 @@ fn authorize_repository_project(
         .ok_or_else(|| "The runtime did not return project permissions.".to_string())?;
     let required = if require_manage { "project.manage" } else { "project.read" };
     if !permissions.iter().any(|permission| permission.as_str() == Some(required)) {
-        return Err("You do not have permission to manage repository access for this project.".to_string());
+        let message = if require_manage { "You do not have permission to manage repository access for this project." } else { "You do not have permission to view repository access for this project." };
+        return Err(message.to_string());
     }
     let listed = runtime.request("projects.list", json!({
         "scope": scope,
