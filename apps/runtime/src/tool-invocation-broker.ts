@@ -91,7 +91,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
         SELECT RAISE(ABORT, 'tool invocation receipt identity is immutable');
       END;
     CREATE TRIGGER IF NOT EXISTS tool_invocation_receipts_state_transition
-      BEFORE UPDATE OF state ON tool_invocation_receipts
+      BEFORE UPDATE ON tool_invocation_receipts
       WHEN NOT (
         (OLD.state = 'started' AND NEW.state IN ('succeeded', 'failed', 'unknown')) OR
         (OLD.state = 'unknown' AND NEW.state IN ('succeeded', 'failed'))
@@ -237,7 +237,7 @@ export function getToolAuthorization(
 export type ToolInvocationReceiptState = "started" | "succeeded" | "failed" | "unknown";
 
 export type ToolInvocationStartResult =
-  | { state: "denied"; decision: PolicyDecision; replayed: false }
+  | { state: "denied"; decision: PolicyDecision; replayed: false; dispatch: false }
   | {
       state: ToolInvocationReceiptState;
       receiptId: string;
@@ -319,7 +319,7 @@ export function beginToolInvocation(
       input.now
     );
     if (decision.outcome !== "allow") {
-      return { state: "denied", decision, replayed: false } satisfies ToolInvocationStartResult;
+      return { state: "denied", decision, replayed: false, dispatch: false } satisfies ToolInvocationStartResult;
     }
 
     const receiptId = randomUUID();
