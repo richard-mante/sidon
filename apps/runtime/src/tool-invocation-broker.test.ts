@@ -300,6 +300,7 @@ test("invocation start revalidates policy and creates a one-time durable receipt
       authorizationId: authorization.authorizationId,
       payload,
       adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
       idempotencyKey,
       now
     });
@@ -312,6 +313,7 @@ test("invocation start revalidates policy and creates a one-time durable receipt
       authorizationId: authorization.authorizationId,
       payload,
       adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
       idempotencyKey,
       now
     });
@@ -433,6 +435,7 @@ test("interrupted invocations become unknown and require explicit reconciliation
       authorizationId: authorization.authorizationId,
       payload,
       adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
       idempotencyKey,
       now
     });
@@ -445,6 +448,7 @@ test("interrupted invocations become unknown and require explicit reconciliation
       authorizationId: authorization.authorizationId,
       payload,
       adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
       idempotencyKey,
       now: "2026-12-14T10:06:00.000Z"
     });
