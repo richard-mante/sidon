@@ -151,3 +151,14 @@
 - Added regression coverage in `policy-store.test.ts` for covered and uncovered zero-cost actions, and in `agent-run-worker.test.ts` for lease claim behavior with and without budget coverage.
 - Static inspection confirms the reservation schema permits zero amounts, and the existing release path can append a release event for a zero-value reservation.
 - These tests have been authored but not executed. No CI pass is claimed; the repository's runner-allocation issue remains a verification blocker. PR #179 remains unmerged.
+
+
+### Follow-up policy review — bind approvals to cost ceilings
+
+- Static review of the action policy engine found that approval matching bound the operation, scope, requester, action type, payload digest and policy version, but did not compare the action's estimated cost with the cost recorded in the founder's approval request.
+- This could permit a higher estimated cost to reuse an approval issued for a lower amount, provided the independent budget check still passed.
+- Updated approval matching so the action currency must match the approved currency (case-insensitively), and the action's estimated amount must not exceed the approved amount. Lower estimates remain valid within the approved ceiling.
+- Added regression coverage for a lower cost within the approved ceiling, a higher cost, and a different currency. The latter two must return APPROVAL_PAYLOAD_MISMATCH.
+- Changes are committed on implementation/agent-run-leases; the tests are authored but remain unexecuted. No build, typecheck or test pass is claimed.
+- This check supplements rather than replaces the independent live budget check. The future side-effect broker must still recompute and enforce current budgets immediately before invocation.
+- PR #179 remains open and unmerged pending runner-backed verification or equivalent reproducible local verification.
