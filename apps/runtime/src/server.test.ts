@@ -281,15 +281,27 @@ test("operation classification requires a published procedure and rejects caller
  assert.equal(missing.error?.code,"PROCEDURE_VERSION_NOT_FOUND");
 });
 
-test("filters operations by project when a project scope is selected",async()=>{
- const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},objective:"Project one work",category:"engineering"});
- const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-two"},objective:"Project two work",category:"engineering"});
+test("filters operations by registered project when a project scope is selected",async()=>{
+ const oneProject=await request("projects.create",{scope:{organizationId:"founder",ventureId:"sandbox"},name:"Project One",slug:"project-one"});
+ const twoProject=await request("projects.create",{scope:{organizationId:"founder",ventureId:"sandbox"},name:"Project Two",slug:"project-two"});
+ assert.equal(oneProject.ok,true);
+ assert.equal(twoProject.ok,true);
+ const projectOne=(oneProject.result as {project:{id:string}}).project.id;
+ const projectTwo=(twoProject.result as {project:{id:string}}).project.id;
+ const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectOne},objective:"Project one work",category:"engineering"});
+ const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectTwo},objective:"Project two work",category:"engineering"});
  const firstId=(one.result as {operation:{id:string}}).operation.id;
  const secondId=(two.result as {operation:{id:string}}).operation.id;
- const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},limit:20});
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectOne},limit:20});
  const ids=(listed.result as {operations:Array<{id:string}>}).operations.map(item=>item.id);
  assert.ok(ids.includes(firstId));
  assert.ok(!ids.includes(secondId));
+});
+
+test("rejects operations referencing missing or cross-venture projects",async()=>{
+ const missing=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:randomUUID()},objective:"Invalid project work",category:"engineering"});
+ assert.equal(missing.ok,false);
+ assert.equal(missing.error?.code,"PROJECT_SCOPE_UNAVAILABLE");
 });
 
 test("isolates operations across independent workspaces and ventures",async()=>{
