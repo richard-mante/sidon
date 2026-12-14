@@ -44,6 +44,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       payload_digest TEXT NOT NULL,
       policy_version TEXT NOT NULL,
       approval_id TEXT,
+      request_json TEXT NOT NULL,
       outcome TEXT NOT NULL CHECK(outcome IN ('allow', 'deny', 'approval_required')),
       decision_json TEXT NOT NULL,
       requested_at TEXT NOT NULL,
@@ -121,8 +122,8 @@ export function evaluateAndRecordToolAuthorization(
       INSERT INTO tool_action_authorizations(
         id, idempotency_key, operation_id, organization_id, venture_id,
         actor_type, actor_id, tool_ref, action_type, payload_digest,
-        policy_version, approval_id, outcome, decision_json, requested_at, evaluated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        policy_version, approval_id, request_json, outcome, decision_json, requested_at, evaluated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       authorizationId,
       input.idempotencyKey,
@@ -136,6 +137,7 @@ export function evaluateAndRecordToolAuthorization(
       payloadDigest,
       request.policyVersion,
       input.approvalId ?? null,
+      JSON.stringify(request),
       decision.outcome,
       JSON.stringify(decision),
       request.requestedAt,
