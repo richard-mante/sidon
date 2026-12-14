@@ -95,6 +95,8 @@ async fn register_project_repository_root(
     let selected = tauri::async_runtime::spawn_blocking(pick_repository_directory)
         .await.map_err(|_| "SIDON could not complete the folder selection.".to_string())??;
     let Some(selected) = selected else { return Ok(json!({ "cancelled": true })); };
+    // Recheck after the native picker: project access may have changed while it was open.
+    authorize_repository_project(&state, &organization_id, &venture_id, &project_id, true, true)?;
     let root = state.repository_roots.register_selected_directory(
         &selected, &organization_id, &venture_id, &project_id
     )?;
