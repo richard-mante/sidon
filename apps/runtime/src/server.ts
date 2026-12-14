@@ -1585,7 +1585,10 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
-    if (error instanceof ProjectStoreError) {\n      return { ...base, ok: false, error: { code: error.code, message: error.message } };\n    }\n    if (error instanceof WorkspaceMembershipRegistryError) {
+    if (error instanceof ProjectStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof WorkspaceMembershipRegistryError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceMembershipError) {
