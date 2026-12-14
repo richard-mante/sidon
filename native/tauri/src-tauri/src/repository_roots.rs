@@ -19,6 +19,12 @@ const REGISTRY_FILE: &str = "repository-roots.json";
 const REGISTRY_LOCK_FILE: &str = ".repository-roots.lock";
 const MAX_REGISTRY_BYTES: u64 = 1024 * 1024;
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+struct FilesystemIdentity {
+    device: u64,
+    inode: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct RootRecord {
     id: String,
@@ -27,6 +33,8 @@ struct RootRecord {
     project_id: String,
     display_name: String,
     canonical_path: String,
+    #[serde(default)]
+    filesystem_identity: Option<FilesystemIdentity>,
     version: u64,
     revoked: bool,
 }
@@ -61,6 +69,19 @@ pub(crate) struct RepositoryRootRegistry {
     file_path: PathBuf,
     lock_path: PathBuf,
     mutation_lock: Mutex<()>,
+}
+
+fn filesystem_identity(metadata: &fs::Metadata) -> Option<FilesystemIdentity> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(FilesystemIdentity { device: metadata.dev(), inode: metadata.ino() })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        None
+    }
 }
 
 impl RepositoryRootRegistry {
@@ -135,6 +156,7 @@ impl RepositoryRootRegistry {
             project_id: project_id.to_string(),
             display_name,
             canonical_path: canonical_string,
+            filesystem_identity: filesystem_identity(&metadata),
             version: 1,
             revoked: false,
         };
@@ -192,6 +214,11 @@ impl RepositoryRootRegistry {
             .map_err(|_| "The registered repository folder could not be inspected.".to_string())?;
         if !metadata.is_dir() {
             return Err("The registered repository location is no longer a directory.".to_string());
+        }
+        if record.filesystem_identity.as_ref().is_some_and(|expected| {
+            filesystem_identity(&metadata).as_ref() != Some(expected)
+        }) {
+            return Err("The registered repository folder was replaced; register the current folder again.".to_string());
         }
         Ok(current_path)
     }
@@ -414,6 +441,26 @@ mod tests {
         registry.revoke(&root.id, "org", "venture", "project").unwrap();
         assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
         let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn root_resolution_rejects_replaced_directory_identity() {
+        #[cfg(unix)]
+        {
+            let temp = test_dir();
+            let app_data = temp.join("app-data");
+            let selected = temp.join("source-code");
+            let moved = temp.join("source-code-original");
+            fs::create_dir_all(&selected).unwrap();
+
+            let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+            let root = registry.register_selected_directory(&selected, "org", "venture", "project").unwrap();
+            fs::rename(&selected, &moved).unwrap();
+            fs::create_dir_all(&selected).unwrap();
+
+            assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
+            let _ = fs::remove_dir_all(temp);
+        }
     }
 
     #[test]
