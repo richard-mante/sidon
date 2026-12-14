@@ -1556,12 +1556,12 @@ test("runtime startup marks unfinished tool invocations unknown instead of repla
   db.prepare(`
    INSERT INTO tool_action_authorizations(
     id,idempotency_key,operation_id,organization_id,venture_id,actor_type,actor_id,
-    tool_ref,action_type,payload_digest,policy_version,approval_id,request_json,
+    tool_ref,adapter_version,action_type,payload_digest,policy_version,approval_id,request_json,
     outcome,decision_json,requested_at,evaluated_at
-   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
    authorizationId,randomUUID(),"00000000-0000-4000-8000-000000000001","founder","sandbox",
-   "agent","agent:research","repository.read","repository.read","a".repeat(64),"1.0.0",null,
+   "agent","agent:research","repository.read","1.0.0","repository.read","a".repeat(64),"1.0.0",null,
    "{}", "allow", "{}", new Date().toISOString(), new Date().toISOString()
   );
   db.prepare(`
