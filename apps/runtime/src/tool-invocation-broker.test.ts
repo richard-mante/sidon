@@ -369,6 +369,7 @@ test("rechecks current grants immediately before invocation start", () => {
       authorizationId: authorization.authorizationId,
       payload,
       adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
       idempotencyKey: randomUUID(),
       now
     });
