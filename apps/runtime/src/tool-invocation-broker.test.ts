@@ -22,6 +22,7 @@ import {
   ToolAuthorizationError
 } from "./tool-invocation-broker.js";
 import { createActionPayloadDigest } from "./action-payload.js";
+import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 
 const now = "2026-12-14T10:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder" };
