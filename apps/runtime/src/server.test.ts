@@ -1544,3 +1544,53 @@ test("self-service password change revokes other sessions but retains the curren
  });
  assert.equal(newPassword.ok,true);
 });
+
+
+test("runtime startup marks unfinished tool invocations unknown instead of replaying them", async () => {
+ const db = new Database(databasePath);
+ db.pragma("foreign_keys = ON");
+ const authorizationId = randomUUID();
+ const receiptId = randomUUID();
+ const idempotencyKey = randomUUID();
+ try {
+  db.prepare(`
+   INSERT INTO tool_action_authorizations(
+    id,idempotency_key,operation_id,organization_id,venture_id,actor_type,actor_id,
+    tool_ref,adapter_version,action_type,payload_digest,policy_version,approval_id,request_json,
+    outcome,decision_json,requested_at,evaluated_at
+   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).run(
+   authorizationId,randomUUID(),"00000000-0000-4000-8000-000000000001","founder","sandbox",
+   "agent","agent:research","repository.read","1.0.0","repository.read","a".repeat(64),"1.0.0",null,
+   "{}", "allow", "{}", new Date().toISOString(), new Date().toISOString()
+  );
+  db.prepare(`
+   INSERT INTO tool_invocation_receipts(
+    id,authorization_id,idempotency_key,adapter_ref,adapter_version,payload_digest,state,
+    receipt_json,error_code,started_at,completed_at
+   ) VALUES(?,?,?,?,?,?,'started',NULL,NULL,?,NULL)
+  `).run(receiptId,authorizationId,idempotencyKey,"repository.read","1.0.0","a".repeat(64),new Date().toISOString());
+  db.prepare(`
+   INSERT INTO tool_invocation_receipt_events(id,receipt_id,event_type,actor_id,payload_json,occurred_at)
+   VALUES(?,?,'started','agent:research','{}',?)
+  `).run(randomUUID(),receiptId,new Date().toISOString());
+ } finally {
+  db.close();
+ }
+
+ await new Promise<void>(resolve => server!.close(() => resolve()));
+ server = undefined;
+ await start();
+
+ const reopened = new Database(databasePath);
+ try {
+  const receipt = reopened.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
+   .get(receiptId) as { state: string };
+  assert.equal(receipt.state, "unknown");
+  const events = reopened.prepare("SELECT event_type FROM tool_invocation_receipt_events WHERE receipt_id = ? ORDER BY sequence")
+   .all(receiptId) as Array<{ event_type: string }>;
+  assert.deepEqual(events.map(event => event.event_type), ["started", "unknown"]);
+ } finally {
+  reopened.close();
+ }
+});

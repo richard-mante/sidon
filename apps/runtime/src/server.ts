@@ -127,6 +127,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
+import { recoverInterruptedToolInvocations } from "./tool-invocation-broker.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
@@ -1772,6 +1773,9 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
 
 export async function startRuntimeServer(options: Options): Promise<Server> {
   const db = openRuntimeDatabase(options.databasePath);
+  // The runtime server owns the local socket. Reconcile unfinished adapter calls
+  // before accepting requests; never replay an invocation whose outcome is unknown.
+  recoverInterruptedToolInvocations(db, new Date().toISOString());
   const capability = Buffer.from(options.capability);
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));

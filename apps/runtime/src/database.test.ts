@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 21);
+    assert.equal(db.pragma("user_version", { simple: true }), 23);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
@@ -33,7 +33,7 @@ test("runtime database migration is safe to run again on an existing database", 
 
     const second = openRuntimeDatabase(databasePath);
     try {
-      assert.equal(second.pragma("user_version", { simple: true }), 21);
+      assert.equal(second.pragma("user_version", { simple: true }), 23);
       assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
       assert.equal(
         second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
@@ -52,6 +52,12 @@ test("runtime database migration is safe to run again on an existing database", 
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_assignment_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_runs'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_run_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_run_leases'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_run_lease_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tool_action_authorizations'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tool_action_authorization_events'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tool_invocation_receipts'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tool_invocation_receipt_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_role_events'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_invitations'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_invitation_events'").get() !== undefined, true);

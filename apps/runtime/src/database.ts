@@ -3,6 +3,8 @@ import Database from "better-sqlite3";
 import { initializeAgentRegistry } from "./agent-registry.js";
 import { initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { initializeAgentRunStore } from "./agent-run-store.js";
+import { initializeAgentRunWorkerStore } from "./agent-run-worker.js";
+import { initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { initializeControlStore } from "./control-store.js";
 import { initializeIdentityStore } from "./identity-store.js";
 import { initializeOperationStore } from "./operation-store.js";
@@ -99,6 +101,12 @@ const migrations: Record<number, Migration> = {
   },
   21(db) {
     initializeAgentRunStore(db);
+  },
+  22(db) {
+    initializeAgentRunWorkerStore(db);
+  },
+  23(db) {
+    initializeToolInvocationBroker(db);
   }
 };
 

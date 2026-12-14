@@ -1,0 +1,603 @@
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import Database from "better-sqlite3";
+import {
+  permissionGrantSchema,
+  agentRunRecordSchema,
+  type AgentAssignmentRecord,
+  type AgentRunRecord,
+  type PermissionGrant
+} from "@sidon/contracts";
+import { getAgentProfile } from "./agent-registry.js";
+import { getAgentAssignment } from "./agent-execution-store.js";
+import { getOperation, transitionOperation } from "./operation-store.js";
+import {
+  isEmergencyStopActive,
+  releaseBudgetReservation,
+  reserveActionBudget
+} from "./control-store.js";
+
+type Row = Record<string, unknown>;
+
+export class AgentRunWorkerError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = "AgentRunWorkerError";
+  }
+}
+
+export type AgentRunLease = {
+  run: AgentRunRecord;
+  workerId: string;
+  leaseToken: string;
+  acquiredAt: string;
+  heartbeatAt: string;
+  expiresAt: string;
+  reservationGroupId?: string;
+};
+
+export function initializeAgentRunWorkerStore(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_run_leases (
+      run_id TEXT PRIMARY KEY REFERENCES agent_runs(id),
+      worker_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL,
+      acquired_at TEXT NOT NULL,
+      heartbeat_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      reservation_group_id TEXT,
+      released_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS agent_run_leases_expiry_idx
+      ON agent_run_leases(expires_at, released_at);
+    CREATE TABLE IF NOT EXISTS agent_run_lease_events (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      run_id TEXT NOT NULL REFERENCES agent_runs(id),
+      worker_id TEXT NOT NULL,
+      event_type TEXT NOT NULL CHECK(event_type IN (
+        'claimed', 'heartbeat', 'expired', 'recovered'
+      )),
+      payload_json TEXT NOT NULL,
+      occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS agent_run_lease_events_idx
+      ON agent_run_lease_events(run_id, sequence);
+    CREATE TRIGGER IF NOT EXISTS agent_run_lease_events_no_update
+      BEFORE UPDATE ON agent_run_lease_events BEGIN
+        SELECT RAISE(ABORT, 'agent run lease events are append-only');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_run_lease_events_no_delete
+      BEFORE DELETE ON agent_run_lease_events BEGIN
+        SELECT RAISE(ABORT, 'agent run lease events are append-only');
+      END;
+  `);
+}
+
+function appendLeaseEvent(
+  db: Database.Database,
+  runId: string,
+  workerId: string,
+  eventType: "claimed" | "heartbeat" | "expired" | "recovered",
+  payload: unknown,
+  occurredAt: string
+): void {
+  db.prepare(`
+    INSERT INTO agent_run_lease_events(id, run_id, worker_id, event_type, payload_json, occurred_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(randomUUID(), runId, workerId, eventType, JSON.stringify(payload), occurredAt);
+}
+
+function digestToken(token: string): Buffer {
+  return createHash("sha256").update(token, "utf8").digest();
+}
+
+function tokenMatches(storedHash: string, candidateToken: string): boolean {
+  const stored = Buffer.from(storedHash, "hex");
+  const candidate = digestToken(candidateToken);
+  return stored.length === candidate.length && timingSafeEqual(stored, candidate);
+}
+
+function assertScopeMatches(
+  actual: { organizationId: string; ventureId: string; projectId?: string },
+  expected: { organizationId: string; ventureId: string; projectId?: string }
+): void {
+  if (actual.organizationId !== expected.organizationId ||
+      actual.ventureId !== expected.ventureId ||
+      (actual.projectId ?? null) !== (expected.projectId ?? null)) {
+    throw new AgentRunWorkerError("RUN_SCOPE_MISMATCH", "The run does not exist in the requested venture scope.");
+  }
+}
+
+function activeAssignmentGrants(
+  db: Database.Database,
+  assignment: AgentAssignmentRecord,
+  now: string
+): PermissionGrant[] {
+  const grants = assignment.permissionGrantRefs.map((grantId) => {
+    const row = db.prepare(`
+      SELECT g.grant_json
+      FROM permission_grants g
+      JOIN permission_grant_events e
+        ON e.grant_id = g.id AND e.grant_version = g.version
+      WHERE g.id = ?
+        AND g.organization_id = ?
+        AND g.venture_id = ?
+        AND g.version = (
+          SELECT MAX(latest.version) FROM permission_grants latest
+          WHERE latest.id = g.id
+        )
+        AND g.issued_at <= ?
+        AND g.expires_at > ?
+        AND e.sequence = (
+          SELECT MAX(latest.sequence) FROM permission_grant_events latest
+          WHERE latest.grant_id = g.id AND latest.grant_version = g.version
+        )
+        AND e.event_type = 'issued'
+    `).get(
+      grantId,
+      assignment.scope.organizationId,
+      assignment.scope.ventureId,
+      now,
+      now
+    ) as Row | undefined;
+    if (!row) {
+      throw new AgentRunWorkerError("PERMISSION_GRANT_INACTIVE", `Required permission grant "${grantId}" is missing, expired or revoked.`);
+    }
+    const grant = permissionGrantSchema.parse(JSON.parse(String(row.grant_json)));
+    if (grant.subjectType !== "agent" || grant.subjectId !== assignment.agentId ||
+        grant.effect !== "allow" ||
+        grant.scope.organizationId !== assignment.scope.organizationId ||
+        grant.scope.ventureId !== assignment.scope.ventureId ||
+        (grant.scope.projectId !== undefined && grant.scope.projectId !== assignment.scope.projectId)) {
+      throw new AgentRunWorkerError("PERMISSION_GRANT_SCOPE_MISMATCH", `Permission grant "${grantId}" does not authorize this agent and scope.`);
+    }
+    return grant;
+  });
+
+  return grants;
+}
+
+function assertAssignmentCanStart(
+  db: Database.Database,
+  assignment: AgentAssignmentRecord,
+  now: string,
+  expectedOperationStatus: "ready" | "running"
+): void {
+  if (assignment.status !== "approved" || !assignment.approvedAt || !assignment.approvedBy) {
+    throw new AgentRunWorkerError("ASSIGNMENT_NOT_APPROVED", "Only a currently approved assignment can be claimed.");
+  }
+  const operation = getOperation(db, assignment.operationId);
+  if (!operation ||
+      operation.scope.organizationId !== assignment.scope.organizationId ||
+      operation.scope.ventureId !== assignment.scope.ventureId ||
+      (operation.scope.projectId ?? null) !== (assignment.scope.projectId ?? null) ||
+      operation.status !== expectedOperationStatus) {
+    throw new AgentRunWorkerError(
+      "OPERATION_NOT_EXECUTABLE",
+      expectedOperationStatus === "ready"
+        ? "The linked operation must be ready before a worker can acquire its first lease."
+        : "The linked operation must remain running while its worker lease is active."
+    );
+  }
+  const registered = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
+  if (!registered ||
+      registered.profile.scope.organizationId !== assignment.scope.organizationId ||
+      !registered.profile.scope.ventureIds.includes(assignment.scope.ventureId)) {
+    throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile version must still be active in this venture.");
+  }
+  if (assignment.scope.projectId !== undefined &&
+      !registered.profile.scope.projectIds.includes(assignment.scope.projectId)) {
+    throw new AgentRunWorkerError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project; project access must be explicitly listed.");
+  }
+  if (registered.currentLifecycle !== "active") {
+    throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile version must still be active in this venture.");
+  }
+  if (assignment.allowedToolRefs.some((tool) => !registered.profile.toolRefs.includes(tool)) ||
+      assignment.permissionGrantRefs.some((grant) => !registered.profile.permissionGrantRefs.includes(grant))) {
+    throw new AgentRunWorkerError("ASSIGNMENT_CAPABILITY_CHANGED", "The assignment requests a tool or permission outside its immutable agent profile.");
+  }
+  const grants = activeAssignmentGrants(db, assignment, now);
+  const riskOrder = { low: 0, moderate: 1, high: 2, critical: 3 } as const;
+  for (const toolRef of assignment.allowedToolRefs) {
+    const matching = grants.filter((grant) => grant.toolRefs.includes(toolRef));
+    if (matching.length === 0) {
+      throw new AgentRunWorkerError("TOOL_PERMISSION_MISSING", `No active permission grant authorizes tool "${toolRef}".`);
+    }
+    if (!matching.some((grant) => riskOrder[operation.risk] <= riskOrder[grant.riskCeiling])) {
+      throw new AgentRunWorkerError("PERMISSION_RISK_EXCEEDED", `No active permission grant permits "${toolRef}" at this operation risk level.`);
+    }
+  }
+}
+
+export function claimAgentRun(
+  db: Database.Database,
+  input: {
+    runId: string;
+    scope: { organizationId: string; ventureId: string; projectId?: string };
+    workerId: string;
+    leaseSeconds: number;
+  },
+  now = new Date().toISOString()
+): AgentRunLease {
+  if (!input.workerId.trim() || input.workerId.length > 128) {
+    throw new AgentRunWorkerError("INVALID_WORKER_ID", "A worker ID between 1 and 128 characters is required.");
+  }
+  if (!Number.isInteger(input.leaseSeconds) || input.leaseSeconds < 10 || input.leaseSeconds > 300) {
+    throw new AgentRunWorkerError("INVALID_LEASE_DURATION", "Worker leases must be between 10 and 300 seconds.");
+  }
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The worker timestamp must be a valid ISO timestamp.");
+
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!row) throw new AgentRunWorkerError("RUN_NOT_FOUND", "The queued agent run does not exist.");
+    const run = agentRunRecordSchema.parse({
+      id: String(row.id),
+      scope: {
+        organizationId: String(row.organization_id),
+        ventureId: String(row.venture_id),
+        ...(row.project_id ? { projectId: String(row.project_id) } : {})
+      },
+      assignmentId: String(row.assignment_id),
+      attempt: Number(row.attempt),
+      status: String(row.status),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+      ...(row.started_at ? { startedAt: String(row.started_at) } : {}),
+      ...(row.finished_at ? { finishedAt: String(row.finished_at) } : {}),
+      version: Number(row.version)
+    });
+    assertScopeMatches(run.scope, input.scope);
+    if (run.status !== "queued") {
+      throw new AgentRunWorkerError("RUN_NOT_QUEUED", "Only a queued run can acquire its first worker lease.");
+    }
+    const existingLease = db.prepare("SELECT released_at, expires_at FROM agent_run_leases WHERE run_id = ?")
+      .get(run.id) as Row | undefined;
+    if (existingLease) {
+      if (existingLease.released_at === null && Date.parse(String(existingLease.expires_at)) > nowMs) {
+        throw new AgentRunWorkerError("RUN_ALREADY_LEASED", "Another worker currently owns this run.");
+      }
+      throw new AgentRunWorkerError("LEASE_RECOVERY_REQUIRED", "An expired or released lease must be reconciled before this run can be claimed.");
+    }
+
+    const assignment = getAgentAssignment(db, run.assignmentId);
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The approved assignment no longer exists.");
+    assertScopeMatches(assignment.scope, input.scope);
+    assertAssignmentCanStart(db, assignment, now, "ready");
+
+    const queuedEvent = db.prepare(`
+      SELECT payload_json FROM agent_run_events
+      WHERE run_id = ? AND event_type = 'agent.run.queued'
+      ORDER BY sequence ASC LIMIT 1
+    `).get(run.id) as Row | undefined;
+    if (!queuedEvent) throw new AgentRunWorkerError("RUN_QUEUE_EVIDENCE_MISSING", "The original queue event is missing.");
+    const queuePayload = JSON.parse(String(queuedEvent.payload_json)) as { assignmentVersion?: number };
+    if (queuePayload.assignmentVersion !== assignment.version) {
+      throw new AgentRunWorkerError("ASSIGNMENT_VERSION_CHANGED", "The assignment changed after this run was queued; a new founder-approved run is required.");
+    }
+    if (run.attempt > assignment.limits.maxAttempts) {
+      throw new AgentRunWorkerError("ATTEMPT_LIMIT_REACHED", "The assignment attempt limit has been reached.");
+    }
+    const activeAssignmentRun = db.prepare(`
+      SELECT id FROM agent_runs
+      WHERE assignment_id = ? AND id <> ?
+        AND status IN ('starting', 'running', 'awaiting_approval', 'verifying')
+      LIMIT 1
+    `).get(assignment.id, run.id);
+    if (activeAssignmentRun) {
+      throw new AgentRunWorkerError("ASSIGNMENT_ALREADY_RUNNING", "Only one run for an assignment may execute at a time.");
+    }
+    if (isEmergencyStopActive(db, run.scope)) {
+      throw new AgentRunWorkerError("EMERGENCY_STOP", "The organization or venture emergency stop blocks worker claims.");
+    }
+
+    // Even explicitly free local-model work must be covered by an active budget.
+    // A zero-value reservation records that governance check and keeps recovery auditable.
+    const reservationGroupId = randomUUID();
+    reserveActionBudget(db, {
+      groupId: reservationGroupId,
+      operationId: assignment.operationId,
+      scope: assignment.scope,
+      agentRunId: run.id,
+      amount: assignment.limits.maxCost.amount,
+      currency: assignment.limits.maxCost.currency,
+      actorId: `worker:${input.workerId}`,
+      reason: "Reserve the founder-approved run cost ceiling before worker execution.",
+      occurredAt: now
+    });
+
+    const leaseToken = randomUUID();
+    const expiresAt = new Date(Math.min(
+      nowMs + input.leaseSeconds * 1000,
+      nowMs + assignment.limits.maxDurationSeconds * 1000
+    )).toISOString();
+    const update = db.prepare(`
+      UPDATE agent_runs
+      SET status = 'running', started_at = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND status = 'queued' AND version = ?
+    `).run(now, now, run.id, run.version);
+    if (update.changes !== 1) {
+      throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed while the worker was acquiring its lease.");
+    }
+    const currentOperation = getOperation(db, assignment.operationId);
+    if (!currentOperation || currentOperation.status !== "ready") {
+      throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation is no longer ready for execution.");
+    }
+    transitionOperation(db, {
+      operationId: currentOperation.id,
+      expectedVersion: currentOperation.version,
+      from: "ready",
+      to: "running",
+      actorId: `worker:${input.workerId}`,
+      reason: "A governed agent run acquired its execution lease.",
+      occurredAt: now
+    }, { authorizationSatisfied: true, executionLeaseAcquired: true });
+    db.prepare(`
+      INSERT INTO agent_run_leases(
+        run_id, worker_id, token_hash, acquired_at, heartbeat_at, expires_at,
+        reservation_group_id, released_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+    `).run(
+      run.id, input.workerId, digestToken(leaseToken).toString("hex"), now, now, expiresAt,
+      reservationGroupId ?? null
+    );
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.claimed', ?, ?, ?)
+    `).run(randomUUID(), run.id, run.assignmentId, `worker:${input.workerId}`, JSON.stringify({
+      workerId: input.workerId,
+      leaseExpiresAt: expiresAt,
+      reservationGroupId: reservationGroupId ?? null,
+      budgetReserved: reservationGroupId !== undefined,
+      modelAndToolExecution: "disabled"
+    }), now);
+    appendLeaseEvent(db, run.id, input.workerId, "claimed", {
+      leaseExpiresAt: expiresAt,
+      reservationGroupId: reservationGroupId ?? null
+    }, now);
+
+    const updated = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(run.id) as Row;
+    return {
+      run: {
+        id: String(updated.id),
+        scope: run.scope,
+        assignmentId: String(updated.assignment_id),
+        attempt: Number(updated.attempt),
+        status: String(updated.status) as AgentRunRecord["status"],
+        createdAt: String(updated.created_at),
+        updatedAt: String(updated.updated_at),
+        startedAt: String(updated.started_at),
+        version: Number(updated.version)
+      },
+      workerId: input.workerId,
+      leaseToken,
+      acquiredAt: now,
+      heartbeatAt: now,
+      expiresAt,
+      ...(reservationGroupId ? { reservationGroupId } : {})
+    };
+  });
+  return transaction.immediate();
+}
+
+
+/**
+ * Revalidates the live run lease and approved assignment immediately before
+ * a tool invocation. The returned reservation belongs to this exact run.
+ */
+export function assertAgentRunLeaseForInvocation(
+  db: Database.Database,
+  input: {
+    runId: string;
+    workerId: string;
+    leaseToken: string;
+    toolRef: string;
+    actorId: string;
+    operationId: string;
+    scope: { organizationId: string; ventureId: string; projectId?: string };
+    now: string;
+  }
+): { reservationGroupId: string; assignmentId: string } {
+  if (!input.workerId.trim() || input.workerId.length > 128 ||
+      !input.leaseToken.trim() || !input.toolRef.trim() || !input.actorId.trim()) {
+    throw new AgentRunWorkerError("INVALID_INVOCATION_LEASE", "Worker, lease, actor and tool identity are required.");
+  }
+  const nowMs = Date.parse(input.now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The invocation timestamp must be valid.");
+
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null ||
+        String(lease.worker_id) !== input.workerId ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken) ||
+        Date.parse(String(lease.expires_at)) <= nowMs) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "The agent worker does not hold a current, unexpired lease for this run.");
+    }
+
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running" || !run.started_at) {
+      throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can invoke a tool.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    assertScopeMatches(assignment.scope, input.scope);
+    if (assignment.agentId !== input.actorId || assignment.operationId !== input.operationId ||
+        !assignment.allowedToolRefs.includes(input.toolRef)) {
+      throw new AgentRunWorkerError("INVOCATION_OUTSIDE_ASSIGNMENT", "The agent, operation, scope or tool is outside the founder-approved assignment.");
+    }
+    assertAssignmentCanStart(db, assignment, input.now, "running");
+
+    const queuedEvent = db.prepare(`
+      SELECT payload_json FROM agent_run_events
+      WHERE run_id = ? AND event_type = 'agent.run.queued'
+      ORDER BY sequence ASC LIMIT 1
+    `).get(input.runId) as Row | undefined;
+    const queuedVersion = queuedEvent
+      ? (JSON.parse(String(queuedEvent.payload_json)) as { assignmentVersion?: number }).assignmentVersion
+      : undefined;
+    if (queuedVersion !== assignment.version) {
+      throw new AgentRunWorkerError("ASSIGNMENT_VERSION_CHANGED", "The approved assignment changed while the run was active.");
+    }
+    if (isEmergencyStopActive(db, assignment.scope)) {
+      throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks tool invocation.");
+    }
+    const maximumEnd = Date.parse(String(run.started_at)) + assignment.limits.maxDurationSeconds * 1000;
+    if (nowMs >= maximumEnd) {
+      throw new AgentRunWorkerError("RUN_DURATION_LIMIT", "The assignment's maximum execution duration has elapsed.");
+    }
+    const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
+    if (!reservationGroupId) {
+      throw new AgentRunWorkerError("RUN_BUDGET_RESERVATION_MISSING", "The active run has no budget reservation.");
+    }
+    return { reservationGroupId, assignmentId: assignment.id };
+  });
+  return transaction.immediate();
+}
+
+export function heartbeatAgentRunLease(
+  db: Database.Database,
+  input: {
+    runId: string;
+    workerId: string;
+    leaseToken: string;
+    leaseSeconds: number;
+  },
+  now = new Date().toISOString()
+): { expiresAt: string } {
+  if (!Number.isInteger(input.leaseSeconds) || input.leaseSeconds < 10 || input.leaseSeconds > 300) {
+    throw new AgentRunWorkerError("INVALID_LEASE_DURATION", "Worker leases must be between 10 and 300 seconds.");
+  }
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The worker timestamp must be a valid ISO timestamp.");
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null ||
+        String(lease.worker_id) !== input.workerId ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken) ||
+        Date.parse(String(lease.expires_at)) <= nowMs) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "The worker does not hold a current, unexpired lease for this run.");
+    }
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running" || !run.started_at) {
+      throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can renew its lease.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    assertAssignmentCanStart(db, assignment, now, "running");
+    const queueEvent = db.prepare(`
+      SELECT payload_json FROM agent_run_events
+      WHERE run_id = ? AND event_type = 'agent.run.queued'
+      ORDER BY sequence ASC LIMIT 1
+    `).get(input.runId) as Row | undefined;
+    const queuedVersion = queueEvent
+      ? (JSON.parse(String(queueEvent.payload_json)) as { assignmentVersion?: number }).assignmentVersion
+      : undefined;
+    if (queuedVersion !== assignment.version) {
+      throw new AgentRunWorkerError("ASSIGNMENT_VERSION_CHANGED", "The approved assignment changed while the run was active.");
+    }
+    if (isEmergencyStopActive(db, assignment.scope)) {
+      throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks lease renewal; the worker must stop.");
+    }
+    const maximumEnd = Date.parse(String(run.started_at)) + assignment.limits.maxDurationSeconds * 1000;
+    if (nowMs >= maximumEnd) throw new AgentRunWorkerError("RUN_DURATION_LIMIT", "The assignment's maximum execution duration has elapsed.");
+    const expiresAt = new Date(Math.min(nowMs + input.leaseSeconds * 1000, maximumEnd)).toISOString();
+    const update = db.prepare(`
+      UPDATE agent_run_leases SET heartbeat_at = ?, expires_at = ?
+      WHERE run_id = ? AND worker_id = ? AND token_hash = ? AND released_at IS NULL AND expires_at > ?
+    `).run(now, expiresAt, input.runId, input.workerId, digestToken(input.leaseToken).toString("hex"), now);
+    if (update.changes !== 1) throw new AgentRunWorkerError("LEASE_LOST", "The lease expired or was replaced before heartbeat was committed.");
+    appendLeaseEvent(db, input.runId, input.workerId, "heartbeat", { leaseExpiresAt: expiresAt }, now);
+    return { expiresAt };
+  });
+  return transaction.immediate();
+}
+
+export function recoverExpiredAgentRunLease(
+  db: Database.Database,
+  runId: string,
+  now = new Date().toISOString()
+): { recovered: boolean; run?: AgentRunRecord } {
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The recovery timestamp must be a valid ISO timestamp.");
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(runId) as Row | undefined;
+    if (!lease || lease.released_at !== null || Date.parse(String(lease.expires_at)) > nowMs) {
+      return { recovered: false as const };
+    }
+    const runRow = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(runId) as Row | undefined;
+    if (!runRow || String(runRow.status) !== "running") {
+      throw new AgentRunWorkerError("RUN_STATE_INVALID", "An expired lease must belong to a running run.");
+    }
+    const assignment = getAgentAssignment(db, String(runRow.assignment_id));
+    if (!assignment) {
+      throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The interrupted run's assignment no longer exists.");
+    }
+    const operation = getOperation(db, assignment.operationId);
+    if (!operation || operation.status !== "running") {
+      throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The interrupted run's operation must still be running for recovery.");
+    }
+    transitionOperation(db, {
+      operationId: operation.id,
+      expectedVersion: operation.version,
+      from: "running",
+      to: "blocked",
+      actorId: "system:agent-run-recovery",
+      reason: "The worker lease expired; execution is interrupted and requires reconciliation before the operation can resume.",
+      occurredAt: now
+    }, {});
+    const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : undefined;
+    if (reservationGroupId) {
+      releaseBudgetReservation(db, {
+        groupId: reservationGroupId,
+        actorId: "system:agent-run-recovery",
+        reason: "Release unused reservation after an expired worker lease; execution is interrupted for founder review.",
+        occurredAt: now
+      });
+    }
+    const update = db.prepare(`
+      UPDATE agent_runs SET status = 'interrupted', finished_at = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND status = 'running' AND version = ?
+    `).run(now, now, runId, Number(runRow.version));
+    if (update.changes !== 1) throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed during lease recovery.");
+    db.prepare("UPDATE agent_run_leases SET released_at = ? WHERE run_id = ? AND released_at IS NULL")
+      .run(now, runId);
+    const workerId = String(lease.worker_id);
+    appendLeaseEvent(db, runId, workerId, "expired", {
+      reservationReleased: reservationGroupId !== undefined
+    }, now);
+    appendLeaseEvent(db, runId, workerId, "recovered", {
+      outcome: "interrupted",
+      retryAutomatically: false,
+      reason: "The worker lease expired. Automatic retry is disabled until side-effect receipts and reconciliation are implemented."
+    }, now);
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.interrupted', ?, ?, ?)
+    `).run(randomUUID(), runId, String(runRow.assignment_id), "system:agent-run-recovery", JSON.stringify({
+      reason: "Worker lease expired",
+      reservationReleased: reservationGroupId !== undefined,
+      retryAutomatically: false
+    }), now);
+    const updated = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(runId) as Row;
+    return {
+      recovered: true as const,
+      run: {
+        id: String(updated.id),
+        scope: {
+          organizationId: String(updated.organization_id),
+          ventureId: String(updated.venture_id),
+          ...(updated.project_id ? { projectId: String(updated.project_id) } : {})
+        },
+        assignmentId: String(updated.assignment_id),
+        attempt: Number(updated.attempt),
+        status: "interrupted" as const,
+        createdAt: String(updated.created_at),
+        updatedAt: String(updated.updated_at),
+        startedAt: String(updated.started_at),
+        finishedAt: String(updated.finished_at),
+        version: Number(updated.version)
+      }
+    };
+  });
+  return transaction.immediate();
+}
