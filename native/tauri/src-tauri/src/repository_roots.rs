@@ -15,6 +15,7 @@ use std::{
 use uuid::Uuid;
 
 const REGISTRY_FILE: &str = "repository-roots.json";
+const REGISTRY_LOCK_FILE: &str = ".repository-roots.lock";
 const MAX_REGISTRY_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -57,6 +58,7 @@ impl From<&RootRecord> for RootSummary {
 pub(crate) struct RepositoryRootRegistry {
     directory: PathBuf,
     file_path: PathBuf,
+    lock_path: PathBuf,
     mutation_lock: Mutex<()>,
 }
 
@@ -73,6 +75,7 @@ impl RepositoryRootRegistry {
         Ok(Self {
             directory: app_data_dir.to_path_buf(),
             file_path: app_data_dir.join(REGISTRY_FILE),
+            lock_path: app_data_dir.join(REGISTRY_LOCK_FILE),
             mutation_lock: Mutex::new(()),
         })
     }
@@ -87,6 +90,7 @@ impl RepositoryRootRegistry {
         project_id: &str,
     ) -> Result<RootSummary, String> {
         let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
+        let _process_guard = self.acquire_process_lock()?;
         for value in [organization_id, venture_id, project_id] {
             if value.trim().is_empty() || value.len() > 128 {
                 return Err("A valid organization, venture and project scope is required.".to_string());
@@ -141,6 +145,7 @@ impl RepositoryRootRegistry {
 
     pub(crate) fn list(&self, organization_id: &str, venture_id: &str, project_id: &str) -> Result<Vec<RootSummary>, String> {
         let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
+        let _process_guard = self.acquire_process_lock()?;
         Ok(self.read_records()?.iter()
             .filter(|record| record.organization_id == organization_id
                 && record.venture_id == venture_id
@@ -151,6 +156,7 @@ impl RepositoryRootRegistry {
 
     pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
         let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
+        let _process_guard = self.acquire_process_lock()?;
         let mut records = self.read_records()?;
         let index = records.iter().position(|record| {
             record.id == root_id
@@ -165,6 +171,13 @@ impl RepositoryRootRegistry {
             self.write_records(&records)?;
         }
         Ok(RootSummary::from(&records[index]))
+    }
+
+    /// Serialize access across separate SIDON processes as well as threads.
+    /// The lock file contains no sensitive data and is kept inside the private
+    /// app-data directory. Its descriptor remains open for the lock lifetime.
+    fn acquire_process_lock(&self) -> Result<RegistryProcessLock, String> {
+        RegistryProcessLock::acquire(&self.lock_path)
     }
 
     fn read_records(&self) -> Result<Vec<RootRecord>, String> {
@@ -239,6 +252,56 @@ impl RepositoryRootRegistry {
     }
 }
 
+struct RegistryProcessLock {
+    file: File,
+}
+
+impl RegistryProcessLock {
+    fn acquire(path: &Path) -> Result<Self, String> {
+        let mut options = OpenOptions::new();
+        options.read(true).write(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
+        }
+        let file = options.open(path)
+            .map_err(|_| "SIDON could not secure repository registry coordination.".to_string())?;
+        if !file.metadata().map_err(|_| "SIDON could not inspect repository registry coordination.".to_string())?.file_type().is_file() {
+            return Err("Repository registry coordination failed its safety check.".to_string());
+        }
+
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            loop {
+                // SAFETY: the descriptor is valid and remains owned by `file`
+                // until RegistryProcessLock is dropped.
+                let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
+                if result == 0 {
+                    break;
+                }
+                let error = std::io::Error::last_os_error();
+                if error.kind() != std::io::ErrorKind::Interrupted {
+                    return Err("SIDON could not lock its repository registry.".to_string());
+                }
+            }
+        }
+        Ok(Self { file })
+    }
+}
+
+impl Drop for RegistryProcessLock {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            // SAFETY: the descriptor remains valid for the duration of drop.
+            let _ = unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,6 +364,34 @@ mod tests {
         assert!(revoked.revoked);
         assert_eq!(revoked.version, 2);
         assert_eq!(registry.revoke(&root.id, "org", "venture", "project").unwrap().version, 2);
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn separate_registry_instances_do_not_lose_concurrent_updates() {
+        let temp = test_dir();
+        let app_data = temp.join("app-data");
+        let first_root = temp.join("first");
+        let second_root = temp.join("second");
+        fs::create_dir_all(&first_root).unwrap();
+        fs::create_dir_all(&second_root).unwrap();
+
+        let first_registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let second_registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let first = std::thread::spawn(move || {
+            first_registry.register_selected_directory(&first_root, "org", "venture", "project").unwrap()
+        });
+        let second = std::thread::spawn(move || {
+            second_registry.register_selected_directory(&second_root, "org", "venture", "project").unwrap()
+        });
+        let first_summary = first.join().unwrap();
+        let second_summary = second.join().unwrap();
+
+        let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+        let summaries = registry.list("org", "venture", "project").unwrap();
+        assert_eq!(summaries.len(), 2);
+        assert!(summaries.iter().any(|summary| summary.id == first_summary.id));
+        assert!(summaries.iter().any(|summary| summary.id == second_summary.id));
         let _ = fs::remove_dir_all(temp);
     }
 
