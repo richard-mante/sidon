@@ -57,7 +57,7 @@ export function canonicalizeActionPayload(
         }
         const ownNames = Object.getOwnPropertyNames(current);
         if (ownNames.length !== current.length + 1 ||
-            ownNames.some((name) => name !== "length" && !/^(0|[1-9]\\d*)$/.test(name))) {
+            ownNames.some((name) => name !== "length" && !/^(0|[1-9]\d*)$/.test(name))) {
           throw new ActionPayloadError("INVALID_PAYLOAD_ARRAY", "Arrays may contain only dense indexed elements.");
         }
         const entries: string[] = [];
@@ -104,7 +104,7 @@ export function canonicalizeActionPayload(
 /** Computes the SHA-256 digest used to bind approvals and receipts to exact tool input. */
 export function createActionPayloadDigest(value: unknown, maxBytes = DEFAULT_MAX_PAYLOAD_BYTES): string {
   return createHash("sha256")
-    .update(`${ACTION_PAYLOAD_DIGEST_VERSION}\\0${canonicalizeActionPayload(value, maxBytes)}`, "utf8")
+    .update(`${ACTION_PAYLOAD_DIGEST_VERSION}\0${canonicalizeActionPayload(value, maxBytes)}`, "utf8")
     .digest("hex");
 }
 
