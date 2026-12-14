@@ -146,6 +146,21 @@ export function createAgentAssignment(
       return { assignment, replayed: true };
     }
 
+    if (input.scope.projectId) {
+      const project = db.prepare(
+        "SELECT organization_id, venture_id, status FROM projects WHERE id = ?"
+      ).get(input.scope.projectId) as Row | undefined;
+      if (!project ||
+          String(project.organization_id) !== input.scope.organizationId ||
+          String(project.venture_id) !== input.scope.ventureId ||
+          String(project.status) !== "active") {
+        throw new AgentExecutionError(
+          "PROJECT_SCOPE_UNAVAILABLE",
+          "A project-scoped assignment must reference an active project in the same organization and venture."
+        );
+      }
+    }
+
     const operation = getOperation(db, input.operationId);
     if (!operation) throw new AgentExecutionError("OPERATION_NOT_FOUND", "The linked operation does not exist.");
     if (operation.scope.organizationId !== input.scope.organizationId ||
