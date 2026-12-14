@@ -1,7 +1,7 @@
 # Repository inspection prerequisites
 
 **Date:** 2026-12-14  
-**Status:** Project metadata and project-scope enforcement implemented; native trusted-root registration and repository inspection remain outstanding.
+**Status:** Project metadata, project-scope enforcement, private native root registry, and scoped Linux folder-picker commands implemented; authenticated reverse broker and repository inspection remain outstanding.
 
 ## What the current repository provides
 
@@ -14,7 +14,7 @@
 
 ## Missing prerequisites
 
-There is no persisted repository-root mapping, native folder-selection flow, or production filesystem read capability. A valid project ID proves only that the project exists in SIDON; it does not prove that a local directory has been selected or authorize filesystem access.
+A private native repository-root mapping and Linux folder-selection command now exist. There is still no production filesystem read capability. A valid project ID alone does not prove that a local directory has been selected or authorize filesystem access.
 
 ## Security decision
 
@@ -24,9 +24,11 @@ The native host must obtain an explicit folder selection from the founder and re
 
 ### Native folder-picker integration
 
-Tauri v2's official dialog plugin supports folder selection on Linux, Windows and macOS. The JavaScript `open()` API adds selected paths to filesystem and asset-protocol scopes; the official API reference recommends a dedicated command when security is more important than convenience. SIDON should therefore use the plugin's Rust `DialogExt` API behind a dedicated Tauri command, not expose the generic JavaScript picker or filesystem plugin to the renderer. See the [official Tauri dialog documentation](https://v2.tauri.app/plugin/dialog/) and [JavaScript API security note](https://v2.tauri.app/reference/javascript/dialog/).
+The current implementation uses a dedicated Rust Tauri command and an installed Linux desktop chooser (Zenity or KDialog) invoked by absolute executable path, without shell interpolation. The chooser runs on Tauri's blocking task pool. The selected path is never returned to the renderer; the native host canonicalizes and stores it in the private registry, returning only opaque project-scoped metadata.
 
-The current native Cargo lockfile does not contain `tauri-plugin-dialog` or its `rfd` dependency, and the desktop package lock has no dialog package. The repository does not declare a Rust toolchain pin. Before adding the plugin, resolve it with the project's actual Rust toolchain and package manager, update the native Cargo lockfile, and verify the minimum Rust version and Linux portal behavior. Do not hand-edit dependency lockfiles or leave the native dependency unresolved. The picker should remain a Rust-side API, so the desktop frontend does not need the dialog JavaScript package.
+Before opening the chooser, the command requires project.manage through the authenticated runtime and verifies the exact active project. It repeats authorization after the chooser closes to prevent access changes during the interaction from being ignored. Listing requires project.read; revocation requires project.manage. Archived projects may still have registrations listed and revoked, but cannot receive new roots.
+
+This is currently Linux-only and depends on Zenity or KDialog being installed. Non-Linux implementations remain outstanding. The Tauri dialog plugin was not added: its dependency and Rust-version requirements could not be resolved and locked with a local Rust toolchain in the implementation environment. Do not expose a generic JavaScript picker or filesystem plugin to the renderer.
 
 ## Native/runtime boundary clarification
 
@@ -50,8 +52,8 @@ At registration and every read:
 ## Correct implementation order
 
 1. Project registry and project-scope validation — implemented on the current branch.
-2. Resolve the official Tauri dialog dependency and lockfile using the pinned/selected toolchain; implement a dedicated Rust folder-selection command.
-3. Persist an opaque project-to-root registration in the local runtime database. Keep absolute paths out of agent-visible project metadata and tool payloads.
+2. Add a dedicated Rust folder-selection command — Linux implementation completed; other desktop platforms remain outstanding.
+3. Persist an opaque project-to-root registration in the private native app-data registry — implemented. Keep absolute paths out of agent-visible project metadata and tool payloads.
 4. Add a narrowly scoped runtime read service that resolves only registered root IDs and enforces path containment and resource limits.
 5. Register the versioned `repository.read` adapter and test it against temporary roots, traversal, symlink escapes, unregistered roots, size limits, project/venture mismatch and revoked leases.
 
@@ -63,5 +65,5 @@ This is a source inspection and architecture decision, not a runtime test. The f
 
 The native crate now includes an internal `RepositoryRootRegistry` foundation in `native/tauri/src-tauri/src/repository_roots.rs`. It persists canonical paths privately, returns opaque root IDs and safe summaries, scopes list/revoke operations to organization + venture + project, versions revocation, and uses restrictive Unix permissions and no-follow registry-file opens. Unit tests are authored for scope isolation, path non-disclosure, duplicate registration, revocation and registry symlink rejection.
 
-This is intentionally not exposed to Tauri commands yet. The Rust-only picker, authenticated founder/project binding at the command boundary, native reverse broker, and filesystem reader are still outstanding. Tests remain unexecuted.
+The native registry is exposed only through scoped Tauri commands. Registration and revocation are guarded by runtime project permissions and exact project lookup. Linux folder selection uses Zenity/KDialog. The authenticated native reverse broker and filesystem reader remain outstanding. Rust tests and manual Linux picker behavior remain unverified because no Rust toolchain or target desktop session is available in this implementation environment.
 
