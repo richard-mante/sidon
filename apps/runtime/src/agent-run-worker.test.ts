@@ -603,6 +603,7 @@ test("agent invocation cannot start without the live worker lease token", () => 
         authorizationId: authorization.authorizationId,
         payload,
         adapterRef: "repository.read",
+        adapterVersion: "1.0.0",
         idempotencyKey: randomUUID(),
         workerId: lease.workerId,
         leaseToken: "wrong-token",
