@@ -64,6 +64,13 @@ impl From<&RootRecord> for RootSummary {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct ResolvedRepositoryRoot {
+    pub path: PathBuf,
+    pub device: u64,
+    pub inode: u64,
+}
+
 pub(crate) struct RepositoryRootRegistry {
     directory: PathBuf,
     file_path: PathBuf,
@@ -179,14 +186,14 @@ impl RepositoryRootRegistry {
 
     /// Resolve a registered root only for the exact project scope and version.
     /// This remains crate-private: no renderer or runtime command receives the path.
-    pub(crate) fn resolve_active_root_path(
+    pub(crate) fn resolve_active_root(
         &self,
         root_id: &str,
         organization_id: &str,
         venture_id: &str,
         project_id: &str,
         expected_version: u64,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<ResolvedRepositoryRoot, String> {
         let _guard = self.mutation_lock.lock()
             .map_err(|_| "The repository registry is unavailable.".to_string())?;
         let _process_guard = self.acquire_process_lock()?;
@@ -220,7 +227,12 @@ impl RepositoryRootRegistry {
         if filesystem_identity(&metadata).as_ref() != Some(expected_identity) {
             return Err("The registered repository folder was replaced; register the current folder again.".to_string());
         }
-        Ok(current_path)
+        let identity = expected_identity;
+        Ok(ResolvedRepositoryRoot {
+            path: current_path,
+            device: identity.device,
+            inode: identity.inode,
+        })
     }
 
     pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
@@ -433,10 +445,10 @@ mod tests {
         let registry = RepositoryRootRegistry::new(&app_data).unwrap();
         let root = registry.register_selected_directory(&selected, "org", "venture", "project").unwrap();
         assert_eq!(
-            registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).unwrap(),
+            registry.resolve_active_root(&root.id, "org", "venture", "project", 1).unwrap().path,
             fs::canonicalize(&selected).unwrap()
         );
-        assert!(registry.resolve_active_root_path(&root.id, "other-org", "venture", "project", 1).is_err());
+        assert!(registry.resolve_active_root(&root.id, "other-org", "venture", "project", 1).is_err());
         assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 2).is_err());
         registry.revoke(&root.id, "org", "venture", "project").unwrap();
         assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
