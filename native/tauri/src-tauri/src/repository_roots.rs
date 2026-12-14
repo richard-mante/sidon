@@ -215,9 +215,9 @@ impl RepositoryRootRegistry {
         if !metadata.is_dir() {
             return Err("The registered repository location is no longer a directory.".to_string());
         }
-        if record.filesystem_identity.as_ref().is_some_and(|expected| {
-            filesystem_identity(&metadata).as_ref() != Some(expected)
-        }) {
+        let expected_identity = record.filesystem_identity.as_ref()
+            .ok_or_else(|| "This repository registration predates directory identity checks; revoke it and register the folder again.".to_string())?;
+        if filesystem_identity(&metadata).as_ref() != Some(expected_identity) {
             return Err("The registered repository folder was replaced; register the current folder again.".to_string());
         }
         Ok(current_path)
