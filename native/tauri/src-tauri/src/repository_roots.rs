@@ -449,9 +449,9 @@ mod tests {
             fs::canonicalize(&selected).unwrap()
         );
         assert!(registry.resolve_active_root(&root.id, "other-org", "venture", "project", 1).is_err());
-        assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 2).is_err());
+        assert!(registry.resolve_active_root(&root.id, "org", "venture", "project", 2).is_err());
         registry.revoke(&root.id, "org", "venture", "project").unwrap();
-        assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
+        assert!(registry.resolve_active_root(&root.id, "org", "venture", "project", 1).is_err());
         let _ = fs::remove_dir_all(temp);
     }
 
@@ -470,7 +470,7 @@ mod tests {
             fs::rename(&selected, &moved).unwrap();
             fs::create_dir_all(&selected).unwrap();
 
-            assert!(registry.resolve_active_root_path(&root.id, "org", "venture", "project", 1).is_err());
+            assert!(registry.resolve_active_root(&root.id, "org", "venture", "project", 1).is_err());
             let _ = fs::remove_dir_all(temp);
         }
     }
