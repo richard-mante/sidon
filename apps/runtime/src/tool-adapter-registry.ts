@@ -110,6 +110,7 @@ export async function dispatchAuthorizedToolInvocation(
     authorizationId: input.authorizationId,
     payload: input.payload,
     adapterRef: adapter.ref,
+    adapterVersion: adapter.version,
     idempotencyKey: input.idempotencyKey,
     now: input.now,
     ...(input.workerId ? { workerId: input.workerId } : {}),
