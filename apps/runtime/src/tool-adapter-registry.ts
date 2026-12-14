@@ -151,7 +151,7 @@ export async function dispatchAuthorizedToolInvocation(
     markToolInvocationUnknown(db, {
       receiptId: started.receiptId,
       actorId: `adapter:${adapter.ref}`,
-      reason: error instanceof Error ? `Adapter outcome is uncertain: ${error.message.slice(0, 1800)}` : "Adapter outcome is uncertain.",
+      reason: "Adapter invocation threw; the external side-effect outcome is uncertain.",
       now
     });
     return { state: "unknown", receipt: getToolInvocationReceipt(db, started.receiptId) };
