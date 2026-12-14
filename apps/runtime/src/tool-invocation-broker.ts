@@ -136,12 +136,9 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
 }
 
 /**
- * Computes the digest from the actual adapter payload, evaluates current
- * policy inside an immediate transaction, and writes an immutable decision.
- *
- * This function deliberately does not invoke a tool or issue an execution
- * capability. The future dispatcher must re-authorize immediately before
- * invoking an idempotent adapter and persist its side-effect receipt.
+ * Computes the digest from the exact adapter identity and payload, evaluates
+ * current policy inside an immediate transaction, and writes an immutable
+ * decision. Dispatch remains a separate step requiring a live run lease.
  */
 /** Binds the approved payload digest to the exact registered adapter implementation. */
 export function createToolInvocationPayloadDigest(adapterRef: string, adapterVersion: string, payload: unknown): string {
