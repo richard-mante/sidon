@@ -19,6 +19,7 @@ export type ToolAuthorizationInput = {
   request: Omit<PolicyActionRequest, "payloadDigest">;
   payload: unknown;
   approvalId?: string;
+  budgetReservationGroupId?: string;
   now: string;
 };
 
@@ -44,6 +45,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       payload_digest TEXT NOT NULL,
       policy_version TEXT NOT NULL,
       approval_id TEXT,
+      budget_reservation_group_id TEXT,
       request_json TEXT NOT NULL,
       outcome TEXT NOT NULL CHECK(outcome IN ('allow', 'deny', 'approval_required')),
       decision_json TEXT NOT NULL,
@@ -162,7 +164,8 @@ export function evaluateAndRecordToolAuthorization(
       now: input.now,
       budgetAvailable: true,
       emergencyStop: false,
-      ...(input.approvalId ? { approvalId: input.approvalId } : {})
+      ...(input.approvalId ? { approvalId: input.approvalId } : {}),
+      ...(input.budgetReservationGroupId ? { budgetReservationGroupId: input.budgetReservationGroupId } : {})
     });
 
     const authorizationId = randomUUID();
@@ -170,8 +173,8 @@ export function evaluateAndRecordToolAuthorization(
       INSERT INTO tool_action_authorizations(
         id, idempotency_key, operation_id, organization_id, venture_id,
         actor_type, actor_id, tool_ref, action_type, payload_digest,
-        policy_version, approval_id, request_json, outcome, decision_json, requested_at, evaluated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        policy_version, approval_id, budget_reservation_group_id, request_json, outcome, decision_json, requested_at, evaluated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       authorizationId,
       input.idempotencyKey,
@@ -185,6 +188,7 @@ export function evaluateAndRecordToolAuthorization(
       payloadDigest,
       request.policyVersion,
       input.approvalId ?? null,
+      input.budgetReservationGroupId ?? null,
       JSON.stringify(request),
       decision.outcome,
       JSON.stringify(decision),
@@ -267,7 +271,7 @@ export function beginToolInvocation(
 
   const transaction = db.transaction(() => {
     const authorization = db.prepare(`
-      SELECT id, request_json, payload_digest, approval_id, outcome
+      SELECT id, request_json, payload_digest, approval_id, budget_reservation_group_id, outcome
       FROM tool_action_authorizations WHERE id = ?
     `).get(input.authorizationId) as Row | undefined;
     if (!authorization) throw new ToolAuthorizationError("AUTHORIZATION_NOT_FOUND", "The tool authorization record does not exist.");
@@ -306,7 +310,8 @@ export function beginToolInvocation(
       now: input.now,
       budgetAvailable: true,
       emergencyStop: false,
-      ...(authorization.approval_id ? { approvalId: String(authorization.approval_id) } : {})
+      ...(authorization.approval_id ? { approvalId: String(authorization.approval_id) } : {}),
+      ...(authorization.budget_reservation_group_id ? { budgetReservationGroupId: String(authorization.budget_reservation_group_id) } : {})
     });
     db.prepare(`
       INSERT INTO tool_action_authorization_events(
