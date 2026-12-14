@@ -396,6 +396,7 @@ test("payload and adapter references must match the original authorization", () 
         authorizationId: authorization.authorizationId,
         payload: { ...payload, depth: 3 },
         adapterRef: "repository.read",
+        adapterVersion: "1.0.0",
         idempotencyKey: randomUUID(),
         now
       }),
@@ -406,6 +407,7 @@ test("payload and adapter references must match the original authorization", () 
         authorizationId: authorization.authorizationId,
         payload,
         adapterRef: "deployment.create",
+        adapterVersion: "1.0.0",
         idempotencyKey: randomUUID(),
         now
       }),
