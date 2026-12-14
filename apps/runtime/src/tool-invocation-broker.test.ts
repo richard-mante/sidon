@@ -21,7 +21,7 @@ const now = "2026-12-14T10:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder" };
 const payload = { repository: "sidon", paths: ["apps/runtime", "packages/domain"], depth: 2 };
 
-function setup() {
+function setup(options: { requiresApproval?: boolean } = {}) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   initializePolicyStore(db);
@@ -51,7 +51,7 @@ function setup() {
     toolRefs: ["repository.read"],
     riskCeiling: "low",
     environments: ["local"],
-    requiresApproval: false,
+    requiresApproval: options.requiresApproval ?? false,
     issuedBy: founder.id,
     issuedAt: now,
     expiresAt: "2027-01-01T00:00:00.000Z"
@@ -100,24 +100,8 @@ test("computes the digest from submitted payload and records an immutable allow 
 });
 
 test("approval is bound to the digest computed from the exact submitted payload", () => {
-  const db = setup();
+  const db = setup({ requiresApproval: true });
   try {
-    createPermissionGrant(db, {
-      id: "grant:approval",
-      version: 1,
-      scope: { organizationId: "founder", ventureId: "sidon" },
-      subjectType: "agent",
-      subjectId: "agent:research",
-      effect: "allow",
-      actionTypes: ["repository.read"],
-      toolRefs: ["repository.read"],
-      riskCeiling: "low",
-      environments: ["local"],
-      requiresApproval: true,
-      issuedBy: founder.id,
-      issuedAt: now,
-      expiresAt: "2027-01-01T00:00:00.000Z"
-    }, founder, "Require approval for this action");
     const approvedPayload = { ...payload, paths: ["apps/runtime"] };
     const approval = requestActionApproval(db, {
       id: randomUUID(),
@@ -206,6 +190,51 @@ test("rejects malformed payloads before creating an authorization record", () =>
       })
     );
     assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorizations").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("matching founder approval authorizes only the exact submitted payload digest", () => {
+  const db = setup({ requiresApproval: true });
+  try {
+    const approval = requestActionApproval(db, {
+      id: randomUUID(),
+      operationId: request().operationId,
+      scope: request().scope,
+      requestedBy: "agent:research",
+      actionType: "repository.read",
+      target: "SIDON repository",
+      payloadDigest: createActionPayloadDigest(payload),
+      expectedSideEffects: ["Read the approved repository paths"],
+      estimatedCost: { amount: 0, currency: "USD" },
+      policyVersion: "1.0.0",
+      requestedAt: now,
+      expiresAt: "2026-12-14T11:00:00.000Z"
+    }, { type: "agent", id: "agent:research" });
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: founder.id,
+      decidedAt: now,
+      reason: "Approved the exact repository scope"
+    }, founder);
+
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      approvalId: approval.id,
+      now
+    });
+    assert.equal(result.decision.outcome, "allow");
+    assert.equal(result.decision.code, "ALLOWED");
+    const row = db.prepare("SELECT request_json FROM tool_action_authorizations WHERE id = ?")
+      .get(result.authorizationId) as { request_json: string };
+    const recordedRequest = JSON.parse(row.request_json) as Record<string, unknown>;
+    assert.equal(recordedRequest.payloadDigest, result.payloadDigest);
+    assert.equal("payload" in recordedRequest, false);
   } finally {
     db.close();
   }
