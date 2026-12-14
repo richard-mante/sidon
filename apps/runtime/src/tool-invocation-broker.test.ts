@@ -52,8 +52,8 @@ function setup(options: { requiresApproval?: boolean; budget?: boolean } = {}) {
     id: "grant:repo",
     version: 1,
     scope: { organizationId: "founder", ventureId: "sidon" },
-    subjectType: "agent",
-    subjectId: "agent:research",
+    subjectType: "human",
+    subjectId: "human:research",
     effect: "allow",
     actionTypes: ["repository.read"],
     toolRefs: ["repository.read"],
@@ -71,8 +71,8 @@ function request() {
   return {
     operationId: "00000000-0000-4000-8000-000000000001",
     scope: { organizationId: "founder", ventureId: "sidon" },
-    actorType: "agent" as const,
-    actorId: "agent:research",
+    actorType: "human" as const,
+    actorId: "human:research",
     actionClass: "B" as const,
     actionType: "repository.read",
     toolRef: "repository.read",
@@ -115,7 +115,7 @@ test("approval is bound to the digest computed from the exact submitted payload"
       id: randomUUID(),
       operationId: request().operationId,
       scope: request().scope,
-      requestedBy: "agent:research",
+      requestedBy: "human:research",
       actionType: "repository.read",
       target: "SIDON repository",
       payloadDigest: createActionPayloadDigest(approvedPayload),
@@ -124,7 +124,7 @@ test("approval is bound to the digest computed from the exact submitted payload"
       policyVersion: "1.0.0",
       requestedAt: now,
       expiresAt: "2026-12-14T11:00:00.000Z"
-    }, { type: "agent", id: "agent:research" });
+    }, { type: "human", id: "human:research" });
     decideActionApproval(db, {
       approvalId: approval.id,
       decision: "approved",
@@ -211,7 +211,7 @@ test("matching founder approval authorizes only the exact submitted payload dige
       id: randomUUID(),
       operationId: request().operationId,
       scope: request().scope,
-      requestedBy: "agent:research",
+      requestedBy: "human:research",
       actionType: "repository.read",
       target: "SIDON repository",
       payloadDigest: createActionPayloadDigest(payload),
@@ -220,7 +220,7 @@ test("matching founder approval authorizes only the exact submitted payload dige
       policyVersion: "1.0.0",
       requestedAt: now,
       expiresAt: "2026-12-14T11:00:00.000Z"
-    }, { type: "agent", id: "agent:research" });
+    }, { type: "human", id: "human:research" });
     decideActionApproval(db, {
       approvalId: approval.id,
       decision: "approved",
