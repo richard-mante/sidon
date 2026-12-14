@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ActionPayloadError,
+  assertActionPayloadDigest,
   canonicalizeActionPayload,
   createActionPayloadDigest
 } from "./action-payload.js";
@@ -63,4 +64,19 @@ test("enforces nesting depth and UTF-8 byte limits", () => {
 
 test("rejects invalid byte limits", () => {
   assert.throws(() => canonicalizeActionPayload({}, 0), { code: "INVALID_PAYLOAD_LIMIT" });
+});
+
+
+test("verifies the exact payload digest and rejects mismatches", () => {
+  const payload = { command: "inspect", paths: ["src", "docs"] };
+  const digest = createActionPayloadDigest(payload);
+  assert.equal(assertActionPayloadDigest({ paths: ["src", "docs"], command: "inspect" }, digest), digest);
+  assert.throws(
+    () => assertActionPayloadDigest({ command: "inspect", paths: ["docs", "src"] }, digest),
+    { code: "ACTION_PAYLOAD_DIGEST_MISMATCH" }
+  );
+  assert.throws(
+    () => assertActionPayloadDigest(payload, "not-a-digest"),
+    { code: "INVALID_EXPECTED_DIGEST" }
+  );
 });
