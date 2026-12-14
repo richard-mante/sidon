@@ -131,3 +131,14 @@
 - The branch remains 42 commits ahead and 0 behind main. Main remains at `f89c75273a8438e6821deb6d734ac6b38fcdb8ff`.
 - PR metadata was refreshed; GitHub's mergeability field is inconsistent across refreshes (one response reports mergeable true / unstable; a later response reports mergeable false). Treat mergeability as unresolved and do not attempt a merge while checks fail before runner assignment.
 - The static migration/recovery review found no further justified source edits. No tests, typecheck, or build have been executed. PR #179 remains open and unmerged.
+
+
+
+### Follow-up static review — zero-cost budget coverage
+
+- Reviewed the assignment cost contract and shared budget helpers against issue #176's explicit requirement that a missing or mismatched budget must block a run.
+- The contract currently permits `limits.maxCost.amount = 0`. The lease claim skips `reserveActionBudget` entirely for a zero ceiling. Independently, `reserveActionBudget` returns before checking for applicable active budget limits when its amount is zero, and `isBudgetAvailable` returns `true` before checking whether any budget covers the scope.
+- Therefore, a zero-cost assignment can acquire a lease without any active budget configuration. This is inconsistent with the issue's fail-closed budget-coverage requirement, even though the lease layer does not yet invoke a model or tool.
+- This is a static contract/path finding, not an executed test failure. I have not changed the shared budget helper yet: its callers and intended semantics for explicitly free local-model work need to be traced before changing a shared policy primitive.
+- Required resolution before any execution is enabled: make budget coverage mandatory even when the approved cost ceiling is zero, persist an auditable zero-value reservation (or reject zero-cost assignments until an explicit free-execution budget policy exists), and add claim/policy tests proving missing coverage fails closed. Preserve the user's free-model-only policy without silently treating zero as unlimited or exempt from budget governance.
+- No model/tool execution is enabled. PR #179 remains open and unmerged pending reproducible verification and resolution of this finding.
