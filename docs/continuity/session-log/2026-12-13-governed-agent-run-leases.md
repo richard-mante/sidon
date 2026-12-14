@@ -110,3 +110,15 @@
 - No additional source change was justified by this read-only pass. This is static inspection only, not proof of runtime correctness; migration, transaction behavior and test suite still need execution.
 - Refreshed the latest commit's push workflow record [#49170700127](https://github.com/richard-mante/sidon/actions/runs/49170700127): it remains failed. Combined commit status contains no status contexts. This does not change the existing finding that GitHub Actions has not provided runner-backed test output.
 - PR #179 remains open and unmerged. Do not start the policy broker or model/tool execution until this slice has reproducible verification.
+
+
+### Follow-up static review — migration and recovery pass (00:07 UTC, 2026-12-14)
+
+- Reviewed the complete migration registry, database bootstrap, migration 22 initializer, lease claim/heartbeat/recovery implementations, and the existing database bootstrap/reopen tests.
+- Confirmed migration 22 is applied after migration 21 creates `agent_runs`; the lease tables have the expected foreign-key parent, and lease/run event streams have update/delete rejection triggers.
+- Confirmed database migrations are individually transactional and the migration version is advanced only after the initializer completes. The bootstrap test asserts schema version 22 and reopen idempotency.
+- Confirmed lease recovery is transactionally ordered: operation is blocked, unused reservation is released, run is interrupted, lease is marked released, and append-only events are recorded. A failure in any step rolls the complete recovery transaction back.
+- Confirmed heartbeat uses an immediate transaction, checks the same worker/token and unexpired lease again in its conditional update, and caps expiry at the assignment's absolute maximum duration.
+- No additional source change was justified by this static pass. These findings do not establish that migrations or SQL execute successfully; tests remain unexecuted.
+- Fresh PR metadata now reports `mergeable: true` but `mergeable_state: unstable`. The latest checks for exact head `7bf6b5b3c6c3b88f4d8af68af3c0df2707761525` (push run [#49174224419](https://github.com/richard-mante/sidon/actions/runs/49174224419), PR run [#49174229163](https://github.com/richard-mante/sidon/actions/runs/49174229163)) still fail in 1–2 seconds. Both jobs in each run report `runner_id: 0`, empty runner names and `steps: []`; no source-level output is available.
+- PR #179 remains open and unmerged. Do not merge based on the mergeable flag while checks are failing and no test output exists.
