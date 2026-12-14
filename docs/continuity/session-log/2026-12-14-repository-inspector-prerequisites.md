@@ -58,3 +58,10 @@ At registration and every read:
 ## Verification boundary
 
 This is a source inspection and architecture decision, not a runtime test. The filesystem adapter and root registration have not been implemented. Tests added for project scope enforcement are authored but have not been executed. PR #179 remains open and unmerged.
+
+## Native root registry progress
+
+The native crate now includes an internal `RepositoryRootRegistry` foundation in `native/tauri/src-tauri/src/repository_roots.rs`. It persists canonical paths privately, returns opaque root IDs and safe summaries, scopes list/revoke operations to organization + venture + project, versions revocation, and uses restrictive Unix permissions and no-follow registry-file opens. Unit tests are authored for scope isolation, path non-disclosure, duplicate registration, revocation and registry symlink rejection.
+
+This is intentionally not exposed to Tauri commands yet. The Rust-only picker, authenticated founder/project binding at the command boundary, native reverse broker, and filesystem reader are still outstanding. Tests remain unexecuted.
+
