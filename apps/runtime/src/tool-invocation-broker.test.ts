@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import Database from "better-sqlite3";
+import test from "node:test";
+import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
+import {
+  createPermissionGrant,
+  decideActionApproval,
+  initializePolicyStore,
+  requestActionApproval
+} from "./policy-store.js";
+import {
+  evaluateAndRecordToolAuthorization,
+  getToolAuthorization,
+  initializeToolInvocationBroker,
+  ToolAuthorizationError
+} from "./tool-invocation-broker.js";
+import { createActionPayloadDigest } from "./action-payload.js";
+
+const now = "2026-12-14T10:00:00.000Z";
+const founder = { type: "founder" as const, id: "founder" };
+const payload = { repository: "sidon", paths: ["apps/runtime", "packages/domain"], depth: 2 };
+
+function setup() {
+  const db = new Database(":memory:");
+  db.pragma("foreign_keys = ON");
+  initializePolicyStore(db);
+  initializeControlStore(db);
+  initializeToolInvocationBroker(db);
+  createBudgetLimit(db, {
+    id: "budget:org",
+    version: 1,
+    scope: { organizationId: "founder" },
+    scopeType: "organization",
+    scopeId: "founder",
+    amount: 100,
+    currency: "USD",
+    startsAt: "2026-12-14T00:00:00.000Z",
+    endsAt: "2027-01-01T00:00:00.000Z",
+    createdBy: founder.id,
+    createdAt: now
+  }, founder);
+  createPermissionGrant(db, {
+    id: "grant:repo",
+    version: 1,
+    scope: { organizationId: "founder", ventureId: "sidon" },
+    subjectType: "agent",
+    subjectId: "agent:research",
+    effect: "allow",
+    actionTypes: ["repository.read"],
+    toolRefs: ["repository.read"],
+    riskCeiling: "low",
+    environments: ["local"],
+    requiresApproval: false,
+    issuedBy: founder.id,
+    issuedAt: now,
+    expiresAt: "2027-01-01T00:00:00.000Z"
+  }, founder, "Authorize bounded repository reads");
+  return db;
+}
+
+function request() {
+  return {
+    operationId: "00000000-0000-4000-8000-000000000001",
+    scope: { organizationId: "founder", ventureId: "sidon" },
+    actorType: "agent" as const,
+    actorId: "agent:research",
+    actionClass: "B" as const,
+    actionType: "repository.read",
+    toolRef: "repository.read",
+    risk: "low" as const,
+    environment: "local" as const,
+    estimatedCost: { amount: 0, currency: "USD" },
+    policyVersion: "1.0.0",
+    requestedAt: now
+  };
+}
+
+test("computes the digest from submitted payload and records an immutable allow decision", () => {
+  const db = setup();
+  try {
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    assert.equal(result.decision.outcome, "allow");
+    assert.equal(result.decision.code, "ALLOWED");
+    assert.equal(result.payloadDigest, createActionPayloadDigest(payload));
+    assert.deepEqual(getToolAuthorization(db, result.authorizationId), { ...result, replayed: true });
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorization_events WHERE authorization_id = ?").get(result.authorizationId) as { count: number }).count, 1);
+    assert.throws(
+      () => db.prepare("UPDATE tool_action_authorizations SET outcome = 'deny' WHERE id = ?").run(result.authorizationId),
+      /immutable/
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("approval is bound to the digest computed from the exact submitted payload", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, {
+      id: "grant:approval",
+      version: 1,
+      scope: { organizationId: "founder", ventureId: "sidon" },
+      subjectType: "agent",
+      subjectId: "agent:research",
+      effect: "allow",
+      actionTypes: ["repository.read"],
+      toolRefs: ["repository.read"],
+      riskCeiling: "low",
+      environments: ["local"],
+      requiresApproval: true,
+      issuedBy: founder.id,
+      issuedAt: now,
+      expiresAt: "2027-01-01T00:00:00.000Z"
+    }, founder, "Require approval for this action");
+    const approvedPayload = { ...payload, paths: ["apps/runtime"] };
+    const approval = requestActionApproval(db, {
+      id: randomUUID(),
+      operationId: request().operationId,
+      scope: request().scope,
+      requestedBy: "agent:research",
+      actionType: "repository.read",
+      target: "SIDON repository",
+      payloadDigest: createActionPayloadDigest(approvedPayload),
+      expectedSideEffects: ["Read the approved repository paths"],
+      estimatedCost: { amount: 0, currency: "USD" },
+      policyVersion: "1.0.0",
+      requestedAt: now,
+      expiresAt: "2026-12-14T11:00:00.000Z"
+    }, { type: "agent", id: "agent:research" });
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: founder.id,
+      decidedAt: now,
+      reason: "Approved the limited path set"
+    }, founder);
+
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      approvalId: approval.id,
+      now
+    });
+    assert.equal(result.decision.code, "APPROVAL_PAYLOAD_MISMATCH");
+    assert.equal(result.decision.outcome, "deny");
+  } finally {
+    db.close();
+  }
+});
+
+test("records denials when an emergency stop is active", () => {
+  const db = setup();
+  try {
+    setEmergencyControl(db, {
+      organizationId: "founder",
+      state: "stopped",
+      actorId: founder.id,
+      reason: "Contain an incident",
+      occurredAt: now
+    }, founder);
+    const result = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    assert.equal(result.decision.code, "EMERGENCY_STOP");
+    assert.equal(result.decision.outcome, "deny");
+    assert.equal(getToolAuthorization(db, result.authorizationId)?.decision.code, "EMERGENCY_STOP");
+  } finally {
+    db.close();
+  }
+});
+
+test("rejects reuse of authorization idempotency keys", () => {
+  const db = setup();
+  try {
+    const idempotencyKey = randomUUID();
+    evaluateAndRecordToolAuthorization(db, { idempotencyKey, request: request(), payload, now });
+    assert.throws(
+      () => evaluateAndRecordToolAuthorization(db, { idempotencyKey, request: request(), payload, now }),
+      (error: unknown) => error instanceof ToolAuthorizationError && error.code === "IDEMPOTENCY_KEY_REUSED"
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorizations").get() as { count: number }).count, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("rejects malformed payloads before creating an authorization record", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => evaluateAndRecordToolAuthorization(db, {
+        idempotencyKey: randomUUID(),
+        request: request(),
+        payload: { run: undefined },
+        now
+      })
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorizations").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
