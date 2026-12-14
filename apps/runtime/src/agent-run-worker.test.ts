@@ -628,3 +628,27 @@ test("agent invocation cannot start without the live worker lease token", () => 
     db.close();
   }
 });
+
+test("project-scoped leases stop when their registered project is archived", () => {
+  const scoped = setup({
+    projectId: "project:archived-during-run",
+    profileProjectIds: ["project:archived-during-run"]
+  });
+  try {
+    const projectId = scoped.scope.projectId;
+    assert.ok(projectId);
+    scoped.db.prepare("UPDATE projects SET status = 'archived' WHERE id = ?").run(projectId);
+    assert.throws(
+      () => claimAgentRun(scoped.db, {
+        runId: scoped.runId,
+        scope: scoped.scope,
+        workerId: "worker:archived-project",
+        leaseSeconds: 60
+      }, now),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "PROJECT_SCOPE_UNAVAILABLE"
+    );
+    assert.equal(getAgentRun(scoped.db, scoped.runId)?.status, "queued");
+  } finally {
+    scoped.db.close();
+  }
+});
