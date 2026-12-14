@@ -207,3 +207,15 @@
 - Added a server integration test that seeds an unfinished invocation, restarts the runtime server, and verifies the receipt transitions from started to unknown with both events preserved.
 - This recovery assumes the native host's single runtime-server ownership model. The runtime server already owns and removes the local socket path during startup/shutdown.
 - The adapter dispatcher is still not connected. This slice establishes the persistence/recovery contract it must obey.
+
+
+### Agent lease binding and reserved-budget consumption
+
+- Added `assertAgentRunLeaseForInvocation` to the run worker. Immediately before agent dispatch it verifies the current worker/token pair, unexpired unreleased lease, running run, approved assignment, exact active profile version, active permission grants, operation state/version, emergency stop, maximum duration, agent identity, operation scope and allowed tool reference.
+- Agent tool authorizations now require an `agentRunId` and the exact budget reservation group created by that run's lease. Dispatch requires the matching live worker ID and lease token; the lease's reservation group must equal the group bound to the authorization.
+- Added `isBudgetReservationAvailable`: policy can consume an existing run reservation without double-counting it as a second budget charge. It verifies every currently applicable active budget version is represented by a live reservation for the same operation/scope/currency, that the reservation covers the action estimate, and that the budget is not already overcommitted.
+- `evaluateStoredPolicyAction` accepts the reservation group context. The broker stores the group on the immutable authorization and reuses it during pre-dispatch revalidation.
+- Human-triggered tool actions continue to use ordinary live budget availability; agent actions cannot authorize without run context and reserved budget.
+- Added an end-to-end store test that claims a real agent run, authorizes a read against its reserved budget, revalidates the exact live lease, starts a one-use invocation and records its receipt. A second test rejects a wrong lease token before any receipt is created.
+- The broker still does not call an adapter. The returned `dispatch: true` is a one-use durable start signal; replay returns `dispatch: false`. A future adapter dispatcher must consume that signal exactly once and pass the same idempotency key through to an idempotent adapter.
+- Tests/typecheck remain unexecuted. These are authored integration tests, not runtime verification.
