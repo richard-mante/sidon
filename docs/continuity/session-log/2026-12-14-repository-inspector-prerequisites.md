@@ -28,6 +28,12 @@ Tauri v2's official dialog plugin supports folder selection on Linux, Windows an
 
 The current native Cargo lockfile does not contain `tauri-plugin-dialog` or its `rfd` dependency, and the desktop package lock has no dialog package. The repository does not declare a Rust toolchain pin. Before adding the plugin, resolve it with the project's actual Rust toolchain and package manager, update the native Cargo lockfile, and verify the minimum Rust version and Linux portal behavior. Do not hand-edit dependency lockfiles or leave the native dependency unresolved. The picker should remain a Rust-side API, so the desktop frontend does not need the dialog JavaScript package.
 
+## Native/runtime boundary clarification
+
+The detailed design is recorded in [Native project repository access boundary](../../architecture/native-project-repository-access.md). In particular, the current native bridge is one-way (Tauri commands call the Node runtime); it does not provide a runtime-to-native filesystem request channel. The implementation must not work around this by giving the renderer or Node runtime arbitrary absolute-path access.
+
+The selected architecture keeps canonical paths and actual file reads inside the native host. The runtime retains governance and requests narrowly scoped reads through a private, capability-authenticated reverse broker. This broker, its lifecycle, and its adversarial protocol tests are prerequisites—not optional implementation details—for the repository inspector.
+
 ## Registration and read invariants
 
 At registration and every read:
