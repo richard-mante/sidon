@@ -166,6 +166,20 @@ function assertAssignmentCanStart(
   if (assignment.status !== "approved" || !assignment.approvedAt || !assignment.approvedBy) {
     throw new AgentRunWorkerError("ASSIGNMENT_NOT_APPROVED", "Only a currently approved assignment can be claimed.");
   }
+  if (assignment.scope.projectId) {
+    const project = db.prepare(
+      "SELECT organization_id, venture_id, status FROM projects WHERE id = ?"
+    ).get(assignment.scope.projectId) as Row | undefined;
+    if (!project ||
+        String(project.organization_id) !== assignment.scope.organizationId ||
+        String(project.venture_id) !== assignment.scope.ventureId ||
+        String(project.status) !== "active") {
+      throw new AgentRunWorkerError(
+        "PROJECT_SCOPE_UNAVAILABLE",
+        "The assignment's project must remain active in the same organization and venture throughout execution."
+      );
+    }
+  }
   const operation = getOperation(db, assignment.operationId);
   if (!operation ||
       operation.scope.organizationId !== assignment.scope.organizationId ||
