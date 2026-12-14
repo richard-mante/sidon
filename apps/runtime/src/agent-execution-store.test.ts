@@ -351,23 +351,12 @@ test("rejects a project-scoped assignment unless the agent profile explicitly li
 });
 
 test("rejects project-scoped assignments when the project does not exist in the requested venture", () => {
-  const { db, scope } = setup();
+  const { db, scope, operationId } = setup();
   try {
     initializeProjectStore(db);
     const projectScope = { ...scope, projectId: randomUUID() };
-    const projectOperation = createOperation(db, {
-      scope: projectScope,
-      objective: "Prepare a project-specific reviewed deliverable",
-      category: "research",
-      priority: "normal",
-      requestedBy: founder.id,
-      idempotencyKey: randomUUID()
-    }, now);
-    db.prepare("UPDATE operations SET status = 'classified', procedure_id = 'research.test-sop', procedure_version = '1.0.0', acceptance_criteria_json = ? WHERE id = ?")
-      .run(JSON.stringify(criteria), projectOperation.operation.id);
-
     assert.throws(
-      () => createAgentAssignment(db, assignmentInput(projectScope, projectOperation.operation.id), founder.id, now),
+      () => createAgentAssignment(db, assignmentInput(projectScope, operationId), founder.id, now),
       (error: unknown) => error instanceof AgentExecutionError && error.code === "PROJECT_SCOPE_UNAVAILABLE"
     );
   } finally {
