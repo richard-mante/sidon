@@ -255,6 +255,7 @@ export type ToolInvocationStartResult =
       receiptId: string;
       idempotencyKey: string;
       adapterRef: string;
+      adapterVersion: string;
       replayed: boolean;
       dispatch: boolean;
       decision?: PolicyDecision;
