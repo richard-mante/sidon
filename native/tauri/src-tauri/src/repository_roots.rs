@@ -106,11 +106,12 @@ impl RepositoryRootRegistry {
             .take(120)
             .collect::<String>();
 
+        let canonical_string = canonical.to_string_lossy().into_owned();
         let mut records = self.read_records()?;
         if records.iter().any(|record| {
             !record.revoked
                 && record.project_id == project_id
-                && record.canonical_path == canonical.to_string_lossy()
+                && record.canonical_path == canonical_string
         }) {
             return Err("This folder is already registered to the selected project.".to_string());
         }
@@ -121,7 +122,7 @@ impl RepositoryRootRegistry {
             venture_id: venture_id.to_string(),
             project_id: project_id.to_string(),
             display_name,
-            canonical_path: canonical.to_string_lossy().into_owned(),
+            canonical_path: canonical_string,
             version: 1,
             revoked: false,
         };
@@ -142,19 +143,19 @@ impl RepositoryRootRegistry {
 
     pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
         let mut records = self.read_records()?;
-        let record = records.iter_mut().find(|record| {
+        let index = records.iter().position(|record| {
             record.id == root_id
                 && record.organization_id == organization_id
                 && record.venture_id == venture_id
                 && record.project_id == project_id
         }).ok_or_else(|| "The repository registration was not found in this project.".to_string())?;
 
-        if !record.revoked {
-            record.revoked = true;
-            record.version = record.version.saturating_add(1);
+        if !records[index].revoked {
+            records[index].revoked = true;
+            records[index].version = records[index].version.saturating_add(1);
             self.write_records(&records)?;
         }
-        Ok(RootSummary::from(record))
+        Ok(RootSummary::from(&records[index]))
     }
 
     fn read_records(&self) -> Result<Vec<RootRecord>, String> {
