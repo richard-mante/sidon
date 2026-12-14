@@ -198,3 +198,12 @@
 - The adapter contract is still a boundary, not an implemented adapter: dispatch code must pass the durable idempotency key to an adapter/provider that enforces idempotency, and unknown outcomes must be checked against an external operation log before reconciliation. This store does not call adapters itself.
 - Added tests for one-use dispatch signaling, idempotency replay, payload/adapter mismatch, grant revocation between authorization and dispatch, successful completion, immutable receipt history, interrupted-call recovery and explicit reconciliation. Database bootstrap tests assert both receipt tables exist at schema version 23.
 - Tests and typecheck remain unexecuted. No execution pass is claimed.
+
+
+### Runtime startup recovery integration
+
+- Wired `recoverInterruptedToolInvocations` into `startRuntimeServer` immediately after opening/migrating the runtime database and before the local socket begins accepting requests.
+- This ensures a prior runtime process that stopped while an adapter call was in flight does not silently leave that call marked as running. Its durable receipt is changed to unknown and must be reconciled; no adapter is automatically called again.
+- Added a server integration test that seeds an unfinished invocation, restarts the runtime server, and verifies the receipt transitions from started to unknown with both events preserved.
+- This recovery assumes the native host's single runtime-server ownership model. The runtime server already owns and removes the local socket path during startup/shutdown.
+- The adapter dispatcher is still not connected. This slice establishes the persistence/recovery contract it must obey.
