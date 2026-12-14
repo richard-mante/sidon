@@ -527,3 +527,42 @@ test("human actions cannot borrow an agent run's reserved budget group", () => {
     db.close();
   }
 });
+
+
+test("rejects adapter version drift before creating an invocation receipt", async () => {
+  const db = setup();
+  try {
+    const authorization = authorize(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    const registry = new ToolAdapterRegistry();
+    registry.register({
+      ref: "repository.read",
+      version: "2.0.0",
+      idempotency: "required",
+      inputSchema: z.object({
+        repository: z.string(),
+        paths: z.array(z.string()),
+        depth: z.number()
+      }).strict(),
+      invoke: async () => {
+        throw new Error("Must not be invoked");
+      }
+    });
+    await assert.rejects(
+      dispatchAuthorizedToolInvocation(db, registry, {
+        authorizationId: authorization.authorizationId,
+        payload,
+        idempotencyKey: randomUUID(),
+        now
+      }),
+      { code: "ADAPTER_VERSION_MISMATCH" }
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_invocation_receipts").get() as { count: number }).count, 0);
+  } finally {
+    db.close();
+  }
+});
