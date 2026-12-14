@@ -327,6 +327,14 @@ test("invocation start revalidates policy and creates a one-time durable receipt
     });
     assert.equal(getToolInvocationReceipt(db, started.receiptId)?.state, "succeeded");
     assert.throws(
+      () => db.prepare("UPDATE tool_invocation_receipts SET receipt_json = '{}' WHERE id = ?").run(started.receiptId),
+      /invalid tool invocation receipt state transition/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE tool_invocation_receipt_events SET payload_json = '{}' WHERE receipt_id = ?").run(started.receiptId),
+      /append-only/
+    );
+    assert.throws(
       () => completeToolInvocation(db, {
         receiptId: started.receiptId,
         outcome: "succeeded",
