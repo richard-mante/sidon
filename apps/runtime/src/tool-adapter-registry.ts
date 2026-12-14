@@ -146,7 +146,7 @@ export async function dispatchAuthorizedToolInvocation(
       state: outcome.outcome === "succeeded" ? "succeeded" : "failed",
       receipt: getToolInvocationReceipt(db, started.receiptId)
     };
-  } catch (error) {
+  } catch {
     const now = new Date().toISOString();
     markToolInvocationUnknown(db, {
       receiptId: started.receiptId,
