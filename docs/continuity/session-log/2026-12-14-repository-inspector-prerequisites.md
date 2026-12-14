@@ -59,7 +59,7 @@ At registration and every read:
 
 ## Verification boundary
 
-This is a source inspection and architecture decision, not a runtime test. The filesystem adapter and root registration have not been implemented. Tests added for project scope enforcement are authored but have not been executed. PR #179 remains open and unmerged.
+This is a source inspection and implementation record, not a runtime test. Native root registration and the Linux picker are implemented in source; the filesystem adapter and reverse broker are not. Tests are authored but have not been executed. PR #179 remains open and unmerged.
 
 ## Native root registry progress
 
