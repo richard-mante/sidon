@@ -299,9 +299,31 @@ test("filters operations by registered project when a project scope is selected"
 });
 
 test("rejects operations referencing missing or cross-venture projects",async()=>{
- const missing=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:randomUUID()},objective:"Invalid project work",category:"engineering"});
+ const missing=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:randomUUID()},objective:"Missing project work",category:"engineering"});
  assert.equal(missing.ok,false);
  assert.equal(missing.error?.code,"PROJECT_SCOPE_UNAVAILABLE");
+
+ const workspace=await request("workspaces.create",{
+  name:"Foreign Project Workspace",
+  slug:"foreign-project-workspace",
+  initialVenture:{name:"Foreign Project Venture",slug:"foreign-project-venture"}
+ });
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string};venture:{id:string}};
+ const foreign=await request("projects.create",{
+  scope:{organizationId:created.organization.id,ventureId:created.venture.id},
+  name:"Foreign Project",
+  slug:"foreign-project"
+ });
+ assert.equal(foreign.ok,true);
+ const foreignProjectId=(foreign.result as {project:{id:string}}).project.id;
+ const crossScope=await request("operations.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectId:foreignProjectId},
+  objective:"Cross-venture project work",
+  category:"engineering"
+ });
+ assert.equal(crossScope.ok,false);
+ assert.equal(crossScope.error?.code,"PROJECT_SCOPE_UNAVAILABLE");
 });
 
 test("isolates operations across independent workspaces and ventures",async()=>{
