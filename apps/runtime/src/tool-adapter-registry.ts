@@ -98,6 +98,9 @@ export async function dispatchAuthorizedToolInvocation(
   }
 
   const adapter = registry.resolve(authorization.request.toolRef);
+  if (adapter.version !== authorization.adapterVersion) {
+    throw new ToolAdapterRegistryError("ADAPTER_VERSION_MISMATCH", "The registered adapter version differs from the version bound to the authorization.");
+  }
   const parsed = adapter.inputSchema.safeParse(input.payload);
   if (!parsed.success) {
     throw new ToolAdapterRegistryError("ADAPTER_INPUT_INVALID", "The tool payload does not match the registered adapter input schema.");
