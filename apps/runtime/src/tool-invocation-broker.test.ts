@@ -21,7 +21,7 @@ import {
   recoverInterruptedToolInvocations,
   ToolAuthorizationError
 } from "./tool-invocation-broker.js";
-import { createActionPayloadDigest } from "./action-payload.js";
+import { createToolInvocationPayloadDigest } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 
 const now = "2026-12-14T10:00:00.000Z";
@@ -85,10 +85,18 @@ function request() {
   };
 }
 
+
+function authorize(
+  db: Database.Database,
+  input: Omit<Parameters<typeof evaluateAndRecordToolAuthorization>[1], "adapterVersion">
+) {
+  return evaluateAndRecordToolAuthorization(db, { ...input, adapterVersion: "1.0.0" });
+}
+
 test("computes the digest from submitted payload and records an immutable allow decision", () => {
   const db = setup();
   try {
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -96,7 +104,7 @@ test("computes the digest from submitted payload and records an immutable allow 
     });
     assert.equal(result.decision.outcome, "allow");
     assert.equal(result.decision.code, "ALLOWED");
-    assert.equal(result.payloadDigest, createActionPayloadDigest(payload));
+    assert.equal(result.payloadDigest, createToolInvocationPayloadDigest("repository.read", "1.0.0", payload));
     assert.deepEqual(getToolAuthorization(db, result.authorizationId), { ...result, replayed: true });
     assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorization_events WHERE authorization_id = ?").get(result.authorizationId) as { count: number }).count, 1);
     assert.throws(
@@ -119,7 +127,7 @@ test("approval is bound to the digest computed from the exact submitted payload"
       requestedBy: "human:research",
       actionType: "repository.read",
       target: "SIDON repository",
-      payloadDigest: createActionPayloadDigest(approvedPayload),
+      payloadDigest: createToolInvocationPayloadDigest("repository.read", "1.0.0", approvedPayload),
       expectedSideEffects: ["Read the approved repository paths"],
       estimatedCost: { amount: 0, currency: "USD" },
       policyVersion: "1.0.0",
@@ -134,7 +142,7 @@ test("approval is bound to the digest computed from the exact submitted payload"
       reason: "Approved the limited path set"
     }, founder);
 
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -158,7 +166,7 @@ test("records denials when an emergency stop is active", () => {
       reason: "Contain an incident",
       occurredAt: now
     }, founder);
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -176,9 +184,9 @@ test("rejects reuse of authorization idempotency keys", () => {
   const db = setup();
   try {
     const idempotencyKey = randomUUID();
-    evaluateAndRecordToolAuthorization(db, { idempotencyKey, request: request(), payload, now });
+    authorize(db, { idempotencyKey, request: request(), payload, now });
     assert.throws(
-      () => evaluateAndRecordToolAuthorization(db, { idempotencyKey, request: request(), payload, now }),
+      () => authorize(db, { idempotencyKey, request: request(), payload, now }),
       (error: unknown) => error instanceof ToolAuthorizationError && error.code === "IDEMPOTENCY_KEY_REUSED"
     );
     assert.equal((db.prepare("SELECT COUNT(*) AS count FROM tool_action_authorizations").get() as { count: number }).count, 1);
@@ -191,7 +199,7 @@ test("rejects malformed payloads before creating an authorization record", () =>
   const db = setup();
   try {
     assert.throws(
-      () => evaluateAndRecordToolAuthorization(db, {
+      () => authorize(db, {
         idempotencyKey: randomUUID(),
         request: request(),
         payload: { run: undefined },
@@ -215,7 +223,7 @@ test("matching founder approval authorizes only the exact submitted payload dige
       requestedBy: "human:research",
       actionType: "repository.read",
       target: "SIDON repository",
-      payloadDigest: createActionPayloadDigest(payload),
+      payloadDigest: createToolInvocationPayloadDigest("repository.read", "1.0.0", payload),
       expectedSideEffects: ["Read the approved repository paths"],
       estimatedCost: { amount: 0, currency: "USD" },
       policyVersion: "1.0.0",
@@ -230,7 +238,7 @@ test("matching founder approval authorizes only the exact submitted payload dige
       reason: "Approved the exact repository scope"
     }, founder);
 
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -253,7 +261,7 @@ test("matching founder approval authorizes only the exact submitted payload dige
 test("records a budget denial even for explicitly zero-cost actions", () => {
   const db = setup({ budget: false });
   try {
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -271,14 +279,14 @@ test("caller-supplied digest fields cannot override the broker-computed payload 
   const db = setup();
   try {
     const untrustedRequest = { ...request(), payloadDigest: "f".repeat(64) };
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: untrustedRequest,
       payload,
       now
     });
     assert.equal(result.decision.outcome, "allow");
-    assert.equal(result.payloadDigest, createActionPayloadDigest(payload));
+    assert.equal(result.payloadDigest, createToolInvocationPayloadDigest("repository.read", "1.0.0", payload));
     assert.notEqual(result.payloadDigest, untrustedRequest.payloadDigest);
   } finally {
     db.close();
@@ -289,7 +297,7 @@ test("caller-supplied digest fields cannot override the broker-computed payload 
 test("invocation start revalidates policy and creates a one-time durable receipt", () => {
   const db = setup();
   try {
-    const authorization = evaluateAndRecordToolAuthorization(db, {
+    const authorization = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -355,7 +363,7 @@ test("invocation start revalidates policy and creates a one-time durable receipt
 test("rechecks current grants immediately before invocation start", () => {
   const db = setup();
   try {
-    const authorization = evaluateAndRecordToolAuthorization(db, {
+    const authorization = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -387,7 +395,7 @@ test("rechecks current grants immediately before invocation start", () => {
 test("payload and adapter references must match the original authorization", () => {
   const db = setup();
   try {
-    const authorization = evaluateAndRecordToolAuthorization(db, {
+    const authorization = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -424,7 +432,7 @@ test("payload and adapter references must match the original authorization", () 
 test("interrupted invocations become unknown and require explicit reconciliation", () => {
   const db = setup();
   try {
-    const authorization = evaluateAndRecordToolAuthorization(db, {
+    const authorization = authorize(db, {
       idempotencyKey: randomUUID(),
       request: request(),
       payload,
@@ -487,7 +495,7 @@ test("uses the run's active reservation instead of double-counting reserved budg
     assert.equal(isBudgetAvailable(db, actionRequest, now), false);
     assert.equal(isBudgetReservationAvailable(db, { ...actionRequest, groupId }, now), true);
 
-    const result = evaluateAndRecordToolAuthorization(db, {
+    const result = authorize(db, {
       idempotencyKey: randomUUID(),
       request: actionRequest,
       payload,
@@ -505,7 +513,7 @@ test("human actions cannot borrow an agent run's reserved budget group", () => {
   const db = setup();
   try {
     assert.throws(
-      () => evaluateAndRecordToolAuthorization(db, {
+      () => authorize(db, {
         idempotencyKey: randomUUID(),
         request: request(),
         payload,
