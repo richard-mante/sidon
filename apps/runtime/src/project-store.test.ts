@@ -21,8 +21,8 @@ test("project registry creates venture-scoped projects and records immutable cre
     assert.equal(project.ventureId, scope.ventureId);
     assert.equal(project.status, "active");
     assert.deepEqual(listProjects(db, scope, "founder:local"), [project]);
-    const events = db.prepare("SELECT event_type, actor_id FROM project_events WHERE project_id=?").all(project.id);
-    assert.deepEqual(events, [{ event_type: "created", actor_id: "founder:local" }]);
+    const events = db.prepare("SELECT event_type, actor_id FROM project_events WHERE project_id=?").all(project.id) as Array<{ event_type: string; actor_id: string }>;
+    assert.deepEqual(events.map(event => ({ event_type: event.event_type, actor_id: event.actor_id })), [{ event_type: "created", actor_id: "founder:local" }]);
     assert.throws(() => db.prepare("UPDATE projects SET venture_id='other' WHERE id=?").run(project.id));
     assert.throws(() => db.prepare("DELETE FROM projects WHERE id=?").run(project.id));
     assert.throws(() => db.prepare("DELETE FROM project_events WHERE project_id=?").run(project.id));
