@@ -10,6 +10,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 use uuid::Uuid;
 
@@ -56,6 +57,7 @@ impl From<&RootRecord> for RootSummary {
 pub(crate) struct RepositoryRootRegistry {
     directory: PathBuf,
     file_path: PathBuf,
+    mutation_lock: Mutex<()>,
 }
 
 impl RepositoryRootRegistry {
@@ -71,6 +73,7 @@ impl RepositoryRootRegistry {
         Ok(Self {
             directory: app_data_dir.to_path_buf(),
             file_path: app_data_dir.join(REGISTRY_FILE),
+            mutation_lock: Mutex::new(()),
         })
     }
 
@@ -83,6 +86,7 @@ impl RepositoryRootRegistry {
         venture_id: &str,
         project_id: &str,
     ) -> Result<RootSummary, String> {
+        let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
         for value in [organization_id, venture_id, project_id] {
             if value.trim().is_empty() || value.len() > 128 {
                 return Err("A valid organization, venture and project scope is required.".to_string());
@@ -133,6 +137,7 @@ impl RepositoryRootRegistry {
     }
 
     pub(crate) fn list(&self, organization_id: &str, venture_id: &str, project_id: &str) -> Result<Vec<RootSummary>, String> {
+        let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
         Ok(self.read_records()?.iter()
             .filter(|record| record.organization_id == organization_id
                 && record.venture_id == venture_id
@@ -142,6 +147,7 @@ impl RepositoryRootRegistry {
     }
 
     pub(crate) fn revoke(&self, root_id: &str, organization_id: &str, venture_id: &str, project_id: &str) -> Result<RootSummary, String> {
+        let _guard = self.mutation_lock.lock().map_err(|_| "The repository registry is unavailable.".to_string())?;
         let mut records = self.read_records()?;
         let index = records.iter().position(|record| {
             record.id == root_id
