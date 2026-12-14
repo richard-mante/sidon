@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 const DEFAULT_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const MAX_PAYLOAD_DEPTH = 64;
@@ -104,4 +104,19 @@ export function createActionPayloadDigest(value: unknown, maxBytes = DEFAULT_MAX
   return createHash("sha256")
     .update(canonicalizeActionPayload(value, maxBytes), "utf8")
     .digest("hex");
+}
+
+
+/** Verifies a caller-supplied approval digest against the actual payload bytes. */
+export function assertActionPayloadDigest(value: unknown, expectedDigest: string): string {
+  if (!/^[a-f0-9]{64}$/i.test(expectedDigest)) {
+    throw new ActionPayloadError("INVALID_EXPECTED_DIGEST", "The expected action payload digest must be a 64-character SHA-256 hex string.");
+  }
+  const actualDigest = createActionPayloadDigest(value);
+  const expected = Buffer.from(expectedDigest, "hex");
+  const actual = Buffer.from(actualDigest, "hex");
+  if (!timingSafeEqual(actual, expected)) {
+    throw new ActionPayloadError("ACTION_PAYLOAD_DIGEST_MISMATCH", "The supplied digest does not match the exact action payload.");
+  }
+  return actualDigest;
 }
