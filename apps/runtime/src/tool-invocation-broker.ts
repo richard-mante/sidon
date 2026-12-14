@@ -156,6 +156,9 @@ export function evaluateAndRecordToolAuthorization(
   if (request.actorType === "agent" && (!request.agentRunId || !input.budgetReservationGroupId)) {
     throw new ToolAuthorizationError("AGENT_RUN_CONTEXT_REQUIRED", "Agent tool authorization must be bound to a live run and its reserved budget.");
   }
+  if (request.actorType !== "agent" && input.budgetReservationGroupId) {
+    throw new ToolAuthorizationError("UNEXPECTED_BUDGET_RESERVATION", "Only a governed agent run may consume its own reserved budget group.");
+  }
 
   const transaction = db.transaction(() => {
     const existing = db.prepare("SELECT id FROM tool_action_authorizations WHERE idempotency_key = ?")
