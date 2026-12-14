@@ -466,6 +466,15 @@ test("approval cannot authorize a higher or differently denominated estimated co
       reason: "Approve the exact deployment cost"
     }, { type: "founder", id: "founder" });
 
+    const lowerCost = { ...action(), estimatedCost: { amount: 1, currency: "USD" } };
+    const lowerDecision = evaluateStoredPolicyAction(db, lowerCost, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(lowerDecision.outcome, "allow");
+
     const higherCost = { ...action(), estimatedCost: { amount: 20, currency: "USD" } };
     const higherDecision = evaluateStoredPolicyAction(db, higherCost, {
       now: timestamp,
