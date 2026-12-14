@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
+import { z } from "zod";
 import { createOrganization, createVenture, initializeOrganizationStore } from "./organization-store.js";
 import { createOperation, getOperation, initializeOperationStore } from "./operation-store.js";
 import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
@@ -9,7 +10,8 @@ import { createPermissionGrant, initializePolicyStore } from "./policy-store.js"
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents } from "./agent-run-store.js";
-import { evaluateAndRecordToolAuthorization, beginToolInvocation, completeToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
+import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
+import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import {
   AgentRunWorkerError,
   claimAgentRun,
@@ -483,7 +485,7 @@ test("worker claims only ready operations and transitions them to running", () =
 });
 
 
-test("agent tool dispatch is bound to its live run lease, approved assignment and reserved budget", () => {
+test("agent tool dispatch is bound to its live run lease, approved assignment and reserved budget", async () => {
   const { db, scope, runId } = setup();
   try {
     const lease = claimAgentRun(db, {
@@ -515,28 +517,51 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
     });
     assert.equal(authorization.decision.outcome, "allow");
 
-    const started = beginToolInvocation(db, {
+    const registry = new ToolAdapterRegistry();
+    let adapterCalls = 0;
+    registry.register({
+      ref: "repository.read",
+      version: "1.0.0",
+      idempotency: "required",
+      inputSchema: z.object({
+        repository: z.string(),
+        paths: z.array(z.string()),
+        depth: z.number()
+      }).strict(),
+      invoke: async (input, context) => {
+        adapterCalls += 1;
+        assert.equal(context.authorizationId, authorization.authorizationId);
+        assert.ok(context.idempotencyKey);
+        assert.equal(input.repository, "workspace/project");
+        return {
+          outcome: "succeeded" as const,
+          receipt: { filesInspected: 12, reportArtifact: "artifact:research-brief" }
+        };
+      }
+    });
+    const invocationKey = randomUUID();
+    const dispatched = await dispatchAuthorizedToolInvocation(db, registry, {
       authorizationId: authorization.authorizationId,
       payload,
-      adapterRef: "repository.read",
-      idempotencyKey: randomUUID(),
+      idempotencyKey: invocationKey,
       workerId: lease.workerId,
       leaseToken: lease.leaseToken,
       now
     });
-    assert.equal(started.state, "started");
-    assert.equal(started.dispatch, true);
-    if (started.state !== "started") throw new Error("Expected the agent invocation to start.");
-
-    completeToolInvocation(db, {
-      receiptId: started.receiptId,
-      outcome: "succeeded",
-      receipt: { filesInspected: 12, reportArtifact: "artifact:research-brief" },
-      actorId: "adapter:repository.read",
-      now: "2026-12-13T20:01:00.000Z"
+    assert.equal(dispatched.state, "succeeded");
+    assert.equal(adapterCalls, 1);
+    const replay = await dispatchAuthorizedToolInvocation(db, registry, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      idempotencyKey: invocationKey,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      now
     });
-    assert.equal((db.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
-      .get(started.receiptId) as { state: string }).state, "succeeded");
+    assert.equal(replay.state, "replayed");
+    assert.equal(adapterCalls, 1);
+    assert.equal((db.prepare("SELECT state FROM tool_invocation_receipts WHERE authorization_id = ?")
+      .get(authorization.authorizationId) as { state: string }).state, "succeeded");
   } finally {
     db.close();
   }
