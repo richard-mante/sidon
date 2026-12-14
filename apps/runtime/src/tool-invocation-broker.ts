@@ -70,6 +70,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       authorization_id TEXT NOT NULL REFERENCES tool_action_authorizations(id),
       idempotency_key TEXT NOT NULL UNIQUE,
       adapter_ref TEXT NOT NULL,
+      adapter_version TEXT NOT NULL,
       payload_digest TEXT NOT NULL,
       state TEXT NOT NULL CHECK(state IN ('started', 'succeeded', 'failed', 'unknown')),
       receipt_json TEXT,
@@ -89,7 +90,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       occurred_at TEXT NOT NULL
     );
     CREATE TRIGGER IF NOT EXISTS tool_invocation_receipts_identity_immutable
-      BEFORE UPDATE OF authorization_id, idempotency_key, adapter_ref, payload_digest, started_at
+      BEFORE UPDATE OF authorization_id, idempotency_key, adapter_ref, adapter_version, payload_digest, started_at
       ON tool_invocation_receipts BEGIN
         SELECT RAISE(ABORT, 'tool invocation receipt identity is immutable');
       END;
@@ -265,6 +266,7 @@ export function beginToolInvocation(
     authorizationId: string;
     payload: unknown;
     adapterRef: string;
+    adapterVersion: string;
     idempotencyKey: string;
     now: string;
     workerId?: string;
@@ -276,6 +278,10 @@ export function beginToolInvocation(
   }
   if (!input.adapterRef.trim() || input.adapterRef.length > 128) {
     throw new ToolAuthorizationError("INVALID_ADAPTER_REF", "A non-empty adapter reference of at most 128 characters is required.");
+  }
+
+  if (!input.adapterVersion.trim() || input.adapterVersion.length > 64) {
+    throw new ToolAuthorizationError("INVALID_ADAPTER_VERSION", "A non-empty adapter version of at most 64 characters is required.");
   }
 
   const transaction = db.transaction(() => {
@@ -316,12 +322,13 @@ export function beginToolInvocation(
     }
 
     const existing = db.prepare(`
-      SELECT id, authorization_id, idempotency_key, adapter_ref, payload_digest, state
+      SELECT id, authorization_id, idempotency_key, adapter_ref, adapter_version, payload_digest, state
       FROM tool_invocation_receipts WHERE idempotency_key = ?
     `).get(input.idempotencyKey) as Row | undefined;
     if (existing) {
       if (String(existing.authorization_id) !== input.authorizationId ||
           String(existing.adapter_ref) !== input.adapterRef ||
+          String(existing.adapter_version) !== input.adapterVersion ||
           String(existing.payload_digest) !== digest) {
         throw new ToolAuthorizationError("INVOCATION_IDEMPOTENCY_CONFLICT", "The invocation idempotency key is already bound to a different authorization, adapter or payload.");
       }
@@ -330,6 +337,7 @@ export function beginToolInvocation(
         receiptId: String(existing.id),
         idempotencyKey: String(existing.idempotency_key),
         adapterRef: String(existing.adapter_ref),
+        adapterVersion: String(existing.adapter_version),
         replayed: true,
         dispatch: false
       } satisfies ToolInvocationStartResult;
@@ -361,10 +369,10 @@ export function beginToolInvocation(
     const receiptId = randomUUID();
     db.prepare(`
       INSERT INTO tool_invocation_receipts(
-        id, authorization_id, idempotency_key, adapter_ref, payload_digest,
+        id, authorization_id, idempotency_key, adapter_ref, adapter_version, payload_digest,
         state, receipt_json, error_code, started_at, completed_at
-      ) VALUES (?, ?, ?, ?, ?, 'started', NULL, NULL, ?, NULL)
-    `).run(receiptId, input.authorizationId, input.idempotencyKey, input.adapterRef, digest, input.now);
+      ) VALUES (?, ?, ?, ?, ?, ?, 'started', NULL, NULL, ?, NULL)
+    `).run(receiptId, input.authorizationId, input.idempotencyKey, input.adapterRef, input.adapterVersion, digest, input.now);
     db.prepare(`
       INSERT INTO tool_invocation_receipt_events(id, receipt_id, event_type, actor_id, payload_json, occurred_at)
       VALUES (?, ?, 'started', ?, ?, ?)
@@ -380,6 +388,7 @@ export function beginToolInvocation(
       receiptId,
       idempotencyKey: input.idempotencyKey,
       adapterRef: input.adapterRef,
+      adapterVersion: input.adapterVersion,
       replayed: false,
       dispatch: true,
       decision
@@ -509,6 +518,7 @@ export function getToolInvocationReceipt(db: Database.Database, receiptId: strin
   authorizationId: string;
   idempotencyKey: string;
   adapterRef: string;
+  adapterVersion: string;
   payloadDigest: string;
   state: ToolInvocationReceiptState;
   receipt: unknown | null;
@@ -523,6 +533,7 @@ export function getToolInvocationReceipt(db: Database.Database, receiptId: strin
     authorizationId: String(row.authorization_id),
     idempotencyKey: String(row.idempotency_key),
     adapterRef: String(row.adapter_ref),
+    adapterVersion: String(row.adapter_version),
     payloadDigest: String(row.payload_digest),
     state: String(row.state) as ToolInvocationReceiptState,
     receipt: row.receipt_json === null ? null : JSON.parse(String(row.receipt_json)) as unknown,
