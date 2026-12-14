@@ -416,6 +416,23 @@ mod tests {
     }
 
     #[test]
+    fn rejects_registry_lock_symlinks() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let temp = test_dir();
+            let app_data = temp.join("app-data");
+            fs::create_dir_all(&app_data).unwrap();
+            let target = temp.join("outside.lock");
+            fs::write(&target, "").unwrap();
+            symlink(&target, app_data.join(REGISTRY_LOCK_FILE)).unwrap();
+            let registry = RepositoryRootRegistry::new(&app_data).unwrap();
+            assert!(registry.list("org", "venture", "project").is_err());
+            let _ = fs::remove_dir_all(temp);
+        }
+    }
+
+    #[test]
     fn rejects_registry_symlinks() {
         #[cfg(unix)]
         {
