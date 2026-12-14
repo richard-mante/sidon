@@ -432,8 +432,11 @@ export function reconcileUnknownToolInvocation(
   }
 ): void {
   const receiptJson = canonicalizeActionPayload(input.receipt, 16 * 1024);
-  if (!input.reconciledBy.trim() || !input.reason.trim()) {
-    throw new ToolAuthorizationError("RECONCILIATION_CONTEXT_REQUIRED", "A reconciler identity and reason are required.");
+  if (!input.reconciledBy.trim() || input.reconciledBy.length > 128 || !input.reason.trim() || input.reason.length > 2000) {
+    throw new ToolAuthorizationError("RECONCILIATION_CONTEXT_REQUIRED", "A reconciler identity (max 128 characters) and reason (max 2000 characters) are required.");
+  }
+  if (input.errorCode !== undefined && (input.errorCode.trim().length === 0 || input.errorCode.length > 128)) {
+    throw new ToolAuthorizationError("INVALID_ERROR_CODE", "Invocation error codes must contain 1–128 characters.");
   }
   const transaction = db.transaction(() => {
     const row = db.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
