@@ -169,7 +169,8 @@
 - Added `apps/runtime/src/action-payload.ts` with deterministic JSON canonicalization and SHA-256 hashing for tool payloads.
 - Object keys are sorted; array order is preserved. The serializer rejects values that ordinary JSON serialization could omit or coerce, including undefined values, functions, symbols, BigInt, non-finite numbers, sparse arrays, accessors, custom prototypes and cyclic references.
 - Payload nesting is bounded to 64 levels and canonical UTF-8 input is limited to 1 MiB by default.
-- Added `assertActionPayloadDigest`, which validates the expected SHA-256 format, recomputes the digest from the supplied payload and compares digest bytes with a constant-time comparison.
-- Added regression tests for insertion-order invariance, array-order sensitivity, changed payload values, invalid JSON values, cycles, accessors, symbols, prototypes, depth/size limits and digest mismatch.
+- Digests are domain-separated with the explicit `sidon-json-c14n-v1` version prefix so a future canonicalization change can be introduced without silently reinterpreting existing approvals or receipts.
+- Added `assertActionPayloadDigest`, which validates the expected SHA-256 format, recomputes the versioned digest from the supplied payload and compares digest bytes with a constant-time comparison.
+- Added regression tests for insertion-order invariance, array-order sensitivity (including multi-digit indices), changed payload values, invalid JSON values, cycles, accessors, symbols, prototypes, depth/size limits and digest mismatch.
 - Important integration boundary: the existing policy evaluator still receives a digest field, not the raw tool payload. This utility is a building block, not yet a complete broker. The broker must call `assertActionPayloadDigest` on the exact adapter input before policy evaluation and before any side effect; callers must never be allowed to choose the digest independently of the payload.
 - No model or tool execution was enabled by this change. Tests have been authored but not executed in this environment.
