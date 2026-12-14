@@ -174,3 +174,15 @@
 - Added regression tests for insertion-order invariance, array-order sensitivity (including multi-digit indices), changed payload values, invalid JSON values, cycles, accessors, symbols, prototypes, depth/size limits and digest mismatch.
 - Important integration boundary: the existing policy evaluator still receives a digest field, not the raw tool payload. This utility is a building block, not yet a complete broker. The broker must call `assertActionPayloadDigest` on the exact adapter input before policy evaluation and before any side effect; callers must never be allowed to choose the digest independently of the payload.
 - No model or tool execution was enabled by this change. Tests have been authored but not executed in this environment.
+
+
+### Governed tool authorization boundary — schema 23
+
+- Added `tool-invocation-broker.ts` and migration 23. The broker accepts the actual structured tool payload separately from the policy request, canonicalizes it, computes its own versioned SHA-256 digest, and overwrites any caller-supplied digest field before schema validation and policy evaluation.
+- The policy decision is evaluated against current stored permission grants, founder approval state, active budget coverage and emergency-stop state inside an immediate SQLite transaction.
+- Both allow and deny outcomes are persisted as immutable authorization records with append-only evaluation events. The normalized policy request (including exact computed digest, scope, environment, risk, cost and policy version) is retained for audit; raw tool payload content is deliberately not persisted.
+- Authorization idempotency keys cannot be reused. Repeated attempts must be explicit and create a new audit record rather than silently replaying an old allow decision.
+- Added tests for an allowed bounded read, approval mismatch when the submitted payload differs from what the founder approved, successful exact-payload approval, emergency-stop denial, missing-budget denial for zero-cost work, caller-supplied digest override attempts, idempotency-key reuse and malformed payload rejection.
+- Database bootstrap/reopen tests now assert schema version 23 and the new authorization tables.
+- Critical boundary: this is an authorization decision/audit layer, not an execution dispatcher. It does not issue a reusable execution capability or call adapters. The next slice must add one-use invocation intents, durable side-effect receipts, adapter idempotency contracts and interrupted-invocation reconciliation; policy must be re-evaluated immediately before dispatch.
+- Tests and typecheck are authored but have not been executed in this environment. No runtime verification is claimed.
