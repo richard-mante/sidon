@@ -1,7 +1,7 @@
 # Repository inspection prerequisites
 
 **Date:** 2026-12-14  
-**Status:** Project metadata, project-scope enforcement, private native root registry, and scoped Linux folder-picker commands implemented; authenticated reverse broker and repository inspection remain outstanding.
+**Status:** Project metadata, project-scope enforcement, private native root registry, scoped Linux folder-picker commands, and desktop project/repository registration UI implemented; authenticated reverse broker and repository inspection remain outstanding.
 
 ## What the current repository provides
 
@@ -53,7 +53,7 @@ At registration and every read:
 
 1. Project registry and project-scope validation — implemented on the current branch.
 2. Add a dedicated Rust folder-selection command — Linux implementation completed; other desktop platforms remain outstanding.
-3. Persist an opaque project-to-root registration in the private native app-data registry — implemented. Keep absolute paths out of agent-visible project metadata and tool payloads.
+3. Persist an opaque project-to-root registration in the private native app-data registry — implemented; desktop register/list/revoke UI is connected. Keep absolute paths out of agent-visible project metadata and tool payloads.
 4. Add a narrowly scoped runtime read service that resolves only registered root IDs and enforces path containment and resource limits.
 5. Register the versioned `repository.read` adapter and test it against temporary roots, traversal, symlink escapes, unregistered roots, size limits, project/venture mismatch and revoked leases.
 
@@ -65,5 +65,5 @@ This is a source inspection and implementation record, not a runtime test. Nativ
 
 The native crate now includes an internal `RepositoryRootRegistry` foundation in `native/tauri/src-tauri/src/repository_roots.rs`. It persists canonical paths privately, returns opaque root IDs and safe summaries, scopes list/revoke operations to organization + venture + project, versions revocation, and uses restrictive Unix permissions and no-follow registry-file opens. Unit tests are authored for scope isolation, path non-disclosure, duplicate registration, revocation and registry symlink rejection.
 
-The native registry is exposed only through scoped Tauri commands. Registration and revocation are guarded by runtime project permissions and exact project lookup. Linux folder selection uses Zenity/KDialog. The authenticated native reverse broker and filesystem reader remain outstanding. Rust tests and manual Linux picker behavior remain unverified because no Rust toolchain or target desktop session is available in this implementation environment.
+The native registry is exposed only through scoped Tauri commands. Registration and revocation are guarded by runtime project permissions and exact project lookup. Linux folder selection uses Zenity/KDialog. The desktop venture overview now lists projects, creates projects for managers with project.manage, lists safe repository summaries for project.read, and exposes native register/revoke actions to project managers. The renderer never receives an absolute path. This is registration only: the authenticated native reverse broker and filesystem reader remain outstanding. See [Desktop project repository management](2026-12-14-desktop-project-repository-ui.md). Rust tests and manual Linux picker behavior remain unverified because no Rust toolchain or target desktop session is available in this implementation environment.
 
