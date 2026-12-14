@@ -110,7 +110,10 @@ impl RepositoryRootRegistry {
             .take(120)
             .collect::<String>();
 
-        let canonical_string = canonical.to_string_lossy().into_owned();
+        let canonical_string = canonical
+            .to_str()
+            .ok_or_else(|| "The selected folder path uses an unsupported encoding.".to_string())?
+            .to_string();
         let mut records = self.read_records()?;
         if records.iter().any(|record| {
             !record.revoked
