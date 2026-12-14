@@ -512,6 +512,7 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
       idempotencyKey: randomUUID(),
       request,
       payload,
+      adapterVersion: "1.0.0",
       budgetReservationGroupId: lease.reservationGroupId,
       now
     });
@@ -594,6 +595,7 @@ test("agent invocation cannot start without the live worker lease token", () => 
         requestedAt: now
       },
       payload,
+      adapterVersion: "1.0.0",
       budgetReservationGroupId: lease.reservationGroupId,
       now
     });
