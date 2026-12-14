@@ -219,3 +219,16 @@
 - Added an end-to-end store test that claims a real agent run, authorizes a read against its reserved budget, revalidates the exact live lease, starts a one-use invocation and records its receipt. A second test rejects a wrong lease token before any receipt is created.
 - The broker still does not call an adapter. The returned `dispatch: true` is a one-use durable start signal; replay returns `dispatch: false`. A future adapter dispatcher must consume that signal exactly once and pass the same idempotency key through to an idempotent adapter.
 - Tests/typecheck remain unexecuted. These are authored integration tests, not runtime verification.
+
+
+### Adapter registry and implementation-version binding
+
+- Added a typed `ToolAdapterRegistry` that accepts only explicitly registered adapters, requires a bounded reference/version and an idempotency-key contract, validates adapter inputs with Zod, and rejects schemas that silently transform the already-authorized payload.
+- Added `dispatchAuthorizedToolInvocation`: it resolves the exact authorized tool, checks the adapter version, asks the broker for a one-use durable dispatch receipt, invokes the adapter only when `dispatch: true`, and records the adapter result.
+- A successful adapter result becomes a succeeded receipt. A failure explicitly classified by the adapter as having no side effect becomes failed. Exceptions or uncertain outcomes become unknown; the dispatcher never automatically retries them.
+- Adapter implementations receive the exact durable idempotency key and receipt ID. Replays return the existing receipt without invoking the adapter again.
+- Authorization digests now bind the adapter reference, adapter version and canonical payload together. Founder approval must use `createToolInvocationPayloadDigest(toolRef, adapterVersion, payload)`; an adapter version change therefore invalidates the old digest/approval match.
+- Adapter versions are stored in immutable authorization records and invocation receipts. The registry rejects version drift before invocation, and an idempotency key cannot be reused against a different adapter version.
+- Updated the server recovery fixture for the version-pinned authorization/receipt schema. Tests cover successful adapter dispatch, replay without a second call, uncertain adapter failure, and rejection of payload-schema normalization.
+- The registry is an internal runtime capability only; no production adapter is registered yet and no runtime RPC exposes arbitrary adapter invocation. The first real adapter should be the bounded read-only repository inspector, with a trusted workspace-root mapping and strict path containment.
+- Tests and typecheck remain unexecuted in this environment. No build or runtime pass is claimed.
