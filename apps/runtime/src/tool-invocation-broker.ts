@@ -360,7 +360,7 @@ export function beginToolInvocation(
       input.authorizationId,
       decision.outcome,
       request.actorId,
-      JSON.stringify({ decisionCode: decision.code, payloadDigest: digest, adapterRef: input.adapterRef }),
+      JSON.stringify({ decisionCode: decision.code, payloadDigest: digest, adapterRef: input.adapterRef, adapterVersion: input.adapterVersion }),
       input.now
     );
     if (decision.outcome !== "allow") {
@@ -381,7 +381,7 @@ export function beginToolInvocation(
       randomUUID(),
       receiptId,
       request.actorId,
-      JSON.stringify({ authorizationId: input.authorizationId, adapterRef: input.adapterRef, payloadDigest: digest }),
+      JSON.stringify({ authorizationId: input.authorizationId, adapterRef: input.adapterRef, adapterVersion: input.adapterVersion, payloadDigest: digest }),
       input.now
     );
     return {
