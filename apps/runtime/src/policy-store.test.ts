@@ -453,6 +453,41 @@ test("approval cannot be reused for a different payload or operation", () => {
   }
 });
 
+test("approval cannot authorize a higher or differently denominated estimated cost", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approve the exact deployment cost"
+    }, { type: "founder", id: "founder" });
+
+    const higherCost = { ...action(), estimatedCost: { amount: 20, currency: "USD" } };
+    const higherDecision = evaluateStoredPolicyAction(db, higherCost, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(higherDecision.code, "APPROVAL_PAYLOAD_MISMATCH");
+
+    const differentCurrency = { ...action(), estimatedCost: { amount: 2, currency: "EUR" } };
+    const currencyDecision = evaluateStoredPolicyAction(db, differentCurrency, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(currencyDecision.code, "APPROVAL_PAYLOAD_MISMATCH");
+  } finally {
+    db.close();
+  }
+});
+
 test("expired approvals cannot authorize an action", () => {
   const db = setup();
   try {
