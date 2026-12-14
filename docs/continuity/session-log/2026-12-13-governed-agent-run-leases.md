@@ -122,3 +122,12 @@
 - No additional source change was justified by this static pass. These findings do not establish that migrations or SQL execute successfully; tests remain unexecuted.
 - Fresh PR metadata now reports `mergeable: true` but `mergeable_state: unstable`. The latest checks for exact head `7bf6b5b3c6c3b88f4d8af68af3c0df2707761525` (push run [#49174224419](https://github.com/richard-mante/sidon/actions/runs/49174224419), PR run [#49174229163](https://github.com/richard-mante/sidon/actions/runs/49174229163)) still fail in 1–2 seconds. Both jobs in each run report `runner_id: 0`, empty runner names and `steps: []`; no source-level output is available.
 - PR #179 remains open and unmerged. Do not merge based on the mergeable flag while checks are failing and no test output exists.
+
+
+### CI follow-up — latest documentation commit (00:08 UTC, 2026-12-14)
+
+- The documentation-only commit `e9d6a69fe0351575c3fb1cbc7df7620af147e1d8` triggered Phase 0 push run [#49182997904](https://github.com/richard-mante/sidon/actions/runs/49182997904).
+- The run initially appeared queued, but completed two seconds later with both runtime and desktop jobs failed. Raw job metadata again reports `runner_id: 0`, empty runner names/group, and `steps: []`; there is no source-level output.
+- The branch remains 42 commits ahead and 0 behind main. Main remains at `f89c75273a8438e6821deb6d734ac6b38fcdb8ff`.
+- PR metadata was refreshed; GitHub's mergeability field is inconsistent across refreshes (one response reports mergeable true / unstable; a later response reports mergeable false). Treat mergeability as unresolved and do not attempt a merge while checks fail before runner assignment.
+- The static migration/recovery review found no further justified source edits. No tests, typecheck, or build have been executed. PR #179 remains open and unmerged.
