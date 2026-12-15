@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
 pub const PROTOCOL_VERSION: u16 = 1;
-pub const MAX_FRAME_BYTES: usize = 16 * 1024;
+pub const MAX_REQUEST_FRAME_BYTES: usize = 16 * 1024;
+pub const MAX_RESPONSE_FRAME_BYTES: usize = 1_500 * 1024;
 pub const MAX_RELATIVE_PATH_BYTES: usize = 4096;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 
@@ -121,11 +122,19 @@ pub(crate) fn constant_time_equal(left: &[u8], right: &[u8]) -> bool {
 
 /// Read exactly one bounded frame: a four-byte big-endian length then JSON.
 pub(crate) fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, String> {
+    read_frame_with_limit(reader, MAX_REQUEST_FRAME_BYTES)
+}
+
+pub(crate) fn read_response_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, String> {
+    read_frame_with_limit(reader, MAX_RESPONSE_FRAME_BYTES)
+}
+
+fn read_frame_with_limit<R: Read>(reader: &mut R, maximum: usize) -> Result<Vec<u8>, String> {
     let mut header = [0_u8; 4];
     reader.read_exact(&mut header)
         .map_err(|_| "Repository broker frame header is incomplete.".to_string())?;
     let length = u32::from_be_bytes(header) as usize;
-    if length == 0 || length > MAX_FRAME_BYTES {
+    if length == 0 || length > maximum {
         return Err("Repository broker frame exceeds the protocol limit.".into());
     }
     let mut payload = vec![0_u8; length];
@@ -135,7 +144,15 @@ pub(crate) fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, String> {
 }
 
 pub(crate) fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), String> {
-    if payload.is_empty() || payload.len() > MAX_FRAME_BYTES || payload.len() > u32::MAX as usize {
+    write_frame_with_limit(writer, payload, MAX_REQUEST_FRAME_BYTES)
+}
+
+pub(crate) fn write_response_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), String> {
+    write_frame_with_limit(writer, payload, MAX_RESPONSE_FRAME_BYTES)
+}
+
+fn write_frame_with_limit<W: Write>(writer: &mut W, payload: &[u8], maximum: usize) -> Result<(), String> {
+    if payload.is_empty() || payload.len() > maximum || payload.len() > u32::MAX as usize {
         return Err("Repository broker response exceeds the protocol limit.".into());
     }
     writer.write_all(&(payload.len() as u32).to_be_bytes())
@@ -185,7 +202,7 @@ mod tests {
         assert!(invalid.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut invalid = request();
         invalid.relative_path = "../outside".into();
-        assert!(invalid.validate(b"fresh-secret").is_err());
+        assert!(invalid.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut invalid = request();
         invalid.relative_path = r"src\..\outside".into();
         assert!(invalid.validate(b"fresh-secret").is_err());
@@ -240,6 +257,11 @@ mod tests {
         let mut encoded = Vec::new();
         write_frame(&mut encoded, payload).unwrap();
         assert_eq!(read_frame(&mut Cursor::new(encoded)).unwrap(), payload);
+
+        let large_payload = vec![b'x'; 32 * 1024];
+        let mut large_encoded = Vec::new();
+        write_response_frame(&mut large_encoded, &large_payload).unwrap();
+        assert_eq!(read_response_frame(&mut Cursor::new(large_encoded)).unwrap(), large_payload);
 
         let mut oversized = Cursor::new(((MAX_FRAME_BYTES + 1) as u32).to_be_bytes().to_vec());
         assert!(read_frame(&mut oversized).is_err());
