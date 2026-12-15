@@ -434,10 +434,18 @@ export function authorizeRepositoryRead(
     now: string;
   }
 ): { runId: string; workerId: string; assignmentId: string; reservationGroupId: string } {
-  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId, input.rootId, input.relativePath]) {
+  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId, input.rootId]) {
     if (!value.trim() || value.length > 128) {
       throw new ToolAuthorizationError("INVALID_REPOSITORY_READ_SCOPE", "Repository read authorization requires valid invocation and project scope identifiers.");
     }
+  }
+  if (!input.relativePath.trim() || input.relativePath.length > 4096 ||
+      input.relativePath.includes(String.fromCharCode(0)) || input.relativePath.startsWith("/") ||
+      input.relativePath.startsWith("\\") || input.relativePath.includes(":") ||
+      input.relativePath.split(/[\\/]/).some((part) => !part || part === "." || part === "..") ||
+      !Number.isSafeInteger(input.rootVersion) || input.rootVersion < 1 ||
+      !Number.isInteger(input.maxBytes) || input.maxBytes < 1 || input.maxBytes > 256 * 1024) {
+    throw new ToolAuthorizationError("INVALID_REPOSITORY_READ_SCOPE", "Repository read path, root version or byte limit is invalid.");
   }
   const nowMs = Date.parse(input.now);
   if (!Number.isFinite(nowMs)) {
@@ -533,7 +541,7 @@ export function authorizeRepositoryRead(
       input.now
     );
     if (decision.outcome !== "allow") {
-      throw new ToolAuthorizationError("REPOSITORY_READ_POLICY_DENIED", "Current policy no longer permits this repository read.");
+      return { denied: true as const };
     }
     return {
       runId: request.agentRunId,
@@ -542,7 +550,11 @@ export function authorizeRepositoryRead(
       reservationGroupId: active.reservationGroupId
     };
   });
-  return transaction.immediate();
+  const result = transaction.immediate();
+  if ("denied" in result) {
+    throw new ToolAuthorizationError("REPOSITORY_READ_POLICY_DENIED", "Current policy no longer permits this repository read.");
+  }
+  return result;
 }
 
 /** Records a completed adapter call. Receipt metadata is bounded and JSON-only. */
