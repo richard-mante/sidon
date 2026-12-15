@@ -189,6 +189,46 @@ test("queued run polling is bounded and excludes claimed runs", () => {
   }
 });
 
+test("model worker leaves unconfigured and unsupported queued runs untouched", async () => {
+  const unconfigured = setup();
+  try {
+    const result = await runNextQueuedAgentRun(unconfigured.db, {
+      workerId: "worker:model-filter",
+      supportedTaskTypes: ["planning"],
+      requirePinnedModelProfile: true,
+      execute: async () => ({ summary: "must not run", evidenceRefs: [] }),
+      invokeTool: async () => { throw new Error("must not invoke tools"); }
+    });
+    assert.equal(result.state, "idle");
+    assert.deepEqual(result.skipped, [{
+      runId: unconfigured.runId,
+      code: "AGENT_MODEL_PROFILE_UNAVAILABLE"
+    }]);
+    assert.equal(getAgentRun(unconfigured.db, unconfigured.runId)?.status, "queued");
+  } finally {
+    unconfigured.db.close();
+  }
+
+  const unsupported = setup();
+  try {
+    const result = await runNextQueuedAgentRun(unsupported.db, {
+      workerId: "worker:model-filter",
+      supportedTaskTypes: ["agentic_coding"],
+      requirePinnedModelProfile: true,
+      execute: async () => ({ summary: "must not run", evidenceRefs: [] }),
+      invokeTool: async () => { throw new Error("must not invoke tools"); }
+    });
+    assert.equal(result.state, "idle");
+    assert.deepEqual(result.skipped, [{
+      runId: unsupported.runId,
+      code: "AGENT_TASK_UNSUPPORTED"
+    }]);
+    assert.equal(getAgentRun(unsupported.db, unsupported.runId)?.status, "queued");
+  } finally {
+    unsupported.db.close();
+  }
+});
+
 test("agent worker hands successful execution evidence to independent verification", async () => {
   const { db, runId } = setup();
   try {
