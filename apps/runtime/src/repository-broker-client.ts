@@ -224,12 +224,12 @@ export function createRepositoryBrokerClient(input: {
       }
       const inventory = parsed as Record<string, unknown>;
       if (!Array.isArray(inventory.relativePaths) ||
-          !inventory.relative_paths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096) ||
+          !inventory.relativePaths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096) ||
           typeof inventory.truncated !== "boolean" ||
-          inventory.relative_paths.length > maxEntries) {
+          inventory.relativePaths.length > maxEntries) {
         throw new Error("Repository broker inventory violates the response contract.");
       }
-      return { relativePaths: inventory.relative_paths as string[], truncated: inventory.truncated };
+      return { relativePaths: inventory.relativePaths as string[], truncated: inventory.truncated };
     }
   };
 }
