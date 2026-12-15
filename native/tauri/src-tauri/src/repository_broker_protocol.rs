@@ -80,6 +80,49 @@ impl RepositoryReadRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct RepositoryInventoryRequest {
+    pub version: u16,
+    pub request_id: String,
+    pub capability: String,
+    pub operation: String,
+    pub organization_id: String,
+    pub venture_id: String,
+    pub project_id: String,
+    pub root_id: String,
+    pub root_version: u64,
+    pub invocation_id: String,
+    pub max_depth: usize,
+    pub max_entries: usize,
+}
+
+impl RepositoryInventoryRequest {
+    pub(crate) fn validate(&self, expected_capability: &[u8]) -> Result<(), String> {
+        if self.version != PROTOCOL_VERSION || self.operation != "repository.inventory" {
+            return Err("Unsupported repository broker protocol operation.".into());
+        }
+        for value in [
+            &self.request_id, &self.organization_id, &self.venture_id,
+            &self.project_id, &self.root_id, &self.invocation_id,
+        ] {
+            if value.trim().is_empty() || value.len() > 128 {
+                return Err("Repository broker request contains an invalid identifier.".into());
+            }
+        }
+        if self.root_version == 0 || !(1..=8).contains(&self.max_depth) ||
+            !(1..=5000).contains(&self.max_entries) {
+            return Err("Repository inventory request exceeds a supported limit.".into());
+        }
+        if self.capability.len() != 64 || expected_capability.len() != 64 ||
+            !self.capability.bytes().all(|byte| byte.is_ascii_hexdigit()) ||
+            !constant_time_equal(self.capability.as_bytes(), expected_capability) {
+            return Err("Repository broker authentication failed.".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct RepositoryReadResponse {
     pub version: u16,
     pub request_id: String,
