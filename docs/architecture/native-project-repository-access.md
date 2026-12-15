@@ -58,8 +58,8 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 - The runtime creates a private `ToolAdapterRegistry` and registers `repository.read@1.0.0`.
 - The adapter passes its durable receipt ID as the broker invocation identity.
 - Tool adapters can now return transient output separately from the durable receipt; the source text is not persisted in the receipt.
-- `dispatchRuntimeToolInvocation` is an internal runtime entry point for a governed agent executor. It is not a renderer RPC.
-- The current repository does not yet connect this entry point to a complete agent execution loop. Therefore, repository inspection is not yet an end-to-end agent capability and must not be advertised as enabled.
+- `executeAgentToolInvocation` is an internal governed orchestration entry point: it validates the worker lease, records the exact payload authorization and dispatches through the adapter registry. `dispatchRuntimeToolInvocation` remains the lower-level dispatch primitive. Neither is a renderer RPC.
+- The current repository still has no complete agent execution loop/scheduler that calls this orchestration entry point. Therefore, repository inspection is not yet an end-to-end agent capability and must not be advertised as enabled.
 
 ## Remaining work
 
