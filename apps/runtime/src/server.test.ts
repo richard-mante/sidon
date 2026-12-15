@@ -709,6 +709,47 @@ test("creates and reads a persisted agent profile only within its authorized ven
  assert.equal((fetched.result as {agent:{profile:{name:string}}}).agent.profile.name,"Market Research Analyst");
 });
 
+test("agent profiles accept only active project scopes within their venture", async () => {
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const createdProject=await request("projects.create",{
+  scope,name:"Research Workspace",slug:"research-workspace",description:"Project-scoped agent research"
+ });
+ assert.equal(createdProject.ok,true);
+ const projectId=(createdProject.result as {project:{id:string}}).project.id;
+ const createdAgent=await request("agents.create",{
+  scope:{...scope,projectIds:[projectId]},
+  agentId:"agent:project:research",
+  name:"Project Researcher",
+  role:"repository-researcher",
+  toolRefs:["repository.inventory","repository.read"],
+  learningObjectives:["Inspect only explicitly assigned project repositories"]
+ });
+ assert.equal(createdAgent.ok,true);
+ const profile=(createdAgent.result as {agent:{profile:{scope:{projectIds:string[]}}}}).agent.profile;
+ assert.deepEqual(profile.scope.projectIds,[projectId]);
+
+ const otherWorkspace=await request("workspaces.create",{
+  name:"Foreign Project Scope",
+  slug:"foreign-project-scope",
+  initialVenture:{name:"Foreign Venture",slug:"foreign-venture"}
+ });
+ const other=(otherWorkspace.result as {organization:{id:string};venture:{id:string}});
+ const foreignProject=await request("projects.create",{
+  scope:{organizationId:other.organization.id,ventureId:other.venture.id},
+  name:"Foreign Project",slug:"foreign-project",description:"Must not cross scopes"
+ });
+ assert.equal(foreignProject.ok,true);
+ const foreignProjectId=(foreignProject.result as {project:{id:string}}).project.id;
+ const rejected=await request("agents.create",{
+  scope:{...scope,projectIds:[foreignProjectId]},
+  agentId:"agent:project:foreign",
+  name:"Foreign Scope Agent",
+  role:"repository-researcher"
+ });
+ assert.equal(rejected.ok,false);
+ assert.equal(rejected.error?.code,"PROJECT_SCOPE_NOT_ACTIVE");
+});
+
 test("prevents duplicate initial agent profiles and rejects cross-venture agent reads",async()=>{
  const payload={
   scope:{organizationId:"founder",ventureId:"sandbox"},
