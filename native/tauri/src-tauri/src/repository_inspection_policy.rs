@@ -72,7 +72,7 @@ fn suspicious_secret_line(line: &str) -> bool {
     let trimmed = lower.trim_start();
     let assignment = [
         "password", "passwd", "secret", "api_key", "apikey", "access_key",
-        "private_key", "client_secret", "token",
+        "private_key", "client_secret", "token", "database_url", "connection_string", "dsn",
     ].iter().any(|needle| {
         lower.contains(needle)
             && (lower.contains('=') || lower.contains(':'))
