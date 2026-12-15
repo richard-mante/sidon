@@ -69,6 +69,14 @@ export function registerRepositoryReadAdapter(
             receipt: { completedFiles: files.length, totalBytes, failedPath: relativePath }
           };
         }
+        const perFileLimit = Math.min(input.maxBytes ?? MAX_FILE_BYTES, MAX_TOTAL_BYTES - totalBytes);
+        if (perFileLimit < 1) {
+          return {
+            outcome: "failed_no_effect",
+            errorCode: "REPOSITORY_AGGREGATE_LIMIT",
+            receipt: { completedFiles: files.length, totalBytes, failedPath: relativePath }
+          };
+        }
         let content: Buffer;
         try {
           content = await broker.readFile({
@@ -79,7 +87,7 @@ export function registerRepositoryReadAdapter(
             rootVersion: input.rootVersion,
             invocationId: context.receiptId,
             relativePath,
-            maxBytes: input.maxBytes ?? MAX_FILE_BYTES,
+            maxBytes: perFileLimit,
             timeoutMs: Math.min(10_000, remainingMs)
           });
         } catch {
