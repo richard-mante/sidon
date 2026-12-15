@@ -19,7 +19,8 @@ import {
   heartbeatAgentRunLease,
   initializeAgentRunWorkerStore,
   recoverExpiredAgentRunLease,
-  assertAgentRunActiveForRepositoryRead
+  assertAgentRunActiveForRepositoryRead,
+  submitAgentRunForVerification
 } from "./agent-run-worker.js";
 
 const now = "2026-12-13T20:00:00.000Z";
