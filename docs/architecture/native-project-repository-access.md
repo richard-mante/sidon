@@ -51,7 +51,8 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 - Sensitive path exclusions, strict text decoding and conservative secret redaction are applied before return.
 - The current secret filter is heuristic defence in depth, not a complete secret scanner.
 - The native broker handles one explicitly requested file per request; the governed adapter can submit an approved list of up to 20 explicit relative paths sequentially.
-- The adapter enforces a 1 MiB aggregate returned-byte ceiling and a 30-second total deadline, with per-request socket deadlines. It does not enumerate directories or recursively scan a repository. Cancellation is currently deadline/connection-close based rather than a separate cancellation protocol.
+- A native-only directory inventory primitive now enumerates regular-file relative paths using descriptor-relative directory handles, refuses symlinks, prunes excluded paths before descent, caps depth at 8, file results at 5,000 and total visited entries at 20,000. It reports depth truncation explicitly and fails rather than silently returning a partial result at the file/entry ceiling.
+- The inventory primitive is not yet exposed through the broker protocol or registered as a runtime tool. It does not read file contents. Explicit multi-file reads retain the 1 MiB aggregate returned-byte ceiling and 30-second total deadline. Cancellation is currently deadline/connection-close based rather than a separate cancellation protocol.
 
 ## Runtime adapter status
 
@@ -64,7 +65,7 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 ## Remaining work
 
 1. Connect the governed adapter dispatch entry point to the actual agent execution/worker loop, including authorization creation and lease credentials.
-2. Add a bounded directory inventory operation and ignored-directory rules. Explicit multi-file reads now have a 20-file, 1 MiB aggregate and 30-second deadline; a dedicated cancellation protocol remains outstanding.
+2. Expose the native bounded directory inventory primitive through the broker protocol and a separately authorized runtime tool. Add an explicit cancellation protocol. The native inventory primitive exists but is not yet agent-accessible.
 3. Persist structured inspection evidence/provenance without storing raw source content or absolute paths.
 4. Strengthen secret scanning and add adversarial tests for credential leakage, payload substitution, stale/replayed receipts, lease expiry, root revocation, wrong PID/UID, malformed frames, symlink races and runtime restarts.
 5. Run Rust tests/build, runtime TypeScript tests/type checks and Linux desktop integration tests. Tests authored in this branch have not been executed; no build/test pass is claimed.
@@ -75,4 +76,4 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 - No agent-supplied absolute paths.
 - No default access to the SIDON checkout.
 - No shell, write, execution, dependency installation, network or implicit git capability.
-- No recursive repository inventory until aggregate limits and cancellation are implemented.
+- No agent-accessible directory inventory until broker authorization, protocol framing and runtime adapter integration are complete.
