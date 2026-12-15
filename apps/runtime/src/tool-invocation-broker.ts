@@ -477,6 +477,11 @@ export function authorizeRepositoryRead(
       throw new ToolAuthorizationError("REPOSITORY_AUTHORIZED_PAYLOAD_MISSING", "The durable authorization does not contain its exact approved tool payload.");
     }
     const payload = authorizedPayload.payload as Record<string, unknown> | undefined;
+    const authorizedPaths = typeof payload?.relativePath === "string"
+      ? [payload.relativePath]
+      : Array.isArray(payload?.relativePaths)
+        ? payload.relativePaths.filter((path): path is string => typeof path === "string")
+        : [];
     const authorizedMaxBytes = typeof payload?.maxBytes === "number" ? payload.maxBytes : 256 * 1024;
     if (authorizedPayload.adapterRef !== "repository.read" ||
         authorizedPayload.adapterVersion !== String(row.adapter_version) ||
@@ -485,7 +490,9 @@ export function authorizeRepositoryRead(
         payload?.projectId !== input.projectId ||
         payload?.rootId !== input.rootId ||
         payload?.rootVersion !== input.rootVersion ||
-        payload?.relativePath !== input.relativePath ||
+        authorizedPaths.length < 1 ||
+        authorizedPaths.length > 20 ||
+        !authorizedPaths.includes(input.relativePath) ||
         !Number.isInteger(input.maxBytes) ||
         input.maxBytes < 1 ||
         input.maxBytes > authorizedMaxBytes) {
