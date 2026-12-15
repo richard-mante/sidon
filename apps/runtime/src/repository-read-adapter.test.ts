@@ -79,6 +79,36 @@ test("repository read adapter applies bounded multi-file output and per-call dea
   assert.equal(JSON.stringify(result.receipt).includes("content:src"), false);
 });
 
+test("repository read adapter stops when aggregate bytes exceed the batch budget", async () => {
+  let reads = 0;
+  const broker: RepositoryBrokerClient = {
+    async readFile() {
+      reads += 1;
+      return Buffer.alloc(256 * 1024, 0x61);
+    }
+  };
+  const registry = new ToolAdapterRegistry();
+  registerRepositoryReadAdapter(registry, broker);
+  const adapter = registry.resolve("repository.read");
+  const input = repositoryReadInputSchema.parse({
+    organizationId: "org",
+    ventureId: "venture",
+    projectId: "project",
+    rootId: "root",
+    rootVersion: 1,
+    relativePaths: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"]
+  });
+  const result = await adapter.invoke(input, {
+    authorizationId: "authorization-3",
+    receiptId: "receipt-3",
+    idempotencyKey: "idempotency-3"
+  });
+  assert.equal(result.outcome, "failed_no_effect");
+  if (result.outcome !== "failed_no_effect") throw new Error("Expected aggregate limit rejection.");
+  assert.equal(result.errorCode, "REPOSITORY_AGGREGATE_LIMIT");
+  assert.equal(reads, 5);
+});
+
 test("repository read input requires exactly one unique path selection", () => {
   const base = {
     organizationId: "org",
