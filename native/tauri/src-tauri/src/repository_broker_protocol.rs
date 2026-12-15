@@ -47,10 +47,17 @@ impl RepositoryReadRequest {
                 return Err("Repository broker request contains an invalid identifier.".into());
             }
         }
+        let path_is_safe = !self.relative_path.is_empty()
+            && self.relative_path.len() <= MAX_RELATIVE_PATH_BYTES
+            && !self.relative_path.as_bytes().contains(&0)
+            && !self.relative_path.starts_with('/')
+            && !self.relative_path.starts_with('\\')
+            && !self.relative_path.contains(':')
+            && !self.relative_path.split(['/', '\\']).any(|part| {
+                part.is_empty() || part == "." || part == ".."
+            });
         if self.root_version == 0
-            || self.relative_path.is_empty()
-            || self.relative_path.len() > MAX_RELATIVE_PATH_BYTES
-            || self.relative_path.as_bytes().contains(&0)
+            || !path_is_safe
             || self.max_bytes == 0
             || self.max_bytes > MAX_FILE_BYTES
         {
@@ -151,9 +158,10 @@ mod tests {
         assert!(invalid.validate(b"fresh-secret").is_err());
         let mut invalid = request();
         invalid.relative_path = "../outside".into();
-        // Path containment is enforced by the native reader; wire validation
-        // still rejects malformed lengths and NULs before dispatch.
-        assert!(invalid.validate(b"fresh-secret").is_ok());
+        assert!(invalid.validate(b"fresh-secret").is_err());
+        let mut invalid = request();
+        invalid.relative_path = r"src\..\outside".into();
+        assert!(invalid.validate(b"fresh-secret").is_err());
         let mut invalid = request();
         invalid.relative_path = "x".repeat(MAX_RELATIVE_PATH_BYTES + 1);
         assert!(invalid.validate(b"fresh-secret").is_err());
