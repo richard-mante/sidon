@@ -16,7 +16,7 @@ Run idempotency is based on the original run request. Replaying the same idempot
 
 ## Migration and compatibility
 
-Migration 26 adds the task type and optional model-profile snapshot columns to existing `agent_runs` tables. Existing runs are assigned the `planning` task type and retain no model-profile snapshot. New databases create the columns with the run table and the migration safely detects that they already exist.
+Migration 26 adds the task type and optional model-profile snapshot columns to the `agent_runs` table after its original creation migration. It applies to both upgraded and newly bootstrapped databases. Existing runs receive the `planning` task type and retain no model-profile snapshot.
 
 This change connects durable model routing to the worker execution context. It does not yet implement the Ollama agent executor, prompt construction, tool-call parsing, model capability probing, or automatic worker startup.
 
