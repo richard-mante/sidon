@@ -131,6 +131,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { recoverInterruptedToolInvocations } from "./tool-invocation-broker.js";
+import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
@@ -152,7 +153,20 @@ import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, changeAuthenticatedIdentityPassword, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listAuthenticatedSessions, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, revokeOwnedAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
-type Options = { socketPath: string; databasePath: string; capability: string };
+type Options = {
+  socketPath: string;
+  databasePath: string;
+  capability: string;
+  repositoryBrokerSocketPath: string;
+  repositoryBrokerCapability: string;
+};
+
+const repositoryBrokerClients = new WeakMap<Server, RepositoryBrokerClient>();
+
+/** Internal runtime integration point; not exposed through the renderer protocol. */
+export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClient | undefined {
+  return repositoryBrokerClients.get(server);
+}
 
 const send = (socket: Socket, response: RuntimeResponse) =>
   socket.write(JSON.stringify(response) + "\n");
@@ -1797,9 +1811,15 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   // before accepting requests; never replay an invocation whose outcome is unknown.
   recoverInterruptedToolInvocations(db, new Date().toISOString());
   const capability = Buffer.from(options.capability);
+  const repositoryBrokerClient = createRepositoryBrokerClient({
+    socketPath: options.repositoryBrokerSocketPath,
+    capability: options.repositoryBrokerCapability
+  });
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));
+  repositoryBrokerClients.set(server, repositoryBrokerClient);
   server.once("close", () => {
+    repositoryBrokerClients.delete(server);
     db.close();
     if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   });
