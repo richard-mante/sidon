@@ -45,6 +45,10 @@ test("runtime database migration is safe to run again on an existing database", 
       assert.equal(runColumns.has("task_type"), true);
       assert.equal(runColumns.has("model_profile_id"), true);
       assert.equal(runColumns.has("model_profile_version"), true);
+      const runColumns = new Set((second.pragma("table_info(agent_runs)") as Array<{ name: string }>).map(column => column.name));
+      assert.equal(runColumns.has("task_type"), true);
+      assert.equal(runColumns.has("model_profile_id"), true);
+      assert.equal(runColumns.has("model_profile_version"), true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversation_messages'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_sources'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_documents'").get() !== undefined, true);
