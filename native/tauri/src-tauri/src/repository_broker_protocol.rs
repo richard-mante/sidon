@@ -153,7 +153,7 @@ mod tests {
         RepositoryReadRequest {
             version: PROTOCOL_VERSION,
             request_id: "request-1".into(),
-            capability: "fresh-secret".into(),
+            capability: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
             operation: "repository.read".into(),
             organization_id: "org".into(),
             venture_id: "venture".into(),
@@ -168,21 +168,21 @@ mod tests {
 
     #[test]
     fn accepts_only_the_fixed_authenticated_read_contract() {
-        assert!(request().validate(b"fresh-secret").is_ok());
-        assert!(request().validate(b"other-secret").is_err());
+        assert!(request().validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_ok());
+        assert!(request().validate(b"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").is_err());
         let mut unknown = request();
         unknown.operation = "filesystem.read".into();
-        assert!(unknown.validate(b"fresh-secret").is_err());
+        assert!(unknown.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut stale = request();
         stale.version += 1;
-        assert!(stale.validate(b"fresh-secret").is_err());
+        assert!(stale.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
     }
 
     #[test]
     fn rejects_invalid_scope_identifiers_and_limits() {
         let mut invalid = request();
         invalid.project_id.clear();
-        assert!(invalid.validate(b"fresh-secret").is_err());
+        assert!(invalid.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut invalid = request();
         invalid.relative_path = "../outside".into();
         assert!(invalid.validate(b"fresh-secret").is_err());
