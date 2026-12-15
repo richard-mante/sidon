@@ -268,6 +268,37 @@ mod tests {
     }
 
     #[test]
+    fn inventory_request_is_separately_authenticated_and_bounded() {
+        let request = RepositoryInventoryRequest {
+            version: PROTOCOL_VERSION,
+            request_id: "inventory-1".into(),
+            capability: "a".repeat(64),
+            operation: "repository.inventory".into(),
+            organization_id: "org".into(),
+            venture_id: "venture".into(),
+            project_id: "project".into(),
+            root_id: "root".into(),
+            root_version: 1,
+            invocation_id: "invocation".into(),
+            max_depth: 8,
+            max_entries: 5000,
+        };
+        assert!(request.validate("a".repeat(64).as_bytes()).is_ok());
+        let mut invalid = request.clone();
+        invalid.operation = "repository.read".into();
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request.clone();
+        invalid.max_depth = 9;
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request.clone();
+        invalid.max_entries = 5001;
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request;
+        invalid.project_id.clear();
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+    }
+
+    #[test]
     fn response_validation_binds_request_and_enforces_bounded_exclusive_shapes() {
         let response = RepositoryReadResponse {
             version: PROTOCOL_VERSION,
