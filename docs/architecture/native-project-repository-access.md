@@ -1,11 +1,11 @@
 # Native project repository access boundary
 
 **Date:** 2026-12-14  
-**Status:** Architecture decision; implementation not yet started.
+**Status:** Partially implemented on `implementation/agent-run-leases`; repository reads remain disabled.
 
 ## Context
 
-The project registry and agent invocation broker run in the Node runtime. The native Tauri host supervises that runtime and owns the desktop process boundary. The runtime currently receives a database path, a private Unix socket path and a launch capability. Its working directory is the SIDON monorepo root. There is no native-to-runtime callback channel and no registered user repository root.
+The native Tauri host supervises the Node runtime and owns host filesystem authority. The runtime has a private Unix socket for native-to-runtime requests, but no reverse native broker is connected yet. The native host now has a private project-root registry, a descriptor-relative single-file reader, and a bounded protocol contract. The runtime still has no repository-content capability.
 
 A project ID is not filesystem authority. The renderer and agent must never be able to submit an arbitrary absolute path and thereby obtain local file access.
 
@@ -20,7 +20,7 @@ Split repository access into two cooperating trust boundaries:
 
 ## Required native/runtime channel
 
-The current bridge is one-way from Tauri commands into the runtime. The repository reader therefore needs a dedicated reverse request channel rather than a direct filesystem call from Node:
+The current bridge is one-way from Tauri commands into the runtime. The repository reader therefore needs a dedicated reverse request channel rather than a direct filesystem call from Node. The protocol module now defines version 1, a 16 KiB maximum frame, a single `repository.read` operation, exact project/root/version/invocation fields, a bounded relative path and per-file limit, strict unknown-field rejection, and capability comparison. Its framing and validation tests are authored but not executed. The remaining transport requirements are:
 
 - Create a private Unix-domain socket in the native app-data runtime directory with directory/socket permissions restricted to the current user.
 - Generate a fresh random broker capability for each runtime process start and transfer it through an inherited file descriptor, not command-line arguments or renderer state.
@@ -55,14 +55,14 @@ The policy-authorized payload digest must cover at least:
 
 Immediately before native dispatch, the runtime must revalidate the live run lease and current project/registration scope. Native broker requests must carry the exact authorization/receipt identity so that a stale or replayed request cannot be treated as a new authorized read. Replays return the existing receipt and never dispatch again.
 
-## Implementation sequence
+## Implementation status and sequence
 
-1. Resolve and lock the Tauri Rust folder-picker dependency using the actual supported toolchain; do not hand-edit Cargo.lock.
-2. Implement native-only folder selection and a private root registry with opaque IDs, explicit project association, list/revoke operations and no path leakage.
-3. Add the narrow authenticated native read broker and its adversarial protocol tests.
-4. Add the versioned runtime repository.read adapter, schema validation, policy binding, redaction and evidence receipt.
-5. Test traversal, symlink escape, root replacement, permission changes, archived projects, revocation races, oversized inputs/outputs, malformed broker messages, process restart, duplicate invocation, interrupted reads and unknown outcomes.
-6. Only then expose the founder workflow for connecting a local repository to a project.
+1. **Implemented, unverified:** Linux-native folder picker, private root registry, opaque scoped IDs, list/revoke operations and exact-project authorization.
+2. **Implemented, unverified:** descriptor-relative single-file reader with no-follow traversal, root device/inode verification, regular-file-only reads and per-file bounds.
+3. **Protocol contract implemented, unverified:** fixed versioned read request/response types, bounded length-prefixed frames, strict JSON fields, capability validation and portable traversal rejection.
+4. **Outstanding:** start a private native Unix socket listener, pass a fresh broker capability to the runtime over a dedicated inherited descriptor, authenticate peer credentials, bind requests to live invocation receipts, and invalidate the channel on runtime restart.
+5. **Outstanding:** runtime adapter integration, policy revalidation on every read, exclusion and redaction pipeline, aggregate limits, cancellation/deadlines and durable evidence.
+6. **Outstanding:** adversarial integration tests and reproducible Rust/TypeScript verification before enabling the founder workflow.
 
 ## Explicit non-goals
 
@@ -74,4 +74,4 @@ Immediately before native dispatch, the runtime must revalidate the live run lea
 
 ## Verification
 
-This document records a design decision only. No native picker, root registry, reverse broker, repository reader or production adapter has been implemented or tested yet.
+The picker, root registry, reader and protocol are present in the implementation branch. Tests have been authored but not compiled or executed in this environment; no Rust build or test pass is claimed. The reverse socket broker and production runtime adapter do not exist yet. Repository content is not currently available to agents.
