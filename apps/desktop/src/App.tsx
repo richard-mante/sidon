@@ -1477,7 +1477,7 @@ export default function App() {
   }
 
   async function revokeAgentRepositoryGrant(agentId: string, projectId: string, grantId: string, version: number): Promise<boolean> {
-    if (busy || !selectedScope || authStatus.identity?.actorType !== "founder") return false;
+    if (busy || !selectedScope || authStatus?.identity?.actorType !== "founder") return false;
     setBusy(true);
     try {
       await invoke("revoke_agent_repository_grant", {
