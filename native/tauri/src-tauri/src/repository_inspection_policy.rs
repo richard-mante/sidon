@@ -114,7 +114,7 @@ fn suspicious_secret_line(line: &str) -> bool {
         || lower.contains("xoxb-")
         || lower.contains("xoxp-")
         || lower.contains("github_pat_")
-        || lower.contains("AIza")
+        || lower.contains("aiza")
         || lower.contains("npm_")
         || lower.contains("pypi-")
         || lower.contains("sg.");
