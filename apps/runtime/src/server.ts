@@ -102,6 +102,7 @@ import {
   workspaceOwnerTransferListSchema,
   workspaceOwnerTransferAcceptSchema,
   workspaceOwnerTransferCancelSchema,
+  type AgentRunRecord,
   type PolicyActionRequest,
   type RuntimeRequest,
   type RuntimeResponse,
@@ -134,6 +135,7 @@ import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
+import { createOllamaAgentRunExecutor } from "./ollama-agent-run-executor.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -195,6 +197,8 @@ export async function runNextAgentRun(
     queueLimit?: number;
     heartbeatIntervalMs?: number;
     signal?: AbortSignal;
+    supportedTaskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
   }
 ) {
   const db = runtimeDatabases.get(server);
@@ -210,7 +214,7 @@ export async function runNextAgentRun(
   });
 }
 
-/** Starts one trusted polling loop; the native host supplies the model executor. */
+/** Starts one trusted polling loop inside the runtime process. */
 export function startAgentRunWorker(
   server: Server,
   input: {
@@ -220,6 +224,8 @@ export function startAgentRunWorker(
     leaseSeconds?: number;
     queueLimit?: number;
     heartbeatIntervalMs?: number;
+    supportedTaskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
   }
 ): { stop: () => void; done: Promise<void> } {
   if (agentWorkerLoops.has(server)) throw new Error("An agent run worker is already active for this runtime.");
@@ -2102,12 +2108,21 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   runtimeToolAdapterRegistries.set(server, toolAdapters);
   runtimeDatabases.set(server, db);
   server.once("close", () => {
-    agentWorkerLoops.get(server)?.stop();
-    repositoryBrokerClients.delete(server);
-    runtimeToolAdapterRegistries.delete(server);
-    runtimeDatabases.delete(server);
-    db.close();
-    if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
+    const worker = agentWorkerLoops.get(server);
+    worker?.stop();
+    void (async () => {
+      try {
+        await worker?.done;
+      } catch {
+        // Worker shutdown is reconciled through its durable run/lease records.
+      } finally {
+        repositoryBrokerClients.delete(server);
+        runtimeToolAdapterRegistries.delete(server);
+        runtimeDatabases.delete(server);
+        db.close();
+        if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
+      }
+    })();
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -2121,6 +2136,20 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
         reject(error);
       }
     });
+  });
+  const worker = startAgentRunWorker(server, {
+    workerId: `runtime:${process.pid}`,
+    execute: createOllamaAgentRunExecutor(),
+    supportedTaskTypes: ["planning"],
+    requirePinnedModelProfile: true,
+    pollIntervalMs: 1500
+  });
+  void worker.done.catch(error => {
+    const code = error && typeof error === "object" && "code" in error &&
+      typeof (error as { code?: unknown }).code === "string"
+      ? (error as { code: string }).code.slice(0, 128)
+      : "AGENT_WORKER_FAILED";
+    process.stderr.write(`SIDON agent worker stopped (${code}).\n`);
   });
   return server;
 }
