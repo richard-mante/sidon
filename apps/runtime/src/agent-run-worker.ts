@@ -725,8 +725,9 @@ export function interruptAgentRunLease(
     const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
     if (!lease || lease.released_at !== null ||
         String(lease.worker_id) !== input.workerId ||
+        Date.parse(String(lease.expires_at)) <= nowMs ||
         !tokenMatches(String(lease.token_hash), input.leaseToken)) {
-      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Only the current worker holding the run lease can interrupt it.");
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Only the current worker holding an unexpired run lease can interrupt it.");
     }
     const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
     if (!run || String(run.status) !== "running" || !run.started_at) {
