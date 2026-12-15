@@ -75,6 +75,8 @@ export async function runNextQueuedAgentRun(
     signal?: AbortSignal;
     execute: AgentRunExecutor;
     invokeTool: AgentToolInvoker;
+    supportedTaskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
   }
 ): Promise<AgentRunWorkerTickResult> {
   const leaseSeconds = input.leaseSeconds ?? 30;
@@ -82,6 +84,15 @@ export async function runNextQueuedAgentRun(
   const skipped: Array<{ runId: string; code: string }> = [];
 
   for (const candidate of queue) {
+    if (input.supportedTaskTypes && !input.supportedTaskTypes.includes(candidate.taskType)) {
+      skipped.push({ runId: candidate.id, code: "AGENT_TASK_UNSUPPORTED" });
+      continue;
+    }
+    if (input.requirePinnedModelProfile &&
+        (!candidate.modelProfileId || !candidate.modelProfileVersion)) {
+      skipped.push({ runId: candidate.id, code: "AGENT_MODEL_PROFILE_UNAVAILABLE" });
+      continue;
+    }
     let lease: AgentRunLease;
     try {
       lease = claimAgentRun(db, {
