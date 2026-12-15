@@ -40,6 +40,59 @@ test("repository read adapter binds the durable receipt ID and returns content t
   assert.equal(JSON.stringify(result.receipt).includes("export const safe"), false);
 });
 
+test("repository read adapter applies bounded multi-file output and per-call deadlines", async () => {
+  const observed: string[] = [];
+  const broker: RepositoryBrokerClient = {
+    async readFile(input) {
+      observed.push(input.relativePath);
+      assert.ok((input.timeoutMs ?? 0) > 0 && (input.timeoutMs ?? 0) <= 10_000);
+      return Buffer.from(`content:${input.relativePath}`, "utf8");
+    }
+  };
+  const registry = new ToolAdapterRegistry();
+  registerRepositoryReadAdapter(registry, broker);
+  const adapter = registry.resolve("repository.read");
+  const input = repositoryReadInputSchema.parse({
+    organizationId: "org",
+    ventureId: "venture",
+    projectId: "project",
+    rootId: "root",
+    rootVersion: 1,
+    relativePaths: ["src/a.ts", "src/b.ts"]
+  });
+  const result = await adapter.invoke(input, {
+    authorizationId: "authorization-2",
+    receiptId: "receipt-2",
+    idempotencyKey: "idempotency-2"
+  });
+  assert.deepEqual(observed, ["src/a.ts", "src/b.ts"]);
+  assert.equal(result.outcome, "succeeded");
+  if (result.outcome !== "succeeded") throw new Error("Expected successful multi-file inspection.");
+  assert.deepEqual(result.output, {
+    files: [
+      { relativePath: "src/a.ts", text: "content:src/a.ts", bytesReturned: Buffer.byteLength("content:src/a.ts") },
+      { relativePath: "src/b.ts", text: "content:src/b.ts", bytesReturned: Buffer.byteLength("content:src/b.ts") }
+    ],
+    fileCount: 2,
+    totalBytes: Buffer.byteLength("content:src/a.ts") + Buffer.byteLength("content:src/b.ts")
+  });
+  assert.equal(JSON.stringify(result.receipt).includes("content:src"), false);
+});
+
+test("repository read input requires exactly one unique path selection", () => {
+  const base = {
+    organizationId: "org",
+    ventureId: "venture",
+    projectId: "project",
+    rootId: "root",
+    rootVersion: 1
+  };
+  assert.equal(repositoryReadInputSchema.safeParse({ ...base }).success, false);
+  assert.equal(repositoryReadInputSchema.safeParse({ ...base, relativePath: "a.ts", relativePaths: ["b.ts"] }).success, false);
+  assert.equal(repositoryReadInputSchema.safeParse({ ...base, relativePaths: ["a.ts", "a.ts"] }).success, false);
+  assert.equal(repositoryReadInputSchema.safeParse({ ...base, relativePaths: Array.from({ length: 21 }, (_, i) => `src/${i}.ts`) }).success, false);
+});
+
 test("repository read adapter rejects unknown fields and oversized requested files", () => {
   const base = {
     organizationId: "org",
