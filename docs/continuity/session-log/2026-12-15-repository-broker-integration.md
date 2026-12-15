@@ -23,7 +23,7 @@ The repository has no complete agent execution loop wired to `dispatchRuntimeToo
 
 ## Remaining
 
-- Connect governed tool authorization/dispatch to the actual agent worker loop and pass worker lease credentials.
+- Connect the governed orchestration entry point to the actual agent worker loop/scheduler; pass worker lease credentials from the active worker.
 - Add bounded repository inventory/multi-file inspection, aggregate limits, cancellation and ignored-directory handling.
 - Add structured evidence/provenance storage.
 - Improve secret scanning and adversarial integration coverage.
