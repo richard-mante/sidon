@@ -70,6 +70,8 @@ export function AgentsPage(props: AgentsPageProps) {
       setEnableRepositoryRead(false);
       return;
     }
+    setSelectedProjectIds([]);
+    setEnableRepositoryRead(false);
     setProjectLoadError("");
     void invoke<ProjectListResponse>("list_projects", {
       organizationId: props.scope.organizationId,
