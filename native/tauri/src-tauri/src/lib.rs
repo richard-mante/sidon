@@ -2,7 +2,7 @@ mod runtime;
 
 use runtime::RuntimeManager;
 use serde_json::{json, Value};
-use std::{path::PathBuf, process::{Command, Stdio}, sync::Mutex};
+use std::{path::PathBuf, process::{Command, Stdio}, sync::{Arc, Mutex}};
 use tauri::{AppHandle, Manager, State};
 
 mod provider_credentials;
@@ -11,10 +11,12 @@ mod repository_reader;
 mod repository_broker_protocol;
 mod repository_inspection_policy;
 mod repository_inspection;
+mod repository_broker_server;
 
 struct AppState {
     runtime: Mutex<RuntimeManager>,
-    repository_roots: repository_roots::RepositoryRootRegistry,
+    repository_roots: Arc<repository_roots::RepositoryRootRegistry>,
+    repository_broker: Mutex<repository_broker_server::RepositoryBrokerServer>,
 }
 
 
@@ -2197,13 +2199,27 @@ fn list_agent_run_history(
 
 #[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    runtime.restart()
+    let mut broker = state.repository_broker.lock()
+        .map_err(|_| "Repository broker lock is unavailable.".to_string())?;
+    broker.stop();
+    let mut runtime = state.runtime.lock()
+        .map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.restart()?;
+    let config = runtime.repository_broker_launch_config()?;
+    *broker = repository_broker_server::RepositoryBrokerServer::start(
+        config,
+        Arc::clone(&state.repository_roots),
+    )?;
+    Ok(())
 }
 
 #[tauri::command]
 fn simulate_runtime_crash(state: State<'_, AppState>) -> Result<(), String> {
-    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut broker = state.repository_broker.lock()
+        .map_err(|_| "Repository broker lock is unavailable.".to_string())?;
+    broker.stop();
+    let mut runtime = state.runtime.lock()
+        .map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.simulate_crash()
 }
 
@@ -2214,10 +2230,22 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
-            let repository_roots = repository_roots::RepositoryRootRegistry::new(&dir)
+            let repository_roots = Arc::new(
+                repository_roots::RepositoryRootRegistry::new(&dir)
+                    .map_err(std::io::Error::other)?,
+            );
+            let mut runtime = RuntimeManager::start(dir).map_err(std::io::Error::other)?;
+            let broker_config = runtime.repository_broker_launch_config()
                 .map_err(std::io::Error::other)?;
-            let runtime = RuntimeManager::start(dir).map_err(std::io::Error::other)?;
-            app.manage(AppState { runtime: Mutex::new(runtime), repository_roots });
+            let repository_broker = repository_broker_server::RepositoryBrokerServer::start(
+                broker_config,
+                Arc::clone(&repository_roots),
+            ).map_err(std::io::Error::other)?;
+            app.manage(AppState {
+                runtime: Mutex::new(runtime),
+                repository_roots,
+                repository_broker: Mutex::new(repository_broker),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
