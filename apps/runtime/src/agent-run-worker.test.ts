@@ -985,6 +985,14 @@ test("queued agent runs pin the exact model profile version assigned at creation
     }, founder, "2026-12-13T20:02:00.000Z");
     assert.equal(replay.replayed, true);
     assert.equal(replay.run.modelProfileVersion, 1);
+    const claimed = claimAgentRun(db, {
+      runId: queued.run.id,
+      scope,
+      workerId: "worker:model-routing",
+      leaseSeconds: 120
+    }, "2026-12-13T20:02:00.000Z");
+    assert.equal(claimed.run.modelProfileId, profileV1.id);
+    assert.equal(claimed.run.modelProfileVersion, 1);
     assert.equal(listAgentRunEvents(db, queued.run.id).at(-1)?.payload && 
       (listAgentRunEvents(db, queued.run.id).at(-1)?.payload as { modelRouting?: { profileVersion?: number } }).modelRouting?.profileVersion, 1);
     assert.equal(resolveAgentModelProfile(db, {
