@@ -1,5 +1,6 @@
-import type { FormEvent } from "react";
-import type { Health, Operation, OperationHistory } from "@/app/contracts";
+import { useEffect, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { Health, Operation, OperationHistory, Scope } from "@/app/contracts";
 import { AppIcon } from "@/components/ui/app-icon";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ type OperationsPageProps = {
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
+  scope: Scope | null;
+  canReadProjects: boolean;
   canCreateOperation: boolean;
   formOpen: boolean;
   objective: string;
@@ -28,18 +31,23 @@ type OperationsPageProps = {
   onObjectiveChange: (value: string) => void;
   onCategoryChange: (value: string) => void;
   onPriorityChange: (value: Operation["priority"]) => void;
-  onCreateOperation: (event: FormEvent<HTMLFormElement>) => void;
+  onCreateOperation: (event: FormEvent<HTMLFormElement>, projectId?: string) => void;
   onCancelTargetChange: (operation: Operation | null) => void;
   onInspectOperation: (operation: Operation) => void;
   onCloseOperationDetail: () => void;
   onCancelOperation: (operation: Operation) => void;
 };
 
+type Project = { id: string; name: string; status: "active" | "archived" };
+type ProjectListResponse = { projects: Project[] };
+
 export function OperationsPage({
   operations,
   busy,
   health,
   hasScope,
+  scope,
+  canReadProjects,
   canCreateOperation,
   formOpen,
   objective,
@@ -60,6 +68,37 @@ export function OperationsPage({
   onCancelTargetChange,
   onCancelOperation
 }: OperationsPageProps) {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [projectLoadError, setProjectLoadError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!formOpen || !scope || !canReadProjects) {
+      setProjects([]);
+      setSelectedProjectId("");
+      return;
+    }
+    setProjectsLoading(true);
+    setProjectLoadError("");
+    void invoke<ProjectListResponse>("list_projects", {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId,
+      includeArchived: false
+    }).then(response => {
+      if (!cancelled) setProjects(response.projects.filter(project => project.status === "active"));
+    }).catch(error => {
+      if (!cancelled) {
+        setProjects([]);
+        setProjectLoadError(error instanceof Error ? error.message : String(error));
+      }
+    }).finally(() => {
+      if (!cancelled) setProjectsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [formOpen, scope?.organizationId, scope?.ventureId, canReadProjects]);
+
   return (
     <section className="panel operations-panel">
       <div className="panel-heading">
@@ -71,9 +110,20 @@ export function OperationsPage({
         <SheetContent>
           <SheetHeader><span className="section-kicker">OPERATING FRAMEWORK</span><SheetTitle>Register an operation</SheetTitle><SheetDescription>Describe the outcome to be achieved. The runtime applies the governed operation lifecycle and scope checks.</SheetDescription></SheetHeader>
           <SheetBody>
-            <form className="sidon-drawer-form" onSubmit={onCreateOperation}>
+            <form className="sidon-drawer-form" onSubmit={event => onCreateOperation(event, selectedProjectId || undefined)}>
               <Label htmlFor="operation-objective">Register an operation</Label>
               <Textarea id="operation-objective" value={objective} onChange={event => onObjectiveChange(event.target.value)} placeholder="Describe the outcome that needs to be achieved..." rows={3} maxLength={4000} required />
+              <Label>Project scope (optional)
+                <Select value={selectedProjectId || "venture-wide"} onValueChange={value => setSelectedProjectId(value === "venture-wide" ? "" : value)} disabled={!canReadProjects || projectsLoading}>
+                  <SelectTrigger><SelectValue placeholder="Venture-wide operation" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="venture-wide">Venture-wide operation</SelectItem>
+                    {projects.map(project => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Label>
+              {!canReadProjects && <p className="text-[10px] text-slate-500">Project scope is unavailable for your current role.</p>}
+              {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <div className="operation-form-row">
                 <Label>Category<Input value={category} onChange={event => onCategoryChange(event.target.value)} placeholder="engineering" maxLength={120} required /></Label>
                 <Label>Priority<Select value={priority} onValueChange={value => onPriorityChange(value as Operation["priority"])}><SelectTrigger><SelectValue placeholder="Choose priority" /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent</SelectItem></SelectContent></Select></Label>
