@@ -11,7 +11,7 @@ import { createPermissionGrant, initializePolicyStore } from "./policy-store.js"
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import { assignAgentModelProfile, createModelProfile, initializeModelHubStore, resolveAgentModelProfile } from "./model-hub-store.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
-import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
+import { createAgentRun, initializeAgentRunStore, migrateAgentRunModelRouting, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
 import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import {
@@ -49,6 +49,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   initializeControlStore(db);
   initializePolicyStore(db);
   initializeAgentRunStore(db);
+  migrateAgentRunModelRouting(db);
   initializeAgentRunWorkerStore(db);
   initializeToolInvocationBroker(db);
 
