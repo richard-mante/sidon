@@ -104,6 +104,8 @@ export function createOllamaAgentRunExecutor(
         signal: context.signal,
         timeoutMs,
         numPredict: Math.min(profile.maxOutputTokens ?? 1200, 1600),
+        ...(profile.temperature === undefined ? {} : { temperature: profile.temperature }),
+        ...(profile.topP === undefined ? {} : { topP: profile.topP }),
         format: "json"
       });
     } catch (error) {
