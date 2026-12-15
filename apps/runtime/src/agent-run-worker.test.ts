@@ -281,6 +281,10 @@ test("interruption retains the budget reservation while a tool receipt has an un
       now
     });
     assert.equal(receipt.state, "started");
+    assert.throws(() => submitAgentRunForVerification(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      summary: "Do not hand off an unresolved invocation.", evidenceRefs: []
+    }, now), (error: unknown) => error instanceof AgentRunWorkerError && error.code === "UNCERTAIN_TOOL_RECEIPT");
     interruptAgentRunLease(db, {
       runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
       reason: "Worker stopped after a tool call began."
