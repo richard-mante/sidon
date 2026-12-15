@@ -321,7 +321,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
               </div>}
               {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <Label>Classified operation
-                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setProjectLoadError(""); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an operation</option>
                   {eligibleOperations.map(operation => <option key={operation.id} value={operation.id}>{operation.objective.slice(0, 90)} · {operation.status}</option>)}
                 </select>
