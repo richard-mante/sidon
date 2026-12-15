@@ -202,6 +202,11 @@ export function createAgentRun(
       assignmentVersion: assignment.version,
       budgetLimit: assignment.limits.maxCost,
       budgetReservation: "pending",
+      modelRouting: {
+        taskType: input.taskType,
+        profileId: modelProfile?.id ?? null,
+        profileVersion: modelProfile?.version ?? null
+      },
       reason: "Run queued; execution awaits worker-side budget reservation and a trusted lease."
     }, now);
     return { run, replayed: false };
