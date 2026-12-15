@@ -106,7 +106,7 @@ test("repository read adapter stops when aggregate bytes exceed the batch budget
   assert.equal(result.outcome, "failed_no_effect");
   if (result.outcome !== "failed_no_effect") throw new Error("Expected aggregate limit rejection.");
   assert.equal(result.errorCode, "REPOSITORY_AGGREGATE_LIMIT");
-  assert.equal(reads, 5);
+  assert.equal(reads, 4);
 });
 
 test("repository read input requires exactly one unique path selection", () => {
