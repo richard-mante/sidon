@@ -132,7 +132,7 @@ import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryRead, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
-import { ToolAdapterRegistry } from "./tool-adapter-registry.js";
+import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
@@ -165,6 +165,7 @@ type Options = {
 
 const repositoryBrokerClients = new WeakMap<Server, RepositoryBrokerClient>();
 const runtimeToolAdapterRegistries = new WeakMap<Server, ToolAdapterRegistry>();
+const runtimeDatabases = new WeakMap<Server, Database.Database>();
 
 /** Internal runtime integration point; not exposed through the renderer protocol. */
 export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClient | undefined {
@@ -173,6 +174,24 @@ export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClien
 
 export function getRuntimeToolAdapterRegistry(server: Server): ToolAdapterRegistry | undefined {
   return runtimeToolAdapterRegistries.get(server);
+}
+
+/** Internal agent-executor entry point; never callable from renderer RPC. */
+export async function dispatchRuntimeToolInvocation(
+  server: Server,
+  input: {
+    authorizationId: string;
+    payload: unknown;
+    idempotencyKey: string;
+    now: string;
+    workerId?: string;
+    leaseToken?: string;
+  }
+) {
+  const db = runtimeDatabases.get(server);
+  const registry = runtimeToolAdapterRegistries.get(server);
+  if (!db || !registry) throw new Error("The runtime tool execution context is unavailable.");
+  return dispatchAuthorizedToolInvocation(db, registry, input);
 }
 
 const send = (socket: Socket, response: RuntimeResponse) =>
@@ -1841,9 +1860,11 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   const server = createServer(socket => attach(socket, capability, db));
   repositoryBrokerClients.set(server, repositoryBrokerClient);
   runtimeToolAdapterRegistries.set(server, toolAdapters);
+  runtimeDatabases.set(server, db);
   server.once("close", () => {
     repositoryBrokerClients.delete(server);
     runtimeToolAdapterRegistries.delete(server);
+    runtimeDatabases.delete(server);
     db.close();
     if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   });
