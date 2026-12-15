@@ -2052,6 +2052,7 @@ export default function App() {
             hasScope={Boolean(selectedScope)}
             scope={selectedScope}
             canReadProjects={workspacePermissions.includes("project.read")}
+            canIssueRepositoryGrants={authStatus?.identity?.actorType === "founder"}
             canManage={workspacePermissions.includes("agent.manage")}
             formOpen={agentFormOpen}
             agentId={agentId}
