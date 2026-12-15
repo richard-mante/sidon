@@ -38,7 +38,7 @@ type AgentsPageProps = {
   onRoleChange: (value: string) => void;
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
-  onCreateAgent: (event: FormEvent<HTMLFormElement>, projectIds: string[]) => void;
+  onCreateAgent: (event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) => void;
   onCreateAssignment: (input: AssignmentDraft) => Promise<void>;
   onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
@@ -53,6 +53,7 @@ export function AgentsPage(props: AgentsPageProps) {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [enableRepositoryRead, setEnableRepositoryRead] = useState(false);
   const [projectLoadError, setProjectLoadError] = useState("");
   const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
 
@@ -61,6 +62,7 @@ export function AgentsPage(props: AgentsPageProps) {
     if (!props.formOpen || !props.scope || !props.canReadProjects) {
       setProjects([]);
       setSelectedProjectIds([]);
+      setEnableRepositoryRead(false);
       return;
     }
     void invoke<ProjectListResponse>("list_projects", {
@@ -148,7 +150,7 @@ export function AgentsPage(props: AgentsPageProps) {
             <SheetDescription>Register an immutable first profile version for the selected venture.</SheetDescription>
           </SheetHeader>
           <SheetBody>
-            <form className="sidon-drawer-form" onSubmit={event => props.onCreateAgent(event, selectedProjectIds)}>
+            <form className="sidon-drawer-form" onSubmit={event => props.onCreateAgent(event, selectedProjectIds, enableRepositoryRead)}>
               <div className="workspace-form-grid">
                 <Label>Agent ID<Input value={agentId} onChange={event => props.onAgentIdChange(event.target.value)} placeholder="agent:research:market" maxLength={128} required /></Label>
                 <Label>Display name<Input value={name} onChange={event => props.onNameChange(event.target.value)} placeholder="Market Research Analyst" maxLength={160} required /></Label>
@@ -166,7 +168,13 @@ export function AgentsPage(props: AgentsPageProps) {
                   </label>)}
                 {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               </section>
-              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
+              <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <label className="flex items-start gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={enableRepositoryRead} disabled={selectedProjectIds.length === 0 || !props.canReadProjects} onChange={event => setEnableRepositoryRead(event.target.checked)} />
+                  <span><strong className="font-medium text-slate-200">Allow read-only repository research</strong><span className="mt-1 block text-[10px] leading-5 text-slate-500">Issues project-scoped grants for repository inventory and file reading only. Grants expire after 90 days. The agent still needs an approved assignment and explicitly selected repository folders.</span></span>
+                </label>
+              </section>
+              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
             </form>
           </SheetBody>
