@@ -11,6 +11,7 @@ import {
   revokePermissionGrant
 } from "./policy-store.js";
 import {
+  authorizeRepositoryRead,
   beginToolInvocation,
   completeToolInvocation,
   createToolInvocationPayloadDigest,
@@ -92,6 +93,44 @@ function authorize(
 ) {
   return evaluateAndRecordToolAuthorization(db, { ...input, adapterVersion: "1.0.0" });
 }
+
+test("repository reads require a started authorized agent receipt", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => authorizeRepositoryRead(db, {
+        invocationId: randomUUID(),
+        organizationId: "founder",
+        ventureId: "sidon",
+        projectId: "project",
+        now
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError &&
+        error.code === "REPOSITORY_INVOCATION_NOT_ACTIVE"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("repository read authorization rejects incomplete or mismatched project scope", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => authorizeRepositoryRead(db, {
+        invocationId: randomUUID(),
+        organizationId: "founder",
+        ventureId: "sidon",
+        projectId: "",
+        now
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError &&
+        error.code === "INVALID_REPOSITORY_READ_SCOPE"
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test("computes the digest from submitted payload and records an immutable allow decision", () => {
   const db = setup();
