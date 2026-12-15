@@ -10,7 +10,7 @@ import {
 } from "./tool-invocation-broker.js";
 
 export type ToolAdapterOutcome =
-  | { outcome: "succeeded"; receipt: unknown }
+  | { outcome: "succeeded"; receipt: unknown; output?: unknown }
   | { outcome: "failed_no_effect"; receipt: unknown; errorCode: string };
 
 export type ToolAdapter<Input = unknown> = {
@@ -62,7 +62,7 @@ export class ToolAdapterRegistry {
 }
 
 const adapterOutcomeSchema = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("succeeded"), receipt: z.unknown() }).strict(),
+  z.object({ outcome: z.literal("succeeded"), receipt: z.unknown(), output: z.unknown().optional() }).strict(),
   z.object({
     outcome: z.literal("failed_no_effect"),
     receipt: z.unknown(),
@@ -89,7 +89,8 @@ export async function dispatchAuthorizedToolInvocation(
 ): Promise<
   | { state: "denied"; decision: unknown }
   | { state: "replayed"; receipt: ReturnType<typeof getToolInvocationReceipt> }
-  | { state: "succeeded" | "failed" | "unknown"; receipt: ReturnType<typeof getToolInvocationReceipt> }
+  | { state: "succeeded"; receipt: ReturnType<typeof getToolInvocationReceipt>; output?: unknown }
+  | { state: "failed" | "unknown"; receipt: ReturnType<typeof getToolInvocationReceipt> }
 > {
   const authorization = getToolAuthorizationDetails(db, input.authorizationId);
   if (!authorization) throw new ToolAdapterRegistryError("AUTHORIZATION_NOT_FOUND", "The tool authorization record does not exist.");
@@ -142,8 +143,15 @@ export async function dispatchAuthorizedToolInvocation(
       actorId: `adapter:${adapter.ref}`,
       now: completedAt
     });
+    if (outcome.outcome === "succeeded") {
+      return {
+        state: "succeeded",
+        receipt: getToolInvocationReceipt(db, started.receiptId),
+        ...(outcome.output !== undefined ? { output: outcome.output } : {})
+      };
+    }
     return {
-      state: outcome.outcome === "succeeded" ? "succeeded" : "failed",
+      state: "failed",
       receipt: getToolInvocationReceipt(db, started.receiptId)
     };
   } catch {
