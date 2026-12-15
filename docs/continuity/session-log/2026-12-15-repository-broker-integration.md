@@ -24,7 +24,7 @@ The repository has no complete agent execution loop wired to `dispatchRuntimeToo
 ## Remaining
 
 - Connect the governed orchestration entry point to the actual agent worker loop/scheduler; pass worker lease credentials from the active worker.
-- Add bounded repository inventory/multi-file inspection, aggregate limits, cancellation and ignored-directory handling.
+- Add bounded directory inventory and ignored-directory handling. Explicit multi-file reads now have count/byte/time limits; a dedicated cancellation protocol remains outstanding.
 - Add structured evidence/provenance storage.
 - Improve secret scanning and adversarial integration coverage.
 - Run Rust and TypeScript suites, type checks, native build and Linux/Zorin integration tests. No tests/builds were executed in this environment.
