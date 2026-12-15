@@ -64,7 +64,10 @@ impl RepositoryReadRequest {
         {
             return Err("Repository broker request exceeds a supported limit.".into());
         }
-        if self.capability.len() != 64 || expected_capability.len() != 64 {
+        if self.capability.len() != 64
+            || expected_capability.len() != 64
+            || !self.capability.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
             return Err("Repository broker authentication failed.".into());
         }
         let supplied = self.capability.as_bytes();
@@ -96,9 +99,16 @@ impl RepositoryReadResponse {
         }
         match (self.ok, self.content_base64.as_ref(), self.error.as_ref()) {
             (true, Some(content), None) if content.len() <= ((MAX_FILE_BYTES + 2) / 3) * 4 => {
-                if content.bytes().any(|byte| {
-                    !(byte.is_ascii_alphanumeric() || byte == b'+' || byte == b'/' || byte == b'=')
-                }) {
+                let bytes = content.as_bytes();
+                if bytes.len() % 4 != 0 {
+                    return Err("Repository broker returned malformed encoded content.".into());
+                }
+                let padding = bytes.iter().rev().take_while(|byte| **byte == b'=').count();
+                if padding > 2
+                    || bytes[..bytes.len().saturating_sub(padding)].iter().any(|byte| {
+                        !(byte.is_ascii_alphanumeric() || *byte == b'+' || *byte == b'/')
+                    })
+                {
                     return Err("Repository broker returned malformed encoded content.".into());
                 }
                 Ok(())
