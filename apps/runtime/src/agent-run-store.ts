@@ -140,13 +140,6 @@ export function createAgentRun(
       throw new AgentExecutionError("RUN_CREATION_UNAUTHORIZED", "Only the founder who approved this assignment may queue its first run.");
     }
 
-    const modelHubAvailable = Boolean(db.prepare(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'"
-    ).get());
-    const modelProfile = modelHubAvailable ? resolveAgentModelProfile(db, {
-      scope: { organizationId: assignment.scope.organizationId, ventureId: assignment.scope.ventureId, agentId: assignment.agentId },
-      taskType: input.taskType
-    }) : null;
     const existing = db.prepare(
       "SELECT * FROM agent_runs WHERE assignment_id = ? AND idempotency_key = ?"
     ).get(input.assignmentId, input.idempotencyKey) as Row | undefined;
@@ -157,6 +150,13 @@ export function createAgentRun(
       }
       return { run: replay, replayed: true };
     }
+    const modelHubAvailable = Boolean(db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'"
+    ).get());
+    const modelProfile = modelHubAvailable ? resolveAgentModelProfile(db, {
+      scope: { organizationId: assignment.scope.organizationId, ventureId: assignment.scope.ventureId, agentId: assignment.agentId },
+      taskType: input.taskType
+    }) : null;
     if (isEmergencyStopActive(db, input.scope)) {
       throw new AgentExecutionError("EMERGENCY_STOP", "The organization or venture emergency stop blocks new agent runs.");
     }
