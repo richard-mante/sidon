@@ -17,7 +17,6 @@ use crate::{
 use serde_json::{json, Value};
 use std::{
     fs,
-    io::{Read, Write},
     os::fd::AsRawFd,
     os::unix::{
         fs::{FileTypeExt, PermissionsExt},
@@ -261,3 +260,17 @@ fn base64_encode(input: &[u8]) -> String {
     output
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::base64_encode;
+
+    #[test]
+    fn encodes_empty_and_padded_base64_payloads() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"f"), "Zg==");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_encode(b"foo"), "Zm9v");
+        assert_eq!(base64_encode(b"SIDON repository"), "U0lET04gcmVwb3NpdG9yeQ==");
+    }
+}
