@@ -27,6 +27,20 @@ pub(crate) fn is_excluded_path(relative_path: &str) -> bool {
             || name.starts_with(".env.")
             || name == "node_modules"
             || name == "vendor"
+            || name == ".venv"
+            || name == "venv"
+            || name == ".tox"
+            || name == ".terraform"
+            || name == "target"
+            || name == "dist"
+            || name == "build"
+            || name == ".next"
+            || name == ".turbo"
+            || name == ".cache"
+            || name == "coverage"
+            || name == "__pycache__"
+            || name == ".gradle"
+            || name == "deriveddata"
             || name == ".ssh"
             || name == ".aws"
             || name == ".azure"
@@ -35,12 +49,25 @@ pub(crate) fn is_excluded_path(relative_path: &str) -> bool {
             || name == "secret"
             || name == "credentials"
             || name == "credential"
+            || name == ".npmrc"
+            || name == ".pypirc"
+            || name == ".netrc"
+            || name == "kubeconfig"
+            || name == "id_rsa"
+            || name == "id_ed25519"
+            || name == "service-account.json"
+            || name == "credentials.json"
+            || name == "token.json"
             || name == "certs"
             || name == "certificates"
             || name == "private"
             || name == "keys"
             || name.ends_with(".pem")
             || name.ends_with(".key")
+            || name.ends_with(".crt")
+            || name.ends_with(".cer")
+            || name.ends_with(".der")
+            || name.ends_with(".p8")
             || name.ends_with(".p12")
             || name.ends_with(".pfx")
             || name.ends_with(".keystore")
