@@ -231,6 +231,10 @@ export const modelTaskAssignmentListCommandSchema = z.object({
   }).strict()
 }).strict();
 
+export const modelTaskAssignmentResolveCommandSchema = modelTaskAssignmentListCommandSchema.extend({
+  taskType: modelTaskSchema
+}).strict();
+
 export const modelRoutePolicySchema = z.object({
   taskType: modelTaskSchema,
   requiredCapabilities: z.array(modelCapabilitySchema).min(1).max(20),
