@@ -448,7 +448,7 @@ export function authorizeRepositoryRead(
       SELECT r.id AS receipt_id, r.authorization_id, r.state AS receipt_state, r.adapter_ref,
         a.request_json, a.outcome, a.actor_type, a.actor_id, a.tool_ref,
         a.operation_id, a.organization_id, a.venture_id, a.approval_id,
-        a.budget_reservation_group_id, a.payload_json
+        a.budget_reservation_group_id, a.payload_json, a.adapter_version
       FROM tool_invocation_receipts r
       JOIN tool_action_authorizations a ON a.id = r.authorization_id
       WHERE r.id = ?
