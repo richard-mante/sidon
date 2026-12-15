@@ -7,10 +7,10 @@
 
 use crate::{
     repository_broker_protocol::{
-        read_frame, write_response_frame, RepositoryReadRequest, RepositoryReadResponse,
+        read_frame, write_response_frame, RepositoryInventoryRequest, RepositoryReadRequest, RepositoryReadResponse,
         MAX_FILE_BYTES, PROTOCOL_VERSION,
     },
-    repository_inspection::{inspect_repository_file, MAX_RESPONSE_TEXT_BYTES},
+    repository_inspection::{inspect_repository_file, inventory_repository, MAX_RESPONSE_TEXT_BYTES},
     repository_roots::RepositoryRootRegistry,
     runtime::{RepositoryBrokerLaunchConfig, RuntimeRequestContext},
 };
@@ -121,16 +121,35 @@ fn handle_connection(
 ) -> Result<(), String> {
     verify_runtime_peer(stream, expected_pid)?;
     let payload = read_frame(stream)?;
-    let request: RepositoryReadRequest = serde_json::from_slice(&payload)
+    let value: Value = serde_json::from_slice(&payload)
         .map_err(|_| "Repository broker request is malformed.".to_string())?;
-    let request_id = request.request_id.clone();
+    let operation = value.get("operation").and_then(Value::as_str)
+        .ok_or_else(|| "Repository broker operation is missing.".to_string())?;
+    let request_id = value.get("requestId").and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty() && value.len() <= 128)
+        .ok_or_else(|| "Repository broker request identity is invalid.".to_string())?
+        .to_string();
 
-    let response = match process_read_request(&request, capability, runtime, roots) {
+    let result = match operation {
+        "repository.read" => {
+            let request: RepositoryReadRequest = serde_json::from_value(value)
+                .map_err(|_| "Repository broker read request is malformed.".to_string())?;
+            process_read_request(&request, capability, runtime, roots)
+                .map(|content| content.into_bytes())
+        }
+        "repository.inventory" => {
+            let request: RepositoryInventoryRequest = serde_json::from_value(value)
+                .map_err(|_| "Repository broker inventory request is malformed.".to_string())?;
+            process_inventory_request(&request, capability, runtime, roots)
+        }
+        _ => Err("Unsupported repository broker protocol operation.".into()),
+    };
+    let response = match result {
         Ok(content) => RepositoryReadResponse {
             version: PROTOCOL_VERSION,
             request_id: request_id.clone(),
             ok: true,
-            content_base64: Some(base64_encode(content.as_bytes())),
+            content_base64: Some(base64_encode(&content)),
             error: None,
         },
         Err(error) => RepositoryReadResponse {
@@ -200,15 +219,65 @@ fn process_read_request(
     Ok(inspected.text)
 }
 
+fn process_inventory_request(
+    request: &RepositoryInventoryRequest,
+    capability: &str,
+    runtime: &RuntimeRequestContext,
+    roots: &RepositoryRootRegistry,
+) -> Result<Vec<u8>, String> {
+    request.validate(capability.as_bytes())?;
+    let authorization_payload = json!({
+        "invocationId": request.invocation_id,
+        "organizationId": request.organization_id,
+        "ventureId": request.venture_id,
+        "projectId": request.project_id,
+        "rootId": request.root_id,
+        "rootVersion": request.root_version,
+        "maxDepth": request.max_depth,
+        "maxEntries": request.max_entries
+    });
+    let first_authorization = authorize_with_runtime_operation(
+        runtime, "repository.inventory.authorize", authorization_payload.clone()
+    )?;
+    let root = roots.resolve_active_root(
+        &request.root_id, &request.organization_id, &request.venture_id,
+        &request.project_id, request.root_version,
+    )?;
+    let inventory = inventory_repository(&root, request.max_depth, request.max_entries)?;
+    let encoded = serde_json::to_vec(&inventory)
+        .map_err(|_| "Repository inventory could not be encoded.".to_string())?;
+    if encoded.len() > 256 * 1024 {
+        return Err("Repository inventory exceeds the response limit.".into());
+    }
+    let second_authorization = authorize_with_runtime_operation(
+        runtime, "repository.inventory.authorize", authorization_payload
+    )?;
+    if first_authorization.get("runId") != second_authorization.get("runId")
+        || first_authorization.get("workerId") != second_authorization.get("workerId")
+        || first_authorization.get("assignmentId") != second_authorization.get("assignmentId")
+    {
+        return Err("Repository inventory authorization changed during inspection.".into());
+    }
+    roots.resolve_active_root(
+        &request.root_id, &request.organization_id, &request.venture_id,
+        &request.project_id, request.root_version,
+    )?;
+    Ok(encoded)
+}
+
 fn authorize_with_runtime(
     runtime: &RuntimeRequestContext,
     payload: Value,
 ) -> Result<Value, String> {
-    let result = runtime.request(
-        "repository.read.authorize",
-        payload,
-        Duration::from_secs(3),
-    )?;
+    authorize_with_runtime_operation(runtime, "repository.read.authorize", payload)
+}
+
+fn authorize_with_runtime_operation(
+    runtime: &RuntimeRequestContext,
+    operation: &str,
+    payload: Value,
+) -> Result<Value, String> {
+    let result = runtime.request(operation, payload, Duration::from_secs(3))?;
     if result.get("authorized").and_then(Value::as_bool) != Some(true)
         || result.get("runId").and_then(Value::as_str).is_none()
         || result.get("workerId").and_then(Value::as_str).is_none()
