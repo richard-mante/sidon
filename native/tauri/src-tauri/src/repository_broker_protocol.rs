@@ -205,7 +205,7 @@ mod tests {
         assert!(invalid.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut invalid = request();
         invalid.relative_path = r"src\..\outside".into();
-        assert!(invalid.validate(b"fresh-secret").is_err());
+        assert!(invalid.validate(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_err());
         let mut invalid = request();
         invalid.relative_path = "x".repeat(MAX_RELATIVE_PATH_BYTES + 1);
         assert!(invalid.validate(b"fresh-secret").is_err());
@@ -263,11 +263,11 @@ mod tests {
         write_response_frame(&mut large_encoded, &large_payload).unwrap();
         assert_eq!(read_response_frame(&mut Cursor::new(large_encoded)).unwrap(), large_payload);
 
-        let mut oversized = Cursor::new(((MAX_FRAME_BYTES + 1) as u32).to_be_bytes().to_vec());
+        let mut oversized = Cursor::new(((MAX_REQUEST_FRAME_BYTES + 1) as u32).to_be_bytes().to_vec());
         assert!(read_frame(&mut oversized).is_err());
         let mut empty = Cursor::new(0_u32.to_be_bytes().to_vec());
         assert!(read_frame(&mut empty).is_err());
-        assert!(write_frame(&mut Vec::new(), &vec![0; MAX_FRAME_BYTES + 1]).is_err());
+        assert!(write_frame(&mut Vec::new(), &vec![0; MAX_REQUEST_FRAME_BYTES + 1]).is_err());
     }
 
     #[test]
