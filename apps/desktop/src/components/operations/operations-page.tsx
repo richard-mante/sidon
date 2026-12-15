@@ -82,6 +82,7 @@ export function OperationsPage({
       return;
     }
     setProjectsLoading(true);
+    setSelectedProjectId("");
     setProjectLoadError("");
     void invoke<ProjectListResponse>("list_projects", {
       organizationId: scope.organizationId,
