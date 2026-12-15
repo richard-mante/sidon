@@ -514,6 +514,9 @@ async function handle(
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "operation.create");
+          if (input.scope.projectId) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
           return createOperation(db, {
             ...input,
             source: principal.actor.type,
@@ -637,6 +640,9 @@ async function handle(
         const createdAt = new Date().toISOString();
         const profile = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          if (input.scope.projectIds.length > 0) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
           const activeProjectIds = new Set(listProjects(db, input.scope, principal.actor.id, false).map(project => project.id));
           if (input.scope.projectIds.some(projectId => !activeProjectIds.has(projectId))) {
             throw new ProjectStoreError("PROJECT_SCOPE_NOT_ACTIVE", "Agent project scope must reference active projects in the selected venture.");
@@ -692,6 +698,9 @@ async function handle(
         const input = agentAssignmentCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          if (input.scope.projectId) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
           return createAgentAssignment(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: created };
