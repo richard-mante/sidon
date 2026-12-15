@@ -723,7 +723,7 @@ export function recordAgentRunVerification(
   now = new Date().toISOString()
 ): { runId: string; status: "completed" | "failed"; operationId: string } {
   if (!input.runId.trim() || !input.verifierId.trim() || input.verifierId.length > 128 ||
-      !input.summary.trim() || input.summary.length > 4000 ||
+      !input.summary.trim() || input.summary.length > 2000 ||
       !input.reportRef.trim() || input.reportRef.length > 512 ||
       !Array.isArray(input.criteriaResults) || input.criteriaResults.length < 1 ||
       input.criteriaResults.length > 100 ||
