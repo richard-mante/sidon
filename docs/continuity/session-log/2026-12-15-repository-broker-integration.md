@@ -17,6 +17,8 @@
 - Added tests for broker client framing/response checks, adapter payload constraints, transient output handling, adapter registration, missing receipts and invalid native-host authorization payloads.
 - Updated architecture documentation.
 
+- Added a native-only directory inventory primitive using descriptor-relative directory handles. It lists regular-file relative paths only, prunes excluded directories before descent, never follows symlinks, caps depth at 8, file results at 5,000 and total visited entries at 20,000, and reports depth truncation explicitly. It is not yet exposed through the broker protocol or a runtime adapter.
+
 ## Still not end-to-end
 
 The repository has no complete agent execution loop wired to `dispatchRuntimeToolInvocation`. The registry and internal dispatch entry point are ready for that integration, but no agent currently invokes repository.read through a running worker. Repository access is not yet an enabled user-facing agent capability.
@@ -24,7 +26,7 @@ The repository has no complete agent execution loop wired to `dispatchRuntimeToo
 ## Remaining
 
 - Connect the governed orchestration entry point to the actual agent worker loop/scheduler; pass worker lease credentials from the active worker.
-- Add bounded directory inventory and ignored-directory handling. Explicit multi-file reads now have count/byte/time limits; a dedicated cancellation protocol remains outstanding.
+- Expose the native bounded inventory primitive through a separately authorized broker operation/runtime adapter; add an explicit cancellation protocol. The native primitive currently exists but is not agent-accessible.
 - Add structured evidence/provenance storage.
 - Improve secret scanning and adversarial integration coverage.
 - Run Rust and TypeScript suites, type checks, native build and Linux/Zorin integration tests. No tests/builds were executed in this environment.
