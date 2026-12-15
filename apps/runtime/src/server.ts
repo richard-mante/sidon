@@ -651,6 +651,9 @@ async function handle(
           if (input.enableRepositoryRead && input.scope.projectIds.length === 0) {
             throw new ProjectStoreError("PROJECT_SCOPE_REQUIRED", "Read-only repository access requires at least one explicitly scoped project.");
           }
+          if (input.enableRepositoryRead && input.scope.projectIds.length > 200) {
+            throw new ProjectStoreError("REPOSITORY_GRANT_SCOPE_LIMIT", "Read-only repository grants can cover at most 200 projects per agent profile.");
+          }
           const repositoryToolRefs = ["repository.inventory", "repository.read"];
           const generatedGrantRefs = input.enableRepositoryRead
             ? input.scope.projectIds.map(projectId => {
