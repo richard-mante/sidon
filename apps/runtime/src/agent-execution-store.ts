@@ -146,6 +146,21 @@ export function createAgentAssignment(
       return { assignment, replayed: true };
     }
 
+    if (input.scope.projectId) {
+      const project = db.prepare(
+        "SELECT organization_id, venture_id, status FROM projects WHERE id = ?"
+      ).get(input.scope.projectId) as Row | undefined;
+      if (!project ||
+          String(project.organization_id) !== input.scope.organizationId ||
+          String(project.venture_id) !== input.scope.ventureId ||
+          String(project.status) !== "active") {
+        throw new AgentExecutionError(
+          "PROJECT_SCOPE_UNAVAILABLE",
+          "A project-scoped assignment must reference an active project in the same organization and venture."
+        );
+      }
+    }
+
     const operation = getOperation(db, input.operationId);
     if (!operation) throw new AgentExecutionError("OPERATION_NOT_FOUND", "The linked operation does not exist.");
     if (operation.scope.organizationId !== input.scope.organizationId ||
@@ -175,6 +190,9 @@ export function createAgentAssignment(
         registered.profile.scope.organizationId !== input.scope.organizationId ||
         !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
       throw new AgentExecutionError("AGENT_NOT_FOUND", "The selected agent profile does not exist in this venture.");
+    }
+    if (input.scope.projectId && !registered.profile.scope.projectIds.includes(input.scope.projectId)) {
+      throw new AgentExecutionError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project; project access must be explicitly listed.");
     }
     if (registered.currentLifecycle === "suspended" || registered.currentLifecycle === "retired") {
       throw new AgentExecutionError("AGENT_NOT_ASSIGNABLE", "A suspended or retired agent profile cannot receive new assignments.");

@@ -205,6 +205,21 @@ export function createOperation(
       if (!same) throw new OperationTransitionError("IDEMPOTENCY_CONFLICT", "The operation idempotency key was reused with different input.");
       return { operation, replayed: true };
     }
+    if (input.scope.projectId) {
+      const project = db.prepare(
+        "SELECT organization_id, venture_id, status FROM projects WHERE id = ?"
+      ).get(input.scope.projectId) as Row | undefined;
+      if (!project ||
+          String(project.organization_id) !== input.scope.organizationId ||
+          String(project.venture_id) !== input.scope.ventureId ||
+          String(project.status) !== "active") {
+        throw new OperationTransitionError(
+          "PROJECT_SCOPE_UNAVAILABLE",
+          "A project-scoped operation must reference an active project in the same organization and venture."
+        );
+      }
+    }
+
     const id = randomUUID();
     db.prepare(`
       INSERT INTO operations(

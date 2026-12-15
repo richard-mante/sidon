@@ -198,3 +198,31 @@ export const workspaceDiscoveryResponseSchema = z.object({
 
 export type AccessibleWorkspace = z.infer<typeof accessibleWorkspaceSchema>;
 export type WorkspaceDiscoveryResponse = z.infer<typeof workspaceDiscoveryResponseSchema>;
+
+
+export const projectCreateSchema = z.object({
+  scope: principalScopeSchema,
+  name: z.string().trim().min(2).max(120),
+  slug: slugSchema,
+  description: z.string().trim().max(2000).default("")
+}).strict();
+
+export const projectListSchema = z.object({
+  scope: principalScopeSchema,
+  includeArchived: z.boolean().default(false)
+}).strict();
+
+export const projectRecordSchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().min(1).max(128),
+  ventureId: z.string().min(1).max(128),
+  name: z.string().min(2).max(120),
+  slug: slugSchema,
+  description: z.string().max(2000),
+  status: z.enum(["active", "archived"]),
+  createdBy: z.string().min(1).max(128),
+  createdAt: z.string().datetime()
+}).strict();
+
+export type ProjectCreate = z.infer<typeof projectCreateSchema>;
+export type ProjectRecord = z.infer<typeof projectRecordSchema>;

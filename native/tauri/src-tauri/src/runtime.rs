@@ -13,6 +13,7 @@ use std::{
 use uuid::Uuid;
 
 
+#[derive(Clone)]
 pub struct RuntimeRequestContext {
     socket_path: PathBuf,
     capability: String,
@@ -61,6 +62,13 @@ impl RuntimeRequestContext {
     }
 }
 
+pub struct RepositoryBrokerLaunchConfig {
+    pub socket_path: PathBuf,
+    pub capability: String,
+    pub expected_pid: u32,
+    pub runtime_context: RuntimeRequestContext,
+}
+
 pub struct RuntimeManager {
     child: Option<Child>,
     socket_path: PathBuf,
@@ -68,6 +76,8 @@ pub struct RuntimeManager {
     runtime_entry: PathBuf,
     workspace_root: PathBuf,
     capability: String,
+    repository_broker_capability: String,
+    repository_broker_socket_path: PathBuf,
     session_token: Option<String>,
     identity: Option<Value>,
 }
@@ -92,6 +102,8 @@ impl RuntimeManager {
             runtime_entry,
             workspace_root,
             capability: String::new(),
+            repository_broker_capability: String::new(),
+            repository_broker_socket_path: runtime_dir.join("repository-broker.sock"),
             session_token: None,
             identity: None,
         };
@@ -105,8 +117,14 @@ impl RuntimeManager {
         rand::thread_rng().fill_bytes(&mut secret);
         self.capability = secret.iter().map(|b| format!("{b:02x}")).collect();
 
+        let mut broker_secret = [0_u8; 32];
+        rand::thread_rng().fill_bytes(&mut broker_secret);
+        self.repository_broker_capability = broker_secret.iter().map(|b| format!("{b:02x}")).collect();
+
         let (mut parent_pipe, child_pipe) = UnixStream::pair().map_err(|e| e.to_string())?;
         let child_fd = child_pipe.as_raw_fd();
+        let (mut broker_parent_pipe, broker_child_pipe) = UnixStream::pair().map_err(|e| e.to_string())?;
+        let broker_child_fd = broker_child_pipe.as_raw_fd();
         let node = std::env::var("SIDON_NODE_BINARY").unwrap_or_else(|_| "node".to_string());
         let mut command = Command::new(node);
         command
@@ -117,19 +135,24 @@ impl RuntimeManager {
             .arg(&self.socket_path)
             .arg("--database")
             .arg(&self.database_path)
+            .arg("--repository-broker-socket")
+            .arg(&self.repository_broker_socket_path)
             .current_dir(&self.workspace_root)
             .env("SIDON_CAPABILITY_FD", child_fd.to_string())
+            .env("SIDON_REPOSITORY_BROKER_CAPABILITY_FD", broker_child_fd.to_string())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         unsafe {
             command.pre_exec(move || {
-                let flags = libc::fcntl(child_fd, libc::F_GETFD);
-                if flags < 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                if libc::fcntl(child_fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC) < 0 {
-                    return Err(std::io::Error::last_os_error());
+                for fd in [child_fd, broker_child_fd] {
+                    let flags = libc::fcntl(fd, libc::F_GETFD);
+                    if flags < 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    if libc::fcntl(fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC) < 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
                 }
                 Ok(())
             });
@@ -137,10 +160,13 @@ impl RuntimeManager {
 
         let child = command.spawn().map_err(|e| format!("Could not start the Node.js runtime: {e}"))?;
         drop(child_pipe);
+        drop(broker_child_pipe);
         self.child = Some(child);
         let transfer_result = parent_pipe
             .write_all(self.capability.as_bytes())
-            .and_then(|_| parent_pipe.shutdown(std::net::Shutdown::Write));
+            .and_then(|_| parent_pipe.shutdown(std::net::Shutdown::Write))
+            .and_then(|_| broker_parent_pipe.write_all(self.repository_broker_capability.as_bytes()))
+            .and_then(|_| broker_parent_pipe.shutdown(std::net::Shutdown::Write));
         if let Err(error) = transfer_result {
             if let Some(child) = self.child.as_mut() {
                 let _ = child.kill();
@@ -151,6 +177,7 @@ impl RuntimeManager {
             return Err(format!("Could not transfer the runtime launch capability: {error}"));
         }
         drop(parent_pipe);
+        drop(broker_parent_pipe);
 
         let deadline = Instant::now() + Duration::from_secs(8);
         while Instant::now() < deadline {
@@ -176,10 +203,27 @@ impl RuntimeManager {
         Ok(())
     }
 
+    pub fn repository_broker_launch_config(&mut self) -> Result<RepositoryBrokerLaunchConfig, String> {
+        self.ensure_running()?;
+        let expected_pid = self.child.as_ref()
+            .ok_or("Runtime process has not started.")?
+            .id();
+        Ok(RepositoryBrokerLaunchConfig {
+            socket_path: self.repository_broker_socket_path.clone(),
+            capability: self.repository_broker_capability.clone(),
+            expected_pid,
+            runtime_context: RuntimeRequestContext {
+                socket_path: self.socket_path.clone(),
+                capability: self.capability.clone(),
+                session_token: None,
+            },
+        })
+    }
+
     pub fn request_context(&mut self, operation: &str) -> Result<RuntimeRequestContext, String> {
         self.ensure_running()?;
         let session_token = match operation {
-            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" => None,
+            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" | "repository.read.authorize" => None,
             _ => self.session_token.clone(),
         };
         Ok(RuntimeRequestContext {

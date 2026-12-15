@@ -86,6 +86,8 @@ function approvalMatches(approval: ApprovalSnapshot, request: PolicyActionReques
     && approval.requestedBy === request.actorId
     && approval.actionType === request.actionType
     && approval.payloadDigest === request.payloadDigest
+    && request.estimatedCost.amount <= approval.estimatedCost.amount
+    && approval.estimatedCost.currency.toUpperCase() === request.estimatedCost.currency.toUpperCase()
     && approval.policyVersion === request.policyVersion;
 }
 

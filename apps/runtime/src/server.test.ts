@@ -8,16 +8,19 @@ import {createConnection} from "node:net";
 import {once} from "node:events";
 import {afterEach,beforeEach,test} from "node:test";
 import {MAX_FRAME_BYTES,type RuntimeResponse} from "@sidon/contracts";
-import {startRuntimeServer} from "./server.js";
-let dir="",socketPath="",databasePath="",capability="",sessionToken="",server:Awaited<ReturnType<typeof startRuntimeServer>>|undefined;
-async function start(){server=await startRuntimeServer({socketPath,databasePath,capability})}
+import {getRuntimeToolAdapterRegistry,startRuntimeServer} from "./server.js";
+let dir="",socketPath="",databasePath="",repositoryBrokerSocketPath="",capability="",repositoryBrokerCapability="",sessionToken="",server:Awaited<ReturnType<typeof startRuntimeServer>>|undefined;
+async function start(){server=await startRuntimeServer({socketPath,databasePath,capability,repositoryBrokerSocketPath,repositoryBrokerCapability})}
 async function requestWithSession(operation:string,payload?:unknown,secret=capability,token=sessionToken):Promise<RuntimeResponse>{const socket=createConnection(socketPath);await once(socket,"connect");socket.write(JSON.stringify({type:"hello",version:1,capability:secret,sessionToken:token||undefined})+"\n");let data="";const line=async()=>{while(!data.includes("\n")){const [chunk]=await once(socket,"data") as [Buffer];data+=chunk.toString()}const i=data.indexOf("\n"),value=data.slice(0,i);data=data.slice(i+1);return value};const hello=JSON.parse(await line()) as RuntimeResponse;if(!hello.ok){socket.destroy();return hello}socket.write(JSON.stringify({version:1,requestId:randomUUID(),operation,payload})+"\n");const response=JSON.parse(await line()) as RuntimeResponse;socket.destroy();return response}
 async function requestWithoutSession(operation:string,payload?:unknown,secret=capability):Promise<RuntimeResponse>{return requestWithSession(operation,payload,secret,"")}
 async function request(operation:string,payload?:unknown,secret=capability):Promise<RuntimeResponse>{return requestWithSession(operation,payload,secret,sessionToken)}
-beforeEach(async()=>{dir=await mkdtemp(join(tmpdir(),"sidon-runtime-"));socketPath=join(dir,"runtime.sock");databasePath=join(dir,"sidon.sqlite3");capability=randomUUID()+randomUUID();sessionToken="";await start();const bootstrap=await requestWithoutSession("auth.bootstrap",{displayName:"Local Founder",email:"founder@sidon.test",password:"Founder-Password-2026"});if(!bootstrap.ok)throw new Error(bootstrap.error?.message??"Founder test bootstrap failed");sessionToken=(bootstrap.result as {sessionToken:string}).sessionToken});
+beforeEach(async()=>{dir=await mkdtemp(join(tmpdir(),"sidon-runtime-"));socketPath=join(dir,"runtime.sock");repositoryBrokerSocketPath=join(dir,"repository-broker.sock");databasePath=join(dir,"sidon.sqlite3");repositoryBrokerCapability="a".repeat(64);capability=randomUUID()+randomUUID();sessionToken="";await start();const bootstrap=await requestWithoutSession("auth.bootstrap",{displayName:"Local Founder",email:"founder@sidon.test",password:"Founder-Password-2026"});if(!bootstrap.ok)throw new Error(bootstrap.error?.message??"Founder test bootstrap failed");sessionToken=(bootstrap.result as {sessionToken:string}).sessionToken});
 afterEach(async()=>{sessionToken="";if(server){await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined}await rm(dir,{recursive:true,force:true})});
 test("authenticates the native host and answers health checks",async()=>{const r=await request("health.get");assert.equal(r.ok,true);assert.equal((r.result as {status:string}).status,"ready")});
+test("registers repository.read only in the internal runtime tool registry",()=>{const registry=getRuntimeToolAdapterRegistry(server!);assert.ok(registry);assert.deepEqual(registry!.list(),[{ref:"repository.read",version:"1.0.0",idempotency:"required"}])});
 test("rejects an incorrect launch capability",async()=>{const r=await request("health.get",{},"incorrect-secret");assert.equal(r.ok,false);assert.equal(r.error?.code,"UNAUTHENTICATED")});
+test("native-host repository authorization rejects missing invocation receipts",async()=>{const r=await requestWithoutSession("repository.read.authorize",{invocationId:randomUUID(),organizationId:"founder",ventureId:"sandbox",projectId:"project",rootId:"root",rootVersion:1,relativePath:"src/index.ts",maxBytes:1024});assert.equal(r.ok,false);assert.equal(r.error?.code,"REPOSITORY_INVOCATION_NOT_ACTIVE")});
+test("native-host repository authorization rejects unknown payload fields",async()=>{const r=await requestWithoutSession("repository.read.authorize",{invocationId:randomUUID(),organizationId:"founder",ventureId:"sandbox",projectId:"project",rootId:"root",rootVersion:1,relativePath:"src/index.ts",maxBytes:1024,path:"/etc/passwd"});assert.equal(r.ok,false);assert.equal(r.error?.code,"VALIDATION_FAILED")});
 test("creates tasks and makes retries idempotent",async()=>{const payload={title:"Build the runtime",description:"Phase 0",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};const a=await request("tasks.create",payload),b=await request("tasks.create",payload);const first=a.result as {task:{id:string};replayed:boolean},second=b.result as {task:{id:string};replayed:boolean};assert.equal(a.ok,true);assert.equal(b.ok,true);assert.equal(first.task.id,second.task.id);assert.equal(first.replayed,false);assert.equal(second.replayed,true)});
 test("rejects invalid task input",async()=>{const r=await request("tasks.create",{title:"",description:"",idempotencyKey:"invalid",scope:{organizationId:"founder",ventureId:"sandbox"}});assert.equal(r.ok,false);assert.equal(r.error?.code,"VALIDATION_FAILED")});
 test("persists tasks across runtime server restarts",async()=>{const payload={title:"Survive a restart",description:"",idempotencyKey:randomUUID(),scope:{organizationId:"founder",ventureId:"sandbox"}};assert.equal((await request("tasks.create",payload)).ok,true);await new Promise<void>(resolve=>server!.close(()=>resolve()));server=undefined;await start();const result=await request("tasks.list",{limit:20,scope:{organizationId:"founder",ventureId:"sandbox"}});assert.ok((result.result as {tasks:Array<{title:string}>}).tasks.some(task=>task.title===payload.title))});
@@ -281,15 +284,49 @@ test("operation classification requires a published procedure and rejects caller
  assert.equal(missing.error?.code,"PROCEDURE_VERSION_NOT_FOUND");
 });
 
-test("filters operations by project when a project scope is selected",async()=>{
- const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},objective:"Project one work",category:"engineering"});
- const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-two"},objective:"Project two work",category:"engineering"});
+test("filters operations by registered project when a project scope is selected",async()=>{
+ const oneProject=await request("projects.create",{scope:{organizationId:"founder",ventureId:"sandbox"},name:"Project One",slug:"project-one"});
+ const twoProject=await request("projects.create",{scope:{organizationId:"founder",ventureId:"sandbox"},name:"Project Two",slug:"project-two"});
+ assert.equal(oneProject.ok,true);
+ assert.equal(twoProject.ok,true);
+ const projectOne=(oneProject.result as {project:{id:string}}).project.id;
+ const projectTwo=(twoProject.result as {project:{id:string}}).project.id;
+ const one=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectOne},objective:"Project one work",category:"engineering"});
+ const two=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectTwo},objective:"Project two work",category:"engineering"});
  const firstId=(one.result as {operation:{id:string}}).operation.id;
  const secondId=(two.result as {operation:{id:string}}).operation.id;
- const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:"project-one"},limit:20});
+ const listed=await request("operations.list",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:projectOne},limit:20});
  const ids=(listed.result as {operations:Array<{id:string}>}).operations.map(item=>item.id);
  assert.ok(ids.includes(firstId));
  assert.ok(!ids.includes(secondId));
+});
+
+test("rejects operations referencing missing or cross-venture projects",async()=>{
+ const missing=await request("operations.create",{scope:{organizationId:"founder",ventureId:"sandbox",projectId:randomUUID()},objective:"Missing project work",category:"engineering"});
+ assert.equal(missing.ok,false);
+ assert.equal(missing.error?.code,"PROJECT_SCOPE_UNAVAILABLE");
+
+ const workspace=await request("workspaces.create",{
+  name:"Foreign Project Workspace",
+  slug:"foreign-project-workspace",
+  initialVenture:{name:"Foreign Project Venture",slug:"foreign-project-venture"}
+ });
+ assert.equal(workspace.ok,true);
+ const created=workspace.result as {organization:{id:string};venture:{id:string}};
+ const foreign=await request("projects.create",{
+  scope:{organizationId:created.organization.id,ventureId:created.venture.id},
+  name:"Foreign Project",
+  slug:"foreign-project"
+ });
+ assert.equal(foreign.ok,true);
+ const foreignProjectId=(foreign.result as {project:{id:string}}).project.id;
+ const crossScope=await request("operations.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectId:foreignProjectId},
+  objective:"Cross-venture project work",
+  category:"engineering"
+ });
+ assert.equal(crossScope.ok,false);
+ assert.equal(crossScope.error?.code,"PROJECT_SCOPE_UNAVAILABLE");
 });
 
 test("isolates operations across independent workspaces and ventures",async()=>{
@@ -1543,4 +1580,80 @@ test("self-service password change revokes other sessions but retains the curren
   email:"founder@sidon.test",password:"New-Founder-Password-2026"
  });
  assert.equal(newPassword.ok,true);
+});
+
+
+test("runtime startup marks unfinished tool invocations unknown instead of replaying them", async () => {
+ const db = new Database(databasePath);
+ db.pragma("foreign_keys = ON");
+ const authorizationId = randomUUID();
+ const receiptId = randomUUID();
+ const idempotencyKey = randomUUID();
+ try {
+  db.prepare(`
+   INSERT INTO tool_action_authorizations(
+    id,idempotency_key,operation_id,organization_id,venture_id,actor_type,actor_id,
+    tool_ref,adapter_version,action_type,payload_digest,policy_version,approval_id,request_json,
+    outcome,decision_json,requested_at,evaluated_at
+   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).run(
+   authorizationId,randomUUID(),"00000000-0000-4000-8000-000000000001","founder","sandbox",
+   "agent","agent:research","repository.read","1.0.0","repository.read","a".repeat(64),"1.0.0",null,
+   "{}", "allow", "{}", new Date().toISOString(), new Date().toISOString()
+  );
+  db.prepare(`
+   INSERT INTO tool_invocation_receipts(
+    id,authorization_id,idempotency_key,adapter_ref,adapter_version,payload_digest,state,
+    receipt_json,error_code,started_at,completed_at
+   ) VALUES(?,?,?,?,?,?,'started',NULL,NULL,?,NULL)
+  `).run(receiptId,authorizationId,idempotencyKey,"repository.read","1.0.0","a".repeat(64),new Date().toISOString());
+  db.prepare(`
+   INSERT INTO tool_invocation_receipt_events(id,receipt_id,event_type,actor_id,payload_json,occurred_at)
+   VALUES(?,?,'started','agent:research','{}',?)
+  `).run(randomUUID(),receiptId,new Date().toISOString());
+ } finally {
+  db.close();
+ }
+
+ await new Promise<void>(resolve => server!.close(() => resolve()));
+ server = undefined;
+ await start();
+
+ const reopened = new Database(databasePath);
+ try {
+  const receipt = reopened.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
+   .get(receiptId) as { state: string };
+  assert.equal(receipt.state, "unknown");
+  const events = reopened.prepare("SELECT event_type FROM tool_invocation_receipt_events WHERE receipt_id = ? ORDER BY sequence")
+   .all(receiptId) as Array<{ event_type: string }>;
+  assert.deepEqual(events.map(event => event.event_type), ["started", "unknown"]);
+ } finally {
+  reopened.close();
+ }
+});
+
+
+test("project commands create and discover projects within the selected venture", async () => {
+ const scope = { organizationId: "founder", ventureId: "sandbox" };
+ const created = await request("projects.create", {
+  scope,
+  name: "Runtime Project",
+  slug: "runtime-project",
+  description: "A project registered in the local SIDON runtime."
+ });
+ assert.equal(created.ok, true);
+ const project = (created.result as { project: { id: string; organizationId: string; ventureId: string; status: string } }).project;
+ assert.equal(project.organizationId, scope.organizationId);
+ assert.equal(project.ventureId, scope.ventureId);
+ assert.equal(project.status, "active");
+
+ const listed = await request("projects.list", { scope });
+ assert.equal(listed.ok, true);
+ assert.ok((listed.result as { projects: Array<{ id: string }> }).projects.some(item => item.id === project.id));
+
+ const duplicate = await request("projects.create", {
+  scope, name: "Duplicate Project", slug: "runtime-project"
+ });
+ assert.equal(duplicate.ok, false);
+ assert.equal(duplicate.error?.code, "PROJECT_SLUG_EXISTS");
 });

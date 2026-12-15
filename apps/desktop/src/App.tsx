@@ -66,6 +66,7 @@ import { KnowledgePage } from "@/components/knowledge/knowledge-page";
 import { PersonalKnowledgePage } from "@/components/knowledge/personal-knowledge-page";
 import { WorkspaceMembersPage } from "@/components/identity/workspace-members-page";
 import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
+import { ProjectRepositoriesPanel } from "@/components/projects/project-repositories-panel";
 import type { AgentTemplate } from "@/components/agents/agent-library";
 import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -1931,6 +1932,13 @@ export default function App() {
             onSubmitRequest={submitVentureRequest}
             onOpenOperations={() => navigate("/operations")}
             onOpenConversations={() => navigate("/conversations")}
+          />}
+
+          {activePath === "/dashboard" && <ProjectRepositoriesPanel
+            scope={selectedScope}
+            health={health}
+            canRead={workspacePermissions.includes("project.read")}
+            canManage={workspacePermissions.includes("project.manage")}
           />}
 
           {activePath === "/ventures" && <VenturesPage

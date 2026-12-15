@@ -63,6 +63,8 @@ import {
   nvidiaBnrEnhanceCommandSchema,
   PROTOCOL_VERSION,
   organizationCreateSchema,
+  projectCreateSchema,
+  projectListSchema,
   scopeMembershipChangeSchema,
   taskCreateSchema,
   taskListSchema,
@@ -100,6 +102,7 @@ import {
   workspaceOwnerTransferListSchema,
   workspaceOwnerTransferAcceptSchema,
   workspaceOwnerTransferCancelSchema,
+  type PolicyActionRequest,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task,
@@ -119,6 +122,7 @@ import {
   setScopeMembership
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
+import { createProject, listProjects, ProjectStoreError } from "./project-store.js";
 import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
@@ -127,6 +131,11 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
+import { authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
+import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
+import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
+import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
+import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
@@ -148,7 +157,98 @@ import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, changeAuthenticatedIdentityPassword, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listAuthenticatedSessions, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, revokeOwnedAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
 
-type Options = { socketPath: string; databasePath: string; capability: string };
+type Options = {
+  socketPath: string;
+  databasePath: string;
+  capability: string;
+  repositoryBrokerSocketPath: string;
+  repositoryBrokerCapability: string;
+};
+
+const repositoryBrokerClients = new WeakMap<Server, RepositoryBrokerClient>();
+const runtimeToolAdapterRegistries = new WeakMap<Server, ToolAdapterRegistry>();
+const runtimeDatabases = new WeakMap<Server, Database.Database>();
+
+/** Internal runtime integration point; not exposed through the renderer protocol. */
+export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClient | undefined {
+  return repositoryBrokerClients.get(server);
+}
+
+export function getRuntimeToolAdapterRegistry(server: Server): ToolAdapterRegistry | undefined {
+  return runtimeToolAdapterRegistries.get(server);
+}
+
+/** Internal agent-executor entry point; never callable from renderer RPC. */
+export async function dispatchRuntimeToolInvocation(
+  server: Server,
+  input: {
+    authorizationId: string;
+    payload: unknown;
+    idempotencyKey: string;
+    now: string;
+    workerId?: string;
+    leaseToken?: string;
+  }
+) {
+  const db = runtimeDatabases.get(server);
+  const registry = runtimeToolAdapterRegistries.get(server);
+  if (!db || !registry) throw new Error("The runtime tool execution context is unavailable.");
+  return dispatchAuthorizedToolInvocation(db, registry, input);
+}
+
+/** Complete governed agent tool path for the future worker executor. */
+export async function executeAgentToolInvocation(
+  server: Server,
+  input: {
+    request: Omit<PolicyActionRequest, "payloadDigest">;
+    payload: unknown;
+    authorizationIdempotencyKey: string;
+    invocationIdempotencyKey: string;
+    workerId: string;
+    leaseToken: string;
+    approvalId?: string;
+    now: string;
+  }
+) {
+  const db = runtimeDatabases.get(server);
+  const registry = runtimeToolAdapterRegistries.get(server);
+  if (!db || !registry) throw new Error("The runtime tool execution context is unavailable.");
+  if (input.request.actorType !== "agent" || !input.request.agentRunId) {
+    throw new ToolAuthorizationError("AGENT_RUN_CONTEXT_REQUIRED", "Agent tool execution requires an agent actor and run identity.");
+  }
+  const adapter = registry.resolve(input.request.toolRef);
+  const lease = assertAgentRunLeaseForInvocation(db, {
+    runId: input.request.agentRunId,
+    workerId: input.workerId,
+    leaseToken: input.leaseToken,
+    toolRef: input.request.toolRef,
+    actorId: input.request.actorId,
+    operationId: input.request.operationId,
+    scope: input.request.scope,
+    now: input.now
+  });
+  const authorization = evaluateAndRecordToolAuthorization(db, {
+    idempotencyKey: input.authorizationIdempotencyKey,
+    request: input.request,
+    payload: input.payload,
+    ...(input.approvalId ? { approvalId: input.approvalId } : {}),
+    budgetReservationGroupId: lease.reservationGroupId,
+    adapterVersion: adapter.version,
+    now: input.now
+  });
+  if (authorization.decision.outcome !== "allow") {
+    return { state: "denied" as const, authorizationId: authorization.authorizationId, decision: authorization.decision };
+  }
+  const invocation = await dispatchAuthorizedToolInvocation(db, registry, {
+    authorizationId: authorization.authorizationId,
+    payload: input.payload,
+    idempotencyKey: input.invocationIdempotencyKey,
+    workerId: input.workerId,
+    leaseToken: input.leaseToken,
+    now: input.now
+  });
+  return { ...invocation, authorizationId: authorization.authorizationId };
+}
 
 const send = (socket: Socket, response: RuntimeResponse) =>
   socket.write(JSON.stringify(response) + "\n");
@@ -1374,6 +1474,20 @@ async function handle(
         return { ...base, ok: true, result: { tasks: rows.map(mapTask) } };
       }
 
+      case "projects.create": {
+        const input = projectCreateSchema.parse(request.payload);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.manage");
+        const project = createProject(db, input, principal.actor.id);
+        return { ...base, ok: true, result: { project } };
+      }
+
+      case "projects.list": {
+        const input = projectListSchema.parse(request.payload);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+        const projects = listProjects(db, input.scope, principal.actor.id, input.includeArchived);
+        return { ...base, ok: true, result: { projects } };
+      }
+
       case "workspaces.create": {
         const input = workspaceCreateSchema.parse(request.payload);
         const workspace = createWorkspaceWithVenture(db, input, principal.actor);
@@ -1567,6 +1681,9 @@ async function handle(
         return { ...base, ok: false, error: { code: "OPERATION_NOT_ALLOWED", message: "This operation is not available in the current runtime." } };
     }
   } catch (error) {
+    if (error instanceof ProjectStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
     if (error instanceof WorkspaceMembershipRegistryError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
@@ -1643,6 +1760,23 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
         const session = authenticateIdentity(db, input);
         return { ...base, ok: true, result: { sessionToken: session.sessionToken, expiresAt: session.expiresAt, identity: session.identity } };
       }
+      case "repository.read.authorize": {
+        const input = z.object({
+          invocationId: z.string().trim().min(1).max(128),
+          organizationId: z.string().trim().min(1).max(128),
+          ventureId: z.string().trim().min(1).max(128),
+          projectId: z.string().trim().min(1).max(128),
+          rootId: z.string().trim().min(1).max(128),
+          rootVersion: z.number().int().min(1),
+          relativePath: z.string().min(1).max(4096),
+          maxBytes: z.number().int().min(1).max(256 * 1024)
+        }).strict().parse(request.payload);
+        const authorization = authorizeRepositoryRead(db, {
+          ...input,
+          now: new Date().toISOString()
+        });
+        return { ...base, ok: true, result: { authorized: true, ...authorization } };
+      }
       default:
         return { ...base, ok: false, error: { code: "AUTHENTICATION_REQUIRED", message: "Sign in before using SIDON." } };
     }
@@ -1650,7 +1784,7 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
-    if (error instanceof IdentityStoreError) {
+    if (error instanceof IdentityStoreError || error instanceof ToolAuthorizationError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
@@ -1772,10 +1906,25 @@ function attach(socket: Socket, capability: Buffer, db: Database.Database): void
 
 export async function startRuntimeServer(options: Options): Promise<Server> {
   const db = openRuntimeDatabase(options.databasePath);
+  // The runtime server owns the local socket. Reconcile unfinished adapter calls
+  // before accepting requests; never replay an invocation whose outcome is unknown.
+  recoverInterruptedToolInvocations(db, new Date().toISOString());
   const capability = Buffer.from(options.capability);
+  const repositoryBrokerClient = createRepositoryBrokerClient({
+    socketPath: options.repositoryBrokerSocketPath,
+    capability: options.repositoryBrokerCapability
+  });
+  const toolAdapters = new ToolAdapterRegistry();
+  registerRepositoryReadAdapter(toolAdapters, repositoryBrokerClient);
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));
+  repositoryBrokerClients.set(server, repositoryBrokerClient);
+  runtimeToolAdapterRegistries.set(server, toolAdapters);
+  runtimeDatabases.set(server, db);
   server.once("close", () => {
+    repositoryBrokerClients.delete(server);
+    runtimeToolAdapterRegistries.delete(server);
+    runtimeDatabases.delete(server);
     db.close();
     if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   });

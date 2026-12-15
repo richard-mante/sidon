@@ -11,6 +11,7 @@ export type WorkspacePermission =
   | "agent.read" | "agent.manage"
   | "procedure.read" | "procedure.create" | "procedure.review" | "procedure.publish.approve"
   | "knowledge.review"
+  | "project.read" | "project.manage"
   | "workspace.members.manage" | "workspace.roles.assign" | "venture.manage";
 
 type Row = Record<string, unknown>;
@@ -20,25 +21,25 @@ const rolePermissions: Record<WorkspaceRole, ReadonlySet<WorkspacePermission>> =
     "task.read", "task.create", "operation.read", "operation.create",
     "conversation.read", "conversation.create", "knowledge.read", "knowledge.create",
     "agent.read", "agent.manage", "procedure.read", "procedure.create", "procedure.review", "procedure.publish.approve", "knowledge.review",
-    "workspace.members.manage", "workspace.roles.assign", "venture.manage"
+    "workspace.members.manage", "workspace.roles.assign", "venture.manage", "project.read", "project.manage"
   ]),
   administrator: new Set([
     "task.read", "task.create", "operation.read", "operation.create",
     "conversation.read", "conversation.create", "knowledge.read", "knowledge.create",
     "agent.read", "agent.manage", "procedure.read", "procedure.create", "procedure.review", "procedure.publish.approve", "knowledge.review",
-    "workspace.members.manage", "venture.manage"
+    "workspace.members.manage", "venture.manage", "project.read", "project.manage"
   ]),
   manager: new Set([
     "task.read", "task.create", "operation.read", "operation.create",
     "conversation.read", "conversation.create", "knowledge.read", "knowledge.create",
-    "agent.read", "procedure.read", "procedure.create"
+    "agent.read", "procedure.read", "procedure.create", "project.read", "project.manage"
   ]),
   member: new Set([
     "task.read", "task.create", "operation.read", "operation.create",
-    "conversation.read", "conversation.create", "knowledge.read", "procedure.read"
+    "conversation.read", "conversation.create", "knowledge.read", "procedure.read", "project.read"
   ]),
   guest: new Set([
-    "task.read", "operation.read", "conversation.read"
+    "task.read", "operation.read", "conversation.read", "project.read"
   ])
 };
 

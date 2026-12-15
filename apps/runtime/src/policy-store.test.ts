@@ -92,6 +92,52 @@ function approvalRequest() {
   };
 }
 
+test("zero-cost actions still require an active budget and leave an auditable reservation", () => {
+  const covered = setup();
+  try {
+    const zeroCost = { ...action(), estimatedCost: { amount: 0, currency: "USD" } };
+    assert.equal(isBudgetAvailable(covered, zeroCost, timestamp), true);
+    const groupId = reserveActionBudget(covered, {
+      groupId: randomUUID(),
+      operationId: zeroCost.operationId,
+      scope: zeroCost.scope,
+      amount: 0,
+      currency: "USD",
+      actorId: "agent:release",
+      reason: "Record zero-cost governed work",
+      occurredAt: timestamp
+    });
+    const rows = covered.prepare("SELECT amount FROM budget_reservations WHERE group_id = ?").all(groupId) as Array<{ amount: number }>;
+    assert.deepEqual(rows, [{ amount: 0 }]);
+  } finally {
+    covered.close();
+  }
+
+  const uncovered = new Database(":memory:");
+  uncovered.pragma("foreign_keys = ON");
+  initializePolicyStore(uncovered);
+  initializeControlStore(uncovered);
+  try {
+    const zeroCost = { ...action(), estimatedCost: { amount: 0, currency: "USD" } };
+    assert.equal(isBudgetAvailable(uncovered, zeroCost, timestamp), false);
+    assert.throws(
+      () => reserveActionBudget(uncovered, {
+        groupId: randomUUID(),
+        operationId: zeroCost.operationId,
+        scope: zeroCost.scope,
+        amount: 0,
+        currency: "USD",
+        actorId: "agent:release",
+        reason: "Attempt uncovered zero-cost work",
+        occurredAt: timestamp
+      }),
+      (error: unknown) => error instanceof ControlStoreError && error.code === "BUDGET_NOT_CONFIGURED"
+    );
+  } finally {
+    uncovered.close();
+  }
+});
+
 test("currency mismatch across applicable budget scopes fails closed", () => {
   const db = setup();
   try {
@@ -402,6 +448,50 @@ test("approval cannot be reused for a different payload or operation", () => {
       approvalId: approval.id
     });
     assert.equal(decision.code, "APPROVAL_PAYLOAD_MISMATCH");
+  } finally {
+    db.close();
+  }
+});
+
+test("approval cannot authorize a higher or differently denominated estimated cost", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Grant release permission");
+    const approval = requestActionApproval(db, approvalRequest(), { type: "agent", id: "agent:release" });
+    decideActionApproval(db, {
+      approvalId: approval.id,
+      decision: "approved",
+      decidedBy: "founder",
+      decidedAt: timestamp,
+      reason: "Approve the exact deployment cost"
+    }, { type: "founder", id: "founder" });
+
+    const lowerCost = { ...action(), estimatedCost: { amount: 1, currency: "USD" } };
+    const lowerDecision = evaluateStoredPolicyAction(db, lowerCost, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(lowerDecision.outcome, "allow");
+
+    const higherCost = { ...action(), estimatedCost: { amount: 20, currency: "USD" } };
+    const higherDecision = evaluateStoredPolicyAction(db, higherCost, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(higherDecision.code, "APPROVAL_PAYLOAD_MISMATCH");
+
+    const differentCurrency = { ...action(), estimatedCost: { amount: 2, currency: "EUR" } };
+    const currencyDecision = evaluateStoredPolicyAction(db, differentCurrency, {
+      now: timestamp,
+      budgetAvailable: true,
+      emergencyStop: false,
+      approvalId: approval.id
+    });
+    assert.equal(currencyDecision.code, "APPROVAL_PAYLOAD_MISMATCH");
   } finally {
     db.close();
   }
