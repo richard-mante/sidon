@@ -77,6 +77,7 @@ export function OperationsPage({
     let cancelled = false;
     if (!formOpen || !scope || !canReadProjects) {
       setProjects([]);
+      setProjectsLoading(false);
       setSelectedProjectId("");
       return;
     }
