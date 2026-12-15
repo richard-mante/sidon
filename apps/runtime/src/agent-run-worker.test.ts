@@ -283,7 +283,7 @@ test("only an independent founder can complete a run after every mandatory crite
       .get(assignmentId) as { operation_id: string }).operation_id;
     assert.equal(getOperation(db, operationId)?.status, "completed");
     const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.verification_passed");
-    assert.equal((event?.payload as { verifierId?: string }).verifierId, undefined);
+    assert.equal(event?.actorId, founder.id);
   } finally {
     db.close();
   }
