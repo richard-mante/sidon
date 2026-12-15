@@ -124,13 +124,14 @@ fn handle_connection(
     let value: Value = serde_json::from_slice(&payload)
         .map_err(|_| "Repository broker request is malformed.".to_string())?;
     let operation = value.get("operation").and_then(Value::as_str)
-        .ok_or_else(|| "Repository broker operation is missing.".to_string())?;
+        .ok_or_else(|| "Repository broker operation is missing.".to_string())?
+        .to_string();
     let request_id = value.get("requestId").and_then(Value::as_str)
         .filter(|value| !value.trim().is_empty() && value.len() <= 128)
         .ok_or_else(|| "Repository broker request identity is invalid.".to_string())?
         .to_string();
 
-    let result = match operation {
+    let result = match operation.as_str() {
         "repository.read" => {
             let request: RepositoryReadRequest = serde_json::from_value(value)
                 .map_err(|_| "Repository broker read request is malformed.".to_string())?;
@@ -248,7 +249,7 @@ fn process_inventory_request(
         "relativePaths": inventory.relative_paths,
         "truncated": inventory.truncated
     })).map_err(|_| "Repository inventory could not be encoded.".to_string())?;
-    if encoded.len() > 256 * 1024 {
+    if encoded.len() > 1024 * 1024 {
         return Err("Repository inventory exceeds the response limit.".into());
     }
     let second_authorization = authorize_with_runtime_operation(
@@ -285,7 +286,7 @@ fn authorize_with_runtime_operation(
         || result.get("workerId").and_then(Value::as_str).is_none()
         || result.get("assignmentId").and_then(Value::as_str).is_none()
     {
-        return Err("The runtime did not authorize this repository read.".into());
+        return Err("The runtime did not authorize this repository operation.".into());
     }
     Ok(result)
 }
