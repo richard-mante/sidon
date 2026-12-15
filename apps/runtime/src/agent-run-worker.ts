@@ -612,7 +612,7 @@ export function submitAgentRunForVerification(
   now = new Date().toISOString()
 ): { runId: string; status: "verifying"; operationId: string; evidenceCount: number } {
   if (!input.runId.trim() || !input.workerId.trim() || input.workerId.length > 128 ||
-      !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 4000 ||
+      !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 2000 ||
       !Array.isArray(input.evidenceRefs) || input.evidenceRefs.length > 100 ||
       input.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512) ||
       new Set(input.evidenceRefs).size !== input.evidenceRefs.length) {
@@ -747,7 +747,7 @@ export function recordAgentRunVerification(
     }
     const assignment = getAgentAssignment(db, String(run.assignment_id));
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
-    if (input.verifierType === "human" && input.verifierId === assignment.agentId) {
+    if (input.verifierId === assignment.agentId) {
       throw new AgentRunWorkerError("INDEPENDENT_VERIFIER_REQUIRED", "The assigned agent cannot verify its own work.");
     }
     if (String(run.organization_id) !== assignment.scope.organizationId ||
