@@ -52,7 +52,15 @@ function assignedRepositoryRoots(context: AgentRunExecutionContext): AssignedRoo
     if (!match) continue;
     const rootId = match[1]!;
     const rootVersion = Number(match[2]);
-    if (!Number.isSafeInteger(rootVersion) || rootVersion < 1) continue;
+    if (!z.string().uuid().safeParse(rootId).success ||
+        !Number.isSafeInteger(rootVersion) || rootVersion < 1) continue;
+    const existing = roots.get(rootId);
+    if (existing && existing.rootVersion !== rootVersion) {
+      throw new OllamaAgentRunExecutorError(
+        "AGENT_REPOSITORY_ROOT_REFERENCE_CONFLICT",
+        "The approved assignment contains conflicting versions for the same repository root."
+      );
+    }
     roots.set(rootId, { rootId, rootVersion });
   }
   return [...roots.values()].slice(0, 10);
