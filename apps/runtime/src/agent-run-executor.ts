@@ -35,7 +35,7 @@ export type AgentRunExecutionContext = {
   operation: StoredOperation;
   lease: AgentRunLease;
   signal: AbortSignal;
-  invokeTool: AgentToolInvoker;
+  invokeTool: (input: AgentToolInvocationInput) => Promise<unknown>;
 };
 
 export type AgentRunExecutionResult = {
