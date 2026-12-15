@@ -6,8 +6,6 @@
 //! Repository content must not reach an agent until the governed broker uses
 //! this module and records the resulting evidence.
 
-use std::path::Path;
-
 pub(crate) const MAX_INSPECTED_TEXT_BYTES: usize = 256 * 1024;
 
 pub(crate) fn is_excluded_path(relative_path: &str) -> bool {
@@ -19,11 +17,8 @@ pub(crate) fn is_excluded_path(relative_path: &str) -> bool {
         return true;
     }
 
-    let path = Path::new(relative_path);
-    for component in path.components() {
-        let Some(value) = component.as_os_str().to_str() else {
-            return true;
-        };
+    for value in relative_path.split(['/', '\\']) {
+        if value.is_empty() { return true; }
         let name = value.to_ascii_lowercase();
         if name == ".git"
             || name == ".hg"
@@ -132,7 +127,8 @@ mod tests {
         for path in [
             ".env", ".env.production", ".git/config", "src/.ssh/id_rsa",
             "secrets/cloud.json", "credentials/account.json", "certs/client.pem",
-            "keys/signing.key", "release.p12", "node_modules/pkg/index.js",
+            "keys/signing.key", "release.p12", r"src\.env.production",
+            r"src\credentials\cloud.json", "node_modules/pkg/index.js",
             "vendor/dependency/file.go", "private/identity.txt",
         ] {
             assert!(is_excluded_path(path), "{path}");
