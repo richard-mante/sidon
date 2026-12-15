@@ -44,7 +44,8 @@ impl RepositoryBrokerServer {
         config: RepositoryBrokerLaunchConfig,
         roots: Arc<RepositoryRootRegistry>,
     ) -> Result<Self, String> {
-        if config.expected_pid == 0 || config.capability.len() != 64 {
+        if config.expected_pid == 0 || config.capability.len() != 64 ||
+            !config.capability.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err("Repository broker launch identity is invalid.".into());
         }
         if let Ok(metadata) = fs::symlink_metadata(&config.socket_path) {
