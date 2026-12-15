@@ -1,9 +1,9 @@
 //! Versioned, bounded wire contract for the native repository broker.
 //!
-//! This module is deliberately transport-agnostic. It validates one fixed
-//! read operation and length-prefixes frames before JSON decoding. It does
-//! not open files, resolve roots, or authorize agent invocations; those remain
-//! responsibilities of the native broker and governed runtime respectively.
+//! This module is deliberately transport-agnostic. It validates two fixed,
+//! bounded repository operations and length-prefixes frames before JSON decoding.
+//! It does not open files, resolve roots, or authorize agent invocations; those
+//! remain responsibilities of the native broker and governed runtime respectively.
 
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
