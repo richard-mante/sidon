@@ -1425,7 +1425,7 @@ export default function App() {
     setAgentFormOpen(true);
   }
 
-  async function createAgent(event: FormEvent<HTMLFormElement>, projectIds: string[]) {
+  async function createAgent(event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) {
     event.preventDefault();
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
@@ -1446,6 +1446,9 @@ export default function App() {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
         projectIds,
+        enableRepositoryRead,
+        toolRefs: enableRepositoryRead ? ["repository.inventory", "repository.read"] : [],
+        permissionGrantRefs: [],
         agentId: parsed.data.agentId,
         name: parsed.data.name,
         role: parsed.data.role,
