@@ -2,7 +2,8 @@ import type {
   AgentAssignmentRecord,
   AgentCapabilityProfile,
   AgentRunRecord,
-  PolicyActionRequest
+  PolicyActionRequest,
+  ModelProfile
 } from "@sidon/contracts";
 import { getAgentProfile } from "./agent-registry.js";
 import { getAgentAssignment } from "./agent-execution-store.js";
@@ -16,6 +17,7 @@ import {
   type AgentRunLease
 } from "./agent-run-worker.js";
 import { listQueuedAgentRuns } from "./agent-run-store.js";
+import { getModelProfileVersion } from "./model-hub-store.js";
 import Database from "better-sqlite3";
 
 export type AgentToolInvocationInput = {
@@ -33,6 +35,7 @@ export type AgentRunExecutionContext = {
   assignment: AgentAssignmentRecord;
   agent: AgentCapabilityProfile;
   operation: StoredOperation;
+  modelProfile: ModelProfile | null;
   lease: AgentRunLease;
   signal: AbortSignal;
   invokeTool: (input: AgentToolInvocationInput) => Promise<unknown>;
@@ -153,6 +156,9 @@ export async function runNextQueuedAgentRun(
         assignment,
         agent: registered.profile,
         operation,
+        modelProfile: lease.run.modelProfileId && lease.run.modelProfileVersion
+          ? getModelProfileVersion(db, lease.run.modelProfileId, lease.run.modelProfileVersion)
+          : null,
         lease,
         signal: controller.signal,
         invokeTool: toolInput => input.invokeTool(lease, toolInput)
