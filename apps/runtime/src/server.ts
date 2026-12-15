@@ -1885,7 +1885,10 @@ async function handle(
     if (error instanceof IdentityStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
-    if (error instanceof ModelHubStoreError) {\n      return { ...base, ok: false, error: { code: error.code, message: error.message } };\n    }\n    if (error instanceof AgentRunWorkerError) {
+    if (error instanceof ModelHubStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof AgentRunWorkerError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError || error instanceof RegistryError || error instanceof AgentExecutionError) {
