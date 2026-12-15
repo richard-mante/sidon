@@ -120,6 +120,24 @@ function boundedTaskContext(context: AgentRunExecutionContext, roots: AssignedRo
 }
 
 function boundedToolOutput(tool: string, output: unknown): string {
+  if (tool === "repository.read" && typeof output === "object" && output !== null &&
+      "files" in output && Array.isArray((output as { files?: unknown }).files)) {
+    const result = output as {
+      files: Array<{ relativePath?: string; text?: string; bytesReturned?: number }>;
+      fileCount?: unknown;
+      totalBytes?: unknown;
+    };
+    return JSON.stringify({
+      fileCount: result.fileCount,
+      totalBytes: result.totalBytes,
+      files: result.files.slice(0, 1).map(file => ({
+        relativePath: file.relativePath,
+        text: (file.text ?? "").slice(0, 4000),
+        textTruncated: (file.text ?? "").length > 4000,
+        bytesReturned: file.bytesReturned
+      }))
+    });
+  }
   if (tool === "repository.inventory" && typeof output === "object" && output !== null &&
       "relativePaths" in output && Array.isArray((output as { relativePaths?: unknown }).relativePaths)) {
     const result = output as { relativePaths: unknown[]; fileCount?: unknown; truncated?: unknown };
