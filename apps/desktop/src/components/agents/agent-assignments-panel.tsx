@@ -299,7 +299,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
               </Label>
               <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <div className="text-[9px] uppercase tracking-wider text-slate-500">Operation project scope</div>
-                {selectedProjectId ? <p className="mt-1 text-xs text-slate-300">{selectedProject?.name ?? selectedProjectId}</p> :
+                {selectedProjectId ? <p className="mt-1 text-xs text-slate-300">{projectsLoading ? "Loading project…" : selectedProject?.name ?? selectedProjectId}</p> :
                   <p className="mt-1 text-xs text-slate-400">Venture-wide operation — repository access is unavailable.</p>}
                 {selectedProjectId && selectedAgent && !selectedAgentHasProjectScope &&
                   <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile is not scoped to the operation's project. Create a profile with explicit project access before assigning repository work.</p>}
