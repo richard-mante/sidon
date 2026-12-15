@@ -77,3 +77,12 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 - No default access to the SIDON checkout.
 - No shell, write, execution, dependency installation, network or implicit git capability.
 - No agent-accessible directory inventory until broker authorization, protocol framing and runtime adapter integration are complete.
+
+
+## Governed repository inventory adapter
+
+The bounded native inventory primitive is now exposed as a distinct `repository.inventory@1.0.0` agent tool. Its protocol operation is separate from `repository.read`; the request carries only the exact organization, venture, project, root registration/version, invocation receipt, and bounded depth/entry limits. It cannot supply arbitrary paths or request file contents.
+
+The runtime authorizes inventory against a started durable invocation receipt, the exact adapter/version and approved payload, the active project-bound agent lease, assignment tool allowlist, current permission grants, approval, emergency stop and budget reservation. The native broker repeats this authorization before and after descriptor-relative inventory and rechecks the registered root version. Inventory results contain only filtered relative paths and a truncation indicator; path lists are transient tool output and are not copied into durable receipt metadata. Reading any listed file still requires a separate `repository.read` invocation whose approved payload explicitly names the file path.
+
+Limits remain depth 8, 5,000 files, 20,000 visited entries, and a bounded response payload. The inventory operation does not expose directory enumeration to the renderer and does not read file contents. The agent execution scheduler/worker loop is still not wired to invoke the governed tool entry point automatically; this adapter is available to that future worker integration.
