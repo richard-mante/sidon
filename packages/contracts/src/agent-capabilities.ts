@@ -91,7 +91,12 @@ export type SkillEvaluationResult = z.infer<typeof skillEvaluationResultSchema>;
 
 
 export const agentListCommandSchema = z.object({
-  scope: z.object({ organizationId: z.string().trim().min(1).max(128), ventureId: z.string().trim().min(1).max(128) }).strict(),
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureId: z.string().trim().min(1).max(128),
+    projectIds: z.array(z.string().trim().min(1).max(128)).max(500).default([])
+      .refine(values => new Set(values).size === values.length, "Project scope references must be unique.")
+  }).strict(),
   limit: z.number().int().min(1).max(100).default(50)
 }).strict();
 
