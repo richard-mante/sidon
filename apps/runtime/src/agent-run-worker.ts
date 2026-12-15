@@ -468,6 +468,75 @@ export function assertAgentRunLeaseForInvocation(
   return transaction.immediate();
 }
 
+/**
+ * Revalidates the active run and assignment for a native repository read.
+ * This path is callable only through the native-host-authenticated runtime
+ * channel and is bound to a durable, started invocation receipt.
+ */
+export function assertAgentRunActiveForRepositoryRead(
+  db: Database.Database,
+  input: {
+    runId: string;
+    actorId: string;
+    operationId: string;
+    toolRef: string;
+    scope: { organizationId: string; ventureId: string; projectId: string };
+    now: string;
+  }
+): { workerId: string; reservationGroupId: string; assignmentId: string } {
+  const nowMs = Date.parse(input.now);
+  if (!Number.isFinite(nowMs)) {
+    throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The repository read timestamp must be valid.");
+  }
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null || Date.parse(String(lease.expires_at)) <= nowMs) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Repository inspection requires a current, unexpired agent run lease.");
+    }
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running" || !run.started_at ||
+        String(run.organization_id) !== input.scope.organizationId ||
+        String(run.venture_id) !== input.scope.ventureId ||
+        String(run.project_id ?? "") !== input.scope.projectId) {
+      throw new AgentRunWorkerError("RUN_SCOPE_MISMATCH", "The active run is not available in the requested project scope.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    assertScopeMatches(assignment.scope, input.scope);
+    if (assignment.agentId !== input.actorId || assignment.operationId !== input.operationId ||
+        !assignment.allowedToolRefs.includes(input.toolRef) || input.toolRef !== "repository.read") {
+      throw new AgentRunWorkerError("INVOCATION_OUTSIDE_ASSIGNMENT", "Repository inspection is outside the founder-approved assignment.");
+    }
+    assertAssignmentCanStart(db, assignment, input.now, "running");
+    const queuedEvent = db.prepare(
+      "SELECT payload_json FROM agent_run_events WHERE run_id = ? AND event_type = 'agent.run.queued' ORDER BY sequence ASC LIMIT 1"
+    ).get(input.runId) as Row | undefined;
+    const queuedVersion = queuedEvent
+      ? (JSON.parse(String(queuedEvent.payload_json)) as { assignmentVersion?: number }).assignmentVersion
+      : undefined;
+    if (queuedVersion !== assignment.version) {
+      throw new AgentRunWorkerError("ASSIGNMENT_VERSION_CHANGED", "The approved assignment changed while the run was active.");
+    }
+    if (isEmergencyStopActive(db, assignment.scope)) {
+      throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks repository inspection.");
+    }
+    const maximumEnd = Date.parse(String(run.started_at)) + assignment.limits.maxDurationSeconds * 1000;
+    if (nowMs >= maximumEnd) {
+      throw new AgentRunWorkerError("RUN_DURATION_LIMIT", "The assignment's maximum execution duration has elapsed.");
+    }
+    const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
+    if (!reservationGroupId) {
+      throw new AgentRunWorkerError("RUN_BUDGET_RESERVATION_MISSING", "The active run has no budget reservation.");
+    }
+    return {
+      workerId: String(lease.worker_id),
+      reservationGroupId,
+      assignmentId: assignment.id
+    };
+  });
+  return transaction.immediate();
+}
+
 export function heartbeatAgentRunLease(
   db: Database.Database,
   input: {
