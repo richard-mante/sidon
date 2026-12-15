@@ -130,7 +130,7 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { recoverInterruptedToolInvocations } from "./tool-invocation-broker.js";
+import { authorizeRepositoryRead, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
@@ -1678,6 +1678,19 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
         const session = authenticateIdentity(db, input);
         return { ...base, ok: true, result: { sessionToken: session.sessionToken, expiresAt: session.expiresAt, identity: session.identity } };
       }
+      case "repository.read.authorize": {
+        const input = z.object({
+          invocationId: z.string().trim().min(1).max(128),
+          organizationId: z.string().trim().min(1).max(128),
+          ventureId: z.string().trim().min(1).max(128),
+          projectId: z.string().trim().min(1).max(128)
+        }).strict().parse(request.payload);
+        const authorization = authorizeRepositoryRead(db, {
+          ...input,
+          now: new Date().toISOString()
+        });
+        return { ...base, ok: true, result: { authorized: true, ...authorization } };
+      }
       default:
         return { ...base, ok: false, error: { code: "AUTHENTICATION_REQUIRED", message: "Sign in before using SIDON." } };
     }
@@ -1685,7 +1698,7 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
     if (error instanceof Error && error.name === "ZodError") {
       return { ...base, ok: false, error: { code: "VALIDATION_FAILED", message: "The request payload did not pass validation." } };
     }
-    if (error instanceof IdentityStoreError) {
+    if (error instanceof IdentityStoreError || error instanceof ToolAuthorizationError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     return { ...base, ok: false, error: { code: "INTERNAL_ERROR", message: "The runtime could not complete the request." } };
