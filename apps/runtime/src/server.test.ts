@@ -1778,6 +1778,10 @@ test("founder can revoke only the matching agent's project-scoped repository gra
  const profile=(created.result as {agent:{profile:{permissionGrantRefs:string[]}}}).agent.profile;
  const grantId=profile.permissionGrantRefs[0];
  assert.ok(grantId);
+ const before=await request("agents.repository-grants.list",{scope,agentId:"agent:revocation:test"});
+ assert.equal(before.ok,true);
+ const beforeGrants=(before.result as {grants:Array<{grantId:string;projectId:string;status:string}>}).grants;
+ assert.ok(beforeGrants.some(grant=>grant.grantId===grantId&&grant.projectId===projectId&&grant.status==="active"));
  const revoked=await request("agents.repository-grants.revoke",{
   scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
   reason:"Repository access is no longer required."
@@ -1795,6 +1799,10 @@ test("founder can revoke only the matching agent's project-scoped repository gra
  } finally {
   inspectionDb.close();
  }
+ const after=await request("agents.repository-grants.list",{scope,agentId:"agent:revocation:test"});
+ assert.equal(after.ok,true);
+ const afterGrants=(after.result as {grants:Array<{grantId:string;status:string}>}).grants;
+ assert.ok(afterGrants.some(grant=>grant.grantId===grantId&&grant.status==="revoked"));
  const repeated=await request("agents.repository-grants.revoke",{
   scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
   reason:"Repeated revoke attempt."
