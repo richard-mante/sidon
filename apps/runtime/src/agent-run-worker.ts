@@ -77,7 +77,7 @@ function appendLeaseEvent(
   db: Database.Database,
   runId: string,
   workerId: string,
-  eventType: "claimed" | "heartbeat" | "expired" | "recovered" | "interrupted",
+  eventType: "claimed" | "heartbeat" | "expired" | "recovered",
   payload: unknown,
   occurredAt: string
 ): void {
@@ -770,7 +770,7 @@ export function interruptAgentRunLease(
     if (released.changes !== 1) {
       throw new AgentRunWorkerError("LEASE_LOST", "The worker lease changed before interruption was committed.");
     }
-    appendLeaseEvent(db, input.runId, input.workerId, "interrupted", {
+    appendLeaseEvent(db, input.runId, input.workerId, "recovered", {
       reason: input.reason,
       reservationReleased: Boolean(reservationGroupId),
       retryAutomatically: false
