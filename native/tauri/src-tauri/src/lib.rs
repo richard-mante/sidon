@@ -10,6 +10,7 @@ mod repository_roots;
 mod repository_reader;
 mod repository_broker_protocol;
 mod repository_inspection_policy;
+mod repository_inspection;
 
 struct AppState {
     runtime: Mutex<RuntimeManager>,
