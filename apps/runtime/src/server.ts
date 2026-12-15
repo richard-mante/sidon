@@ -637,6 +637,10 @@ async function handle(
         const createdAt = new Date().toISOString();
         const profile = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          const activeProjectIds = new Set(listProjects(db, input.scope, principal.actor.id, false).map(project => project.id));
+          if (input.scope.projectIds.some(projectId => !activeProjectIds.has(projectId))) {
+            throw new Error("Agent project scope must reference active projects in the selected venture.");
+          }
           return registerAgentProfile(db, {
             agentId: input.agentId,
             profileVersion: 1,
@@ -646,7 +650,7 @@ async function handle(
             templateRef: input.templateRef ?? undefined,
             mission: input.mission ?? undefined,
             responsibilities: input.responsibilities ?? undefined,
-            scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: [] },
+            scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: input.scope.projectIds },
             skills: input.skills.map((skill) => ({ ...skill, assignedAt: createdAt, assignedBy: actor.id })),
             knowledgeCollectionRefs: input.knowledgeCollectionRefs,
             procedureRefs: input.procedureRefs,
