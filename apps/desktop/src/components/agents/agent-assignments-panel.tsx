@@ -317,10 +317,10 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
                 {rootsLoading ? <p className="mt-2 text-xs text-slate-400">Loading registered folders…</p> :
                   repositoryRoots.length === 0 ? <p className="mt-2 text-xs text-slate-400">No active repository folders are registered for this project.</p> :
                   <div className="mt-2 grid gap-2">{repositoryRoots.map(root => <label key={root.id} className="flex items-center gap-2 text-xs text-slate-300">
-                    <input type="checkbox" checked={selectedRootIds.includes(root.id)} onChange={event => setSelectedRootIds(current => event.target.checked ? [...current, root.id] : current.filter(id => id !== root.id))} />
+                    <input type="checkbox" checked={selectedRootIds.includes(root.id)} disabled={!selectedRootIds.includes(root.id) && selectedRootIds.length >= 10} onChange={event => setSelectedRootIds(current => event.target.checked ? [...current, root.id] : current.filter(id => id !== root.id))} />
                     <span>{root.display_name} <small className="text-slate-500">· registration v{root.version}</small></span>
                   </label>)}</div>}
-                <p className="mt-2 text-[10px] leading-5 text-slate-500">Only selected folders are attached to this assignment. The native broker still verifies each registration and version at access time.</p>
+                <p className="mt-2 text-[10px] leading-5 text-slate-500">Select up to 10 folders. Only selected folders are attached to this assignment; the native broker still verifies each registration and version at access time.</p>
               </div>}
               {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <Label>Classified operation
