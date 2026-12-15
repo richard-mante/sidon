@@ -161,7 +161,11 @@ fn process_read_request(
         "invocationId": request.invocation_id,
         "organizationId": request.organization_id,
         "ventureId": request.venture_id,
-        "projectId": request.project_id
+        "projectId": request.project_id,
+        "rootId": request.root_id,
+        "rootVersion": request.root_version,
+        "relativePath": request.relative_path,
+        "maxBytes": request.max_bytes
     });
     let first_authorization = authorize_with_runtime(runtime, authorization_payload.clone())?;
     let root = roots.resolve_active_root(
