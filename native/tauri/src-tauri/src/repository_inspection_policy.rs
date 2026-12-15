@@ -112,7 +112,12 @@ fn suspicious_secret_line(line: &str) -> bool {
     let common_provider_key = lower.contains("sk_live_")
         || lower.contains("sk_test_")
         || lower.contains("xoxb-")
-        || lower.contains("xoxp-");
+        || lower.contains("xoxp-")
+        || lower.contains("github_pat_")
+        || lower.contains("AIza")
+        || lower.contains("npm_")
+        || lower.contains("pypi-")
+        || lower.contains("sg.");
     assignment || bearer || cloud_key || github_token || common_provider_key
 }
 
