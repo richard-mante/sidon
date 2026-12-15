@@ -993,8 +993,8 @@ test("queued agent runs pin the exact model profile version assigned at creation
     }, "2026-12-13T20:02:00.000Z");
     assert.equal(claimed.run.modelProfileId, profileV1.id);
     assert.equal(claimed.run.modelProfileVersion, 1);
-    assert.equal(listAgentRunEvents(db, queued.run.id).at(-1)?.payload && 
-      (listAgentRunEvents(db, queued.run.id).at(-1)?.payload as { modelRouting?: { profileVersion?: number } }).modelRouting?.profileVersion, 1);
+    const queuedEvent = listAgentRunEvents(db, queued.run.id).find(event => event.eventType === "agent.run.queued");
+    assert.equal((queuedEvent?.payload as { modelRouting?: { profileVersion?: number } } | undefined)?.modelRouting?.profileVersion, 1);
     assert.equal(resolveAgentModelProfile(db, {
       scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" },
       taskType: "agentic_coding"
