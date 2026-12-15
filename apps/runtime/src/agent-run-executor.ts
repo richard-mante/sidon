@@ -74,6 +74,7 @@ export async function runNextQueuedAgentRun(
     leaseSeconds?: number;
     queueLimit?: number;
     heartbeatIntervalMs?: number;
+    signal?: AbortSignal;
     execute: AgentRunExecutor;
     invokeTool: AgentToolInvoker;
   }
@@ -121,6 +122,9 @@ export async function runNextQueuedAgentRun(
     }
 
     const controller = new AbortController();
+    const externalAbort = () => controller.abort(input.signal?.reason);
+    if (input.signal?.aborted) controller.abort(input.signal.reason);
+    else input.signal?.addEventListener("abort", externalAbort, { once: true });
     let heartbeatFailure: unknown;
     const maximumDurationMs = assignment.limits.maxDurationSeconds * 1000;
     const heartbeatIntervalMs = input.heartbeatIntervalMs ??
@@ -152,7 +156,7 @@ export async function runNextQueuedAgentRun(
     heartbeat.unref?.();
 
     try {
-      const result = await input.execute({
+      const execution = input.execute({
         run: lease.run,
         assignment,
         agent: registered.profile,
@@ -161,6 +165,16 @@ export async function runNextQueuedAgentRun(
         signal: controller.signal,
         invokeTool: (toolInput) => input.invokeTool(lease, toolInput)
       });
+      const aborted = new Promise<never>((_, reject) => {
+        if (controller.signal.aborted) {
+          reject(heartbeatFailure ?? controller.signal.reason ?? new Error("Agent worker was stopped."));
+          return;
+        }
+        controller.signal.addEventListener("abort", () => {
+          reject(heartbeatFailure ?? controller.signal.reason ?? new Error("Agent worker was stopped."));
+        }, { once: true });
+      });
+      const result = await Promise.race([execution, aborted]);
       if (heartbeatFailure) throw heartbeatFailure;
       const handoff = submitAgentRunForVerification(db, {
         runId: lease.run.id,
@@ -189,6 +203,7 @@ export async function runNextQueuedAgentRun(
       return { state: "interrupted", runId: lease.run.id, code };
     } finally {
       clearInterval(heartbeat);
+      input.signal?.removeEventListener("abort", externalAbort);
     }
   }
 
