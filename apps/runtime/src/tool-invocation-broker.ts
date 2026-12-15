@@ -46,6 +46,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
       adapter_version TEXT NOT NULL,
       action_type TEXT NOT NULL,
       payload_digest TEXT NOT NULL,
+      payload_json TEXT,
       policy_version TEXT NOT NULL,
       approval_id TEXT,
       budget_reservation_group_id TEXT,
@@ -133,6 +134,10 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
         SELECT RAISE(ABORT, 'tool action authorization events are append-only');
       END;
   `);
+  const authorizationColumns = db.prepare("PRAGMA table_info(tool_action_authorizations)").all() as Array<{ name: string }>;
+  if (!authorizationColumns.some((column) => column.name === "payload_json")) {
+    db.exec("ALTER TABLE tool_action_authorizations ADD COLUMN payload_json TEXT");
+  }
 }
 
 /**
@@ -187,9 +192,9 @@ export function evaluateAndRecordToolAuthorization(
     db.prepare(`
       INSERT INTO tool_action_authorizations(
         id, idempotency_key, operation_id, organization_id, venture_id,
-        actor_type, actor_id, tool_ref, adapter_version, action_type, payload_digest,
+        actor_type, actor_id, tool_ref, adapter_version, action_type, payload_digest, payload_json,
         policy_version, approval_id, budget_reservation_group_id, request_json, outcome, decision_json, requested_at, evaluated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       authorizationId,
       input.idempotencyKey,
@@ -202,6 +207,7 @@ export function evaluateAndRecordToolAuthorization(
       input.adapterVersion,
       request.actionType,
       payloadDigest,
+      canonicalPayload,
       request.policyVersion,
       input.approvalId ?? null,
       input.budgetReservationGroupId ?? null,
@@ -421,10 +427,14 @@ export function authorizeRepositoryRead(
     organizationId: string;
     ventureId: string;
     projectId: string;
+    rootId: string;
+    rootVersion: number;
+    relativePath: string;
+    maxBytes: number;
     now: string;
   }
 ): { runId: string; workerId: string; assignmentId: string; reservationGroupId: string } {
-  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId]) {
+  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId, input.rootId, input.relativePath]) {
     if (!value.trim() || value.length > 128) {
       throw new ToolAuthorizationError("INVALID_REPOSITORY_READ_SCOPE", "Repository read authorization requires valid invocation and project scope identifiers.");
     }
@@ -438,7 +448,7 @@ export function authorizeRepositoryRead(
       SELECT r.id AS receipt_id, r.authorization_id, r.state AS receipt_state, r.adapter_ref,
         a.request_json, a.outcome, a.actor_type, a.actor_id, a.tool_ref,
         a.operation_id, a.organization_id, a.venture_id, a.approval_id,
-        a.budget_reservation_group_id
+        a.budget_reservation_group_id, a.payload_json
       FROM tool_invocation_receipts r
       JOIN tool_action_authorizations a ON a.id = r.authorization_id
       WHERE r.id = ?
@@ -451,6 +461,28 @@ export function authorizeRepositoryRead(
       throw new ToolAuthorizationError("REPOSITORY_INVOCATION_NOT_ACTIVE", "The repository read is not bound to an active, authorized agent invocation.");
     }
     const request = policyActionRequestSchema.parse(JSON.parse(String(row.request_json)));
+    let authorizedPayload: { adapterRef?: unknown; adapterVersion?: unknown; payload?: unknown };
+    try {
+      if (typeof row.payload_json !== "string") throw new Error("Missing authorized payload.");
+      authorizedPayload = JSON.parse(String(row.payload_json)) as typeof authorizedPayload;
+    } catch {
+      throw new ToolAuthorizationError("REPOSITORY_AUTHORIZED_PAYLOAD_MISSING", "The durable authorization does not contain its exact approved tool payload.");
+    }
+    const payload = authorizedPayload.payload as Record<string, unknown> | undefined;
+    const authorizedMaxBytes = typeof payload?.maxBytes === "number" ? payload.maxBytes : 256 * 1024;
+    if (authorizedPayload.adapterRef !== "repository.read" ||
+        authorizedPayload.adapterVersion !== String(row.adapter_version) ||
+        payload?.organizationId !== input.organizationId ||
+        payload?.ventureId !== input.ventureId ||
+        payload?.projectId !== input.projectId ||
+        payload?.rootId !== input.rootId ||
+        payload?.rootVersion !== input.rootVersion ||
+        payload?.relativePath !== input.relativePath ||
+        !Number.isInteger(input.maxBytes) ||
+        input.maxBytes < 1 ||
+        input.maxBytes > authorizedMaxBytes) {
+      throw new ToolAuthorizationError("REPOSITORY_READ_PAYLOAD_MISMATCH", "The requested repository file or limit differs from the exact approved tool payload.");
+    }
     if (request.actorType !== "agent" ||
         request.toolRef !== "repository.read" ||
         !request.agentRunId ||
