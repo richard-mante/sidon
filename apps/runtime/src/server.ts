@@ -132,7 +132,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
+import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification } from "./agent-run-worker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -609,6 +609,45 @@ async function handle(
           return listAgentRuns(db, input);
         }).deferred();
         return { ...base, ok: true, result: { runs } };
+      }
+
+      case "agents.runs.verify": {
+        const input = z.object({
+          scope: z.object({
+            organizationId: z.string().trim().min(1).max(128),
+            ventureId: z.string().trim().min(1).max(128),
+            projectId: z.string().trim().min(1).max(128).optional()
+          }).strict(),
+          runId: z.string().uuid(),
+          decision: z.enum(["approve", "reject"]),
+          summary: z.string().trim().min(1).max(2000),
+          reportRef: z.string().trim().min(1).max(512),
+          criteriaResults: z.array(z.object({
+            criterionId: z.string().trim().min(1).max(128),
+            passed: z.boolean(),
+            evidenceRefs: z.array(z.string().trim().min(1).max(512)).max(100)
+          }).strict()).min(1).max(100)
+        }).strict().parse(request.payload);
+        const verified = db.transaction(() => {
+          const founder = requireFounderActor(principal);
+          assertWorkspaceScopePermission(db, founder.id, input.scope, "agent.manage");
+          const run = getAgentRun(db, input.runId);
+          if (!run || run.scope.organizationId !== input.scope.organizationId ||
+              run.scope.ventureId !== input.scope.ventureId ||
+              (run.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
+            throw new AgentExecutionError("RUN_NOT_FOUND", "The agent run does not exist in this scope.");
+          }
+          return recordAgentRunVerification(db, {
+            runId: input.runId,
+            verifierType: "founder",
+            verifierId: founder.id,
+            decision: input.decision,
+            summary: input.summary,
+            reportRef: input.reportRef,
+            criteriaResults: input.criteriaResults
+          });
+        })();
+        return { ...base, ok: true, result: verified };
       }
 
       case "agents.runs.history": {
@@ -1728,6 +1767,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof IdentityStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof AgentRunWorkerError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof OperationTransitionError || error instanceof ProcedureRegistryError || error instanceof RegistryError || error instanceof AgentExecutionError) {
