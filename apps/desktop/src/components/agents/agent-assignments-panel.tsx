@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
-import type { AgentAssignment, AgentAssignmentEvent, Operation, Agent } from "@/app/contracts";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { AgentAssignment, AgentAssignmentEvent, Operation, Agent, Scope } from "@/app/contracts";
 import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,17 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-type AssignmentDraft = Omit<AgentAssignmentCreateCommand, "scope">;
+type AssignmentDraft = Omit<AgentAssignmentCreateCommand, "scope"> & { projectId?: string };
+
+type Project = { id: string; name: string; status: "active" | "archived" };
+type ProjectListResponse = { projects: Project[] };
+type RepositoryRoot = {
+  id: string;
+  project_id: string;
+  display_name: string;
+  version: number;
+  revoked: boolean;
+};
 
 type Props = {
   agents: Agent[];
@@ -17,6 +28,8 @@ type Props = {
   health: boolean;
   canManage: boolean;
   hasScope: boolean;
+  scope: Scope | null;
+  canReadProjects: boolean;
   onCreate: (input: AssignmentDraft) => Promise<void>;
   onDecide: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
@@ -32,8 +45,15 @@ function formatDate(value?: string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-export function AgentAssignmentsPanel({ agents, operations, assignments, busy, health, canManage, hasScope, onCreate, onDecide, onLoadHistory }: Props) {
+export function AgentAssignmentsPanel({ agents, operations, assignments, busy, health, canManage, hasScope, scope, canReadProjects, onCreate, onDecide, onLoadHistory }: Props) {
   const [formOpen, setFormOpen] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectLoadError, setProjectLoadError] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [repositoryRoots, setRepositoryRoots] = useState<RepositoryRoot[]>([]);
+  const [rootsLoading, setRootsLoading] = useState(false);
+  const [selectedRootIds, setSelectedRootIds] = useState<string[]>([]);
   const [agentId, setAgentId] = useState("");
   const [operationId, setOperationId] = useState("");
   const [objective, setObjective] = useState("");
@@ -58,15 +78,82 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
     Boolean(operation.procedure) && operation.acceptanceCriteria.length > 0
   ), [operations]);
   const selectedAgent = agents.find(agent => agent.profile.agentId === agentId) ?? null;
+  const eligibleProjects = useMemo(() => projects.filter(project =>
+    selectedAgent?.profile.scope.projectIds.includes(project.id) && project.status === "active"
+  ), [projects, selectedAgent]);
+  const selectedProject = eligibleProjects.find(project => project.id === selectedProjectId) ?? null;
+  const selectedRoots = repositoryRoots.filter(root => selectedRootIds.includes(root.id) && !root.revoked);
   const selectedOperation = eligibleOperations.find(operation => operation.id === operationId) ?? null;
   const selectedAssignment = assignments.find(assignment => assignment.id === selectedAssignmentId) ?? null;
   const pendingCount = assignments.filter(assignment => assignment.status === "proposed").length;
   const approvedCount = assignments.filter(assignment => assignment.status === "approved").length;
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!formOpen || !scope || !canReadProjects) {
+      setProjects([]);
+      setSelectedProjectId("");
+      setRepositoryRoots([]);
+      setSelectedRootIds([]);
+      return;
+    }
+    setProjectsLoading(true);
+    setProjectLoadError("");
+    void invoke<ProjectListResponse>("list_projects", {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId,
+      includeArchived: false
+    }).then(response => {
+      if (!cancelled) setProjects(response.projects);
+    }).catch(error => {
+      if (!cancelled) {
+        setProjects([]);
+        setProjectLoadError(error instanceof Error ? error.message : String(error));
+      }
+    }).finally(() => {
+      if (!cancelled) setProjectsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [formOpen, scope?.organizationId, scope?.ventureId, canReadProjects]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!formOpen || !scope || !selectedProjectId || !canReadProjects ||
+        !selectedAgent?.profile.scope.projectIds.includes(selectedProjectId)) {
+      setRepositoryRoots([]);
+      setSelectedRootIds([]);
+      return;
+    }
+    setRootsLoading(true);
+    void invoke<RepositoryRoot[]>("list_project_repository_roots", {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId,
+      projectId: selectedProjectId
+    }).then(response => {
+      if (!cancelled) {
+        setRepositoryRoots(response.filter(root => !root.revoked));
+        setSelectedRootIds([]);
+      }
+    }).catch(error => {
+      if (!cancelled) {
+        setRepositoryRoots([]);
+        setSelectedRootIds([]);
+        setProjectLoadError(error instanceof Error ? error.message : String(error));
+      }
+    }).finally(() => {
+      if (!cancelled) setRootsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [formOpen, scope?.organizationId, scope?.ventureId, selectedProjectId, canReadProjects, selectedAgent]);
+
   function openProposal(agent?: Agent) {
     const nextAgent = agent ?? agents[0];
     const nextOperation = eligibleOperations[0];
     setAgentId(nextAgent?.profile.agentId ?? "");
+    setSelectedProjectId("");
+    setRepositoryRoots([]);
+    setSelectedRootIds([]);
+    setProjectLoadError("");
     setOperationId(nextOperation?.id ?? "");
     setObjective(nextAgent?.profile.mission ?? nextOperation?.objective ?? "");
     setInputRefsText(nextOperation?.inputRefs.join("\n") ?? "");
@@ -110,7 +197,11 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
         agentId: selectedAgent.profile.agentId,
         profileVersion: selectedAgent.profile.profileVersion,
         objective: objective.trim(),
-        inputRefs: lines(inputRefsText),
+        inputRefs: [
+          ...lines(inputRefsText).filter(reference => !reference.startsWith("repository-root:")),
+          ...selectedRoots.map(root => `repository-root:${root.id}@${root.version}`)
+        ],
+        ...(selectedProject ? { projectId: selectedProject.id } : {}),
         dependsOnAssignmentIds: [],
         acceptanceCriteria: selectedOperation.acceptanceCriteria,
         allowedToolRefs,
@@ -204,11 +295,29 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           <SheetBody>
             <form className="grid gap-4 p-1" onSubmit={event => void submitProposal(event)}>
               <Label>Agent profile
-                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setSelectedProjectId(""); setRepositoryRoots([]); setSelectedRootIds([]); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an agent</option>
                   {agents.filter(agent => agent.currentLifecycle !== "suspended" && agent.currentLifecycle !== "retired").map(agent => <option key={agent.profile.agentId} value={agent.profile.agentId}>{agent.profile.name} · {agent.currentLifecycle}</option>)}
                 </select>
               </Label>
+              <Label>Project scope (optional)
+                <select value={selectedProjectId} onChange={event => { setSelectedProjectId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setProjectLoadError(""); }} disabled={!selectedAgent || projectsLoading || eligibleProjects.length === 0} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200">
+                  <option value="">Venture-wide assignment (no repository access)</option>
+                  {eligibleProjects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select>
+              </Label>
+              {selectedAgent && eligibleProjects.length === 0 && <p className="text-[10px] leading-5 text-amber-100/70">This agent profile has no project scope. Create a profile with explicit project access before assigning repository work.</p>}
+              {selectedProject && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <div className="text-[9px] uppercase tracking-wider text-slate-500">Repository folders available to this assignment</div>
+                {rootsLoading ? <p className="mt-2 text-xs text-slate-400">Loading registered folders…</p> :
+                  repositoryRoots.length === 0 ? <p className="mt-2 text-xs text-slate-400">No active repository folders are registered for this project.</p> :
+                  <div className="mt-2 grid gap-2">{repositoryRoots.map(root => <label key={root.id} className="flex items-center gap-2 text-xs text-slate-300">
+                    <input type="checkbox" checked={selectedRootIds.includes(root.id)} onChange={event => setSelectedRootIds(current => event.target.checked ? [...current, root.id] : current.filter(id => id !== root.id))} />
+                    <span>{root.display_name} <small className="text-slate-500">· registration v{root.version}</small></span>
+                  </label>)}</div>}
+                <p className="mt-2 text-[10px] leading-5 text-slate-500">Only selected folders are attached to this assignment. The native broker still verifies each registration and version at access time.</p>
+              </div>}
+              {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <Label>Classified operation
                 <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an operation</option>
