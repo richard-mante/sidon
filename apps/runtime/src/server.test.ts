@@ -722,11 +722,14 @@ test("agent profiles accept only active project scopes within their venture", as
   name:"Project Researcher",
   role:"repository-researcher",
   toolRefs:["repository.inventory","repository.read"],
+  enableRepositoryRead:true,
   learningObjectives:["Inspect only explicitly assigned project repositories"]
  });
  assert.equal(createdAgent.ok,true);
- const profile=(createdAgent.result as {agent:{profile:{scope:{projectIds:string[]}}}}).agent.profile;
+ const profile=(createdAgent.result as {agent:{profile:{scope:{projectIds:string[]};toolRefs:string[];permissionGrantRefs:string[]}}}).agent.profile;
  assert.deepEqual(profile.scope.projectIds,[projectId]);
+ assert.deepEqual(profile.toolRefs,["repository.inventory","repository.read"]);
+ assert.equal(profile.permissionGrantRefs.length,1);
 
  const otherWorkspace=await request("workspaces.create",{
   name:"Foreign Project Scope",
@@ -740,6 +743,12 @@ test("agent profiles accept only active project scopes within their venture", as
  });
  assert.equal(foreignProject.ok,true);
  const foreignProjectId=(foreignProject.result as {project:{id:string}}).project.id;
+ const missingProjectScope=await request("agents.create",{
+  scope,agentId:"agent:project:missing-scope",name:"Missing Scope Agent",role:"repository-researcher",
+  enableRepositoryRead:true
+ });
+ assert.equal(missingProjectScope.ok,false);
+ assert.equal(missingProjectScope.error?.code,"PROJECT_SCOPE_REQUIRED");
  const rejected=await request("agents.create",{
   scope:{...scope,projectIds:[foreignProjectId]},
   agentId:"agent:project:foreign",
