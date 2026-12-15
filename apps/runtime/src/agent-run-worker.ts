@@ -77,7 +77,7 @@ function appendLeaseEvent(
   db: Database.Database,
   runId: string,
   workerId: string,
-  eventType: "claimed" | "heartbeat" | "expired" | "recovered",
+  eventType: "claimed" | "heartbeat" | "expired" | "recovered" | "interrupted",
   payload: unknown,
   occurredAt: string
 ): void {
@@ -697,6 +697,113 @@ export function submitAgentRunForVerification(
       operationId: operation.id,
       evidenceCount: input.evidenceRefs.length
     };
+  });
+  return transaction.immediate();
+}
+
+/**
+ * Stops a currently leased run without retrying it. This is used when an
+ * executor fails or loses its heartbeat; the operation is blocked for
+ * founder review because a tool may have had an uncertain external outcome.
+ */
+export function interruptAgentRunLease(
+  db: Database.Database,
+  input: {
+    runId: string;
+    workerId: string;
+    leaseToken: string;
+    reason: string;
+  },
+  now = new Date().toISOString()
+): AgentRunRecord {
+  if (!input.reason.trim() || input.reason.length > 1000) {
+    throw new AgentRunWorkerError("INVALID_INTERRUPTION_REASON", "A bounded interruption reason is required.");
+  }
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The interruption timestamp must be valid.");
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null ||
+        String(lease.worker_id) !== input.workerId ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken)) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Only the current worker holding the run lease can interrupt it.");
+    }
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running" || !run.started_at) {
+      throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can be interrupted.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    const operation = getOperation(db, assignment.operationId);
+    if (operation?.status === "running") {
+      transitionOperation(db, {
+        operationId: operation.id,
+        expectedVersion: operation.version,
+        from: "running",
+        to: "blocked",
+        actorId: `worker:${input.workerId}`,
+        reason: "Agent execution was interrupted; founder reconciliation is required before continuing.",
+        occurredAt: now
+      }, {});
+    }
+    const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
+    if (reservationGroupId) {
+      releaseBudgetReservation(db, {
+        groupId: reservationGroupId,
+        actorId: `worker:${input.workerId}`,
+        reason: "Release unused reservation after conservative agent run interruption.",
+        occurredAt: now
+      });
+    }
+    const update = db.prepare(`
+      UPDATE agent_runs SET status = 'interrupted', finished_at = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND status = 'running' AND version = ?
+    `).run(now, now, input.runId, Number(run.version));
+    if (update.changes !== 1) {
+      throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed before interruption was committed.");
+    }
+    const released = db.prepare(`
+      UPDATE agent_run_leases SET released_at = ?
+      WHERE run_id = ? AND worker_id = ? AND token_hash = ? AND released_at IS NULL
+    `).run(now, input.runId, input.workerId, String(lease.token_hash));
+    if (released.changes !== 1) {
+      throw new AgentRunWorkerError("LEASE_LOST", "The worker lease changed before interruption was committed.");
+    }
+    appendLeaseEvent(db, input.runId, input.workerId, "interrupted", {
+      reason: input.reason,
+      reservationReleased: Boolean(reservationGroupId),
+      retryAutomatically: false
+    }, now);
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.interrupted', ?, ?, ?)
+    `).run(
+      randomUUID(), input.runId, String(run.assignment_id), `worker:${input.workerId}`,
+      JSON.stringify({
+        reason: input.reason,
+        operationBlocked: operation?.status === "running",
+        reservationReleased: Boolean(reservationGroupId),
+        retryAutomatically: false
+      }),
+      now
+    );
+    const updated = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row;
+    return agentRunRecordSchema.parse({
+      id: String(updated.id),
+      scope: {
+        organizationId: String(updated.organization_id),
+        ventureId: String(updated.venture_id),
+        ...(updated.project_id ? { projectId: String(updated.project_id) } : {})
+      },
+      assignmentId: String(updated.assignment_id),
+      attempt: Number(updated.attempt),
+      status: "interrupted",
+      createdAt: String(updated.created_at),
+      updatedAt: String(updated.updated_at),
+      startedAt: String(updated.started_at),
+      finishedAt: String(updated.finished_at),
+      version: Number(updated.version)
+    });
   });
   return transaction.immediate();
 }
