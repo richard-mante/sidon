@@ -1424,7 +1424,7 @@ export default function App() {
     setAgentFormOpen(true);
   }
 
-  async function createAgent(event: FormEvent<HTMLFormElement>) {
+  async function createAgent(event: FormEvent<HTMLFormElement>, projectIds: string[]) {
     event.preventDefault();
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
@@ -1444,6 +1444,7 @@ export default function App() {
       await invoke("create_agent", {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
+        projectIds,
         agentId: parsed.data.agentId,
         name: parsed.data.name,
         role: parsed.data.role,
@@ -1471,14 +1472,16 @@ export default function App() {
     }
   }
 
-  async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope">) {
+  async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope"> & { projectId?: string }) {
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
+      const { projectId, ...assignment } = input;
       const result = await invoke<{ assignment: AgentAssignment; replayed: boolean }>("create_agent_assignment", {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
-        assignment: input
+        projectId,
+        assignment
       });
       setAgentAssignments(previous => [result.assignment, ...previous.filter(item => item.id !== result.assignment.id)]);
       setMessage(result.replayed ? "This assignment proposal was already recorded." : "Assignment proposal saved. It is awaiting your review; no agent run has started.");
@@ -2043,6 +2046,8 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            scope={selectedScope}
+            canReadProjects={workspacePermissions.includes("project.read")}
             canManage={workspacePermissions.includes("agent.manage")}
             formOpen={agentFormOpen}
             agentId={agentId}
