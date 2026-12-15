@@ -70,6 +70,7 @@ export function AgentsPage(props: AgentsPageProps) {
       setEnableRepositoryRead(false);
       return;
     }
+    setProjectLoadError("");
     void invoke<ProjectListResponse>("list_projects", {
       organizationId: props.scope.organizationId,
       ventureId: props.scope.ventureId,
