@@ -153,6 +153,8 @@ export type OllamaChatOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
   numPredict?: number;
+  temperature?: number;
+  topP?: number;
   format?: "json";
 };
 
@@ -188,7 +190,9 @@ export async function generateOllamaChat(
   const timeoutMs = options.timeoutMs ?? 120_000;
   const numPredict = options.numPredict ?? 1024;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600_000 ||
-      !Number.isInteger(numPredict) || numPredict < 1 || numPredict > 100_000) {
+      !Number.isInteger(numPredict) || numPredict < 1 || numPredict > 100_000 ||
+      (options.temperature !== undefined && (!Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 2)) ||
+      (options.topP !== undefined && (!Number.isFinite(options.topP) || options.topP < 0 || options.topP > 1))) {
     throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The local model request limits are invalid.");
   }
   if (!normalizedModel || normalizedModel.length > 256) {
@@ -226,7 +230,11 @@ export async function generateOllamaChat(
           ...(systemMessages.length > 0 ? systemMessages : [{ role: "system" as const, content: SIDON_SYSTEM_PROMPT }]),
           ...normalizeOllamaChatMessages(selectedContext)
         ],
-        options: { num_predict: numPredict }
+        options: {
+          num_predict: numPredict,
+          ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+          ...(options.topP === undefined ? {} : { top_p: options.topP })
+        }
       }),
       signal: options.signal
         ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
