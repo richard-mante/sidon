@@ -11,7 +11,8 @@
 - Added bounded oldest-first queue polling with `listQueuedAgentRuns`.
 - Added `runNextQueuedAgentRun`: claims one queued run, loads its exact assignment/active agent profile/operation, renews the lease during execution, and hands successful summary/evidence references to the existing independent verification transition.
 - Added a lease-bound tool invoker callback. The server binds every call to the current worker ID and lease token and routes it through `executeAgentToolInvocation`, preserving policy evaluation, approval, budget reservation, adapter identity, durable receipts and replay rules.
-- Added `interruptAgentRunLease`: on executor/heartbeat failure it marks the run interrupted, blocks the running operation for founder reconciliation, releases the unused reservation and lease, and explicitly disables automatic retry.
+- Added `interruptAgentRunLease`: on executor/heartbeat failure it marks the run interrupted, blocks the running operation for founder reconciliation, releases the reservation only when no tool receipt is started/unknown (otherwise it holds the reservation for reconciliation), and explicitly disables automatic retry.
+- Verification handoff now rejects any run with a started/unknown tool receipt, preventing a worker from presenting incomplete side effects as verified work.
 - Added internal-only `runNextAgentRun` and `startAgentRunWorker` runtime entry points. The polling loop is single-instance per runtime, has bounded polling/heartbeat intervals, propagates host shutdown and is stopped when the runtime server closes.
 - Added tests for bounded queue polling, successful lease-to-verification handoff, conservative executor failure handling, and rejecting interruption by a non-owner.
 - Updated repository-access architecture documentation.
