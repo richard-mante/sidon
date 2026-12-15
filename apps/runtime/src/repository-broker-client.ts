@@ -223,7 +223,7 @@ export function createRepositoryBrokerClient(input: {
         throw new Error("Repository broker returned malformed inventory data.");
       }
       const inventory = parsed as Record<string, unknown>;
-      if (!Array.isArray(inventory.relative_paths) ||
+      if (!Array.isArray(inventory.relativePaths) ||
           !inventory.relative_paths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096) ||
           typeof inventory.truncated !== "boolean" ||
           inventory.relative_paths.length > maxEntries) {
