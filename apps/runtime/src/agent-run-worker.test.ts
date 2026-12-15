@@ -10,7 +10,7 @@ import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
-import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents } from "./agent-run-store.js";
+import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
 import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import {
@@ -21,8 +21,10 @@ import {
   recoverExpiredAgentRunLease,
   assertAgentRunActiveForRepositoryRead,
   submitAgentRunForVerification,
-  recordAgentRunVerification
+  recordAgentRunVerification,
+  interruptAgentRunLease
 } from "./agent-run-worker.js";
+import { runNextQueuedAgentRun } from "./agent-run-executor.js";
 
 const now = "2026-12-13T20:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder:local" };
@@ -169,6 +171,152 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   }, founder, now);
   return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
 }
+
+test("queued run polling is bounded and excludes claimed runs", () => {
+  const { db, runId } = setup();
+  try {
+    const queued = listQueuedAgentRuns(db, 1);
+    assert.equal(queued.length, 1);
+    assert.equal(queued[0]?.id, runId);
+    claimAgentRun(db, { runId, scope: queued[0]!.scope, workerId: "worker:queue-poll", leaseSeconds: 120 }, now);
+    assert.deepEqual(listQueuedAgentRuns(db, 10), []);
+    assert.throws(() => listQueuedAgentRuns(db, 0), /between 1 and 100/);
+  } finally {
+    db.close();
+  }
+});
+
+test("agent worker hands successful execution evidence to independent verification", async () => {
+  const { db, runId } = setup();
+  try {
+    const result = await runNextQueuedAgentRun(db, {
+      workerId: "worker:executor-success",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      async invokeTool() { throw new Error("No tool should be invoked in this test."); },
+      async execute(context) {
+        assert.equal(context.run.id, runId);
+        assert.equal(context.assignment.agentId, "agent:research");
+        assert.equal(context.operation.status, "running");
+        assert.equal(context.signal.aborted, false);
+        return { summary: "Evidence is ready for independent review.", evidenceRefs: ["artifact:inspection-report"] };
+      }
+    });
+    assert.deepEqual(result, { state: "verifying", runId, evidenceCount: 1 });
+    assert.equal(getAgentRun(db, runId)?.status, "verifying");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)").get(runId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "verifying");
+    const lease = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?").get(runId) as { released_at: string | null };
+    assert.ok(lease.released_at);
+  } finally {
+    db.close();
+  }
+});
+
+test("executor failure interrupts the run and blocks the operation for founder reconciliation", async () => {
+  const { db, runId } = setup();
+  try {
+    const result = await runNextQueuedAgentRun(db, {
+      workerId: "worker:executor-failure",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      async invokeTool() { throw new Error("not expected"); },
+      async execute() { throw new Error("model execution failed"); }
+    });
+    assert.deepEqual(result, { state: "interrupted", runId, code: "AGENT_EXECUTOR_FAILED" });
+    assert.equal(getAgentRun(db, runId)?.status, "interrupted");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)").get(runId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "blocked");
+    const lease = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?").get(runId) as { released_at: string | null };
+    assert.ok(lease.released_at);
+  } finally {
+    db.close();
+  }
+});
+
+test("uncertain tool receipts block verification and retain the run budget reservation", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:uncertain-tool", leaseSeconds: 120 }, now);
+    const assignmentRow = db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)")
+      .get(runId) as { operation_id: string };
+    const reservationGroupId = lease.reservationGroupId;
+    assert.ok(reservationGroupId);
+    const payload = {
+      organizationId: scope.organizationId,
+      ventureId: scope.ventureId,
+      ...(scope.projectId ? { projectId: scope.projectId } : {}),
+      rootId: "root",
+      rootVersion: 1,
+      relativePaths: ["src/index.ts"]
+    };
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: {
+        operationId: assignmentRow.operation_id,
+        scope,
+        agentRunId: runId,
+        actorType: "agent",
+        actorId: "agent:research",
+        actionClass: "B",
+        actionType: "repository.read",
+        toolRef: "repository.read",
+        risk: "low",
+        environment: "local",
+        estimatedCost: { amount: 1, currency: "USD" },
+        policyVersion: "1.0.0",
+        requestedAt: now
+      },
+      payload,
+      adapterVersion: "1.0.0",
+      budgetReservationGroupId: reservationGroupId,
+      now
+    });
+    assert.equal(authorization.decision.outcome, "allow");
+    const receipt = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
+      idempotencyKey: randomUUID(),
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      now
+    });
+    assert.equal(receipt.state, "started");
+    assert.throws(() => submitAgentRunForVerification(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      summary: "Unresolved invocation.", evidenceRefs: []
+    }, now), (error: unknown) => error instanceof AgentRunWorkerError && error.code === "UNCERTAIN_TOOL_RECEIPT");
+    interruptAgentRunLease(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      reason: "Worker stopped after a tool call began."
+    }, now);
+    const latestBudgetEvent = db.prepare(`
+      SELECT e.status FROM budget_reservation_events e
+      JOIN budget_reservations r ON r.id = e.reservation_id
+      WHERE r.group_id = ? ORDER BY e.sequence DESC LIMIT 1
+    `).get(reservationGroupId) as { status: string };
+    assert.equal(latestBudgetEvent.status, "reserved");
+    const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.interrupted");
+    assert.equal((event?.payload as { reservationHeldForReconciliation?: boolean }).reservationHeldForReconciliation, true);
+  } finally {
+    db.close();
+  }
+});
+
+test("only the current lease owner can interrupt a run", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:owner", leaseSeconds: 120 }, now);
+    assert.throws(() => interruptAgentRunLease(db, {
+      runId, workerId: "worker:other", leaseToken: lease.leaseToken, reason: "wrong owner"
+    }, now), /current worker holding an unexpired run lease/);
+    assert.equal(getAgentRun(db, runId)?.status, "running");
+  } finally {
+    db.close();
+  }
+});
 
 test("the active lease guard permits inventory only when the approved assignment allows it", () => {
   const { db, scope, runId, assignmentId } = setup();
