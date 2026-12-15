@@ -61,7 +61,7 @@ Immediately before native dispatch, the runtime must revalidate the live run lea
 2. **Implemented, unverified:** descriptor-relative single-file reader with no-follow traversal, root device/inode verification, regular-file-only reads and per-file bounds.
 3. **Protocol contract implemented, unverified:** fixed versioned read request/response types, bounded length-prefixed frames, strict JSON fields, capability validation and portable traversal rejection.
 4. **Outstanding:** start a private native Unix socket listener, pass a fresh broker capability to the runtime over a dedicated inherited descriptor, authenticate peer credentials, bind requests to live invocation receipts, and invalidate the channel on runtime restart.
-5. **Outstanding:** runtime adapter integration, policy revalidation on every read, exclusion and redaction pipeline, aggregate limits, cancellation/deadlines and durable evidence.
+5. **Partially implemented, unverified:** native inspection policy rejects sensitive path components, binary/invalid UTF-8 content and applies conservative line/PEM redaction. This is defence in depth only, not a complete secret detector or a substitute for broker/runtime authorization. **Outstanding:** invoke it from the broker, add stronger secret scanning, aggregate limits, cancellation/deadlines and durable evidence.
 6. **Outstanding:** adversarial integration tests and reproducible Rust/TypeScript verification before enabling the founder workflow.
 
 ## Explicit non-goals
@@ -74,4 +74,4 @@ Immediately before native dispatch, the runtime must revalidate the live run lea
 
 ## Verification
 
-The picker, root registry, reader and protocol are present in the implementation branch. Tests have been authored but not compiled or executed in this environment; no Rust build or test pass is claimed. The reverse socket broker and production runtime adapter do not exist yet. Repository content is not currently available to agents.
+The picker, root registry, reader, protocol and conservative inspection-policy module are present in the implementation branch. Tests have been authored but not compiled or executed in this environment; no Rust build or test pass is claimed. The reverse socket broker and production runtime adapter do not exist yet. The inspection filter is heuristic and must not be treated as a complete secret detector. Repository content is not currently available to agents.
