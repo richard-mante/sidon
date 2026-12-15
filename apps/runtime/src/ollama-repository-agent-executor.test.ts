@@ -176,6 +176,34 @@ test("repository executor rejects conflicting versions of an assigned root", asy
   assert.equal(calls.length, 0);
 });
 
+test("repository executor rejects assignments with more than ten repository roots", async () => {
+  const references = Array.from({ length: 11 }, (_, index) =>
+    `repository-root:00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}@1`
+  );
+  const { context, calls } = createContext({
+    assignment: {
+      scope: { organizationId: "org-test", ventureId: "venture-test", projectId: "project-test" },
+      agentId: "agent:research",
+      objective: "Inspect the repository.",
+      inputRefs: references,
+      allowedToolRefs: ["repository.inventory", "repository.read"],
+      acceptanceCriteria: [],
+      limits: { maxDurationSeconds: 300 }
+    }
+  });
+  const executor = createOllamaRepositoryAgentRunExecutor(generator([{
+    kind: "final",
+    summary: "No inspection was performed.",
+    evidenceRefs: []
+  }]));
+  await assert.rejects(
+    () => executor(context),
+    (error: unknown) => error instanceof OllamaAgentRunExecutorError &&
+      error.code === "AGENT_REPOSITORY_ROOT_LIMIT"
+  );
+  assert.equal(calls.length, 0);
+});
+
 test("repository executor rejects roots not attached to the approved assignment", async () => {
   const { context, calls } = createContext();
   const executor = createOllamaRepositoryAgentRunExecutor(generator([{
