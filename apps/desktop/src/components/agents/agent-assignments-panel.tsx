@@ -317,7 +317,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
                 {selectedProjectId && selectedAgent && !selectedAgentHasProjectScope &&
                   <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile is not scoped to the operation's project. Create a profile with explicit project access before assigning repository work.</p>}
                 {selectedProjectId && selectedAgentHasProjectScope && !selectedAgentHasRepositoryGrant &&
-                  <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile has no founder-issued read-only repository grant. Create a new profile with repository research enabled before attaching folders.</p>}
+                  <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This assignment has no matching read-only repository tool and permission grant. Restore the agent profile's repository refs before attaching folders.</p>}
               </div>
               {selectedProject && selectedAgentHasProjectScope && selectedAgentHasRepositoryGrant && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <div className="text-[9px] uppercase tracking-wider text-slate-500">Repository folders available to this assignment</div>
