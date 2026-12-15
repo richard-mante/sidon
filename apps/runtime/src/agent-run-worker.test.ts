@@ -20,8 +20,10 @@ import {
   initializeAgentRunWorkerStore,
   recoverExpiredAgentRunLease,
   assertAgentRunActiveForRepositoryRead,
-  submitAgentRunForVerification
+  submitAgentRunForVerification,
+  interruptAgentRunLease
 } from "./agent-run-worker.js";
+import { runNextQueuedAgentRun } from "./agent-run-executor.js";
 
 const now = "2026-12-13T20:00:00.000Z";
 const founder = { type: "founder" as const, id: "founder:local" };
