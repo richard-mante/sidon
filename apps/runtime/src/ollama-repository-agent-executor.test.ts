@@ -206,6 +206,29 @@ test("repository executor rejects assignments with more than ten repository root
   assert.equal(calls.length, 0);
 });
 
+test("repository executor falls back to planning when assignment has no shared permission grant", async () => {
+  const { context, calls } = createContext({
+    assignment: {
+      scope: { organizationId: "org-test", ventureId: "venture-test", projectId: "project-test" },
+      agentId: "agent:research",
+      objective: "Plan a repository review.",
+      inputRefs: [`repository-root:${rootId}@${rootVersion}`],
+      allowedToolRefs: ["repository.inventory", "repository.read"],
+      permissionGrantRefs: [],
+      acceptanceCriteria: [],
+      limits: { maxDurationSeconds: 300 }
+    }
+  });
+  const executor = createOllamaRepositoryAgentRunExecutor(generator([{
+    summary: "Proposed plan: request a valid project-scoped permission grant before inspecting files.",
+    evidenceRefs: []
+  }]));
+  const result = await executor(context);
+  assert.equal(calls.length, 0);
+  assert.equal(result.evidenceRefs.length, 0);
+  assert.match(result.summary, /permission grant/);
+});
+
 test("repository executor rejects roots not attached to the approved assignment", async () => {
   const { context, calls } = createContext();
   const executor = createOllamaRepositoryAgentRunExecutor(generator([{
