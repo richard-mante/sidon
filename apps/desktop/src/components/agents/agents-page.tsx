@@ -41,7 +41,7 @@ type AgentsPageProps = {
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
   onCreateAgent: (event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) => void;
-  onRevokeRepositoryGrant: (agentId: string, projectId: string, grantId: string, version: number) => Promise<void>;
+  onRevokeRepositoryGrant: (agentId: string, projectId: string, grantId: string, version: number) => Promise<boolean>;
   onCreateAssignment: (input: AssignmentDraft) => Promise<void>;
   onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
@@ -283,12 +283,14 @@ export function AgentsPage(props: AgentsPageProps) {
                       <small className="text-[10px] text-slate-500">Expires {new Date(grant.expiresAt).toLocaleDateString()} · v{grant.version}</small>
                       {grant.status === "active" && props.canIssueRepositoryGrants && <Button variant="outline" className="w-full" disabled={busy} onClick={() => {
                         if (window.confirm("Revoke this agent's read-only repository access for the selected project? This takes effect immediately.")) {
-                          void props.onRevokeRepositoryGrant(selectedAgent.profile.agentId, grant.projectId, grant.grantId, grant.version).then(() => {
-                            setRepositoryGrants(current => current.map(item =>
-                              item.grantId === grant.grantId && item.version === grant.version
-                                ? { ...item, status: "revoked" }
-                                : item
-                            ));
+                          void props.onRevokeRepositoryGrant(selectedAgent.profile.agentId, grant.projectId, grant.grantId, grant.version).then(revoked => {
+                            if (revoked) {
+                              setRepositoryGrants(current => current.map(item =>
+                                item.grantId === grant.grantId && item.version === grant.version
+                                  ? { ...item, status: "revoked" }
+                                  : item
+                              ));
+                            }
                           });
                         }
                       }}>Revoke repository access</Button>}
