@@ -34,6 +34,7 @@ function createContext(overrides: Record<string, unknown> = {}) {
       objective: "Assess the project repository and identify its main components.",
       inputRefs: [`repository-root:${rootId}@${rootVersion}`],
       allowedToolRefs: ["repository.inventory", "repository.read"],
+      permissionGrantRefs: ["grant:repository-project"],
       acceptanceCriteria: [{
         description: "Provide a source-backed repository overview.",
         mandatory: true,
@@ -44,7 +45,8 @@ function createContext(overrides: Record<string, unknown> = {}) {
     },
     agent: {
       agentId: "agent:research",
-      toolRefs: ["repository.inventory", "repository.read"]
+      toolRefs: ["repository.inventory", "repository.read"],
+      permissionGrantRefs: ["grant:repository-project"]
     },
     operation: {
       id: randomUUID(),
