@@ -10,7 +10,7 @@ import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
-import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents } from "./agent-run-store.js";
+import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
 import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import {
@@ -168,6 +168,86 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   }, founder, now);
   return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
 }
+
+test("queued run polling is bounded, oldest-first and excludes claimed runs", () => {
+  const { db, runId } = setup();
+  try {
+    const queued = listQueuedAgentRuns(db, 1);
+    assert.equal(queued.length, 1);
+    assert.equal(queued[0]?.id, runId);
+    claimAgentRun(db, {
+      runId,
+      scope: queued[0]!.scope,
+      workerId: "worker:queue-poll",
+      leaseSeconds: 120
+    }, now);
+    assert.deepEqual(listQueuedAgentRuns(db, 10), []);
+    assert.throws(() => listQueuedAgentRuns(db, 0), /between 1 and 100/);
+  } finally {
+    db.close();
+  }
+});
+
+test("agent worker executes one claimed run and hands its evidence to verification", async () => {
+  const { db, scope, runId } = setup();
+  try {
+    const result = await runNextQueuedAgentRun(db, {
+      workerId: "worker:executor-success",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      async invokeTool() { throw new Error("No tool should be invoked in this test."); },
+      async execute(context) {
+        assert.equal(context.run.id, runId);
+        assert.equal(context.assignment.agentId, "agent:research");
+        assert.equal(context.operation.status, "ready");
+        assert.equal(context.signal.aborted, false);
+        return { summary: "Repository inspection evidence is ready for independent review.", evidenceRefs: ["artifact:inspection-report"] };
+      }
+    });
+    assert.deepEqual(result, { state: "verifying", runId, evidenceCount: 1 });
+    assert.equal(getAgentRun(db, runId)?.status, "verifying");
+    assert.equal(getOperation(db, (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get((db.prepare("SELECT assignment_id FROM agent_runs WHERE id = ?").get(runId) as { assignment_id: string }).assignment_id) as { operation_id: string }).operation_id)?.status, "verifying");
+    const lease = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?").get(runId) as { released_at: string | null };
+    assert.ok(lease.released_at);
+  } finally {
+    db.close();
+  }
+});
+
+test("agent executor failures interrupt the run, block its operation and release its lease", async () => {
+  const { db, runId } = setup();
+  try {
+    const result = await runNextQueuedAgentRun(db, {
+      workerId: "worker:executor-failure",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      async invokeTool() { throw new Error("not expected"); },
+      async execute() { throw new Error("model execution failed"); }
+    });
+    assert.deepEqual(result, { state: "interrupted", runId, code: "AGENT_EXECUTOR_FAILED" });
+    assert.equal(getAgentRun(db, runId)?.status, "interrupted");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)").get(runId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "blocked");
+    const lease = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?").get(runId) as { released_at: string | null };
+    assert.ok(lease.released_at);
+  } finally {
+    db.close();
+  }
+});
+
+test("only the live lease owner can interrupt a run", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:owner", leaseSeconds: 120 }, now);
+    assert.throws(() => interruptAgentRunLease(db, {
+      runId, workerId: "worker:other", leaseToken: lease.leaseToken, reason: "wrong owner"
+    }, now), /current worker holding an unexpired run lease/);
+    assert.equal(getAgentRun(db, runId)?.status, "running");
+  } finally {
+    db.close();
+  }
+});
 
 test("the active lease guard permits inventory only when the approved assignment allows it", () => {
   const { db, scope, runId, assignmentId } = setup();
