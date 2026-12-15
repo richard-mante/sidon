@@ -207,13 +207,13 @@ export function createRepositoryBrokerClient(input: {
         throw new Error(response.error);
       }
       if (response.ok !== true || typeof response.contentBase64 !== "string" ||
-          response.error !== undefined || response.contentBase64.length > 350_000 ||
+          response.error !== undefined || response.contentBase64.length > 1_400_000 ||
           response.contentBase64.length % 4 !== 0 ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(response.contentBase64)) {
         throw new Error("Repository inventory response does not match the protocol contract.");
       }
       const bytes = Buffer.from(response.contentBase64, "base64");
-      if (bytes.toString("base64") !== response.contentBase64 || bytes.length > 256 * 1024) {
+      if (bytes.toString("base64") !== response.contentBase64 || bytes.length > 1024 * 1024) {
         throw new Error("Repository broker returned an invalid or oversized inventory.");
       }
       let parsed: unknown;
