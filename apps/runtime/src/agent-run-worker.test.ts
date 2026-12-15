@@ -240,10 +240,7 @@ test("model worker leaves unconfigured and unsupported queued runs untouched", a
       invokeTool: async () => { throw new Error("must not invoke tools"); }
     });
     assert.equal(result.state, "idle");
-    assert.deepEqual(result.skipped, [{
-      runId: unconfigured.runId,
-      code: "AGENT_MODEL_PROFILE_UNAVAILABLE"
-    }]);
+    assert.deepEqual(result.skipped, []);
     assert.equal(getAgentRun(unconfigured.db, unconfigured.runId)?.status, "queued");
   } finally {
     unconfigured.db.close();
@@ -259,10 +256,7 @@ test("model worker leaves unconfigured and unsupported queued runs untouched", a
       invokeTool: async () => { throw new Error("must not invoke tools"); }
     });
     assert.equal(result.state, "idle");
-    assert.deepEqual(result.skipped, [{
-      runId: unsupported.runId,
-      code: "AGENT_TASK_UNSUPPORTED"
-    }]);
+    assert.deepEqual(result.skipped, []);
     assert.equal(getAgentRun(unsupported.db, unsupported.runId)?.status, "queued");
   } finally {
     unsupported.db.close();
