@@ -1476,8 +1476,8 @@ export default function App() {
     }
   }
 
-  async function revokeAgentRepositoryGrant(agentId: string, projectId: string, grantId: string, version: number) {
-    if (busy || !selectedScope || authStatus.identity?.actorType !== "founder") return;
+  async function revokeAgentRepositoryGrant(agentId: string, projectId: string, grantId: string, version: number): Promise<boolean> {
+    if (busy || !selectedScope || authStatus.identity?.actorType !== "founder") return false;
     setBusy(true);
     try {
       await invoke("revoke_agent_repository_grant", {
@@ -1491,8 +1491,10 @@ export default function App() {
       });
       await refresh(selectedScope);
       setMessage("Repository access revoked. The grant remains in the audit history.");
+      return true;
     } catch (error) {
       setMessage(String(error));
+      return false;
     } finally {
       setBusy(false);
     }
