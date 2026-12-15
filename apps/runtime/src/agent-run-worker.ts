@@ -612,7 +612,7 @@ export function submitAgentRunForVerification(
   now = new Date().toISOString()
 ): { runId: string; status: "verifying"; operationId: string; evidenceCount: number } {
   if (!input.runId.trim() || !input.workerId.trim() || input.workerId.length > 128 ||
-      !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 4000 ||
+      !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 2000 ||
       !Array.isArray(input.evidenceRefs) || input.evidenceRefs.length > 100 ||
       input.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512) ||
       new Set(input.evidenceRefs).size !== input.evidenceRefs.length) {
@@ -697,6 +697,127 @@ export function submitAgentRunForVerification(
       operationId: operation.id,
       evidenceCount: input.evidenceRefs.length
     };
+  });
+  return transaction.immediate();
+}
+
+/**
+ * Records an independent founder/human acceptance decision for a run in
+ * verifying state. Agent-generated claims cannot verify their own work.
+ */
+export function recordAgentRunVerification(
+  db: Database.Database,
+  input: {
+    runId: string;
+    verifierType: "founder" | "human";
+    verifierId: string;
+    decision: "approve" | "reject";
+    summary: string;
+    reportRef: string;
+    criteriaResults: Array<{
+      criterionId: string;
+      passed: boolean;
+      evidenceRefs: string[];
+    }>;
+  },
+  now = new Date().toISOString()
+): { runId: string; status: "completed" | "failed"; operationId: string } {
+  if (!input.runId.trim() || !input.verifierId.trim() || input.verifierId.length > 128 ||
+      !input.summary.trim() || input.summary.length > 2000 ||
+      !input.reportRef.trim() || input.reportRef.length > 512 ||
+      !Array.isArray(input.criteriaResults) || input.criteriaResults.length < 1 ||
+      input.criteriaResults.length > 100 ||
+      input.criteriaResults.some(result =>
+        !result.criterionId.trim() || result.criterionId.length > 128 ||
+        typeof result.passed !== "boolean" ||
+        !Array.isArray(result.evidenceRefs) || result.evidenceRefs.length > 100 ||
+        result.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512)
+      ) ||
+      new Set(input.criteriaResults.map(result => result.criterionId)).size !== input.criteriaResults.length) {
+    throw new AgentRunWorkerError("INVALID_VERIFICATION_DECISION", "The verification decision requires bounded, unique criterion results and a report reference.");
+  }
+  if (!Number.isFinite(Date.parse(now))) {
+    throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The verification decision timestamp must be valid.");
+  }
+
+  const transaction = db.transaction(() => {
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "verifying") {
+      throw new AgentRunWorkerError("RUN_NOT_VERIFYING", "Only a run awaiting independent verification can receive a verification decision.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    if (input.verifierId === assignment.agentId) {
+      throw new AgentRunWorkerError("INDEPENDENT_VERIFIER_REQUIRED", "The assigned agent cannot verify its own work.");
+    }
+    if (String(run.organization_id) !== assignment.scope.organizationId ||
+        String(run.venture_id) !== assignment.scope.ventureId ||
+        (String(run.project_id ?? "") || undefined) !== assignment.scope.projectId) {
+      throw new AgentRunWorkerError("RUN_SCOPE_MISMATCH", "The verification request does not match the assignment's exact scope.");
+    }
+    const operation = getOperation(db, assignment.operationId);
+    if (!operation || operation.status !== "verifying" ||
+        operation.scope.organizationId !== assignment.scope.organizationId ||
+        operation.scope.ventureId !== assignment.scope.ventureId ||
+        (operation.scope.projectId ?? null) !== (assignment.scope.projectId ?? null)) {
+      throw new AgentRunWorkerError("OPERATION_NOT_VERIFYING", "The linked operation must be awaiting verification in the same project scope.");
+    }
+
+    const expected = new Set(assignment.acceptanceCriteria.map(criterion => criterion.id));
+    const supplied = new Set(input.criteriaResults.map(result => result.criterionId));
+    if (expected.size !== supplied.size || [...expected].some(id => !supplied.has(id))) {
+      throw new AgentRunWorkerError("VERIFICATION_CRITERIA_MISMATCH", "Verification must provide exactly one result for every approved acceptance criterion.");
+    }
+    const results = new Map(input.criteriaResults.map(result => [result.criterionId, result]));
+    const mandatoryPassed = assignment.acceptanceCriteria
+      .filter(criterion => criterion.mandatory)
+      .every(criterion => results.get(criterion.id)?.passed === true);
+    if (input.decision === "approve" && !mandatoryPassed) {
+      throw new AgentRunWorkerError("MANDATORY_CRITERIA_FAILED", "A run cannot be approved while any mandatory acceptance criterion has failed.");
+    }
+    if (input.decision === "reject" && mandatoryPassed) {
+      throw new AgentRunWorkerError("REJECTION_REQUIRES_FINDING", "A rejected run must document at least one failed mandatory acceptance criterion.");
+    }
+
+    const passed = input.decision === "approve";
+    transitionOperation(db, {
+      operationId: operation.id,
+      expectedVersion: operation.version,
+      from: "verifying",
+      to: passed ? "completed" : "failed",
+      actorId: input.verifierId,
+      reason: input.summary,
+      occurredAt: now
+    }, passed ? { mandatoryCriteriaPassed: true, verificationSatisfied: true } : {});
+
+    const targetStatus = passed ? "completed" : "failed";
+    const update = db.prepare(`
+      UPDATE agent_runs
+      SET status = ?, finished_at = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND status = 'verifying' AND version = ?
+    `).run(targetStatus, now, now, input.runId, Number(run.version));
+    if (update.changes !== 1) {
+      throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed during independent verification.");
+    }
+
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      randomUUID(), input.runId, String(run.assignment_id),
+      passed ? "agent.run.verification_passed" : "agent.run.verification_failed",
+      input.verifierId,
+      JSON.stringify({
+        verifierType: input.verifierType,
+        decision: input.decision,
+        summary: input.summary,
+        reportRef: input.reportRef,
+        criteriaResults: input.criteriaResults,
+        mandatoryCriteriaPassed: mandatoryPassed
+      }),
+      now
+    );
+    return { runId: input.runId, status: targetStatus as "completed" | "failed", operationId: operation.id };
   });
   return transaction.immediate();
 }

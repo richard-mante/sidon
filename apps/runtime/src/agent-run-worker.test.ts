@@ -20,7 +20,8 @@ import {
   initializeAgentRunWorkerStore,
   recoverExpiredAgentRunLease,
   assertAgentRunActiveForRepositoryRead,
-  submitAgentRunForVerification
+  submitAgentRunForVerification,
+  recordAgentRunVerification
 } from "./agent-run-worker.js";
 
 const now = "2026-12-13T20:00:00.000Z";
@@ -235,6 +236,60 @@ test("verification handoff releases the worker lease and reservation without mar
     const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.verifying");
     assert.ok(event);
     assert.equal((event?.payload as { verificationRequired?: boolean }).verificationRequired, true);
+  } finally {
+    db.close();
+  }
+});
+
+test("only an independent founder can complete a run after every mandatory criterion passes", () => {
+  const { db, scope, runId, assignmentId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:verified-run", leaseSeconds: 120
+    }, now);
+    submitAgentRunForVerification(db, {
+      runId,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      summary: "Prepared the evidence package.",
+      evidenceRefs: ["artifact:report"]
+    }, "2026-12-13T20:00:20.000Z");
+
+    const verification = {
+      runId,
+      verifierType: "founder" as const,
+      verifierId: founder.id,
+      decision: "approve" as const,
+      summary: "Reviewed the evidence and confirmed the required deliverable.",
+      reportRef: "artifact:verification-report",
+      criteriaResults: [{
+        criterionId: "deliverable",
+        passed: true,
+        evidenceRefs: ["artifact:report"]
+      }]
+    };
+    assert.throws(() => recordAgentRunVerification(db, {
+      ...verification,
+      verifierType: "human",
+      verifierId: "agent:research"
+    }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "INDEPENDENT_VERIFIER_REQUIRED");
+    assert.throws(() => recordAgentRunVerification(db, {
+      ...verification,
+      criteriaResults: [{ criterionId: "deliverable", passed: false, evidenceRefs: [] }]
+    }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "MANDATORY_CRITERIA_FAILED");
+    assert.equal(getAgentRun(db, runId)?.status, "verifying");
+
+    const result = recordAgentRunVerification(db, verification, "2026-12-13T20:00:30.000Z");
+    assert.equal(result.status, "completed");
+    assert.equal(getAgentRun(db, runId)?.status, "completed");
+    assert.ok(getAgentRun(db, runId)?.finishedAt);
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(assignmentId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "completed");
+    const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.verification_passed");
+    assert.equal(event?.actorId, founder.id);
   } finally {
     db.close();
   }
