@@ -435,9 +435,10 @@ export function authorizeRepositoryRead(
   }
   const transaction = db.transaction(() => {
     const row = db.prepare(`
-      SELECT r.id AS receipt_id, r.state AS receipt_state, r.adapter_ref,
+      SELECT r.id AS receipt_id, r.authorization_id, r.state AS receipt_state, r.adapter_ref,
         a.request_json, a.outcome, a.actor_type, a.actor_id, a.tool_ref,
-        a.operation_id, a.organization_id, a.venture_id
+        a.operation_id, a.organization_id, a.venture_id, a.approval_id,
+        a.budget_reservation_group_id
       FROM tool_invocation_receipts r
       JOIN tool_action_authorizations a ON a.id = r.authorization_id
       WHERE r.id = ?
@@ -474,6 +475,34 @@ export function authorizeRepositoryRead(
       },
       now: input.now
     });
+    const authorizedReservation = row.budget_reservation_group_id
+      ? String(row.budget_reservation_group_id)
+      : "";
+    if (!authorizedReservation || authorizedReservation !== active.reservationGroupId) {
+      throw new ToolAuthorizationError("REPOSITORY_BUDGET_RESERVATION_MISMATCH", "Repository inspection is not covered by the active run's exact budget reservation.");
+    }
+    const decision = evaluateStoredPolicyAction(db, request, {
+      now: input.now,
+      budgetAvailable: true,
+      emergencyStop: false,
+      ...(row.approval_id ? { approvalId: String(row.approval_id) } : {}),
+      budgetReservationGroupId: active.reservationGroupId
+    });
+    db.prepare(`
+      INSERT INTO tool_action_authorization_events(
+        id, authorization_id, event_type, outcome, actor_id, payload_json, occurred_at
+      ) VALUES (?, ?, 'revalidated', ?, ?, ?, ?)
+    `).run(
+      randomUUID(),
+      String(row.authorization_id),
+      decision.outcome,
+      request.actorId,
+      JSON.stringify({ decisionCode: decision.code, repositoryRead: true, invocationId: input.invocationId }),
+      input.now
+    );
+    if (decision.outcome !== "allow") {
+      throw new ToolAuthorizationError("REPOSITORY_READ_POLICY_DENIED", "Current policy no longer permits this repository read.");
+    }
     return {
       runId: request.agentRunId,
       workerId: active.workerId,
