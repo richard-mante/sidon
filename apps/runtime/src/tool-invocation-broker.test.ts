@@ -104,6 +104,10 @@ test("repository reads require a started authorized agent receipt", () => {
         organizationId: "founder",
         ventureId: "sidon",
         projectId: "project",
+        rootId: "root",
+        rootVersion: 1,
+        relativePath: "src/index.ts",
+        maxBytes: 1024,
         now
       }),
       (error: unknown) => error instanceof ToolAuthorizationError &&
@@ -123,6 +127,10 @@ test("repository read authorization rejects incomplete or mismatched project sco
         organizationId: "founder",
         ventureId: "sidon",
         projectId: "",
+        rootId: "root",
+        rootVersion: 1,
+        relativePath: "src/index.ts",
+        maxBytes: 1024,
         now
       }),
       (error: unknown) => error instanceof ToolAuthorizationError &&
