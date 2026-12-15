@@ -639,7 +639,7 @@ async function handle(
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
           const activeProjectIds = new Set(listProjects(db, input.scope, principal.actor.id, false).map(project => project.id));
           if (input.scope.projectIds.some(projectId => !activeProjectIds.has(projectId))) {
-            throw new Error("Agent project scope must reference active projects in the selected venture.");
+            throw new ProjectStoreError("PROJECT_SCOPE_NOT_ACTIVE", "Agent project scope must reference active projects in the selected venture.");
           }
           return registerAgentProfile(db, {
             agentId: input.agentId,
