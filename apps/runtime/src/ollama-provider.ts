@@ -185,6 +185,12 @@ export async function generateOllamaChat(
   options: OllamaChatOptions = {}
 ): Promise<{ provider: "ollama"; model: string; content: string; completedAt: string }> {
   const normalizedModel = modelId.startsWith("ollama/") ? modelId.slice("ollama/".length) : modelId;
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const numPredict = options.numPredict ?? 1024;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600_000 ||
+      !Number.isInteger(numPredict) || numPredict < 1 || numPredict > 100_000) {
+    throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The local model request limits are invalid.");
+  }
   if (!normalizedModel || normalizedModel.length > 256) {
     throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "Select an installed Ollama model before sending a message.");
   }
@@ -220,10 +226,10 @@ export async function generateOllamaChat(
           ...(systemMessages.length > 0 ? systemMessages : [{ role: "system" as const, content: SIDON_SYSTEM_PROMPT }]),
           ...normalizeOllamaChatMessages(selectedContext)
         ],
-        options: { num_predict: options.numPredict ?? 1024 }
+        options: { num_predict: numPredict }
       }),
       signal: options.signal
-        ? AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs ?? 120_000)])
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
         : AbortSignal.timeout(options.timeoutMs ?? 120_000),
       redirect: "error"
     });
