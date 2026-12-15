@@ -1,6 +1,6 @@
 import { closeSync, readSync } from "node:fs";
 import { startRuntimeServer, startAgentRunWorker, stopAgentRunWorker } from "./server.js";
-import { createOllamaAgentRunExecutor } from "./ollama-agent-run-executor.js";
+import { createOllamaRepositoryAgentRunExecutor } from "./ollama-repository-agent-executor.js";
 
 process.umask(0o077);
 
@@ -57,7 +57,7 @@ const server = await startRuntimeServer({
 });
 const worker = startAgentRunWorker(server, {
   workerId: `runtime:${process.pid}`,
-  execute: createOllamaAgentRunExecutor(),
+  execute: createOllamaRepositoryAgentRunExecutor(),
   supportedTaskTypes: ["planning"],
   requirePinnedModelProfile: true,
   pollIntervalMs: 1500
