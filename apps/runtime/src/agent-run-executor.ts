@@ -80,7 +80,10 @@ export async function runNextQueuedAgentRun(
   }
 ): Promise<AgentRunWorkerTickResult> {
   const leaseSeconds = input.leaseSeconds ?? 30;
-  const queue = listQueuedAgentRuns(db, input.queueLimit ?? 20);
+  const queue = listQueuedAgentRuns(db, input.queueLimit ?? 20, {
+    ...(input.supportedTaskTypes ? { taskTypes: input.supportedTaskTypes } : {}),
+    ...(input.requirePinnedModelProfile ? { requirePinnedModelProfile: true } : {})
+  });
   const skipped: Array<{ runId: string; code: string }> = [];
 
   for (const candidate of queue) {
