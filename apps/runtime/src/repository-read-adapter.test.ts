@@ -10,7 +10,8 @@ test("repository read adapter binds the durable receipt ID and returns content t
     async readFile(input) {
       observed = input;
       return Buffer.from("export const safe = true;", "utf8");
-    }
+    },
+    async inventory() { return { relativePaths: [], truncated: false }; }
   };
   const registry = new ToolAdapterRegistry();
   registerRepositoryReadAdapter(registry, broker);
@@ -47,7 +48,8 @@ test("repository read adapter applies bounded multi-file output and per-call dea
       observed.push(input.relativePath);
       assert.ok((input.timeoutMs ?? 0) > 0 && (input.timeoutMs ?? 0) <= 10_000);
       return Buffer.from(`content:${input.relativePath}`, "utf8");
-    }
+    },
+    async inventory() { return { relativePaths: [], truncated: false }; }
   };
   const registry = new ToolAdapterRegistry();
   registerRepositoryReadAdapter(registry, broker);
@@ -85,7 +87,8 @@ test("repository read adapter stops when aggregate bytes exceed the batch budget
     async readFile() {
       reads += 1;
       return Buffer.alloc(256 * 1024, 0x61);
-    }
+    },
+    async inventory() { return { relativePaths: [], truncated: false }; }
   };
   const registry = new ToolAdapterRegistry();
   registerRepositoryReadAdapter(registry, broker);
