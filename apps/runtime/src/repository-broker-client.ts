@@ -224,7 +224,8 @@ export function createRepositoryBrokerClient(input: {
       }
       const inventory = parsed as Record<string, unknown>;
       if (!Array.isArray(inventory.relativePaths) ||
-          !inventory.relativePaths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096) ||
+          !inventory.relativePaths.every(path => typeof path === "string" && validRelativePath(path)) ||
+          new Set(inventory.relativePaths).size !== inventory.relativePaths.length ||
           typeof inventory.truncated !== "boolean" ||
           inventory.relativePaths.length > maxEntries) {
         throw new Error("Repository broker inventory violates the response contract.");
