@@ -92,6 +92,8 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
     let cancelled = false;
     if (!formOpen || !scope || !canReadProjects) {
       setProjects([]);
+      setProjectsLoading(false);
+      setRootsLoading(false);
       setRepositoryRoots([]);
       setSelectedRootIds([]);
       return;
