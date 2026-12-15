@@ -9,9 +9,41 @@ use crate::repository_inspection_policy::{
     decode_text, is_excluded_path, redact_secrets, MAX_INSPECTED_TEXT_BYTES,
 };
 use crate::repository_reader::read_repository_file;
+use crate::repository_inventory::inventory_repository_files;
 use crate::repository_roots::ResolvedRepositoryRoot;
 
 pub(crate) const MAX_RESPONSE_TEXT_BYTES: usize = 256 * 1024;
+
+pub(crate) const MAX_INVENTORY_DEPTH: usize = 8;
+pub(crate) const MAX_INVENTORY_ENTRIES: usize = 5000;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InspectedRepositoryInventory {
+    pub relative_paths: Vec<String>,
+    pub truncated: bool,
+}
+
+pub(crate) fn inventory_repository(
+    root: &ResolvedRepositoryRoot,
+    max_depth: usize,
+    max_entries: usize,
+) -> Result<InspectedRepositoryInventory, String> {
+    if !(1..=MAX_INVENTORY_DEPTH).contains(&max_depth)
+        || !(1..=MAX_INVENTORY_ENTRIES).contains(&max_entries)
+    {
+        return Err("The requested repository inventory limits are unsupported.".into());
+    }
+    let (relative_paths, truncated) = inventory_repository_files(
+        &root.path,
+        root.device,
+        root.inode,
+        max_depth,
+        max_entries,
+        is_excluded_path,
+    )?;
+    Ok(InspectedRepositoryInventory { relative_paths, truncated })
+}
+
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct InspectedRepositoryFile {
@@ -71,6 +103,34 @@ mod tests {
             inode: metadata.ino(),
         };
         (path, resolved)
+    }
+
+    #[test]
+    fn returns_a_bounded_inventory_without_sensitive_paths() {
+        let (path, root) = root();
+        fs::create_dir_all(path.join("src/nested")).unwrap();
+        fs::create_dir_all(path.join(".git/objects")).unwrap();
+        fs::write(path.join("README.md"), "readme").unwrap();
+        fs::write(path.join("src/main.rs"), "main").unwrap();
+        fs::write(path.join("src/nested/lib.rs"), "lib").unwrap();
+        fs::write(path.join(".git/objects/object"), "excluded").unwrap();
+        let inventory = inventory_repository(&root, 4, 100).unwrap();
+        assert_eq!(inventory.relative_paths, vec!["README.md", "src/main.rs", "src/nested/lib.rs"]);
+        assert!(!inventory.truncated);
+        let _ = fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn inventory_reports_depth_truncation_and_rejects_invalid_limits() {
+        let (path, root) = root();
+        fs::create_dir_all(path.join("a/b/c")).unwrap();
+        fs::write(path.join("a/b/c/file.txt"), "deep").unwrap();
+        let inventory = inventory_repository(&root, 2, 100).unwrap();
+        assert!(inventory.truncated);
+        assert!(inventory_repository(&root, 0, 100).is_err());
+        assert!(inventory_repository(&root, 9, 100).is_err());
+        assert!(inventory_repository(&root, 2, 5001).is_err());
+        let _ = fs::remove_dir_all(path);
     }
 
     #[test]
