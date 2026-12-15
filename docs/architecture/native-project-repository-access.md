@@ -64,7 +64,7 @@ A completed, failed, unknown, replayed or mismatched receipt cannot authorize a 
 
 ## Remaining work
 
-1. Connect the governed adapter dispatch entry point to the actual agent execution/worker loop, including authorization creation and lease credentials.
+1. Supply and start a trusted model-backed `AgentRunExecutor` from the native host using the approved free-model configuration. The runtime now provides the queue/lease/tool-dispatch loop, but does not yet choose a model or construct model-specific planning/tool-call prompts.
 2. Add an explicit cancellation protocol for repository inspection and inventory. The current implementation uses bounded deadlines and connection closure.
 3. Persist structured inspection evidence/provenance without storing raw source content or absolute paths.
 4. Strengthen secret scanning and add adversarial tests for credential leakage, payload substitution, stale/replayed receipts, lease expiry, root revocation, wrong PID/UID, malformed frames, symlink races and runtime restarts.
@@ -86,3 +86,10 @@ The bounded native inventory primitive is now exposed as a distinct `repository.
 The runtime authorizes inventory against a started durable invocation receipt, the exact adapter/version and approved payload, the active project-bound agent lease, assignment tool allowlist, current permission grants, approval, emergency stop and budget reservation. The native broker repeats this authorization before and after descriptor-relative inventory and rechecks the registered root version. Inventory results contain only filtered relative paths and a truncation indicator; path lists are transient tool output and are not copied into durable receipt metadata. Reading any listed file still requires a separate `repository.read` invocation whose approved payload explicitly names the file path.
 
 Limits remain depth 8, 5,000 files, 20,000 visited entries, and a bounded response payload. The inventory operation does not expose directory enumeration to the renderer and does not read file contents. The agent execution scheduler/worker loop is still not wired to invoke the governed tool entry point automatically; this adapter is available to that future worker integration.
+
+
+## Agent run worker loop integration
+
+The runtime now exposes internal-only `runNextAgentRun` and `startAgentRunWorker` entry points. A bounded oldest-first queue query selects queued runs; the worker claims one run, validates the assignment/profile/operation context, renews the lease while the trusted executor runs, and exposes tool calls only through `executeAgentToolInvocation` with the current worker ID and lease token. Successful execution submits a bounded summary/evidence-reference package to the existing independent verification stage. Executor or heartbeat failure conservatively interrupts the run, blocks its running operation for founder reconciliation, releases the unused budget reservation and lease, and disables automatic retry.
+
+The executor is deliberately injected by the trusted host: the runtime does not yet have an agent-specific model-selection policy or a built-in model planning/tool-call driver. The worker loop is not exposed as renderer RPC and is not automatically started until the native host supplies that approved execution driver. No model/provider fallback is inferred by this worker layer.
