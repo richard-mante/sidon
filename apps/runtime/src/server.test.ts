@@ -737,7 +737,22 @@ test("only a founder can issue repository permission grants to an agent", async 
  });
  assert.equal(login.ok,true);
  const token=(login.result as {sessionToken:string}).sessionToken;
- const attempted=await requestWithSession("agents.create",{
+ const founderCreated=await request("agents.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectIds:[projectId]},
+  agentId:"agent:founder:protected",name:"Founder Protected Agent",role:"researcher",
+  toolRefs:["repository.inventory","repository.read"],enableRepositoryRead:true
+ });
+ assert.equal(founderCreated.ok,true);
+ const founderProfile=(founderCreated.result as {agent:{profile:{permissionGrantRefs:string[]}}}).agent.profile;
+ const attempted=await requestWithSession("agents.repository-grants.revoke",{
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  agentId:"agent:founder:protected",projectId,
+  grantId:founderProfile.permissionGrantRefs[0],version:1,
+  reason:"Administrator should not revoke founder grants."
+ },capability,token);
+ assert.equal(attempted.ok,false);
+ assert.equal(attempted.error?.code,"ORGANIZATION_ADMIN_UNAUTHORIZED");
+ const createAttempt=await requestWithSession("agents.create",{
   scope:{organizationId:"founder",ventureId:"sandbox",projectIds:[projectId]},
   agentId:"agent:admin:repository",
   name:"Administrator Repository Agent",
@@ -745,8 +760,8 @@ test("only a founder can issue repository permission grants to an agent", async 
   toolRefs:["repository.inventory","repository.read"],
   enableRepositoryRead:true
  },capability,token);
- assert.equal(attempted.ok,false);
- assert.equal(attempted.error?.code,"GRANT_ISSUER_UNAUTHORIZED");
+ assert.equal(createAttempt.ok,false);
+ assert.equal(createAttempt.error?.code,"GRANT_ISSUER_UNAUTHORIZED");
 });
 
 test("agent profiles accept only active project scopes within their venture", async () => {
