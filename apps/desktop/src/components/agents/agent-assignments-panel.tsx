@@ -170,6 +170,11 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
       setFormError("Choose an agent and a classified operation with acceptance criteria.");
       return;
     }
+    if (selectedOperation.scope.projectId &&
+        (!selectedAgentHasProjectScope || !selectedProject)) {
+      setFormError("The selected agent must have explicit access to the operation's project before it can receive this assignment.");
+      return;
+    }
     const amount = Number(maxCostAmount);
     const attempts = Number(maxAttempts);
     const duration = Number(maxDurationSeconds);
