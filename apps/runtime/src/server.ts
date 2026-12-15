@@ -730,6 +730,45 @@ async function handle(
         return { ...base, ok: true, result: { agent } };
       }
 
+      case "agents.repository-grants.list": {
+        const input = z.object({
+          scope: z.object({ organizationId: z.string().min(1), ventureId: z.string().min(1) }).strict(),
+          agentId: z.string().trim().min(1).max(128)
+        }).strict().parse(request.payload);
+        const grants = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
+          const registered = getAgentProfile(db, input.agentId);
+          if (!registered ||
+              registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
+            throw new PolicyStoreError("GRANT_NOT_FOUND", "The agent does not exist in this venture.");
+          }
+          return registered.profile.permissionGrantRefs.flatMap(grantId => {
+            const rows = db.prepare(
+              "SELECT version, grant_json FROM permission_grants WHERE id = ? AND organization_id = ? AND venture_id = ? ORDER BY version DESC"
+            ).all(grantId, input.scope.organizationId, input.scope.ventureId) as Array<{version:number;grant_json:string}>;
+            return rows.flatMap(row => {
+              const grant = JSON.parse(row.grant_json) as {
+                subjectType:string;subjectId:string;scope:{projectId?:string};
+                toolRefs:string[];expiresAt:string;
+              };
+              if (grant.subjectType !== "agent" || grant.subjectId !== input.agentId ||
+                  !grant.scope.projectId || !grant.toolRefs.includes("repository.read") ||
+                  !grant.toolRefs.includes("repository.inventory")) return [];
+              const latest = db.prepare(
+                "SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1"
+              ).get(grantId, row.version) as {event_type:string} | undefined;
+              const active = latest?.event_type === "issued" && Date.parse(grant.expiresAt) > Date.now();
+              return [{
+                grantId, version:row.version, projectId:grant.scope.projectId,
+                expiresAt:grant.expiresAt, status:active ? "active" : latest?.event_type === "revoked" ? "revoked" : "expired"
+              }];
+            });
+          });
+        }).deferred();
+        return { ...base, ok: true, result: { grants } };
+      }
+
       case "agents.repository-grants.revoke": {
         const input = z.object({
           scope: z.object({
