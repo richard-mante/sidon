@@ -1709,7 +1709,11 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
           invocationId: z.string().trim().min(1).max(128),
           organizationId: z.string().trim().min(1).max(128),
           ventureId: z.string().trim().min(1).max(128),
-          projectId: z.string().trim().min(1).max(128)
+          projectId: z.string().trim().min(1).max(128),
+          rootId: z.string().trim().min(1).max(128),
+          rootVersion: z.number().int().min(1),
+          relativePath: z.string().min(1).max(4096),
+          maxBytes: z.number().int().min(1).max(256 * 1024)
         }).strict().parse(request.payload);
         const authorization = authorizeRepositoryRead(db, {
           ...input,
