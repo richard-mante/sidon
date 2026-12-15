@@ -66,6 +66,7 @@ mod unix {
         excluded: fn(&str) -> bool,
         files: &mut Vec<String>,
         truncated: &mut bool,
+        visited_entries: &mut usize,
     ) -> Result<(), String> {
         loop {
             let entry = unsafe { libc::readdir(directory.0) };
@@ -81,8 +82,12 @@ mod unix {
                 Ok(value) => value,
                 Err(_) => continue,
             };
-            if name.contains('/') || name.contains('\\') || name.contains('\0') {
+            if name.contains('/') || name.contains('\\') || name.chars().any(char::is_control) {
                 continue;
+            }
+            *visited_entries += 1;
+            if *visited_entries > 20_000 {
+                return Err("The repository directory tree exceeds the configured traversal limit.".into());
             }
             let relative = if prefix.is_empty() {
                 name.to_string()
@@ -123,7 +128,7 @@ mod unix {
                     continue;
                 }
                 let child = OwnedDir(child_dir);
-                walk(&child, &relative, depth + 1, max_depth, max_entries, excluded, files, truncated)?;
+                walk(&child, &relative, depth + 1, max_depth, max_entries, excluded, files, truncated, visited_entries)?;
             } else if kind == libc::S_IFREG {
                 if files.len() >= max_entries {
                     return Err("The repository contains more files than the configured inventory limit.".into());
@@ -148,7 +153,8 @@ mod unix {
         let root_dir = open_root(root, expected_device, expected_inode)?;
         let mut files = Vec::new();
         let mut truncated = false;
-        walk(&root_dir, "", 1, max_depth, max_entries, excluded, &mut files, &mut truncated)?;
+        let mut visited_entries = 0;
+        walk(&root_dir, "", 1, max_depth, max_entries, excluded, &mut files, &mut truncated, &mut visited_entries)?;
         files.sort_unstable();
         Ok((files, truncated))
     }
