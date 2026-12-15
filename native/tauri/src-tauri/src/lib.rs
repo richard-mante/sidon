@@ -2200,6 +2200,34 @@ fn list_agent_run_history(
 }
 
 #[tauri::command]
+fn verify_agent_run(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    project_id: Option<String>,
+    run_id: String,
+    decision: String,
+    summary: String,
+    report_ref: String,
+    criteria_results: Vec<Value>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let mut scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    if let Some(project_id) = project_id {
+        scope["projectId"] = json!(project_id);
+    }
+    runtime.request("agents.runs.verify", json!({
+        "scope": scope,
+        "runId": run_id,
+        "decision": decision,
+        "summary": summary,
+        "reportRef": report_ref,
+        "criteriaResults": criteria_results
+    }))
+}
+
+#[tauri::command]
 fn restart_runtime(state: State<'_, AppState>) -> Result<(), String> {
     let mut broker = state.repository_broker.lock()
         .map_err(|_| "Repository broker lock is unavailable.".to_string())?;
@@ -2367,6 +2395,7 @@ pub fn run() {
             create_agent_run,
             list_agent_runs,
             list_agent_run_history,
+            verify_agent_run,
             restart_runtime,
             simulate_runtime_crash
         ])
