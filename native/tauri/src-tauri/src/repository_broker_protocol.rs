@@ -63,6 +63,9 @@ impl RepositoryReadRequest {
         {
             return Err("Repository broker request exceeds a supported limit.".into());
         }
+        if self.capability.len() != 64 || expected_capability.len() != 64 {
+            return Err("Repository broker authentication failed.".into());
+        }
         let supplied = self.capability.as_bytes();
         if !constant_time_equal(supplied, expected_capability) {
             return Err("Repository broker authentication failed.".into());
@@ -79,6 +82,30 @@ pub(crate) struct RepositoryReadResponse {
     pub ok: bool,
     pub content_base64: Option<String>,
     pub error: Option<String>,
+}
+
+impl RepositoryReadResponse {
+    pub(crate) fn validate(&self, expected_request_id: &str) -> Result<(), String> {
+        if self.version != PROTOCOL_VERSION
+            || self.request_id != expected_request_id
+            || self.request_id.trim().is_empty()
+            || self.request_id.len() > 128
+        {
+            return Err("Repository broker response identity is invalid.".into());
+        }
+        match (self.ok, self.content_base64.as_ref(), self.error.as_ref()) {
+            (true, Some(content), None) if content.len() <= ((MAX_FILE_BYTES + 2) / 3) * 4 => {
+                if content.bytes().any(|byte| {
+                    !(byte.is_ascii_alphanumeric() || byte == b'+' || byte == b'/' || byte == b'=')
+                }) {
+                    return Err("Repository broker returned malformed encoded content.".into());
+                }
+                Ok(())
+            }
+            (false, None, Some(error)) if !error.trim().is_empty() && error.len() <= 512 => Ok(()),
+            _ => Err("Repository broker response does not match the protocol contract.".into()),
+        }
+    }
 }
 
 pub(crate) fn constant_time_equal(left: &[u8], right: &[u8]) -> bool {
@@ -168,6 +195,36 @@ mod tests {
         let mut invalid = request();
         invalid.max_bytes = MAX_FILE_BYTES + 1;
         assert!(invalid.validate(b"fresh-secret").is_err());
+    }
+
+    #[test]
+    fn response_validation_binds_request_and_enforces_bounded_exclusive_shapes() {
+        let response = RepositoryReadResponse {
+            version: PROTOCOL_VERSION,
+            request_id: "request-1".into(),
+            ok: true,
+            content_base64: Some("YWJj".into()),
+            error: None,
+        };
+        assert!(response.validate("request-1").is_ok());
+        assert!(response.validate("request-2").is_err());
+
+        let invalid = RepositoryReadResponse {
+            error: Some("failed".into()),
+            ..response.clone()
+        };
+        assert!(invalid.validate("request-1").is_err());
+
+        let oversized = RepositoryReadResponse {
+            content_base64: Some("A".repeat(((MAX_FILE_BYTES + 2) / 3) * 4 + 1)),
+            ..response
+        };
+        assert!(oversized.validate("request-1").is_err());
+    }
+
+    #[test]
+    fn requires_expected_capability_encoding_length() {
+        assert!(request().validate(b"fresh-secret").is_err());
     }
 
     #[test]
