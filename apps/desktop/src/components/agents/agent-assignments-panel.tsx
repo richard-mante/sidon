@@ -50,7 +50,6 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [projectLoadError, setProjectLoadError] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [repositoryRoots, setRepositoryRoots] = useState<RepositoryRoot[]>([]);
   const [rootsLoading, setRootsLoading] = useState(false);
   const [selectedRootIds, setSelectedRootIds] = useState<string[]>([]);
@@ -78,12 +77,13 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
     Boolean(operation.procedure) && operation.acceptanceCriteria.length > 0
   ), [operations]);
   const selectedAgent = agents.find(agent => agent.profile.agentId === agentId) ?? null;
-  const eligibleProjects = useMemo(() => projects.filter(project =>
-    selectedAgent?.profile.scope.projectIds.includes(project.id) && project.status === "active"
-  ), [projects, selectedAgent]);
-  const selectedProject = eligibleProjects.find(project => project.id === selectedProjectId) ?? null;
-  const selectedRoots = repositoryRoots.filter(root => selectedRootIds.includes(root.id) && !root.revoked);
   const selectedOperation = eligibleOperations.find(operation => operation.id === operationId) ?? null;
+  const selectedProjectId = selectedOperation?.scope.projectId ?? "";
+  const selectedProject = projects.find(project => project.id === selectedProjectId) ?? null;
+  const selectedAgentHasProjectScope = Boolean(selectedProjectId && selectedAgent?.profile.scope.projectIds.includes(selectedProjectId));
+  const selectedRoots = repositoryRoots.filter(root =>
+    root.project_id === selectedProjectId && selectedRootIds.includes(root.id) && !root.revoked
+  );
   const selectedAssignment = assignments.find(assignment => assignment.id === selectedAssignmentId) ?? null;
   const pendingCount = assignments.filter(assignment => assignment.status === "proposed").length;
   const approvedCount = assignments.filter(assignment => assignment.status === "approved").length;
@@ -92,7 +92,6 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
     let cancelled = false;
     if (!formOpen || !scope || !canReadProjects) {
       setProjects([]);
-      setSelectedProjectId("");
       setRepositoryRoots([]);
       setSelectedRootIds([]);
       return;
@@ -118,8 +117,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
 
   useEffect(() => {
     let cancelled = false;
-    if (!formOpen || !scope || !selectedProjectId || !canReadProjects ||
-        !selectedAgent?.profile.scope.projectIds.includes(selectedProjectId)) {
+    if (!formOpen || !scope || !selectedProjectId || !canReadProjects || !selectedAgentHasProjectScope) {
       setRepositoryRoots([]);
       setSelectedRootIds([]);
       return;
@@ -144,13 +142,12 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
       if (!cancelled) setRootsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [formOpen, scope?.organizationId, scope?.ventureId, selectedProjectId, canReadProjects, selectedAgent]);
+  }, [formOpen, scope?.organizationId, scope?.ventureId, selectedProjectId, canReadProjects, selectedAgentHasProjectScope]);
 
   function openProposal(agent?: Agent) {
     const nextAgent = agent ?? agents[0];
     const nextOperation = eligibleOperations[0];
     setAgentId(nextAgent?.profile.agentId ?? "");
-    setSelectedProjectId("");
     setRepositoryRoots([]);
     setSelectedRootIds([]);
     setProjectLoadError("");
@@ -201,7 +198,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           ...lines(inputRefsText).filter(reference => !reference.startsWith("repository-root:")),
           ...selectedRoots.map(root => `repository-root:${root.id}@${root.version}`)
         ],
-        ...(selectedProject ? { projectId: selectedProject.id } : {}),
+        ...(selectedProject && selectedAgentHasProjectScope ? { projectId: selectedProject.id } : {}),
         dependsOnAssignmentIds: [],
         acceptanceCriteria: selectedOperation.acceptanceCriteria,
         allowedToolRefs,
@@ -295,19 +292,19 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           <SheetBody>
             <form className="grid gap-4 p-1" onSubmit={event => void submitProposal(event)}>
               <Label>Agent profile
-                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setSelectedProjectId(""); setRepositoryRoots([]); setSelectedRootIds([]); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an agent</option>
                   {agents.filter(agent => agent.currentLifecycle !== "suspended" && agent.currentLifecycle !== "retired").map(agent => <option key={agent.profile.agentId} value={agent.profile.agentId}>{agent.profile.name} · {agent.currentLifecycle}</option>)}
                 </select>
               </Label>
-              <Label>Project scope (optional)
-                <select value={selectedProjectId} onChange={event => { setSelectedProjectId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setProjectLoadError(""); }} disabled={!selectedAgent || projectsLoading || eligibleProjects.length === 0} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200">
-                  <option value="">Venture-wide assignment (no repository access)</option>
-                  {eligibleProjects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-                </select>
-              </Label>
-              {selectedAgent && eligibleProjects.length === 0 && <p className="text-[10px] leading-5 text-amber-100/70">This agent profile has no project scope. Create a profile with explicit project access before assigning repository work.</p>}
-              {selectedProject && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <div className="text-[9px] uppercase tracking-wider text-slate-500">Operation project scope</div>
+                {selectedProjectId ? <p className="mt-1 text-xs text-slate-300">{selectedProject?.name ?? selectedProjectId}</p> :
+                  <p className="mt-1 text-xs text-slate-400">Venture-wide operation — repository access is unavailable.</p>}
+                {selectedProjectId && selectedAgent && !selectedAgentHasProjectScope &&
+                  <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile is not scoped to the operation's project. Create a profile with explicit project access before assigning repository work.</p>}
+              </div>
+              {selectedProject && selectedAgentHasProjectScope && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <div className="text-[9px] uppercase tracking-wider text-slate-500">Repository folders available to this assignment</div>
                 {rootsLoading ? <p className="mt-2 text-xs text-slate-400">Loading registered folders…</p> :
                   repositoryRoots.length === 0 ? <p className="mt-2 text-xs text-slate-400">No active repository folders are registered for this project.</p> :
@@ -319,7 +316,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
               </div>}
               {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <Label>Classified operation
-                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an operation</option>
                   {eligibleOperations.map(operation => <option key={operation.id} value={operation.id}>{operation.objective.slice(0, 90)} · {operation.status}</option>)}
                 </select>
