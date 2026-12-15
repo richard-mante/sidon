@@ -709,6 +709,125 @@ test("creates and reads a persisted agent profile only within its authorized ven
  assert.equal((fetched.result as {agent:{profile:{name:string}}}).agent.profile.name,"Market Research Analyst");
 });
 
+test("only a founder can issue repository permission grants to an agent", async () => {
+ const projectResponse=await request("projects.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  name:"Grant Security Project",slug:"grant-security-project",description:"Permission grant issuer test"
+ });
+ assert.equal(projectResponse.ok,true);
+ const projectId=(projectResponse.result as {project:{id:string}}).project.id;
+ const identity=await request("identities.create",{
+  displayName:"Workspace Administrator",
+  email:"workspace-admin@sidon.test",
+  password:"Workspace-Admin-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(identity.ok,true);
+ const identityId=(identity.result as {identity:{id:string}}).identity.id;
+ const role=await request("workspace.role.set",{
+  actorId:identityId,
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"administrator",
+  reason:"Grant scoped agent administration for authorization test"
+ });
+ assert.equal(role.ok,true);
+ const login=await requestWithoutSession("auth.login",{
+  email:"workspace-admin@sidon.test",
+  password:"Workspace-Admin-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const founderCreated=await request("agents.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectIds:[projectId]},
+  agentId:"agent:founder:protected",name:"Founder Protected Agent",role:"researcher",
+  toolRefs:["repository.inventory","repository.read"],enableRepositoryRead:true
+ });
+ assert.equal(founderCreated.ok,true);
+ const founderProfile=(founderCreated.result as {agent:{profile:{permissionGrantRefs:string[]}}}).agent.profile;
+ const attempted=await requestWithSession("agents.repository-grants.revoke",{
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  agentId:"agent:founder:protected",projectId,
+  grantId:founderProfile.permissionGrantRefs[0],version:1,
+  reason:"Administrator should not revoke founder grants."
+ },capability,token);
+ assert.equal(attempted.ok,false);
+ assert.equal(attempted.error?.code,"ORGANIZATION_ADMIN_UNAUTHORIZED");
+ const createAttempt=await requestWithSession("agents.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectIds:[projectId]},
+  agentId:"agent:admin:repository",
+  name:"Administrator Repository Agent",
+  role:"repository-researcher",
+  toolRefs:["repository.inventory","repository.read"],
+  enableRepositoryRead:true
+ },capability,token);
+ assert.equal(createAttempt.ok,false);
+ assert.equal(createAttempt.error?.code,"GRANT_ISSUER_UNAUTHORIZED");
+});
+
+test("agent profiles accept only active project scopes within their venture", async () => {
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const createdProject=await request("projects.create",{
+  scope,name:"Research Workspace",slug:"research-workspace",description:"Project-scoped agent research"
+ });
+ assert.equal(createdProject.ok,true);
+ const projectId=(createdProject.result as {project:{id:string}}).project.id;
+ const createdAgent=await request("agents.create",{
+  scope:{...scope,projectIds:[projectId]},
+  agentId:"agent:project:research",
+  name:"Project Researcher",
+  role:"repository-researcher",
+  toolRefs:["repository.inventory","repository.read"],
+  enableRepositoryRead:true,
+  learningObjectives:["Inspect only explicitly assigned project repositories"]
+ });
+ assert.equal(createdAgent.ok,true);
+ const profile=(createdAgent.result as {agent:{profile:{scope:{projectIds:string[]};toolRefs:string[];permissionGrantRefs:string[]}}}).agent.profile;
+ assert.deepEqual(profile.scope.projectIds,[projectId]);
+ assert.deepEqual(profile.toolRefs,["repository.inventory","repository.read"]);
+ assert.equal(profile.permissionGrantRefs.length,1);
+ const inspectionDb=new Database(databasePath);
+ try {
+  const rows=inspectionDb.prepare("SELECT grant_json FROM permission_grants WHERE organization_id=? AND venture_id=?").all(scope.organizationId,scope.ventureId) as Array<{grant_json:string}>;
+  const grants=rows.map(row=>JSON.parse(row.grant_json) as {id:string;scope:{projectId?:string};subjectId:string;toolRefs:string[];environments:string[];requiresApproval:boolean});
+  const repositoryGrant=grants.find(grant=>grant.id===profile.permissionGrantRefs[0]);
+  assert.ok(repositoryGrant);
+  assert.equal(repositoryGrant?.scope.projectId,projectId);
+  assert.equal(repositoryGrant?.subjectId,"agent:project:research");
+  assert.deepEqual(repositoryGrant?.toolRefs,["repository.inventory","repository.read"]);
+  assert.deepEqual(repositoryGrant?.environments,["local"]);
+  assert.equal(repositoryGrant?.requiresApproval,false);
+ } finally {
+  inspectionDb.close();
+ }
+
+ const otherWorkspace=await request("workspaces.create",{
+  name:"Foreign Project Scope",
+  slug:"foreign-project-scope",
+  initialVenture:{name:"Foreign Venture",slug:"foreign-venture"}
+ });
+ const other=(otherWorkspace.result as {organization:{id:string};venture:{id:string}});
+ const foreignProject=await request("projects.create",{
+  scope:{organizationId:other.organization.id,ventureId:other.venture.id},
+  name:"Foreign Project",slug:"foreign-project",description:"Must not cross scopes"
+ });
+ assert.equal(foreignProject.ok,true);
+ const foreignProjectId=(foreignProject.result as {project:{id:string}}).project.id;
+ const missingProjectScope=await request("agents.create",{
+  scope,agentId:"agent:project:missing-scope",name:"Missing Scope Agent",role:"repository-researcher",
+  enableRepositoryRead:true
+ });
+ assert.equal(missingProjectScope.ok,false);
+ assert.equal(missingProjectScope.error?.code,"PROJECT_SCOPE_REQUIRED");
+ const rejected=await request("agents.create",{
+  scope:{...scope,projectIds:[foreignProjectId]},
+  agentId:"agent:project:foreign",
+  name:"Foreign Scope Agent",
+  role:"repository-researcher"
+ });
+ assert.equal(rejected.ok,false);
+ assert.equal(rejected.error?.code,"PROJECT_SCOPE_NOT_ACTIVE");
+});
+
 test("prevents duplicate initial agent profiles and rejects cross-venture agent reads",async()=>{
  const payload={
   scope:{organizationId:"founder",ventureId:"sandbox"},
@@ -1656,4 +1775,53 @@ test("project commands create and discover projects within the selected venture"
  });
  assert.equal(duplicate.ok, false);
  assert.equal(duplicate.error?.code, "PROJECT_SLUG_EXISTS");
+});
+
+test("founder can revoke only the matching agent's project-scoped repository grant", async () => {
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const projectResponse=await request("projects.create",{
+  scope,name:"Revocation Project",slug:"revocation-project",description:"Repository grant revocation"
+ });
+ assert.equal(projectResponse.ok,true);
+ const projectId=(projectResponse.result as {project:{id:string}}).project.id;
+ const created=await request("agents.create",{
+  scope:{...scope,projectIds:[projectId]},
+  agentId:"agent:revocation:test",name:"Revocation Researcher",role:"researcher",
+  toolRefs:["repository.inventory","repository.read"],enableRepositoryRead:true
+ });
+ assert.equal(created.ok,true);
+ const profile=(created.result as {agent:{profile:{permissionGrantRefs:string[]}}}).agent.profile;
+ const grantId=profile.permissionGrantRefs[0];
+ assert.ok(grantId);
+ const before=await request("agents.repository-grants.list",{scope,agentId:"agent:revocation:test"});
+ assert.equal(before.ok,true);
+ const beforeGrants=(before.result as {grants:Array<{grantId:string;projectId:string;status:string}>}).grants;
+ assert.ok(beforeGrants.some(grant=>grant.grantId===grantId&&grant.projectId===projectId&&grant.status==="active"));
+ const revoked=await request("agents.repository-grants.revoke",{
+  scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
+  reason:"Repository access is no longer required."
+ });
+ assert.equal(revoked.ok,true);
+ assert.deepEqual(revoked.result,{revoked:true,grantId,version:1});
+ const inspectionDb=new Database(databasePath);
+ try {
+  const events=inspectionDb.prepare(
+   "SELECT event_type, actor_id, reason FROM permission_grant_events WHERE grant_id=? AND grant_version=1 ORDER BY sequence"
+  ).all(grantId) as Array<{event_type:string;actor_id:string;reason:string}>;
+  assert.deepEqual(events.map(event=>event.event_type),["issued","revoked"]);
+  assert.equal(events[1]?.actor_id,"founder:local");
+  assert.equal(events[1]?.reason,"Repository access is no longer required.");
+ } finally {
+  inspectionDb.close();
+ }
+ const after=await request("agents.repository-grants.list",{scope,agentId:"agent:revocation:test"});
+ assert.equal(after.ok,true);
+ const afterGrants=(after.result as {grants:Array<{grantId:string;status:string}>}).grants;
+ assert.ok(afterGrants.some(grant=>grant.grantId===grantId&&grant.status==="revoked"));
+ const repeated=await request("agents.repository-grants.revoke",{
+  scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
+  reason:"Repeated revoke attempt."
+ });
+ assert.equal(repeated.ok,false);
+ assert.equal(repeated.error?.code,"GRANT_NOT_ACTIVE");
 });

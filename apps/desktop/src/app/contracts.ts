@@ -76,6 +76,7 @@ export const procedureCriteriaSchema = z.array(z.object({
 })).min(1);
 export type Operation = {
   id: string;
+  scope: { organizationId: string; ventureId: string; projectId?: string };
   objective: string;
   category: string;
   priority: "low" | "normal" | "high" | "urgent";

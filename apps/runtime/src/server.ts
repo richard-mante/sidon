@@ -124,6 +124,7 @@ import {
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { createProject, listProjects, ProjectStoreError } from "./project-store.js";
+import { createPermissionGrant, revokePermissionGrant, PolicyStoreError } from "./policy-store.js";
 import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
@@ -514,6 +515,9 @@ async function handle(
         const input = operationCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "operation.create");
+          if (input.scope.projectId) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
           return createOperation(db, {
             ...input,
             source: principal.actor.type,
@@ -637,6 +641,46 @@ async function handle(
         const createdAt = new Date().toISOString();
         const profile = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          if (input.scope.projectIds.length > 0) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
+          const activeProjectIds = new Set(listProjects(db, input.scope, principal.actor.id, false).map(project => project.id));
+          if (input.scope.projectIds.some(projectId => !activeProjectIds.has(projectId))) {
+            throw new ProjectStoreError("PROJECT_SCOPE_NOT_ACTIVE", "Agent project scope must reference active projects in the selected venture.");
+          }
+          if (input.enableRepositoryRead && input.scope.projectIds.length === 0) {
+            throw new ProjectStoreError("PROJECT_SCOPE_REQUIRED", "Read-only repository access requires at least one explicitly scoped project.");
+          }
+          if (input.enableRepositoryRead && input.scope.projectIds.length > 200) {
+            throw new ProjectStoreError("REPOSITORY_GRANT_SCOPE_LIMIT", "Read-only repository grants can cover at most 200 projects per agent profile.");
+          }
+          const repositoryToolRefs = ["repository.inventory", "repository.read"];
+          const generatedGrantRefs = input.enableRepositoryRead
+            ? input.scope.projectIds.map(projectId => {
+                const grantId = `grant:${randomUUID()}`;
+                createPermissionGrant(db, {
+                  id: grantId,
+                  version: 1,
+                  scope: {
+                    organizationId: input.scope.organizationId,
+                    ventureId: input.scope.ventureId,
+                    projectId
+                  },
+                  subjectType: "agent",
+                  subjectId: input.agentId,
+                  effect: "allow",
+                  actionTypes: repositoryToolRefs,
+                  toolRefs: repositoryToolRefs,
+                  riskCeiling: "low",
+                  environments: ["local"],
+                  requiresApproval: false,
+                  issuedBy: actor.id,
+                  issuedAt: createdAt,
+                  expiresAt: new Date(Date.parse(createdAt) + 90 * 24 * 60 * 60 * 1000).toISOString()
+                }, { type: actor.type, id: actor.id }, "Founder explicitly enabled read-only repository research for this agent and project.");
+                return grantId;
+              })
+            : [];
           return registerAgentProfile(db, {
             agentId: input.agentId,
             profileVersion: 1,
@@ -646,12 +690,14 @@ async function handle(
             templateRef: input.templateRef ?? undefined,
             mission: input.mission ?? undefined,
             responsibilities: input.responsibilities ?? undefined,
-            scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: [] },
+            scope: { organizationId: input.scope.organizationId, ventureIds: [input.scope.ventureId], projectIds: input.scope.projectIds },
             skills: input.skills.map((skill) => ({ ...skill, assignedAt: createdAt, assignedBy: actor.id })),
             knowledgeCollectionRefs: input.knowledgeCollectionRefs,
             procedureRefs: input.procedureRefs,
-            toolRefs: input.toolRefs,
-            permissionGrantRefs: input.permissionGrantRefs,
+            toolRefs: input.enableRepositoryRead
+              ? [...new Set([...input.toolRefs, ...repositoryToolRefs])]
+              : input.toolRefs,
+            permissionGrantRefs: [...new Set([...input.permissionGrantRefs, ...generatedGrantRefs])],
             learningObjectives: input.learningObjectives,
             budgetPolicyRef: input.budgetPolicyRef ?? undefined,
             createdBy: actor.id,
@@ -684,10 +730,99 @@ async function handle(
         return { ...base, ok: true, result: { agent } };
       }
 
+      case "agents.repository-grants.list": {
+        const input = z.object({
+          scope: z.object({ organizationId: z.string().min(1), ventureId: z.string().min(1) }).strict(),
+          agentId: z.string().trim().min(1).max(128)
+        }).strict().parse(request.payload);
+        const grants = db.transaction(() => {
+          assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
+          const registered = getAgentProfile(db, input.agentId);
+          if (!registered ||
+              registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
+            throw new PolicyStoreError("GRANT_NOT_FOUND", "The agent does not exist in this venture.");
+          }
+          return registered.profile.permissionGrantRefs.flatMap(grantId => {
+            const rows = db.prepare(
+              "SELECT version, grant_json FROM permission_grants WHERE id = ? AND organization_id = ? AND venture_id = ? ORDER BY version DESC"
+            ).all(grantId, input.scope.organizationId, input.scope.ventureId) as Array<{version:number;grant_json:string}>;
+            return rows.flatMap(row => {
+              const grant = JSON.parse(row.grant_json) as {
+                subjectType:string;subjectId:string;scope:{projectId?:string};
+                toolRefs:string[];expiresAt:string;
+              };
+              if (grant.subjectType !== "agent" || grant.subjectId !== input.agentId ||
+                  !grant.scope.projectId || !grant.toolRefs.includes("repository.read") ||
+                  !grant.toolRefs.includes("repository.inventory")) return [];
+              const latest = db.prepare(
+                "SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1"
+              ).get(grantId, row.version) as {event_type:string} | undefined;
+              const active = latest?.event_type === "issued" && Date.parse(grant.expiresAt) > Date.now();
+              return [{
+                grantId, version:row.version, projectId:grant.scope.projectId,
+                expiresAt:grant.expiresAt, status:active ? "active" : latest?.event_type === "revoked" ? "revoked" : "expired"
+              }];
+            });
+          });
+        }).deferred();
+        return { ...base, ok: true, result: { grants } };
+      }
+
+      case "agents.repository-grants.revoke": {
+        const input = z.object({
+          scope: z.object({
+            organizationId: z.string().min(1),
+            ventureId: z.string().min(1)
+          }).strict(),
+          agentId: z.string().trim().min(1).max(128),
+          projectId: z.string().trim().min(1).max(128),
+          grantId: z.string().trim().min(1).max(128),
+          version: z.number().int().min(1),
+          reason: z.string().trim().min(3).max(500)
+        }).strict().parse(request.payload);
+        const actor = requireFounderActor(principal);
+        db.transaction(() => {
+          assertWorkspaceScopePermission(db, actor.id, input.scope, "agent.manage");
+          const registered = getAgentProfile(db, input.agentId);
+          if (!registered ||
+              registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId) ||
+              !registered.profile.scope.projectIds.includes(input.projectId) ||
+              !registered.profile.permissionGrantRefs.includes(input.grantId)) {
+            throw new PolicyStoreError("GRANT_NOT_FOUND", "The repository permission grant does not belong to this agent and project.");
+          }
+          const row = db.prepare(
+            "SELECT grant_json FROM permission_grants WHERE id = ? AND version = ? AND organization_id = ? AND venture_id = ?"
+          ).get(input.grantId, input.version, input.scope.organizationId, input.scope.ventureId) as { grant_json: string } | undefined;
+          if (!row) throw new PolicyStoreError("GRANT_NOT_FOUND", "The repository permission grant does not exist.");
+          const grant = JSON.parse(row.grant_json) as {
+            subjectType: string; subjectId: string; scope: { projectId?: string };
+            toolRefs: string[];
+          };
+          if (grant.subjectType !== "agent" || grant.subjectId !== input.agentId ||
+              grant.scope.projectId !== input.projectId ||
+              !grant.toolRefs.includes("repository.read") ||
+              !grant.toolRefs.includes("repository.inventory")) {
+            throw new PolicyStoreError("GRANT_SCOPE_MISMATCH", "The permission grant is not the expected repository grant for this agent and project.");
+          }
+          revokePermissionGrant(db, {
+            grantId: input.grantId,
+            version: input.version,
+            reason: input.reason,
+            occurredAt: new Date().toISOString()
+          }, actor);
+        })();
+        return { ...base, ok: true, result: { revoked: true, grantId: input.grantId, version: input.version } };
+      }
+
       case "agents.assignments.create": {
         const input = agentAssignmentCreateCommandSchema.parse(request.payload);
         const created = db.transaction(() => {
           assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          if (input.scope.projectId) {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "project.read");
+          }
           return createAgentAssignment(db, input, principal.actor.id);
         })();
         return { ...base, ok: true, result: created };
@@ -1855,6 +1990,9 @@ async function handle(
     }
   } catch (error) {
     if (error instanceof ProjectStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof PolicyStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceMembershipRegistryError) {

@@ -103,7 +103,12 @@ export const agentGetCommandSchema = z.object({
 
 
 export const agentCreateCommandSchema = z.object({
-  scope: z.object({ organizationId: z.string().trim().min(1).max(128), ventureId: z.string().trim().min(1).max(128) }).strict(),
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureId: z.string().trim().min(1).max(128),
+    projectIds: z.array(z.string().trim().min(1).max(128)).max(500).default([])
+      .refine(values => new Set(values).size === values.length, "Project scope references must be unique.")
+  }).strict(),
   agentId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/),
   name: z.string().trim().min(1).max(160),
   role: z.string().trim().min(1).max(120),
@@ -119,5 +124,6 @@ export const agentCreateCommandSchema = z.object({
   budgetPolicyRef: z.string().trim().min(1).max(128).nullish(),
   templateRef: z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict().nullish(),
   mission: z.string().trim().min(1).max(2000).nullish(),
-  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish()
+  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish(),
+  enableRepositoryRead: z.boolean().default(false)
 }).strict();
