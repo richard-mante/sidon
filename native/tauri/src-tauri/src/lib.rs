@@ -2050,10 +2050,12 @@ fn create_agent(
     template_ref: Option<Value>,
     mission: Option<String>,
     responsibilities: Option<Vec<String>>,
+    project_ids: Option<Vec<String>>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let scope = selected_scope(organization_id, venture_id)?
+    let mut scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    scope["projectIds"] = json!(project_ids.unwrap_or_default());
     runtime.request("agents.create", json!({
         "scope": scope,
         "agentId": agent_id,
@@ -2106,11 +2108,15 @@ fn create_agent_assignment(
     state: State<'_, AppState>,
     organization_id: Option<String>,
     venture_id: Option<String>,
+    project_id: Option<String>,
     mut assignment: Value,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let scope = selected_scope(organization_id, venture_id)?
+    let mut scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    if let Some(project_id) = project_id {
+        scope["projectId"] = json!(project_id);
+    }
     let object = assignment.as_object_mut()
         .ok_or_else(|| "Agent assignment details must be an object.".to_string())?;
     object.insert("scope".to_string(), scope);
