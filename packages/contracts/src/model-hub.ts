@@ -182,7 +182,7 @@ export const modelProfileSchema = z.object({
 export const modelProfileCreateCommandSchema = z.object({
   id: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/),
   name: z.string().trim().min(1).max(160),
-  modelId: z.string().trim().min(1).max(256).regex(/^ollama\\/.+/),
+  modelId: z.string().trim().min(1).max(256).startsWith("ollama/"),
   taskTypes: z.array(modelTaskSchema).min(1).max(30),
   temperature: z.number().min(0).max(2).optional(),
   topP: z.number().min(0).max(1).optional(),
