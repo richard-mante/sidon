@@ -301,7 +301,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           <SheetBody>
             <form className="grid gap-4 p-1" onSubmit={event => void submitProposal(event)}>
               <Label>Agent profile
-                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setToolRefsText(next?.profile.toolRefs.join("\n") ?? ""); setPermissionRefsText(next?.profile.permissionGrantRefs.join("\n") ?? ""); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setSelectedRootIds([]); setToolRefsText(next?.profile.toolRefs.join("\n") ?? ""); setPermissionRefsText(next?.profile.permissionGrantRefs.join("\n") ?? ""); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an agent</option>
                   {agents.filter(agent => agent.currentLifecycle !== "suspended" && agent.currentLifecycle !== "retired").map(agent => <option key={agent.profile.agentId} value={agent.profile.agentId}>{agent.profile.name} · {agent.currentLifecycle}</option>)}
                 </select>
@@ -325,7 +325,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
               </div>}
               {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
               <Label>Classified operation
-                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setRepositoryRoots([]); setSelectedRootIds([]); setProjectLoadError(""); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={operationId} onChange={event => { const next = eligibleOperations.find(operation => operation.id === event.target.value); setOperationId(event.target.value); setSelectedRootIds([]); setProjectLoadError(""); setInputRefsText(next?.inputRefs.join("\n") ?? ""); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an operation</option>
                   {eligibleOperations.map(operation => <option key={operation.id} value={operation.id}>{operation.objective.slice(0, 90)} · {operation.status}</option>)}
                 </select>
