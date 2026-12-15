@@ -6,6 +6,7 @@ import {
   modelProfileSchema,
   modelTaskAssignmentCreateCommandSchema,
   modelTaskAssignmentListCommandSchema,
+  modelTaskAssignmentResolveCommandSchema,
   modelTaskAssignmentSchema,
   type ModelProfile,
   type ModelTaskAssignment
@@ -187,43 +188,42 @@ export function listAgentModelAssignments(
 ): ModelTaskAssignment[] {
   const input = modelTaskAssignmentListCommandSchema.parse(inputValue);
   const rows = db.prepare(`
-    SELECT assignment_json
-    FROM (
-      SELECT task_type,
-        json_object(
-          'taskType', task_type,
-          'modelProfileId', model_profile_id,
-          'modelProfileVersion', model_profile_version,
-          'scope', json_object(
-            'organizationId', organization_id,
-            'ventureId', venture_id,
-            'agentId', agent_id
-          ),
-          'createdAt', created_at,
-          'createdBy', created_by
-        ) AS assignment_json,
-        ROW_NUMBER() OVER (
-          PARTITION BY task_type
-          ORDER BY created_at DESC, rowid DESC
-        ) AS position
-      FROM agent_model_task_assignments
-      WHERE organization_id = ? AND venture_id = ? AND agent_id = ?
-    )
-    WHERE position = 1
+    SELECT * FROM agent_model_task_assignments a
+    WHERE organization_id = ? AND venture_id = ? AND agent_id = ?
+      AND rowid = (
+        SELECT latest.rowid FROM agent_model_task_assignments latest
+        WHERE latest.organization_id = a.organization_id
+          AND latest.venture_id = a.venture_id
+          AND latest.agent_id = a.agent_id
+          AND latest.task_type = a.task_type
+        ORDER BY latest.created_at DESC, latest.rowid DESC
+        LIMIT 1
+      )
     ORDER BY task_type ASC
   `).all(
     input.scope.organizationId,
     input.scope.ventureId,
     input.scope.agentId
   ) as Row[];
-  return rows.map(row => modelTaskAssignmentSchema.parse(JSON.parse(String(row.assignment_json))));
+  return rows.map(row => modelTaskAssignmentSchema.parse({
+    taskType: String(row.task_type),
+    modelProfileId: String(row.model_profile_id),
+    modelProfileVersion: Number(row.model_profile_version),
+    scope: {
+      organizationId: String(row.organization_id),
+      ventureId: String(row.venture_id),
+      agentId: String(row.agent_id)
+    },
+    createdAt: String(row.created_at),
+    createdBy: String(row.created_by)
+  }));
 }
 
 export function resolveAgentModelProfile(
   db: Database.Database,
   inputValue: unknown
 ): ModelProfile | null {
-  const input = modelTaskAssignmentListCommandSchema.parse(inputValue);
+  const input = modelTaskAssignmentResolveCommandSchema.parse(inputValue);
   const row = db.prepare(`
     SELECT p.profile_json
     FROM agent_model_task_assignments a
@@ -238,7 +238,7 @@ export function resolveAgentModelProfile(
     input.scope.organizationId,
     input.scope.ventureId,
     input.scope.agentId,
-    (input as typeof input & { taskType?: string }).taskType ?? ""
+    input.taskType
   ) as Row | undefined;
   return row ? modelProfileSchema.parse(JSON.parse(String(row.profile_json))) : null;
 }
