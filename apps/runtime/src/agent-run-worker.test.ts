@@ -244,7 +244,9 @@ test("interruption retains the budget reservation while a tool receipt has an un
     const lease = claimAgentRun(db, { runId, scope, workerId: "worker:uncertain-tool", leaseSeconds: 120 }, now);
     const assignmentRow = db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)")
       .get(runId) as { operation_id: string };
-    const payload = { organizationId: scope.organizationId, ventureId: scope.ventureId, projectId: scope.projectId, rootId: "root", rootVersion: 1, relativePaths: ["src/index.ts"] };
+    const reservationGroupId = lease.reservationGroupId;
+    assert.ok(reservationGroupId);
+    const payload = { organizationId: scope.organizationId, ventureId: scope.ventureId, ...(scope.projectId ? { projectId: scope.projectId } : {}), rootId: "root", rootVersion: 1, relativePaths: ["src/index.ts"] };
     const authorization = evaluateAndRecordToolAuthorization(db, {
       idempotencyKey: randomUUID(),
       request: {
@@ -264,7 +266,7 @@ test("interruption retains the budget reservation while a tool receipt has an un
       },
       payload,
       adapterVersion: "1.0.0",
-      budgetReservationGroupId: lease.reservationGroupId,
+      budgetReservationGroupId: reservationGroupId,
       now
     });
     assert.equal(authorization.decision.outcome, "allow");
@@ -287,7 +289,7 @@ test("interruption retains the budget reservation while a tool receipt has an un
       SELECT e.status FROM budget_reservation_events e
       JOIN budget_reservations r ON r.id = e.reservation_id
       WHERE r.group_id = ? ORDER BY e.sequence DESC LIMIT 1
-    `).get(lease.reservationGroupId) as { status: string };
+    `).get(reservationGroupId) as { status: string };
     assert.equal(latestBudgetEvent.status, "reserved");
     const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.interrupted");
     assert.equal((event?.payload as { reservationHeldForReconciliation?: boolean }).reservationHeldForReconciliation, true);
