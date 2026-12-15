@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, State};
 mod provider_credentials;
 mod repository_roots;
 mod repository_reader;
+mod repository_broker_protocol;
 
 struct AppState {
     runtime: Mutex<RuntimeManager>,
