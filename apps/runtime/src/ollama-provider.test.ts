@@ -169,3 +169,50 @@ test("chat context merges consecutive messages into valid alternating turns", ()
     { role: "user", content: "Follow-up" }
   ]);
 });
+
+
+test("Ollama chat supports bounded JSON output and caller cancellation", async () => {
+  const controller = new AbortController();
+  let chatBody: Record<string, unknown> | undefined;
+  const fetcher: typeof fetch = async (input, init) => {
+    if (String(input).endsWith("/api/tags")) {
+      return mockResponse({ models: [{ name: "qwen3:8b", model: "qwen3:8b" }] });
+    }
+    chatBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return mockResponse({
+      message: { role: "assistant", content: JSON.stringify({ summary: "Plan", evidenceRefs: [] }) },
+      done: true
+    });
+  };
+  const result = await generateOllamaChat(
+    "ollama/qwen3:8b",
+    [{ role: "user", content: "Return JSON." }],
+    fetcher,
+    { signal: controller.signal, timeoutMs: 30_000, numPredict: 500, format: "json" }
+  );
+  assert.match(result.content, /evidenceRefs/);
+  assert.equal(chatBody?.format, "json");
+  assert.deepEqual(chatBody?.options, { num_predict: 500 });
+
+  const aborted = new AbortController();
+  let abortFetches = 0;
+  const abortingFetcher: typeof fetch = async (input) => {
+    abortFetches += 1;
+    if (String(input).endsWith("/api/tags")) {
+      return mockResponse({ models: [{ name: "qwen3:8b", model: "qwen3:8b" }] });
+    }
+    aborted.abort();
+    throw new Error("request aborted");
+  };
+  await assert.rejects(
+    () => generateOllamaChat(
+      "ollama/qwen3:8b",
+      [{ role: "user", content: "Return JSON." }],
+      abortingFetcher,
+      { signal: aborted.signal }
+    ),
+    (error: unknown) => error instanceof OllamaProviderError &&
+      error.code === "OLLAMA_GENERATION_ABORTED"
+  );
+  assert.equal(abortFetches, 2);
+});
