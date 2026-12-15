@@ -964,7 +964,7 @@ export default function App() {
     }
   }
 
-  async function createOperation(event: FormEvent<HTMLFormElement>) {
+  async function createOperation(event: FormEvent<HTMLFormElement>, projectId?: string) {
     event.preventDefault();
     if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({ objective, category, priority });
@@ -977,6 +977,7 @@ export default function App() {
         priority: parsed.data.priority,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
+        projectId,
         idempotencyKey: crypto.randomUUID()
       });
       setObjective("");
@@ -2074,6 +2075,8 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            scope={selectedScope}
+            canReadProjects={workspacePermissions.includes("project.read")}
             canCreateOperation={workspacePermissions.includes("operation.create")}
             formOpen={operationFormOpen}
             objective={objective}
