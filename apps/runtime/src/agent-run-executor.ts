@@ -26,7 +26,7 @@ export type AgentToolInvocationInput = {
   approvalId?: string;
 };
 
-export type AgentToolInvoker = (input: AgentToolInvocationInput) => Promise<unknown>;
+export type AgentToolInvoker = (lease: AgentRunLease, input: AgentToolInvocationInput) => Promise<unknown>;
 
 export type AgentRunExecutionContext = {
   run: AgentRunRecord;
@@ -159,7 +159,7 @@ export async function runNextQueuedAgentRun(
         operation,
         lease,
         signal: controller.signal,
-        invokeTool: input.invokeTool
+        invokeTool: (toolInput) => input.invokeTool(lease, toolInput)
       });
       if (heartbeatFailure) throw heartbeatFailure;
       const handoff = submitAgentRunForVerification(db, {
