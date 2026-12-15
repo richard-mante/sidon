@@ -658,6 +658,12 @@ export function submitAgentRunForVerification(
       throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation must still be running for verification handoff.");
     }
     assertAssignmentCanStart(db, assignment, now, "running");
+    if (hasUncertainAgentToolReceipt(db, input.runId)) {
+      throw new AgentRunWorkerError(
+        "UNCERTAIN_TOOL_RECEIPT",
+        "The run has a started or unknown tool receipt; reconcile it before handing the run to independent verification."
+      );
+    }
 
     transitionOperation(db, {
       operationId: operation.id,
