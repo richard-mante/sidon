@@ -184,6 +184,7 @@ export async function runNextAgentRun(
     leaseSeconds?: number;
     queueLimit?: number;
     heartbeatIntervalMs?: number;
+    signal?: AbortSignal;
   }
 ) {
   const db = runtimeDatabases.get(server);
@@ -224,15 +225,17 @@ export function startAgentRunWorker(
   }
   const done = (async () => {
     while (!controller.signal.aborted) {
-      const result = await runNextAgentRun(server, input);
+      const result = await runNextAgentRun(server, { ...input, signal: controller.signal });
       if (result.state === "idle") {
         await new Promise<void>(resolve => {
-          const timer = setTimeout(resolve, pollIntervalMs);
-          timer.unref?.();
-          controller.signal.addEventListener("abort", () => {
+          const finish = () => {
             clearTimeout(timer);
+            controller.signal.removeEventListener("abort", finish);
             resolve();
-          }, { once: true });
+          };
+          const timer = setTimeout(finish, pollIntervalMs);
+          timer.unref?.();
+          controller.signal.addEventListener("abort", finish, { once: true });
         });
       }
     }
