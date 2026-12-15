@@ -191,6 +191,17 @@ export function listAgentRuns(db: Database.Database, inputValue: unknown): Agent
   return rows.map(mapRun);
 }
 
+/** Returns a bounded oldest-first view of queued work for trusted workers. */
+export function listQueuedAgentRuns(db: Database.Database, limit = 10): AgentRunRecord[] {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("Queued agent run limits must be between 1 and 100.");
+  }
+  const rows = db.prepare(
+    "SELECT * FROM agent_runs WHERE status = 'queued' ORDER BY created_at ASC, rowid ASC LIMIT ?"
+  ).all(limit) as Row[];
+  return rows.map(mapRun);
+}
+
 export function getAgentRun(db: Database.Database, runId: string): AgentRunRecord | null {
   const row = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(runId) as Row | undefined;
   return row ? mapRun(row) : null;
