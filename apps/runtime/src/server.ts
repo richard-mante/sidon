@@ -135,7 +135,7 @@ import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
-import { createOllamaAgentRunExecutor } from "./ollama-agent-run-executor.js";
+
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -257,6 +257,17 @@ export function startAgentRunWorker(
   const handle = { stop: () => controller.abort(), done };
   agentWorkerLoops.set(server, handle);
   return handle;
+}
+
+export async function stopAgentRunWorker(server: Server): Promise<void> {
+  const worker = agentWorkerLoops.get(server);
+  if (!worker) return;
+  worker.stop();
+  try {
+    await worker.done;
+  } catch {
+    // The run and lease records remain the recovery authority.
+  }
 }
 
 
@@ -2108,21 +2119,12 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   runtimeToolAdapterRegistries.set(server, toolAdapters);
   runtimeDatabases.set(server, db);
   server.once("close", () => {
-    const worker = agentWorkerLoops.get(server);
-    worker?.stop();
-    void (async () => {
-      try {
-        await worker?.done;
-      } catch {
-        // Worker shutdown is reconciled through its durable run/lease records.
-      } finally {
-        repositoryBrokerClients.delete(server);
-        runtimeToolAdapterRegistries.delete(server);
-        runtimeDatabases.delete(server);
-        db.close();
-        if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
-      }
-    })();
+    agentWorkerLoops.get(server)?.stop();
+    repositoryBrokerClients.delete(server);
+    runtimeToolAdapterRegistries.delete(server);
+    runtimeDatabases.delete(server);
+    db.close();
+    if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -2136,20 +2138,6 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
         reject(error);
       }
     });
-  });
-  const worker = startAgentRunWorker(server, {
-    workerId: `runtime:${process.pid}`,
-    execute: createOllamaAgentRunExecutor(),
-    supportedTaskTypes: ["planning"],
-    requirePinnedModelProfile: true,
-    pollIntervalMs: 1500
-  });
-  void worker.done.catch(error => {
-    const code = error && typeof error === "object" && "code" in error &&
-      typeof (error as { code?: unknown }).code === "string"
-      ? (error as { code: string }).code.slice(0, 128)
-      : "AGENT_WORKER_FAILED";
-    process.stderr.write(`SIDON agent worker stopped (${code}).\n`);
   });
   return server;
 }
