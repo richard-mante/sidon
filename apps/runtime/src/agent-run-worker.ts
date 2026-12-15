@@ -97,6 +97,24 @@ function tokenMatches(storedHash: string, candidateToken: string): boolean {
   return stored.length === candidate.length && timingSafeEqual(stored, candidate);
 }
 
+function hasUncertainAgentToolReceipt(db: Database.Database, runId: string): boolean {
+  const rows = db.prepare(`
+    SELECT r.state, a.request_json
+    FROM tool_invocation_receipts r
+    JOIN tool_action_authorizations a ON a.id = r.authorization_id
+    WHERE r.state IN ('started', 'unknown')
+  `).all() as Row[];
+  return rows.some(row => {
+    try {
+      const request = JSON.parse(String(row.request_json)) as { agentRunId?: unknown };
+      return request.agentRunId === runId;
+    } catch {
+      // Malformed authorization context is treated conservatively as uncertain.
+      return true;
+    }
+  });
+}
+
 function assertScopeMatches(
   actual: { organizationId: string; ventureId: string; projectId?: string },
   expected: { organizationId: string; ventureId: string; projectId?: string }
@@ -748,7 +766,9 @@ export function interruptAgentRunLease(
       }, {});
     }
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
-    if (reservationGroupId) {
+    const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
+      hasUncertainAgentToolReceipt(db, input.runId);
+    if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,
         actorId: `worker:${input.workerId}`,
@@ -772,7 +792,8 @@ export function interruptAgentRunLease(
     }
     appendLeaseEvent(db, input.runId, input.workerId, "recovered", {
       reason: input.reason,
-      reservationReleased: Boolean(reservationGroupId),
+      reservationReleased: Boolean(reservationGroupId) && !reservationHeldForReconciliation,
+      reservationHeldForReconciliation,
       retryAutomatically: false
     }, now);
     db.prepare(`
@@ -783,7 +804,8 @@ export function interruptAgentRunLease(
       JSON.stringify({
         reason: input.reason,
         operationBlocked: operation?.status === "running",
-        reservationReleased: Boolean(reservationGroupId),
+        reservationReleased: Boolean(reservationGroupId) && !reservationHeldForReconciliation,
+        reservationHeldForReconciliation,
         retryAutomatically: false
       }),
       now
@@ -843,7 +865,9 @@ export function recoverExpiredAgentRunLease(
       occurredAt: now
     }, {});
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : undefined;
-    if (reservationGroupId) {
+    const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
+      hasUncertainAgentToolReceipt(db, runId);
+    if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,
         actorId: "system:agent-run-recovery",
@@ -860,7 +884,8 @@ export function recoverExpiredAgentRunLease(
       .run(now, runId);
     const workerId = String(lease.worker_id);
     appendLeaseEvent(db, runId, workerId, "expired", {
-      reservationReleased: reservationGroupId !== undefined
+      reservationReleased: Boolean(reservationGroupId) && !reservationHeldForReconciliation,
+      reservationHeldForReconciliation
     }, now);
     appendLeaseEvent(db, runId, workerId, "recovered", {
       outcome: "interrupted",
@@ -872,7 +897,8 @@ export function recoverExpiredAgentRunLease(
       VALUES (?, ?, ?, 'agent.run.interrupted', ?, ?, ?)
     `).run(randomUUID(), runId, String(runRow.assignment_id), "system:agent-run-recovery", JSON.stringify({
       reason: "Worker lease expired",
-      reservationReleased: reservationGroupId !== undefined,
+      reservationReleased: Boolean(reservationGroupId) && !reservationHeldForReconciliation,
+      reservationHeldForReconciliation,
       retryAutomatically: false
     }), now);
     const updated = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(runId) as Row;
