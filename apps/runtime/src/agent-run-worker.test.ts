@@ -274,6 +274,12 @@ test("only an independent founder can complete a run after every mandatory crite
       verifierId: "agent:research"
     }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
       error instanceof AgentRunWorkerError && error.code === "INDEPENDENT_VERIFIER_REQUIRED");
+    assert.throws(() => recordAgentRunVerification(db, {
+      ...verification,
+      criteriaResults: [{ criterionId: "deliverable", passed: false, evidenceRefs: [] }]
+    }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "MANDATORY_CRITERIA_FAILED");
+    assert.equal(getAgentRun(db, runId)?.status, "verifying");
 
     const result = recordAgentRunVerification(db, verification, "2026-12-13T20:00:30.000Z");
     assert.equal(result.status, "completed");
