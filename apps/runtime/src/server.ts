@@ -132,7 +132,8 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
+import { assertAgentRunLeaseForInvocation, type AgentRunLease } from "./agent-run-worker.js";
+import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -169,6 +170,83 @@ type Options = {
 const repositoryBrokerClients = new WeakMap<Server, RepositoryBrokerClient>();
 const runtimeToolAdapterRegistries = new WeakMap<Server, ToolAdapterRegistry>();
 const runtimeDatabases = new WeakMap<Server, Database.Database>();
+const agentWorkerLoops = new WeakMap<Server, { stop: () => void; done: Promise<void> }>();
+
+/**
+ * Runs one bounded queue tick through the trusted executor. This is an
+ * internal host integration point, not a renderer RPC operation.
+ */
+export async function runNextAgentRun(
+  server: Server,
+  input: {
+    workerId: string;
+    execute: AgentRunExecutor;
+    leaseSeconds?: number;
+    queueLimit?: number;
+    heartbeatIntervalMs?: number;
+  }
+) {
+  const db = runtimeDatabases.get(server);
+  if (!db) throw new Error("The runtime agent worker context is unavailable.");
+  return runNextQueuedAgentRun(db, {
+    ...input,
+    invokeTool: async (lease: AgentRunLease, toolInput) => executeAgentToolInvocation(server, {
+      ...toolInput,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      now: new Date().toISOString()
+    })
+  });
+}
+
+/**
+ * Starts a single trusted polling loop. The host supplies the model/execution
+ * driver; this module owns queue polling, lease renewal and governed tool calls.
+ */
+export function startAgentRunWorker(
+  server: Server,
+  input: {
+    workerId: string;
+    execute: AgentRunExecutor;
+    pollIntervalMs?: number;
+    leaseSeconds?: number;
+    queueLimit?: number;
+    heartbeatIntervalMs?: number;
+  }
+): { stop: () => void; done: Promise<void> } {
+  if (agentWorkerLoops.has(server)) {
+    throw new Error("An agent run worker is already active for this runtime.");
+  }
+  const controller = new AbortController();
+  const pollIntervalMs = input.pollIntervalMs ?? 1500;
+  if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 100 || pollIntervalMs > 60_000) {
+    throw new Error("Agent worker polling interval must be between 100 and 60000 milliseconds.");
+  }
+  const done = (async () => {
+    while (!controller.signal.aborted) {
+      const result = await runNextAgentRun(server, input);
+      if (result.state === "idle") {
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, pollIntervalMs);
+          timer.unref?.();
+          controller.signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            resolve();
+          }, { once: true });
+        });
+      }
+    }
+  })().catch(error => {
+    controller.abort(error);
+    throw error;
+  }).finally(() => {
+    agentWorkerLoops.delete(server);
+  });
+  const handle = { stop: () => controller.abort(), done };
+  agentWorkerLoops.set(server, handle);
+  return handle;
+}
+
 
 /** Internal runtime integration point; not exposed through the renderer protocol. */
 export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClient | undefined {
@@ -1941,6 +2019,7 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   runtimeToolAdapterRegistries.set(server, toolAdapters);
   runtimeDatabases.set(server, db);
   server.once("close", () => {
+    agentWorkerLoops.get(server)?.stop();
     repositoryBrokerClients.delete(server);
     runtimeToolAdapterRegistries.delete(server);
     runtimeDatabases.delete(server);
