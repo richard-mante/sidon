@@ -58,6 +58,10 @@ export function AgentsPage(props: AgentsPageProps) {
   const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
 
   useEffect(() => {
+    if (selectedProjectIds.length === 0) setEnableRepositoryRead(false);
+  }, [selectedProjectIds]);
+
+  useEffect(() => {
     let cancelled = false;
     if (!props.formOpen || !props.scope || !props.canReadProjects) {
       setProjects([]);
