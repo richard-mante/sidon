@@ -102,6 +102,7 @@ import {
   workspaceOwnerTransferListSchema,
   workspaceOwnerTransferAcceptSchema,
   workspaceOwnerTransferCancelSchema,
+  type PolicyActionRequest,
   type RuntimeRequest,
   type RuntimeResponse,
   type Task,
@@ -130,7 +131,8 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { authorizeRepositoryRead, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
+import { authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
+import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -192,6 +194,60 @@ export async function dispatchRuntimeToolInvocation(
   const registry = runtimeToolAdapterRegistries.get(server);
   if (!db || !registry) throw new Error("The runtime tool execution context is unavailable.");
   return dispatchAuthorizedToolInvocation(db, registry, input);
+}
+
+/** Complete governed agent tool path for the future worker executor. */
+export async function executeAgentToolInvocation(
+  server: Server,
+  input: {
+    request: Omit<PolicyActionRequest, "payloadDigest">;
+    payload: unknown;
+    authorizationIdempotencyKey: string;
+    invocationIdempotencyKey: string;
+    workerId: string;
+    leaseToken: string;
+    approvalId?: string;
+    now: string;
+  }
+) {
+  const db = runtimeDatabases.get(server);
+  const registry = runtimeToolAdapterRegistries.get(server);
+  if (!db || !registry) throw new Error("The runtime tool execution context is unavailable.");
+  if (input.request.actorType !== "agent" || !input.request.agentRunId) {
+    throw new ToolAuthorizationError("AGENT_RUN_CONTEXT_REQUIRED", "Agent tool execution requires an agent actor and run identity.");
+  }
+  const adapter = registry.resolve(input.request.toolRef);
+  const lease = assertAgentRunLeaseForInvocation(db, {
+    runId: input.request.agentRunId,
+    workerId: input.workerId,
+    leaseToken: input.leaseToken,
+    toolRef: input.request.toolRef,
+    actorId: input.request.actorId,
+    operationId: input.request.operationId,
+    scope: input.request.scope,
+    now: input.now
+  });
+  const authorization = evaluateAndRecordToolAuthorization(db, {
+    idempotencyKey: input.authorizationIdempotencyKey,
+    request: input.request,
+    payload: input.payload,
+    ...(input.approvalId ? { approvalId: input.approvalId } : {}),
+    budgetReservationGroupId: lease.reservationGroupId,
+    adapterVersion: adapter.version,
+    now: input.now
+  });
+  if (authorization.decision.outcome !== "allow") {
+    return { state: "denied" as const, authorizationId: authorization.authorizationId, decision: authorization.decision };
+  }
+  const invocation = await dispatchAuthorizedToolInvocation(db, registry, {
+    authorizationId: authorization.authorizationId,
+    payload: input.payload,
+    idempotencyKey: input.invocationIdempotencyKey,
+    workerId: input.workerId,
+    leaseToken: input.leaseToken,
+    now: input.now
+  });
+  return { ...invocation, authorizationId: authorization.authorizationId };
 }
 
 const send = (socket: Socket, response: RuntimeResponse) =>
