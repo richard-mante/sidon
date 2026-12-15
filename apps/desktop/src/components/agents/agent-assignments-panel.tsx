@@ -120,6 +120,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
   useEffect(() => {
     let cancelled = false;
     if (!formOpen || !scope || !selectedProjectId || !canReadProjects || !selectedAgentHasProjectScope) {
+      setRootsLoading(false);
       setRepositoryRoots([]);
       setSelectedRootIds([]);
       return;
