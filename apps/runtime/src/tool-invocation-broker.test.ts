@@ -141,6 +141,80 @@ test("repository read authorization rejects incomplete or mismatched project sco
   }
 });
 
+test("repository broker authorization binds reads to the exact approved path and root", () => {
+  const db = setup();
+  try {
+    const authorizationId = randomUUID();
+    const receiptId = randomUUID();
+    const operationId = randomUUID();
+    const approvedPayload = {
+      organizationId: "founder",
+      ventureId: "sidon",
+      projectId: "project",
+      rootId: "root-approved",
+      rootVersion: 3,
+      relativePath: "src/safe.ts",
+      maxBytes: 1024
+    };
+    const digest = "a".repeat(64);
+    const actionRequest = {
+      operationId,
+      scope: { organizationId: "founder", ventureId: "sidon", projectId: "project" },
+      agentRunId: "run-1",
+      actorType: "agent",
+      actorId: "agent-1",
+      actionClass: "B",
+      actionType: "repository.read",
+      toolRef: "repository.read",
+      risk: "low",
+      environment: "local",
+      payloadDigest: digest,
+      estimatedCost: { amount: 0, currency: "USD" },
+      policyVersion: "1.0.0",
+      requestedAt: now
+    };
+    db.prepare(`
+      INSERT INTO tool_action_authorizations(
+        id, idempotency_key, operation_id, organization_id, venture_id,
+        actor_type, actor_id, tool_ref, adapter_version, action_type,
+        payload_digest, payload_json, policy_version, approval_id,
+        budget_reservation_group_id, request_json, outcome, decision_json,
+        requested_at, evaluated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 'allow', ?, ?, ?)
+    `).run(
+      authorizationId, randomUUID(), operationId, "founder", "sidon",
+      "agent", "agent-1", "repository.read", "1.0.0", "repository.read",
+      digest, JSON.stringify({ adapterRef: "repository.read", adapterVersion: "1.0.0", payload: approvedPayload }),
+      "1.0.0", randomUUID(), JSON.stringify(actionRequest), JSON.stringify({ outcome: "allow", code: "ALLOWED" }),
+      now, now
+    );
+    db.prepare(`
+      INSERT INTO tool_invocation_receipts(
+        id, authorization_id, idempotency_key, adapter_ref, adapter_version,
+        payload_digest, state, receipt_json, error_code, started_at, completed_at
+      ) VALUES (?, ?, ?, 'repository.read', '1.0.0', ?, 'started', NULL, NULL, ?, NULL)
+    `).run(receiptId, authorizationId, randomUUID(), digest, now);
+
+    assert.throws(
+      () => authorizeRepositoryRead(db, {
+        invocationId: receiptId,
+        organizationId: "founder",
+        ventureId: "sidon",
+        projectId: "project",
+        rootId: "root-approved",
+        rootVersion: 3,
+        relativePath: "src/other.ts",
+        maxBytes: 1024,
+        now
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError &&
+        error.code === "REPOSITORY_READ_PAYLOAD_MISMATCH"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("computes the digest from submitted payload and records an immutable allow decision", () => {
   const db = setup();
   try {
