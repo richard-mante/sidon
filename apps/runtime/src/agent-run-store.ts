@@ -156,7 +156,7 @@ export function createAgentRun(
     if (existing) {
       const replay = mapRun(existing);
       if (replay.taskType !== input.taskType) {
-        throw new AgentExecutionError("RUN_IDEMPOTENCY_CONFLICT", "This run idempotency key was reused with a different task or model profile.");
+        throw new AgentExecutionError("RUN_IDEMPOTENCY_CONFLICT", "This run idempotency key was reused with a different task type.");
       }
       return { run: replay, replayed: true };
     }
