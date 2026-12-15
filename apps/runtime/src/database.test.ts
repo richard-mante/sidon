@@ -40,6 +40,7 @@ test("runtime database migration is safe to run again on an existing database", 
         true
       );
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversations'").get() !== undefined, true);
+      assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'model_profiles'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversation_messages'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_sources'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_documents'").get() !== undefined, true);
