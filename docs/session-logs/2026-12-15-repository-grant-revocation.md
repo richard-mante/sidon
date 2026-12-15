@@ -54,3 +54,19 @@ Do not describe this feature as verified until those checks have actually run.
    policy check after grant revocation, including the timing boundary around an
    in-flight tool invocation.
 5. Review the full PR stack (#185–#189) in dependency order before merging.
+
+## Follow-up: grant version renewal regression coverage
+
+A further review of `apps/runtime/src/policy-store.ts` confirmed that the existing
+versioned grant store already supports safe renewal: a founder-issued higher
+version is immutable, the previous active version receives an append-only
+`revoked` event, and the new version receives its own `issued` event. A
+revoked version is not reactivated.
+
+Added a focused policy-store test that checks the complete event sequence,
+founder attribution, the supersession reason, continued policy matching through
+the new version, and the immutable-row update trigger. This is regression
+coverage for the store contract, not yet a desktop renewal workflow.
+
+The test has been authored but has **not** been executed. The end-to-end
+founder renewal action and UI remain outstanding.
