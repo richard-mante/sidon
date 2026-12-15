@@ -15,8 +15,11 @@ export type RepositoryReadScope = {
   invocationId: string;
 };
 
+export type RepositoryInventoryResult = { relativePaths: string[]; truncated: boolean };
+
 export type RepositoryBrokerClient = {
   readFile(input: RepositoryReadScope & { relativePath: string; maxBytes?: number; timeoutMs?: number }): Promise<Buffer>;
+  inventory(input: RepositoryReadScope & { maxDepth?: number; maxEntries?: number; timeoutMs?: number }): Promise<RepositoryInventoryResult>;
 };
 
 function validIdentifier(value: string): boolean {
@@ -159,6 +162,75 @@ export function createRepositoryBrokerClient(input: {
         throw new Error("Repository broker returned invalid or oversized file content.");
       }
       return bytes;
+    },
+    async inventory(request) {
+      for (const value of [
+        request.organizationId, request.ventureId, request.projectId,
+        request.rootId, request.invocationId
+      ]) {
+        if (!validIdentifier(value)) throw new Error("Repository inventory scope is invalid.");
+      }
+      if (!Number.isSafeInteger(request.rootVersion) || request.rootVersion < 1) {
+        throw new Error("Repository inventory root version is invalid.");
+      }
+      const maxDepth = request.maxDepth ?? 8;
+      const maxEntries = request.maxEntries ?? 5000;
+      if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 8 ||
+          !Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 5000) {
+        throw new Error("Repository inventory limits are invalid.");
+      }
+      const requestId = randomUUID();
+      const requestTimeout = request.timeoutMs ?? timeoutMs;
+      if (!Number.isInteger(requestTimeout) || requestTimeout < 1 || requestTimeout > timeoutMs) {
+        throw new Error("Repository inventory timeout is invalid.");
+      }
+      const response = await requestOnce(input.socketPath, {
+        version: PROTOCOL_VERSION,
+        requestId,
+        capability: input.capability,
+        operation: "repository.inventory",
+        organizationId: request.organizationId,
+        ventureId: request.ventureId,
+        projectId: request.projectId,
+        rootId: request.rootId,
+        rootVersion: request.rootVersion,
+        invocationId: request.invocationId,
+        maxDepth,
+        maxEntries
+      }, requestTimeout);
+      if (response.version !== PROTOCOL_VERSION || response.requestId !== requestId) {
+        throw new Error("Repository broker response identity is invalid.");
+      }
+      if (response.ok === false && typeof response.error === "string" &&
+          response.error.length > 0 && response.error.length <= 512 &&
+          response.contentBase64 === undefined) {
+        throw new Error(response.error);
+      }
+      if (response.ok !== true || typeof response.contentBase64 !== "string" ||
+          response.error !== undefined || response.contentBase64.length > 1_400_000 ||
+          response.contentBase64.length % 4 !== 0 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(response.contentBase64)) {
+        throw new Error("Repository inventory response does not match the protocol contract.");
+      }
+      const bytes = Buffer.from(response.contentBase64, "base64");
+      if (bytes.toString("base64") !== response.contentBase64 || bytes.length > 1024 * 1024) {
+        throw new Error("Repository broker returned an invalid or oversized inventory.");
+      }
+      let parsed: unknown;
+      try { parsed = JSON.parse(bytes.toString("utf8")); }
+      catch { throw new Error("Repository broker returned malformed inventory data."); }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw new Error("Repository broker returned malformed inventory data.");
+      }
+      const inventory = parsed as Record<string, unknown>;
+      if (!Array.isArray(inventory.relativePaths) ||
+          !inventory.relativePaths.every(path => typeof path === "string" && validRelativePath(path)) ||
+          new Set(inventory.relativePaths).size !== inventory.relativePaths.length ||
+          typeof inventory.truncated !== "boolean" ||
+          inventory.relativePaths.length > maxEntries) {
+        throw new Error("Repository broker inventory violates the response contract.");
+      }
+      return { relativePaths: inventory.relativePaths as string[], truncated: inventory.truncated };
     }
   };
 }

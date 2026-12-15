@@ -131,11 +131,12 @@ import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
-import { authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
+import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
+import { registerRepositoryInventoryAdapter } from "./repository-inventory-adapter.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
@@ -1760,6 +1761,23 @@ function handleUnauthenticated(db: Database.Database, request: RuntimeRequest): 
         const session = authenticateIdentity(db, input);
         return { ...base, ok: true, result: { sessionToken: session.sessionToken, expiresAt: session.expiresAt, identity: session.identity } };
       }
+      case "repository.inventory.authorize": {
+        const input = z.object({
+          invocationId: z.string().trim().min(1).max(128),
+          organizationId: z.string().trim().min(1).max(128),
+          ventureId: z.string().trim().min(1).max(128),
+          projectId: z.string().trim().min(1).max(128),
+          rootId: z.string().trim().min(1).max(128),
+          rootVersion: z.number().int().min(1),
+          maxDepth: z.number().int().min(1).max(8),
+          maxEntries: z.number().int().min(1).max(5000)
+        }).strict().parse(request.payload);
+        const authorization = authorizeRepositoryInventory(db, {
+          ...input,
+          now: new Date().toISOString()
+        });
+        return { ...base, ok: true, result: { authorized: true, ...authorization } };
+      }
       case "repository.read.authorize": {
         const input = z.object({
           invocationId: z.string().trim().min(1).max(128),
@@ -1916,6 +1934,7 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
   });
   const toolAdapters = new ToolAdapterRegistry();
   registerRepositoryReadAdapter(toolAdapters, repositoryBrokerClient);
+  registerRepositoryInventoryAdapter(toolAdapters, repositoryBrokerClient);
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));
   repositoryBrokerClients.set(server, repositoryBrokerClient);

@@ -491,7 +491,7 @@ export function assertAgentRunActiveForRepositoryRead(
   const transaction = db.transaction(() => {
     const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
     if (!lease || lease.released_at !== null || Date.parse(String(lease.expires_at)) <= nowMs) {
-      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Repository inspection requires a current, unexpired agent run lease.");
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Repository access requires a current, unexpired agent run lease.");
     }
     const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
     if (!run || String(run.status) !== "running" || !run.started_at ||
@@ -504,8 +504,8 @@ export function assertAgentRunActiveForRepositoryRead(
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
     assertScopeMatches(assignment.scope, input.scope);
     if (assignment.agentId !== input.actorId || assignment.operationId !== input.operationId ||
-        !assignment.allowedToolRefs.includes(input.toolRef) || input.toolRef !== "repository.read") {
-      throw new AgentRunWorkerError("INVOCATION_OUTSIDE_ASSIGNMENT", "Repository inspection is outside the founder-approved assignment.");
+        !assignment.allowedToolRefs.includes(input.toolRef) || !["repository.read", "repository.inventory"].includes(input.toolRef)) {
+      throw new AgentRunWorkerError("INVOCATION_OUTSIDE_ASSIGNMENT", "Repository access is outside the founder-approved assignment.");
     }
     assertAssignmentCanStart(db, assignment, input.now, "running");
     const queuedEvent = db.prepare(

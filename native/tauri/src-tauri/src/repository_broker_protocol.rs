@@ -1,9 +1,9 @@
 //! Versioned, bounded wire contract for the native repository broker.
 //!
-//! This module is deliberately transport-agnostic. It validates one fixed
-//! read operation and length-prefixes frames before JSON decoding. It does
-//! not open files, resolve roots, or authorize agent invocations; those remain
-//! responsibilities of the native broker and governed runtime respectively.
+//! This module is deliberately transport-agnostic. It validates two fixed,
+//! bounded repository operations and length-prefixes frames before JSON decoding.
+//! It does not open files, resolve roots, or authorize agent invocations; those
+//! remain responsibilities of the native broker and governed runtime respectively.
 
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -72,6 +72,49 @@ impl RepositoryReadRequest {
         }
         let supplied = self.capability.as_bytes();
         if !constant_time_equal(supplied, expected_capability) {
+            return Err("Repository broker authentication failed.".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct RepositoryInventoryRequest {
+    pub version: u16,
+    pub request_id: String,
+    pub capability: String,
+    pub operation: String,
+    pub organization_id: String,
+    pub venture_id: String,
+    pub project_id: String,
+    pub root_id: String,
+    pub root_version: u64,
+    pub invocation_id: String,
+    pub max_depth: usize,
+    pub max_entries: usize,
+}
+
+impl RepositoryInventoryRequest {
+    pub(crate) fn validate(&self, expected_capability: &[u8]) -> Result<(), String> {
+        if self.version != PROTOCOL_VERSION || self.operation != "repository.inventory" {
+            return Err("Unsupported repository broker protocol operation.".into());
+        }
+        for value in [
+            &self.request_id, &self.organization_id, &self.venture_id,
+            &self.project_id, &self.root_id, &self.invocation_id,
+        ] {
+            if value.trim().is_empty() || value.len() > 128 {
+                return Err("Repository broker request contains an invalid identifier.".into());
+            }
+        }
+        if self.root_version == 0 || !(1..=8).contains(&self.max_depth) ||
+            !(1..=5000).contains(&self.max_entries) {
+            return Err("Repository inventory request exceeds a supported limit.".into());
+        }
+        if self.capability.len() != 64 || expected_capability.len() != 64 ||
+            !self.capability.bytes().all(|byte| byte.is_ascii_hexdigit()) ||
+            !constant_time_equal(self.capability.as_bytes(), expected_capability) {
             return Err("Repository broker authentication failed.".into());
         }
         Ok(())
@@ -222,6 +265,37 @@ mod tests {
         let mut invalid = request();
         invalid.max_bytes = MAX_FILE_BYTES + 1;
         assert!(invalid.validate(b"fresh-secret").is_err());
+    }
+
+    #[test]
+    fn inventory_request_is_separately_authenticated_and_bounded() {
+        let request = RepositoryInventoryRequest {
+            version: PROTOCOL_VERSION,
+            request_id: "inventory-1".into(),
+            capability: "a".repeat(64),
+            operation: "repository.inventory".into(),
+            organization_id: "org".into(),
+            venture_id: "venture".into(),
+            project_id: "project".into(),
+            root_id: "root".into(),
+            root_version: 1,
+            invocation_id: "invocation".into(),
+            max_depth: 8,
+            max_entries: 5000,
+        };
+        assert!(request.validate("a".repeat(64).as_bytes()).is_ok());
+        let mut invalid = request.clone();
+        invalid.operation = "repository.read".into();
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request.clone();
+        invalid.max_depth = 9;
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request.clone();
+        invalid.max_entries = 5001;
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
+        let mut invalid = request;
+        invalid.project_id.clear();
+        assert!(invalid.validate("a".repeat(64).as_bytes()).is_err());
     }
 
     #[test]
