@@ -27,6 +27,17 @@ The runtime now starts one trusted local planning worker as part of its own life
 
 The planning executor resolves the exact profile version from the run record and calls the existing local Ollama provider. It supports bounded JSON output, a bounded generation timeout, and cancellation through the worker's abort signal. It supplies the assignment objective, operation objective, bounded acceptance criteria and declared input references to the model.
 
-This first executor is intentionally planning-only. It does not expose repository tools, read files, perform external side effects, or claim that the assignment has been completed. Its output must match a strict schema and evidence references must be empty. The independent verification stage still decides whether the proposed result satisfies the operation's acceptance criteria.
+The initial executor milestone was planning-only, with no tool access or evidence claims. The current repository-capable extension retains that fallback for assignments without project scope, an explicitly assigned root reference, or both layers of tool permission. In that fallback, output must match a strict schema and evidence references must be empty. The independent verification stage still decides whether the proposed result satisfies the operation's acceptance criteria.
 
-The native repository broker and governed tool invocation path remain separate. Repository tool execution is not enabled until the executor can receive verified root identifiers and versions and construct policy requests from trusted runtime state. Coding and agentic-coding runs remain queued for a future executor that supports those capabilities.
+Coding and agentic-coding runs remain queued for a future executor that supports those task types and their additional capabilities.
+
+
+## Governed read-only repository research
+
+The runtime planning worker can now use the native repository broker for read-only research when the approved assignment explicitly includes repository root references in `inputRefs`. The reference format is `repository-root:<root-uuid>@<root-version>`. A reference is only a requested scope: the native broker still resolves the exact root and version, checks revocation and filesystem identity, and rejects stale or unregistered roots.
+
+The executor exposes `repository.inventory` and `repository.read` only when both the assignment's `allowedToolRefs` and the active agent profile's `toolRefs` contain the tool. It constructs the policy request from trusted run, operation, agent and assignment context; model output cannot choose organization, venture, project, actor, risk, action class, environment, cost or policy version. The existing runtime broker then revalidates the lease, assignment, active grants, emergency stop, budget reservation and exact payload before dispatch.
+
+Repository inventory is capped at depth 4 and 200 entries per call. File reads are capped at 8 KiB per call. The executor allows at most 20 successful tool calls, rejects repeated identical requests, and submits evidence references only for successful durable tool receipts. Repository text is transient model context; it is not copied into durable receipts. File contents remain subject to native inspection exclusions and redaction.
+
+The executor remains read-only. It cannot edit files, run shell commands, install dependencies, access remote services or deploy code. Tool denial, approval-required outcomes, failed calls and uncertain receipts stop the run; there is no automatic retry. Assignments without project scope, assigned root references or both layers of tool permission fall back to planning without repository access.
