@@ -2055,6 +2055,7 @@ fn create_agent(
     mission: Option<String>,
     responsibilities: Option<Vec<String>>,
     project_ids: Option<Vec<String>>,
+    enable_repository_read: Option<bool>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let mut scope = selected_scope(organization_id, venture_id)?
@@ -2074,7 +2075,8 @@ fn create_agent(
         "budgetPolicyRef": budget_policy_ref,
         "templateRef": template_ref,
         "mission": mission,
-        "responsibilities": responsibilities
+        "responsibilities": responsibilities,
+        "enableRepositoryRead": enable_repository_read.unwrap_or(false)
     }))
 }
 
