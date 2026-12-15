@@ -2110,6 +2110,39 @@ fn get_agent(
 }
 
 #[tauri::command]
+fn list_agent_repository_grants(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.repository-grants.list", json!({ "scope": scope, "agentId": agent_id }))
+}
+
+#[tauri::command]
+fn revoke_agent_repository_grant(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+    project_id: String,
+    grant_id: String,
+    version: u32,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    runtime.request("agents.repository-grants.revoke", json!({
+        "scope": scope, "agentId": agent_id, "projectId": project_id,
+        "grantId": grant_id, "version": version, "reason": reason
+    }))
+}
+
+#[tauri::command]
 fn create_agent_assignment(
     state: State<'_, AppState>,
     organization_id: Option<String>,
@@ -2429,6 +2462,8 @@ pub fn run() {
             decide_procedure_publication,
             create_agent,
             list_agents,
+            list_agent_repository_grants,
+            revoke_agent_repository_grant,
             get_agent,
             create_agent_assignment,
             list_agent_assignments,
