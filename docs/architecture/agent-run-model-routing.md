@@ -27,9 +27,9 @@ The runtime now starts one trusted local planning worker as part of its own life
 
 The planning executor resolves the exact profile version from the run record and calls the existing local Ollama provider. It supports bounded JSON output, a bounded generation timeout, and cancellation through the worker's abort signal. It supplies the assignment objective, operation objective, bounded acceptance criteria and declared input references to the model.
 
-This first executor is intentionally planning-only. It does not expose repository tools, read files, perform external side effects, or claim that the assignment has been completed. Its output must match a strict schema and evidence references must be empty. The independent verification stage still decides whether the proposed result satisfies the operation's acceptance criteria.
+The initial executor milestone was planning-only, with no tool access or evidence claims. The current repository-capable extension retains that fallback for assignments without project scope, an explicitly assigned root reference, or both layers of tool permission. In that fallback, output must match a strict schema and evidence references must be empty. The independent verification stage still decides whether the proposed result satisfies the operation's acceptance criteria.
 
-The native repository broker and governed tool invocation path remain separate. Repository tool execution is not enabled until the executor can receive verified root identifiers and versions and construct policy requests from trusted runtime state. Coding and agentic-coding runs remain queued for a future executor that supports those capabilities.
+Coding and agentic-coding runs remain queued for a future executor that supports those task types and their additional capabilities.
 
 
 ## Governed read-only repository research
