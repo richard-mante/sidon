@@ -50,7 +50,7 @@ function assignedRepositoryRoots(context: AgentRunExecutionContext): AssignedRoo
   for (const reference of context.assignment.inputRefs) {
     const match = rootReferencePattern.exec(reference);
     if (!match) continue;
-    const rootId = match[1]!;
+    const rootId = match[1]!.toLowerCase();
     const rootVersion = Number(match[2]);
     if (!z.string().uuid().safeParse(rootId).success ||
         !Number.isSafeInteger(rootVersion) || rootVersion < 1) continue;
