@@ -1802,12 +1802,16 @@ fn create_operation(
     priority: String,
     organization_id: Option<String>,
     venture_id: Option<String>,
+    project_id: Option<String>,
     input_refs: Option<Vec<String>>,
     idempotency_key: Option<String>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let scope = selected_scope(organization_id, venture_id)?
+    let mut scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required to create an operation.".to_string())?;
+    if let Some(project_id) = project_id {
+        scope["projectId"] = json!(project_id);
+    }
     let mut payload = json!({
         "scope": scope,
         "objective": objective,
