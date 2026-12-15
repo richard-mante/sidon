@@ -225,6 +225,7 @@ test("verification handoff releases the worker lease and reservation without mar
     assert.equal(result.status, "verifying");
     assert.equal(result.evidenceCount, 2);
     assert.equal(getAgentRun(db, runId)?.status, "verifying");
+    assert.equal(getAgentRun(db, runId)?.finishedAt, undefined);
     const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
       .get(assignmentId) as { operation_id: string }).operation_id;
     assert.equal(getOperation(db, operationId)?.status, "verifying");
