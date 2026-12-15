@@ -569,6 +569,129 @@ export function authorizeRepositoryRead(
   return result;
 }
 
+/**
+ * Authorizes a bounded repository inventory against the durable invocation
+ * receipt and the still-live project-bound agent run.
+ */
+export function authorizeRepositoryInventory(
+  db: Database.Database,
+  input: {
+    invocationId: string;
+    organizationId: string;
+    ventureId: string;
+    projectId: string;
+    rootId: string;
+    rootVersion: number;
+    maxDepth: number;
+    maxEntries: number;
+    now: string;
+  }
+): { runId: string; workerId: string; assignmentId: string; reservationGroupId: string } {
+  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId, input.rootId]) {
+    if (!value.trim() || value.length > 128) {
+      throw new ToolAuthorizationError("INVALID_REPOSITORY_INVENTORY_SCOPE", "Repository inventory authorization requires valid invocation and project scope identifiers.");
+    }
+  }
+  if (!Number.isSafeInteger(input.rootVersion) || input.rootVersion < 1 ||
+      !Number.isInteger(input.maxDepth) || input.maxDepth < 1 || input.maxDepth > 8 ||
+      !Number.isInteger(input.maxEntries) || input.maxEntries < 1 || input.maxEntries > 5000) {
+    throw new ToolAuthorizationError("INVALID_REPOSITORY_INVENTORY_SCOPE", "Repository inventory limits or root version are invalid.");
+  }
+  if (!Number.isFinite(Date.parse(input.now))) {
+    throw new ToolAuthorizationError("INVALID_REPOSITORY_INVENTORY_TIMESTAMP", "Repository inventory authorization requires a valid timestamp.");
+  }
+  const transaction = db.transaction(() => {
+    const row = db.prepare(`
+      SELECT r.id AS receipt_id, r.authorization_id, r.state AS receipt_state, r.adapter_ref,
+        a.request_json, a.outcome, a.actor_type, a.actor_id, a.tool_ref,
+        a.operation_id, a.organization_id, a.venture_id, a.approval_id,
+        a.budget_reservation_group_id, a.payload_json, a.adapter_version
+      FROM tool_invocation_receipts r
+      JOIN tool_action_authorizations a ON a.id = r.authorization_id
+      WHERE r.id = ?
+    `).get(input.invocationId) as Row | undefined;
+    if (!row || String(row.receipt_state) !== "started" ||
+        String(row.adapter_ref) !== "repository.inventory" ||
+        String(row.outcome) !== "allow" || String(row.actor_type) !== "agent" ||
+        String(row.tool_ref) !== "repository.inventory") {
+      throw new ToolAuthorizationError("REPOSITORY_INVENTORY_INVOCATION_NOT_ACTIVE", "The repository inventory is not bound to an active, authorized agent invocation.");
+    }
+    const request = policyActionRequestSchema.parse(JSON.parse(String(row.request_json)));
+    let authorizedPayload: { adapterRef?: unknown; adapterVersion?: unknown; payload?: unknown };
+    try {
+      if (typeof row.payload_json !== "string") throw new Error("Missing authorized payload.");
+      authorizedPayload = JSON.parse(String(row.payload_json)) as typeof authorizedPayload;
+    } catch {
+      throw new ToolAuthorizationError("REPOSITORY_INVENTORY_AUTHORIZED_PAYLOAD_MISSING", "The durable authorization does not contain its exact approved inventory payload.");
+    }
+    const payload = authorizedPayload.payload as Record<string, unknown> | undefined;
+    const authorizedMaxDepth = typeof payload?.maxDepth === "number" ? payload.maxDepth : 8;
+    const authorizedMaxEntries = typeof payload?.maxEntries === "number" ? payload.maxEntries : 5000;
+    if (authorizedPayload.adapterRef !== "repository.inventory" ||
+        authorizedPayload.adapterVersion !== String(row.adapter_version) ||
+        payload?.organizationId !== input.organizationId ||
+        payload?.ventureId !== input.ventureId ||
+        payload?.projectId !== input.projectId ||
+        payload?.rootId !== input.rootId ||
+        payload?.rootVersion !== input.rootVersion ||
+        authorizedMaxDepth !== input.maxDepth ||
+        authorizedMaxEntries !== input.maxEntries) {
+      throw new ToolAuthorizationError("REPOSITORY_INVENTORY_PAYLOAD_MISMATCH", "The requested repository inventory scope or limits differ from the exact approved tool payload.");
+    }
+    if (request.actorType !== "agent" || request.toolRef !== "repository.inventory" ||
+        !request.agentRunId ||
+        request.scope.organizationId !== input.organizationId ||
+        request.scope.ventureId !== input.ventureId ||
+        request.scope.projectId !== input.projectId ||
+        request.actorId !== String(row.actor_id) ||
+        request.operationId !== String(row.operation_id) ||
+        String(row.organization_id) !== input.organizationId ||
+        String(row.venture_id) !== input.ventureId) {
+      throw new ToolAuthorizationError("REPOSITORY_INVENTORY_SCOPE_MISMATCH", "The invocation does not authorize repository inventory for this exact project.");
+    }
+    const active = assertAgentRunActiveForRepositoryRead(db, {
+      runId: request.agentRunId,
+      actorId: request.actorId,
+      operationId: request.operationId,
+      toolRef: request.toolRef,
+      scope: { organizationId: input.organizationId, ventureId: input.ventureId, projectId: input.projectId },
+      now: input.now
+    });
+    const reservation = row.budget_reservation_group_id ? String(row.budget_reservation_group_id) : "";
+    if (!reservation || reservation !== active.reservationGroupId) {
+      throw new ToolAuthorizationError("REPOSITORY_INVENTORY_BUDGET_RESERVATION_MISMATCH", "Repository inventory is not covered by the active run's exact budget reservation.");
+    }
+    const decision = evaluateStoredPolicyAction(db, request, {
+      now: input.now,
+      budgetAvailable: true,
+      emergencyStop: false,
+      ...(row.approval_id ? { approvalId: String(row.approval_id) } : {}),
+      budgetReservationGroupId: active.reservationGroupId
+    });
+    db.prepare(`
+      INSERT INTO tool_action_authorization_events(
+        id, authorization_id, event_type, outcome, actor_id, payload_json, occurred_at
+      ) VALUES (?, ?, 'revalidated', ?, ?, ?, ?)
+    `).run(
+      randomUUID(), String(row.authorization_id), decision.outcome, request.actorId,
+      JSON.stringify({ decisionCode: decision.code, repositoryInventory: true, invocationId: input.invocationId }),
+      input.now
+    );
+    if (decision.outcome !== "allow") return { denied: true as const };
+    return {
+      runId: request.agentRunId,
+      workerId: active.workerId,
+      assignmentId: active.assignmentId,
+      reservationGroupId: active.reservationGroupId
+    };
+  });
+  const result = transaction.immediate();
+  if ("denied" in result) {
+    throw new ToolAuthorizationError("REPOSITORY_INVENTORY_POLICY_DENIED", "Current policy no longer permits this repository inventory.");
+  }
+  return result;
+}
+
 /** Records a completed adapter call. Receipt metadata is bounded and JSON-only. */
 export function completeToolInvocation(
   db: Database.Database,
