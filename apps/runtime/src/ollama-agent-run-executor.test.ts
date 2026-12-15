@@ -42,6 +42,8 @@ function createContext(overrides: Record<string, unknown> = {}) {
       taskTypes: ["planning"],
       timeoutMs: 90_000,
       maxOutputTokens: 1200,
+      temperature: 0.15,
+      topP: 0.9,
       createdAt: "2026-12-15T00:00:00.000Z",
       createdBy: "founder:local"
     },
@@ -58,7 +60,7 @@ test("local planning executor uses the pinned Ollama profile and returns a propo
   const { context } = createContext();
   let requestedModel = "";
   let requestedMessages: Array<{ role: string; content: string }> = [];
-  let requestedOptions: { timeoutMs?: number; numPredict?: number; format?: string; signal?: AbortSignal } | undefined;
+  let requestedOptions: { timeoutMs?: number; numPredict?: number; temperature?: number; topP?: number; format?: string; signal?: AbortSignal } | undefined;
   const executor = createOllamaAgentRunExecutor(async (modelId, messages, _fetcher, options) => {
     requestedModel = modelId;
     requestedMessages = messages;
@@ -82,6 +84,8 @@ test("local planning executor uses the pinned Ollama profile and returns a propo
   assert.equal(requestedOptions?.format, "json");
   assert.equal(requestedOptions?.timeoutMs, 90_000);
   assert.equal(requestedOptions?.numPredict, 1200);
+  assert.equal(requestedOptions?.temperature, 0.15);
+  assert.equal(requestedOptions?.topP, 0.9);
   assert.equal(result.evidenceRefs.length, 0);
   assert.match(result.summary, /^Proposed plan:/);
 });
