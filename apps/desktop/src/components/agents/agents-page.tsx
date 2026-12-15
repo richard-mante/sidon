@@ -24,6 +24,7 @@ type AgentsPageProps = {
   hasScope: boolean;
   scope: Scope | null;
   canReadProjects: boolean;
+  canIssueRepositoryGrants: boolean;
   canManage: boolean;
   formOpen: boolean;
   agentId: string;
@@ -174,9 +175,10 @@ export function AgentsPage(props: AgentsPageProps) {
               </section>
               <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <label className="flex items-start gap-2 text-xs text-slate-300">
-                  <input type="checkbox" checked={enableRepositoryRead} disabled={selectedProjectIds.length === 0 || !props.canReadProjects} onChange={event => setEnableRepositoryRead(event.target.checked)} />
+                  <input type="checkbox" checked={enableRepositoryRead} disabled={selectedProjectIds.length === 0 || !props.canReadProjects || !props.canIssueRepositoryGrants} onChange={event => setEnableRepositoryRead(event.target.checked)} />
                   <span><strong className="font-medium text-slate-200">Allow read-only repository research</strong><span className="mt-1 block text-[10px] leading-5 text-slate-500">Issues project-scoped grants for repository inventory and file reading only. Grants expire after 90 days. The agent still needs an approved assignment and explicitly selected repository folders.</span></span>
                 </label>
+                {!props.canIssueRepositoryGrants && <p className="text-[10px] text-slate-500">Only a founder can issue the time-limited repository permission grant.</p>}
               </section>
               <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
