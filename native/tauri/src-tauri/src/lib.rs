@@ -14,9 +14,10 @@ mod repository_inspection;
 mod repository_broker_server;
 
 struct AppState {
+    // Stop the broker before RuntimeManager drops and terminates the child.
+    repository_broker: Mutex<repository_broker_server::RepositoryBrokerServer>,
     runtime: Mutex<RuntimeManager>,
     repository_roots: Arc<repository_roots::RepositoryRootRegistry>,
-    repository_broker: Mutex<repository_broker_server::RepositoryBrokerServer>,
 }
 
 
