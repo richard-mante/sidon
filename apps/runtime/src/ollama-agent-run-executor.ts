@@ -26,27 +26,27 @@ export type OllamaAgentGenerator = (
 ) => Promise<{ provider: "ollama"; model: string; content: string; completedAt: string }>;
 
 function boundedPlanningContext(context: AgentRunExecutionContext): string {
-  const acceptanceCriteria = context.assignment.acceptanceCriteria.slice(0, 12).map(item => ({
-    description: item.description.slice(0, 300),
+  const acceptanceCriteria = context.assignment.acceptanceCriteria.slice(0, 8).map(item => ({
+    description: item.description.slice(0, 240),
     mandatory: item.mandatory,
     verificationMethod: item.verificationMethod,
     evidenceType: item.evidenceType
   }));
-  const operationCriteria = context.operation.acceptanceCriteria.slice(0, 12).map(item => ({
-    description: item.description.slice(0, 300),
+  const operationCriteria = context.operation.acceptanceCriteria.slice(0, 8).map(item => ({
+    description: item.description.slice(0, 240),
     mandatory: item.mandatory,
     verificationMethod: item.verificationMethod,
     evidenceType: item.evidenceType
   }));
   const input = {
     taskType: context.run.taskType,
-    assignmentObjective: context.assignment.objective.slice(0, 4000),
-    operationObjective: context.operation.objective.slice(0, 4000),
+    assignmentObjective: context.assignment.objective.slice(0, 2500),
+    operationObjective: context.operation.objective.slice(0, 2500),
     operationCategory: context.operation.category.slice(0, 120),
     operationPriority: context.operation.priority,
     assignmentAcceptanceCriteria: acceptanceCriteria,
     operationAcceptanceCriteria: operationCriteria,
-    declaredInputReferences: context.assignment.inputRefs.slice(0, 30)
+    declaredInputReferences: context.assignment.inputRefs.slice(0, 12).map(reference => reference.slice(0, 160))
   };
   return JSON.stringify(input);
 }
