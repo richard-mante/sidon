@@ -86,3 +86,11 @@ The bounded native inventory primitive is now exposed as a distinct `repository.
 The runtime authorizes inventory against a started durable invocation receipt, the exact adapter/version and approved payload, the active project-bound agent lease, assignment tool allowlist, current permission grants, approval, emergency stop and budget reservation. The native broker repeats this authorization before and after descriptor-relative inventory and rechecks the registered root version. Inventory results contain only filtered relative paths and a truncation indicator; path lists are transient tool output and are not copied into durable receipt metadata. Reading any listed file still requires a separate `repository.read` invocation whose approved payload explicitly names the file path.
 
 Limits remain depth 8, 5,000 files, 20,000 visited entries, and a bounded response payload. The inventory operation does not expose directory enumeration to the renderer and does not read file contents. The agent execution scheduler/worker loop is still not wired to invoke the governed tool entry point automatically; this adapter is available to that future worker integration.
+
+## Agent run worker loop integration
+
+The runtime exposes internal-only `runNextAgentRun` and `startAgentRunWorker` entry points. A bounded oldest-first queue query selects queued runs; the worker claims one run, validates the assignment/profile/operation context, renews the lease while the trusted executor runs, and exposes tool calls only through `executeAgentToolInvocation` with the current worker ID and lease token. Successful execution submits a bounded summary/evidence-reference package to independent verification.
+
+Executor or heartbeat failure conservatively interrupts the run and blocks its operation for founder reconciliation. The unused reservation is released only when no tool receipt is started/unknown; otherwise it remains held for reconciliation. Verification handoff is rejected while any tool receipt for the run has an uncertain outcome. Automatic retry remains disabled.
+
+The executor is deliberately injected by the trusted host. Agent-specific model selection, the model planning/tool-call driver and native-host startup wiring are not yet implemented. The worker loop is not renderer RPC and does not choose or fall back between providers.
