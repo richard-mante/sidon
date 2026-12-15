@@ -244,8 +244,10 @@ fn process_inventory_request(
         &request.project_id, request.root_version,
     )?;
     let inventory = inventory_repository(&root, request.max_depth, request.max_entries)?;
-    let encoded = serde_json::to_vec(&inventory)
-        .map_err(|_| "Repository inventory could not be encoded.".to_string())?;
+    let encoded = serde_json::to_vec(&json!({
+        "relativePaths": inventory.relative_paths,
+        "truncated": inventory.truncated
+    })).map_err(|_| "Repository inventory could not be encoded.".to_string())?;
     if encoded.len() > 256 * 1024 {
         return Err("Repository inventory exceeds the response limit.".into());
     }
