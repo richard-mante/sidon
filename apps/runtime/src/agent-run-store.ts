@@ -8,6 +8,7 @@ import {
 } from "@sidon/contracts";
 import { isEmergencyStopActive } from "./control-store.js";
 import { getAgentAssignment, AgentExecutionError } from "./agent-execution-store.js";
+import { resolveAgentModelProfile } from "./model-hub-store.js";
 
 type Row = Record<string, unknown>;
 export type AgentRunEvent = {
@@ -19,6 +20,13 @@ export type AgentRunEvent = {
   payload: unknown;
   occurredAt: string;
 };
+
+export function migrateAgentRunModelRouting(db: Database.Database): void {
+  const columns = new Set((db.pragma("table_info(agent_runs)") as Array<{ name: string }>).map(column => column.name));
+  if (!columns.has("task_type")) db.exec("ALTER TABLE agent_runs ADD COLUMN task_type TEXT NOT NULL DEFAULT 'planning'");
+  if (!columns.has("model_profile_id")) db.exec("ALTER TABLE agent_runs ADD COLUMN model_profile_id TEXT");
+  if (!columns.has("model_profile_version")) db.exec("ALTER TABLE agent_runs ADD COLUMN model_profile_version INTEGER");
+}
 
 export function initializeAgentRunStore(db: Database.Database): void {
   db.exec(`
@@ -75,6 +83,9 @@ function mapRun(row: Row): AgentRunRecord {
       ...(row.project_id ? { projectId: String(row.project_id) } : {})
     },
     assignmentId: String(row.assignment_id),
+    taskType: String(row.task_type ?? "planning"),
+    ...(row.model_profile_id ? { modelProfileId: String(row.model_profile_id) } : {}),
+    ...(row.model_profile_version === null || row.model_profile_version === undefined ? {} : { modelProfileVersion: Number(row.model_profile_version) }),
     attempt: Number(row.attempt),
     status: String(row.status),
     createdAt: String(row.created_at),
@@ -132,7 +143,20 @@ export function createAgentRun(
     const existing = db.prepare(
       "SELECT * FROM agent_runs WHERE assignment_id = ? AND idempotency_key = ?"
     ).get(input.assignmentId, input.idempotencyKey) as Row | undefined;
-    if (existing) return { run: mapRun(existing), replayed: true };
+    if (existing) {
+      const replay = mapRun(existing);
+      if (replay.taskType !== input.taskType) {
+        throw new AgentExecutionError("RUN_IDEMPOTENCY_CONFLICT", "This run idempotency key was reused with a different task type.");
+      }
+      return { run: replay, replayed: true };
+    }
+    const modelHubAvailable = Boolean(db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'"
+    ).get());
+    const modelProfile = modelHubAvailable ? resolveAgentModelProfile(db, {
+      scope: { organizationId: assignment.scope.organizationId, ventureId: assignment.scope.ventureId, agentId: assignment.agentId },
+      taskType: input.taskType
+    }) : null;
     if (isEmergencyStopActive(db, input.scope)) {
       throw new AgentExecutionError("EMERGENCY_STOP", "The organization or venture emergency stop blocks new agent runs.");
     }
@@ -151,6 +175,8 @@ export function createAgentRun(
       id,
       scope: input.scope,
       assignmentId: assignment.id,
+      taskType: input.taskType,
+      ...(modelProfile ? { modelProfileId: modelProfile.id, modelProfileVersion: modelProfile.version } : {}),
       attempt,
       status: "queued",
       createdAt: now,
@@ -159,18 +185,25 @@ export function createAgentRun(
     });
     db.prepare(`
       INSERT INTO agent_runs(
-        id, assignment_id, organization_id, venture_id, project_id, attempt, status,
+        id, assignment_id, organization_id, venture_id, project_id, task_type,
+        model_profile_id, model_profile_version, attempt, status,
         created_at, updated_at, started_at, finished_at, version, idempotency_key
-      ) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, NULL, NULL, 1, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, NULL, NULL, 1, ?)
     `).run(
       id, assignment.id, input.scope.organizationId, input.scope.ventureId,
-      input.scope.projectId ?? null, attempt, now, now, input.idempotencyKey
+      input.scope.projectId ?? null, input.taskType, modelProfile?.id ?? null,
+      modelProfile?.version ?? null, attempt, now, now, input.idempotencyKey
     );
     appendRunEvent(db, id, assignment.id, "agent.run.queued", actor.id, {
       attempt,
       assignmentVersion: assignment.version,
       budgetLimit: assignment.limits.maxCost,
       budgetReservation: "pending",
+      modelRouting: {
+        taskType: input.taskType,
+        profileId: modelProfile?.id ?? null,
+        profileVersion: modelProfile?.version ?? null
+      },
       reason: "Run queued; execution awaits worker-side budget reservation and a trusted lease."
     }, now);
     return { run, replayed: false };

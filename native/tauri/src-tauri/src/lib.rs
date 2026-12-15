@@ -2180,6 +2180,7 @@ fn create_agent_run(
     venture_id: Option<String>,
     assignment_id: String,
     idempotency_key: String,
+    task_type: Option<String>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     let scope = selected_scope(organization_id, venture_id)?
@@ -2187,6 +2188,7 @@ fn create_agent_run(
     runtime.request("agents.runs.create", json!({
         "scope": scope,
         "assignmentId": assignment_id,
+        "taskType": task_type.unwrap_or_else(|| "planning".to_string()),
         "idempotencyKey": idempotency_key
     }))
 }

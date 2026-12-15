@@ -15,7 +15,7 @@ test("runtime database bootstrap applies private SQLite defaults and schema vers
   try {
     assert.equal(db.pragma("journal_mode", { simple: true }), "wal");
     assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
-    assert.equal(db.pragma("user_version", { simple: true }), 25);
+    assert.equal(db.pragma("user_version", { simple: true }), 26);
     assert.equal(statSync(databasePath).mode & 0o777, 0o600);
   } finally {
     db.close();
@@ -33,7 +33,7 @@ test("runtime database migration is safe to run again on an existing database", 
 
     const second = openRuntimeDatabase(databasePath);
     try {
-      assert.equal(second.pragma("user_version", { simple: true }), 25);
+      assert.equal(second.pragma("user_version", { simple: true }), 26);
       assert.equal(second.pragma("foreign_keys", { simple: true }), 1);
       assert.equal(
         second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_profiles'").get() !== undefined,
@@ -41,6 +41,10 @@ test("runtime database migration is safe to run again on an existing database", 
       );
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversations'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'model_profiles'").get() !== undefined, true);
+      const runColumns = new Set((second.pragma("table_info(agent_runs)") as Array<{ name: string }>).map(column => column.name));
+      assert.equal(runColumns.has("task_type"), true);
+      assert.equal(runColumns.has("model_profile_id"), true);
+      assert.equal(runColumns.has("model_profile_version"), true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversation_messages'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_sources'").get() !== undefined, true);
       assert.equal(second.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_documents'").get() !== undefined, true);
@@ -105,6 +109,44 @@ test("runtime refuses to open a database created by a newer schema version", () 
       /newer than this SIDON runtime supports/
     );
   } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("runtime upgrades an existing version-25 agent run table with model routing columns", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sidon-runtime-v25-"));
+  const databasePath = join(directory, "runtime.sqlite");
+  const legacy = new Database(databasePath);
+  legacy.exec(`
+    CREATE TABLE agent_runs (
+      id TEXT PRIMARY KEY,
+      assignment_id TEXT NOT NULL,
+      organization_id TEXT NOT NULL,
+      venture_id TEXT NOT NULL,
+      project_id TEXT,
+      attempt INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      started_at TEXT,
+      finished_at TEXT,
+      version INTEGER NOT NULL,
+      idempotency_key TEXT NOT NULL
+    );
+    PRAGMA user_version = 25;
+  `);
+  legacy.close();
+
+  const db = openRuntimeDatabase(databasePath);
+  try {
+    assert.equal(db.pragma("user_version", { simple: true }), 26);
+    const columns = new Set((db.pragma("table_info(agent_runs)") as Array<{ name: string }>).map(column => column.name));
+    assert.equal(columns.has("task_type"), true);
+    assert.equal(columns.has("model_profile_id"), true);
+    assert.equal(columns.has("model_profile_version"), true);
+  } finally {
+    db.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });
