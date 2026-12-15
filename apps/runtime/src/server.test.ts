@@ -730,6 +730,20 @@ test("agent profiles accept only active project scopes within their venture", as
  assert.deepEqual(profile.scope.projectIds,[projectId]);
  assert.deepEqual(profile.toolRefs,["repository.inventory","repository.read"]);
  assert.equal(profile.permissionGrantRefs.length,1);
+ const inspectionDb=new Database(databasePath);
+ try {
+  const rows=inspectionDb.prepare("SELECT grant_json FROM permission_grants WHERE organization_id=? AND venture_id=?").all(scope.organizationId,scope.ventureId) as Array<{grant_json:string}>;
+  const grants=rows.map(row=>JSON.parse(row.grant_json) as {id:string;scope:{projectId?:string};subjectId:string;toolRefs:string[];environments:string[];requiresApproval:boolean});
+  const repositoryGrant=grants.find(grant=>grant.id===profile.permissionGrantRefs[0]);
+  assert.ok(repositoryGrant);
+  assert.equal(repositoryGrant?.scope.projectId,projectId);
+  assert.equal(repositoryGrant?.subjectId,"agent:project:research");
+  assert.deepEqual(repositoryGrant?.toolRefs,["repository.inventory","repository.read"]);
+  assert.deepEqual(repositoryGrant?.environments,["local"]);
+  assert.equal(repositoryGrant?.requiresApproval,false);
+ } finally {
+  inspectionDb.close();
+ }
 
  const otherWorkspace=await request("workspaces.create",{
   name:"Foreign Project Scope",
