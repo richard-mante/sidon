@@ -709,6 +709,46 @@ test("creates and reads a persisted agent profile only within its authorized ven
  assert.equal((fetched.result as {agent:{profile:{name:string}}}).agent.profile.name,"Market Research Analyst");
 });
 
+test("only a founder can issue repository permission grants to an agent", async () => {
+ const projectResponse=await request("projects.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  name:"Grant Security Project",slug:"grant-security-project",description:"Permission grant issuer test"
+ });
+ assert.equal(projectResponse.ok,true);
+ const projectId=(projectResponse.result as {project:{id:string}}).project.id;
+ const identity=await request("identities.create",{
+  displayName:"Workspace Administrator",
+  email:"workspace-admin@sidon.test",
+  password:"Workspace-Admin-Password-2026",
+  scope:{organizationId:"founder",ventureId:"sandbox"}
+ });
+ assert.equal(identity.ok,true);
+ const identityId=(identity.result as {identity:{id:string}}).identity.id;
+ const role=await request("workspace.role.set",{
+  actorId:identityId,
+  scope:{organizationId:"founder",ventureId:"sandbox"},
+  role:"administrator",
+  reason:"Grant scoped agent administration for authorization test"
+ });
+ assert.equal(role.ok,true);
+ const login=await requestWithoutSession("auth.login",{
+  email:"workspace-admin@sidon.test",
+  password:"Workspace-Admin-Password-2026"
+ });
+ assert.equal(login.ok,true);
+ const token=(login.result as {sessionToken:string}).sessionToken;
+ const attempted=await requestWithSession("agents.create",{
+  scope:{organizationId:"founder",ventureId:"sandbox",projectIds:[projectId]},
+  agentId:"agent:admin:repository",
+  name:"Administrator Repository Agent",
+  role:"repository-researcher",
+  toolRefs:["repository.inventory","repository.read"],
+  enableRepositoryRead:true
+ },capability,token);
+ assert.equal(attempted.ok,false);
+ assert.equal(attempted.error?.code,"GRANT_ISSUER_UNAUTHORIZED");
+});
+
 test("agent profiles accept only active project scopes within their venture", async () => {
  const scope={organizationId:"founder",ventureId:"sandbox"};
  const createdProject=await request("projects.create",{
