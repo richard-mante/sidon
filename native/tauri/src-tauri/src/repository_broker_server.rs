@@ -1,9 +1,10 @@
-//! Private Linux native-to-runtime repository read broker.
+//! Private Linux native-to-runtime repository broker.
 //!
 //! The runtime is the only permitted peer. Each request is authorized by the
 //! runtime against its durable invocation receipt and live agent-run lease;
-//! native code then resolves the exact registered root and filters the file
-//! before returning it. No filesystem path crosses this socket.
+//! native code then resolves the exact registered root and either inventories
+//! filtered relative paths or filters one file before returning it. No absolute
+//! filesystem path crosses this socket.
 
 use crate::{
     repository_broker_protocol::{
