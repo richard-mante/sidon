@@ -124,6 +124,7 @@ import {
 } from "./organization-store.js";
 import { createRuntimePrincipal, type RuntimePrincipal } from "./principal.js";
 import { createProject, listProjects, ProjectStoreError } from "./project-store.js";
+import { createPermissionGrant, PolicyStoreError } from "./policy-store.js";
 import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, recordWorkspaceRole, WorkspaceAuthorizationError, type WorkspacePermission } from "./workspace-authorization.js";
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
@@ -647,6 +648,36 @@ async function handle(
           if (input.scope.projectIds.some(projectId => !activeProjectIds.has(projectId))) {
             throw new ProjectStoreError("PROJECT_SCOPE_NOT_ACTIVE", "Agent project scope must reference active projects in the selected venture.");
           }
+          if (input.enableRepositoryRead && input.scope.projectIds.length === 0) {
+            throw new ProjectStoreError("PROJECT_SCOPE_REQUIRED", "Read-only repository access requires at least one explicitly scoped project.");
+          }
+          const repositoryToolRefs = ["repository.inventory", "repository.read"];
+          const generatedGrantRefs = input.enableRepositoryRead
+            ? input.scope.projectIds.map(projectId => {
+                const grantId = `grant:${randomUUID()}`;
+                createPermissionGrant(db, {
+                  id: grantId,
+                  version: 1,
+                  scope: {
+                    organizationId: input.scope.organizationId,
+                    ventureId: input.scope.ventureId,
+                    projectId
+                  },
+                  subjectType: "agent",
+                  subjectId: input.agentId,
+                  effect: "allow",
+                  actionTypes: repositoryToolRefs,
+                  toolRefs: repositoryToolRefs,
+                  riskCeiling: "low",
+                  environments: ["local"],
+                  requiresApproval: false,
+                  issuedBy: actor.id,
+                  issuedAt: createdAt,
+                  expiresAt: new Date(Date.parse(createdAt) + 90 * 24 * 60 * 60 * 1000).toISOString()
+                }, { type: actor.type, id: actor.id }, "Founder explicitly enabled read-only repository research for this agent and project.");
+                return grantId;
+              })
+            : [];
           return registerAgentProfile(db, {
             agentId: input.agentId,
             profileVersion: 1,
@@ -660,8 +691,10 @@ async function handle(
             skills: input.skills.map((skill) => ({ ...skill, assignedAt: createdAt, assignedBy: actor.id })),
             knowledgeCollectionRefs: input.knowledgeCollectionRefs,
             procedureRefs: input.procedureRefs,
-            toolRefs: input.toolRefs,
-            permissionGrantRefs: input.permissionGrantRefs,
+            toolRefs: input.enableRepositoryRead
+              ? [...new Set([...input.toolRefs, ...repositoryToolRefs])]
+              : input.toolRefs,
+            permissionGrantRefs: [...new Set([...input.permissionGrantRefs, ...generatedGrantRefs])],
             learningObjectives: input.learningObjectives,
             budgetPolicyRef: input.budgetPolicyRef ?? undefined,
             createdBy: actor.id,
@@ -1868,6 +1901,9 @@ async function handle(
     }
   } catch (error) {
     if (error instanceof ProjectStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof PolicyStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof WorkspaceMembershipRegistryError) {
