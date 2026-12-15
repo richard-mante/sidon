@@ -102,6 +102,7 @@ import {
   workspaceOwnerTransferListSchema,
   workspaceOwnerTransferAcceptSchema,
   workspaceOwnerTransferCancelSchema,
+  type AgentRunRecord,
   type PolicyActionRequest,
   type RuntimeRequest,
   type RuntimeResponse,
@@ -134,6 +135,7 @@ import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
+
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
@@ -195,6 +197,8 @@ export async function runNextAgentRun(
     queueLimit?: number;
     heartbeatIntervalMs?: number;
     signal?: AbortSignal;
+    supportedTaskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
   }
 ) {
   const db = runtimeDatabases.get(server);
@@ -210,7 +214,7 @@ export async function runNextAgentRun(
   });
 }
 
-/** Starts one trusted polling loop; the native host supplies the model executor. */
+/** Starts one trusted polling loop inside the runtime process. */
 export function startAgentRunWorker(
   server: Server,
   input: {
@@ -220,6 +224,8 @@ export function startAgentRunWorker(
     leaseSeconds?: number;
     queueLimit?: number;
     heartbeatIntervalMs?: number;
+    supportedTaskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
   }
 ): { stop: () => void; done: Promise<void> } {
   if (agentWorkerLoops.has(server)) throw new Error("An agent run worker is already active for this runtime.");
@@ -251,6 +257,17 @@ export function startAgentRunWorker(
   const handle = { stop: () => controller.abort(), done };
   agentWorkerLoops.set(server, handle);
   return handle;
+}
+
+export async function stopAgentRunWorker(server: Server): Promise<void> {
+  const worker = agentWorkerLoops.get(server);
+  if (!worker) return;
+  worker.stop();
+  try {
+    await worker.done;
+  } catch {
+    // The run and lease records remain the recovery authority.
+  }
 }
 
 

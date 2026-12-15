@@ -225,13 +225,31 @@ export function listAgentRuns(db: Database.Database, inputValue: unknown): Agent
 }
 
 /** Returns a bounded oldest-first view of queued work for trusted workers. */
-export function listQueuedAgentRuns(db: Database.Database, limit = 10): AgentRunRecord[] {
+export function listQueuedAgentRuns(
+  db: Database.Database,
+  limit = 10,
+  filters: {
+    taskTypes?: AgentRunRecord["taskType"][];
+    requirePinnedModelProfile?: boolean;
+  } = {}
+): AgentRunRecord[] {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new Error("Queued agent run limits must be between 1 and 100.");
   }
+  if (filters.taskTypes && filters.taskTypes.length === 0) return [];
+  const clauses = ["status = 'queued'"];
+  const values: Array<string | number> = [];
+  if (filters.taskTypes) {
+    clauses.push(`task_type IN (${filters.taskTypes.map(() => "?").join(", ")})`);
+    values.push(...filters.taskTypes);
+  }
+  if (filters.requirePinnedModelProfile) {
+    clauses.push("model_profile_id IS NOT NULL AND model_profile_version IS NOT NULL");
+  }
+  values.push(limit);
   const rows = db.prepare(
-    "SELECT * FROM agent_runs WHERE status = 'queued' ORDER BY created_at ASC, rowid ASC LIMIT ?"
-  ).all(limit) as Row[];
+    `SELECT * FROM agent_runs WHERE ${clauses.join(" AND ")} ORDER BY created_at ASC, rowid ASC LIMIT ?`
+  ).all(...values) as Row[];
   return rows.map(mapRun);
 }
 

@@ -1,5 +1,6 @@
 import { closeSync, readSync } from "node:fs";
-import { startRuntimeServer } from "./server.js";
+import { startRuntimeServer, startAgentRunWorker, stopAgentRunWorker } from "./server.js";
+import { createOllamaAgentRunExecutor } from "./ollama-agent-run-executor.js";
 
 process.umask(0o077);
 
@@ -54,6 +55,26 @@ const server = await startRuntimeServer({
   repositoryBrokerSocketPath,
   repositoryBrokerCapability
 });
-const shutdown = () => server.close();
-process.once("SIGTERM", shutdown);
-process.once("SIGINT", shutdown);
+const worker = startAgentRunWorker(server, {
+  workerId: `runtime:${process.pid}`,
+  execute: createOllamaAgentRunExecutor(),
+  supportedTaskTypes: ["planning"],
+  requirePinnedModelProfile: true,
+  pollIntervalMs: 1500
+});
+void worker.done.catch(error => {
+  const code = error && typeof error === "object" && "code" in error &&
+    typeof (error as { code?: unknown }).code === "string"
+    ? (error as { code: string }).code.slice(0, 128)
+    : "AGENT_WORKER_FAILED";
+  process.stderr.write(`SIDON agent worker stopped (${code}).\n`);
+});
+let shuttingDown = false;
+const shutdown = async () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await stopAgentRunWorker(server);
+  server.close();
+};
+process.once("SIGTERM", () => { void shutdown(); });
+process.once("SIGINT", () => { void shutdown(); });
