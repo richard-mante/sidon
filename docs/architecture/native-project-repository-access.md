@@ -1,78 +1,78 @@
 # Native project repository access boundary
 
-**Date:** 2026-12-14  
-**Status:** Partially implemented on `implementation/agent-run-leases`; repository reads remain disabled.
+**Date:** 2026-12-15  
+**Status:** Broker and governed read adapter implemented on `implementation/agent-run-leases`; end-to-end agent execution and verification remain outstanding.
 
 ## Context
 
-The native Tauri host supervises the Node runtime and owns host filesystem authority. The runtime has a private Unix socket for native-to-runtime requests, but no reverse native broker is connected yet. The native host now has a private project-root registry, a descriptor-relative single-file reader, a bounded protocol contract, and a composed single-file inspection pipeline that excludes sensitive paths, rejects binary/invalid UTF-8, and redacts common secrets before returning text. The runtime still has no repository-content capability.
+The Tauri host owns filesystem authority and supervises the Node runtime. A project ID is not filesystem authority. The renderer and agent must never submit an arbitrary absolute path and thereby obtain local file access.
 
-A project ID is not filesystem authority. The renderer and agent must never be able to submit an arbitrary absolute path and thereby obtain local file access.
+## Trust boundaries
 
-## Decision
+1. **Native host owns location authority.** A Rust-only folder-selection command obtains the founder's selection. Rust canonicalizes and validates the directory, creates an opaque root-registration ID, and persists the canonical path in a native-private registry. The renderer receives only the ID and safe display metadata.
+2. **Runtime owns agent governance.** The runtime verifies the durable invocation receipt, exact approved adapter payload, active run lease, assignment, project scope, current permission grants, emergency stop, approval and budget reservation. The check is repeated before and after each native file read.
+3. **Native host owns filesystem reads.** A private Linux Unix-domain socket accepts one fixed `repository.read` operation. The runtime process is authenticated using Linux peer credentials (exact child PID and effective UID) and a fresh 256-bit capability transferred over a dedicated inherited descriptor. The native host resolves the exact root registration and performs a descriptor-relative no-follow file read.
+4. **Filtered content returns to the governed runtime.** Sensitive paths, binary/invalid UTF-8 and common secret patterns are rejected or filtered before text crosses the broker. The runtime adapter returns source text as transient tool output; the durable receipt stores only bounded metadata and a content hash, not source content or absolute paths.
 
-Split repository access into two cooperating trust boundaries:
+## Broker channel
 
-1. **Native host owns location authority.** A Rust-only folder-selection command obtains the founder's selection. Rust canonicalizes and validates the directory, creates an opaque root-registration ID, and persists the canonical path in a native-private registry. The renderer receives only the opaque ID and safe display metadata. Absolute paths never enter project metadata, agent prompts, tool payloads, or ordinary renderer state.
-2. **Runtime owns agent governance.** The existing policy engine, project scope checks, run lease, approval, budget, idempotency receipt and version-pinned adapter registry remain authoritative. The repository.read adapter accepts only an opaque root ID, relative paths and bounded limits.
-3. **Native host owns filesystem reads.** The runtime must not directly open arbitrary host paths. A narrow authenticated native file broker performs reads against a registered root. It accepts only root IDs and relative-path requests, revalidates registration/project binding and enforces path containment and safe-open rules. The broker returns bounded file bytes plus safe metadata; it never accepts shell commands or write operations.
-4. **Evidence returns through the governed runtime.** The adapter hashes and redacts content, records structured evidence and provenance, and completes the existing invocation receipt lifecycle. No raw absolute path is returned.
+Implemented on the branch, not yet verified:
 
-## Required native/runtime channel
+- Native creates a private Unix socket under the app-data runtime directory; the directory is mode 0700 and the socket mode 0600.
+- Every runtime process start receives a fresh 32-byte repository capability over a dedicated inherited socketpair/file descriptor. Only the descriptor number is in the environment; the capability itself is never placed in argv or renderer state.
+- The broker validates protocol version, capability, strict JSON fields, request identity, scope IDs, root version, relative path and byte limit.
+- Linux `SO_PEERCRED` must match the exact runtime child PID and effective UID.
+- Only `repository.read` is accepted. There is no generic filesystem, shell, process, write or path-resolution operation.
+- Runtime authorization is called before and after native I/O. The native host also resolves the root registration again after I/O, so revocation/version changes prevent content from being returned.
+- Runtime restart stops the old broker, creates a new runtime/capability and starts a listener bound to the new PID. Simulated runtime crash closes the broker.
+- Request frames are capped at 16 KiB; response frames at 1.5 MiB. The current native read path is capped at 256 KiB per file and is sequential.
 
-The current bridge is one-way from Tauri commands into the runtime. The repository reader therefore needs a dedicated reverse request channel rather than a direct filesystem call from Node. The protocol module now defines version 1, a 16 KiB maximum frame, a single `repository.read` operation, exact project/root/version/invocation fields, a bounded relative path and per-file limit, strict unknown-field rejection, and capability comparison. Its framing and validation tests are authored but not executed. The remaining transport requirements are:
+## Invocation and exact-payload binding
 
-- Create a private Unix-domain socket in the native app-data runtime directory with directory/socket permissions restricted to the current user.
-- Generate a fresh random broker capability for each runtime process start and transfer it through an inherited file descriptor, not command-line arguments or renderer state.
-- Authenticate every broker request with the capability and a protocol version. Reject malformed, oversized, unauthenticated and unknown operations.
-- Expose only a fixed repository.read request/response contract. Do not add generic filesystem, shell, process, or path-resolution RPCs.
-- Bind each request to the current root-registration ID, project ID, organization ID, venture ID, registration version, relative paths, limits and invocation identity.
-- Keep the broker synchronous and bounded initially, or explicitly implement cancellation and request deadlines before allowing larger scans. Never leave unbounded reads waiting on a UI command.
-- Close the channel and invalidate the capability whenever the runtime restarts or the native host shuts down.
+The runtime persists the canonical adapter identity and exact approved payload alongside each immutable authorization. This allows the native broker authorization endpoint to verify that the requested `organizationId`, `ventureId`, `projectId`, `rootId`, `rootVersion`, `relativePath` and `maxBytes` match the approved payload. A project-level permission alone is not enough to read a different file.
 
-The implementation must first prove that the Node runtime cannot connect to any other local service through this broker and cannot turn the broker into an arbitrary path oracle.
+Each read requires:
 
-## Filesystem safety requirements
+- a durable invocation receipt in `started` state for adapter `repository.read`;
+- an `allow` authorization whose exact adapter version and payload match;
+- agent identity, operation and project scope matching the stored authorization;
+- a running agent run with a current, unexpired lease;
+- an approved assignment that explicitly grants `repository.read` and remains in the same active project;
+- active profile and permission grants, no emergency stop, an unexpired run duration and the exact active run budget reservation;
+- a current policy reevaluation recorded in the append-only authorization event stream.
 
-- Resolve and store a canonical directory at selection time; reject missing paths, non-directories and unsupported filesystem objects.
-- Reject absolute request paths, empty paths, traversal segments, platform prefixes and alternate-separator traversal.
-- Resolve symlinks and reject any target outside the registered canonical root. Prefer descriptor-relative traversal (openat/openat2 with no-follow/beneath constraints on Linux) to reduce TOCTOU exposure; use equivalent safe APIs on other supported platforms.
-- Open regular files only. Reject devices, sockets, FIFOs and directories as file content.
-- Revalidate root registration status/version and exact project/venture association on every read, not just at selection time.
-- Enforce maximum depth, file count, per-file bytes, aggregate bytes, response bytes and elapsed time at both broker and adapter boundaries.
-- Do not follow ignored or sensitive locations by default (including VCS internals, dependency trees, build output, environment files, private keys and credential stores). Apply secret detection/redaction before model context or durable evidence storage.
-- Revocation increments registration version and prevents future reads. A running read must either finish under a bounded cancellation protocol or fail closed; no new read may start after revocation.
-- The adapter remains read-only: no writes, shell, code execution, dependency installation, network access or implicit git operations.
+A completed, failed, unknown, replayed or mismatched receipt cannot authorize a new read. A missing/legacy authorization payload fails closed.
 
-## Invocation binding
+## Filesystem safety
 
-The policy-authorized payload digest must cover at least:
-- adapter reference and version;
-- opaque root registration ID and registration version;
-- project, organization and venture IDs;
-- normalized relative paths and requested traversal mode;
-- all resource limits and exclusion/redaction policy version.
+- The root registry stores canonical paths privately and exposes only opaque IDs.
+- Root resolution requires exact organization/venture/project/root/version, active status and matching device/inode identity.
+- Reads use descriptor-relative traversal with no-follow semantics, reject traversal and symlinks, and open regular files only.
+- Sensitive path exclusions, strict text decoding and conservative secret redaction are applied before return.
+- The current secret filter is heuristic defence in depth, not a complete secret scanner.
+- The current reader handles one explicitly requested file. It does not enumerate directories or recursively scan a repository.
+- Current broker requests are synchronous and sequential, with socket read/write deadlines. Aggregate repository scan budgets and cancellation for multi-file jobs remain outstanding.
 
-Immediately before native dispatch, the runtime must revalidate the live run lease and current project/registration scope. Native broker requests must carry the exact authorization/receipt identity so that a stale or replayed request cannot be treated as a new authorized read. Replays return the existing receipt and never dispatch again.
+## Runtime adapter status
 
-## Implementation status and sequence
+- The runtime creates a private `ToolAdapterRegistry` and registers `repository.read@1.0.0`.
+- The adapter passes its durable receipt ID as the broker invocation identity.
+- Tool adapters can now return transient output separately from the durable receipt; the source text is not persisted in the receipt.
+- `dispatchRuntimeToolInvocation` is an internal runtime entry point for a governed agent executor. It is not a renderer RPC.
+- The current repository does not yet connect this entry point to a complete agent execution loop. Therefore, repository inspection is not yet an end-to-end agent capability and must not be advertised as enabled.
 
-1. **Implemented, unverified:** Linux-native folder picker, private root registry, opaque scoped IDs, list/revoke operations and exact-project authorization.
-2. **Implemented, unverified:** descriptor-relative single-file reader with no-follow traversal, root device/inode verification, regular-file-only reads and per-file bounds.
-3. **Protocol contract implemented, unverified:** fixed versioned read request/response types, separate bounded request (16 KiB) and response (1.5 MiB) frames, strict JSON fields, 64-character hexadecimal capability validation, response/request identity binding, base64 shape checks and portable traversal rejection.
-4. **Inspection pipeline implemented, unverified:** combines exact-root descriptor-relative reads with path exclusions, strict text decoding, secret redaction and per-file output bounds. It remains crate-private and is not exposed to agents.
-4. **Outstanding:** start a private native Unix socket listener, pass a fresh broker capability to the runtime over a dedicated inherited descriptor, authenticate peer credentials, bind requests to live invocation receipts, and invalidate the channel on runtime restart.
-5. **Partially implemented, unverified:** native inspection policy rejects sensitive path components, binary/invalid UTF-8 content and applies conservative line/PEM redaction. This is defence in depth only, not a complete secret detector or a substitute for broker/runtime authorization. **Outstanding:** invoke it from the broker, add stronger secret scanning, aggregate limits, cancellation/deadlines and durable evidence.
-6. **Outstanding:** adversarial integration tests and reproducible Rust/TypeScript verification before enabling the founder workflow.
+## Remaining work
+
+1. Connect the governed adapter dispatch entry point to the actual agent execution/worker loop, including authorization creation and lease credentials.
+2. Add a bounded file inventory and multi-file inspection workflow with aggregate file-count, byte and time budgets, cancellation and ignored-directory rules.
+3. Persist structured inspection evidence/provenance without storing raw source content or absolute paths.
+4. Strengthen secret scanning and add adversarial tests for credential leakage, payload substitution, stale/replayed receipts, lease expiry, root revocation, wrong PID/UID, malformed frames, symlink races and runtime restarts.
+5. Run Rust tests/build, runtime TypeScript tests/type checks and Linux desktop integration tests. Tests authored in this branch have not been executed; no build/test pass is claimed.
 
 ## Explicit non-goals
 
-- No generic renderer filesystem plugin or generic dialog JavaScript API.
+- No arbitrary renderer filesystem access.
 - No agent-supplied absolute paths.
 - No default access to the SIDON checkout.
-- No shell, write, execution or network capability.
-- No claim that the repository inspector is implemented until native integration, runtime adapter and adversarial tests are complete.
-
-## Verification
-
-The picker, root registry, reader, protocol, conservative inspection-policy module and composed inspection pipeline are present in the implementation branch. Tests have been authored but not compiled or executed in this environment; no Rust build or test pass is claimed. The reverse socket broker and production runtime adapter do not exist yet. The inspection filter is heuristic and must not be treated as a complete secret detector. Repository content is not currently available to agents.
+- No shell, write, execution, dependency installation, network or implicit git capability.
+- No recursive repository inventory until aggregate limits and cancellation are implemented.
