@@ -107,7 +107,7 @@ export async function runNextQueuedAgentRun(
       ? getAgentProfile(db, assignment.agentId, assignment.profileVersion)
       : null;
     const operation = assignment ? getOperation(db, assignment.operationId) : null;
-    if (!assignment || !registered || registered.currentLifecycle !== "active" || !operation) {
+    if (!assignment || !registered || registered.currentLifecycle !== "active" || !operation || operation.status !== "running") {
       try {
         interruptAgentRunLease(db, {
           runId: lease.run.id,
