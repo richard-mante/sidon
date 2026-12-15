@@ -162,6 +162,9 @@ mod tests {
             "keys/signing.key", "release.p12", r"src\.env.production",
             r"src\credentials\cloud.json", "node_modules/pkg/index.js",
             "vendor/dependency/file.go", "private/identity.txt",
+            ".venv/lib/python/site.py", "target/debug/app", ".next/cache/data",
+            ".terraform/providers/plugin", ".npmrc", ".pypirc", ".netrc",
+            "id_ed25519", "certs/chain.crt", "signing/client.p8",
         ] {
             assert!(is_excluded_path(path), "{path}");
         }
@@ -178,11 +181,13 @@ mod tests {
 
     #[test]
     fn redacts_common_secret_assignments_and_provider_tokens() {
-        let input = "DATABASE_URL=postgres://user:pass@host/db\napi_key: sk_live_123456\nAuthorization: Bearer abc.def\nordinary = true\n";
+        let input = "DATABASE_URL=postgres://user:pass@host/db\napi_key: sk_live_123456\nAuthorization: Bearer abc.def\nGITHUB_TOKEN=github_pat_secret\nGOOGLE_API_KEY=AIza-secret\nordinary = true\n";
         let output = redact_secrets(input);
         assert!(!output.contains("postgres://"));
         assert!(!output.contains("sk_live_123456"));
         assert!(!output.contains("abc.def"));
+        assert!(!output.contains("github_pat_secret"));
+        assert!(!output.contains("AIza-secret"));
         assert!(output.contains("ordinary = true"));
     }
 
