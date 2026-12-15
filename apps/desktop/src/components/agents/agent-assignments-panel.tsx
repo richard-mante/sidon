@@ -171,7 +171,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
       return;
     }
     if (selectedOperation.scope.projectId &&
-        (!selectedAgentHasProjectScope || !selectedProject)) {
+        (!canReadProjects || !selectedAgentHasProjectScope || !selectedProject)) {
       setFormError("The selected agent must have explicit access to the operation's project before it can receive this assignment.");
       return;
     }
