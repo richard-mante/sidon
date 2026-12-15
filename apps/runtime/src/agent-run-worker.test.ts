@@ -201,7 +201,7 @@ test("agent worker executes one claimed run and hands its evidence to verificati
       async execute(context) {
         assert.equal(context.run.id, runId);
         assert.equal(context.assignment.agentId, "agent:research");
-        assert.equal(context.operation.status, "ready");
+        assert.equal(context.operation.status, "running");
         assert.equal(context.signal.aborted, false);
         return { summary: "Repository inspection evidence is ready for independent review.", evidenceRefs: ["artifact:inspection-report"] };
       }
