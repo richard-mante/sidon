@@ -132,6 +132,8 @@ import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryRead, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
+import { ToolAdapterRegistry } from "./tool-adapter-registry.js";
+import { registerRepositoryReadAdapter } from "./repository-read-adapter.js";
 import { createWorkspaceTask, listWorkspaceTasks, recordTaskStatusEvent, setWorkspaceTaskStatus, updateWorkspaceTask } from "./task-store.js";
 import { createPersonalWorkspace, getWorkspaceMembership, WorkspaceMembershipRegistryError } from "./workspace-membership-registry.js";
 import { getWorkspaceById, listAccessibleWorkspaces } from "./workspace-registry-store.js";
@@ -162,10 +164,15 @@ type Options = {
 };
 
 const repositoryBrokerClients = new WeakMap<Server, RepositoryBrokerClient>();
+const runtimeToolAdapterRegistries = new WeakMap<Server, ToolAdapterRegistry>();
 
 /** Internal runtime integration point; not exposed through the renderer protocol. */
 export function getRepositoryBrokerClient(server: Server): RepositoryBrokerClient | undefined {
   return repositoryBrokerClients.get(server);
+}
+
+export function getRuntimeToolAdapterRegistry(server: Server): ToolAdapterRegistry | undefined {
+  return runtimeToolAdapterRegistries.get(server);
 }
 
 const send = (socket: Socket, response: RuntimeResponse) =>
@@ -1828,11 +1835,15 @@ export async function startRuntimeServer(options: Options): Promise<Server> {
     socketPath: options.repositoryBrokerSocketPath,
     capability: options.repositoryBrokerCapability
   });
+  const toolAdapters = new ToolAdapterRegistry();
+  registerRepositoryReadAdapter(toolAdapters, repositoryBrokerClient);
   if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   const server = createServer(socket => attach(socket, capability, db));
   repositoryBrokerClients.set(server, repositoryBrokerClient);
+  runtimeToolAdapterRegistries.set(server, toolAdapters);
   server.once("close", () => {
     repositoryBrokerClients.delete(server);
+    runtimeToolAdapterRegistries.delete(server);
     db.close();
     if (existsSync(options.socketPath)) unlinkSync(options.socketPath);
   });
