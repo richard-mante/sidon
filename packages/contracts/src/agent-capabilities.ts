@@ -124,5 +124,6 @@ export const agentCreateCommandSchema = z.object({
   budgetPolicyRef: z.string().trim().min(1).max(128).nullish(),
   templateRef: z.object({ id: z.string().trim().min(1).max(128), version: z.string().trim().min(1).max(64) }).strict().nullish(),
   mission: z.string().trim().min(1).max(2000).nullish(),
-  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish()
+  responsibilities: z.array(z.string().trim().min(1).max(500)).max(30).nullish(),
+  enableRepositoryRead: z.boolean().default(false)
 }).strict();
