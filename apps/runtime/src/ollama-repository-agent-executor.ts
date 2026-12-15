@@ -75,8 +75,8 @@ function assignedRepositoryRoots(context: AgentRunExecutionContext): AssignedRoo
 function availableRepositoryTools(context: AgentRunExecutionContext): Array<"repository.inventory" | "repository.read"> {
   const allowed = new Set(context.assignment.allowedToolRefs);
   const profileTools = new Set(context.agent.toolRefs);
-  const assignmentGrants = new Set(context.assignment.permissionGrantRefs);
-  const profileHasMatchingGrant = context.agent.permissionGrantRefs.some(reference => assignmentGrants.has(reference));
+  const assignmentGrants = new Set(context.assignment.permissionGrantRefs ?? []);
+  const profileHasMatchingGrant = (context.agent.permissionGrantRefs ?? []).some(reference => assignmentGrants.has(reference));
   if (!profileHasMatchingGrant) return [];
   return (["repository.inventory", "repository.read"] as const)
     .filter(tool => allowed.has(tool) && profileTools.has(tool));
