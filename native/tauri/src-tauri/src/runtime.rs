@@ -17,8 +17,6 @@ use uuid::Uuid;
 pub struct RuntimeRequestContext {
     socket_path: PathBuf,
     capability: String,
-    repository_broker_capability: String,
-    repository_broker_socket_path: PathBuf,
     session_token: Option<String>,
 }
 
@@ -78,6 +76,8 @@ pub struct RuntimeManager {
     runtime_entry: PathBuf,
     workspace_root: PathBuf,
     capability: String,
+    repository_broker_capability: String,
+    repository_broker_socket_path: PathBuf,
     session_token: Option<String>,
     identity: Option<Value>,
 }
