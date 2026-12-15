@@ -158,6 +158,19 @@ import { runNvidiaStructuredPrediction } from "./nvidia-structured-provider.js";
 import { getOllamaStatus, listOllamaModels, OllamaProviderError } from "./ollama-provider.js";
 import { NvidiaProviderError } from "./nvidia-provider.js";
 import { authenticateIdentity, bootstrapFounderIdentity, changeAuthenticatedIdentityPassword, createHumanIdentity, identityBootstrapRequired, IdentityStoreError, listAuthenticatedSessions, listHumanIdentities, resolveAuthenticatedSession, revokeAuthenticatedSession, revokeOwnedAuthenticatedSession, setHumanIdentityStatus, resetHumanIdentityCredential } from "./identity-store.js";
+import {
+  modelProfileCreateCommandSchema,
+  modelProfileListCommandSchema,
+  modelTaskAssignmentCreateCommandSchema,
+  modelTaskAssignmentListCommandSchema
+} from "@sidon/contracts";
+import {
+  assignAgentModelProfile,
+  createModelProfile,
+  listAgentModelAssignments,
+  listModelProfiles,
+  ModelHubStoreError
+} from "./model-hub-store.js";
 
 type Options = {
   socketPath: string;
@@ -567,6 +580,38 @@ async function handle(
           }, {});
         })();
         return { ...base, ok: true, result: { operation: transitioned } };
+      }
+
+      case "model.profiles.create": {
+        requireFounderActor(principal);
+        const input = modelProfileCreateCommandSchema.parse(request.payload);
+        const inventory = await listOllamaModels();
+        if (!inventory.models.some(model => model.id === input.modelId)) {
+          throw new ModelHubStoreError("OLLAMA_MODEL_NOT_INSTALLED", "The selected model is not currently installed in the local Ollama library.");
+        }
+        const profile = createModelProfile(db, input, principal.actor.id);
+        return { ...base, ok: true, result: { profile } };
+      }
+
+      case "model.profiles.list": {
+        requireFounderActor(principal);
+        const input = modelProfileListCommandSchema.parse(request.payload ?? {});
+        return { ...base, ok: true, result: { profiles: listModelProfiles(db, input) } };
+      }
+
+      case "model.agents.assign": {
+        const input = modelTaskAssignmentCreateCommandSchema.parse(request.payload);
+        requireFounderActor(principal);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+        const assignment = assignAgentModelProfile(db, input, principal.actor.id);
+        return { ...base, ok: true, result: { assignment } };
+      }
+
+      case "model.agents.assignments.list": {
+        const input = modelTaskAssignmentListCommandSchema.parse(request.payload);
+        assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.read");
+        const assignments = listAgentModelAssignments(db, input);
+        return { ...base, ok: true, result: { assignments } };
       }
 
       case "agents.create": {
@@ -1838,6 +1883,9 @@ async function handle(
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof IdentityStoreError) {
+      return { ...base, ok: false, error: { code: error.code, message: error.message } };
+    }
+    if (error instanceof ModelHubStoreError) {
       return { ...base, ok: false, error: { code: error.code, message: error.message } };
     }
     if (error instanceof AgentRunWorkerError) {

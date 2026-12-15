@@ -179,9 +179,29 @@ export const modelProfileSchema = z.object({
   createdBy: z.string().trim().min(1).max(128)
 }).strict();
 
+export const modelProfileCreateCommandSchema = z.object({
+  id: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/),
+  name: z.string().trim().min(1).max(160),
+  modelId: z.string().trim().min(1).max(256).startsWith("ollama/"),
+  taskTypes: z.array(modelTaskSchema).min(1).max(30),
+  temperature: z.number().min(0).max(2).optional(),
+  topP: z.number().min(0).max(1).optional(),
+  maxOutputTokens: z.number().int().positive().max(1_000_000).optional(),
+  timeoutMs: z.number().int().min(1000).max(600_000).default(120_000)
+}).strict().superRefine((value, ctx) => {
+  if (new Set(value.taskTypes).size !== value.taskTypes.length) {
+    ctx.addIssue({ code: "custom", path: ["taskTypes"], message: "Model profile task types must be unique." });
+  }
+});
+
+export const modelProfileListCommandSchema = z.object({
+  limit: z.number().int().min(1).max(100).default(50)
+}).strict();
+
 export const modelTaskAssignmentSchema = z.object({
   taskType: modelTaskSchema,
   modelProfileId: z.string().trim().min(1).max(128),
+  modelProfileVersion: z.number().int().min(1),
   scope: z.object({
     organizationId: z.string().trim().min(1).max(128),
     ventureId: z.string().trim().min(1).max(128).optional(),
@@ -190,6 +210,29 @@ export const modelTaskAssignmentSchema = z.object({
   }).strict(),
   createdAt: z.string().datetime(),
   createdBy: z.string().trim().min(1).max(128)
+}).strict();
+
+export const modelTaskAssignmentCreateCommandSchema = z.object({
+  taskType: modelTaskSchema,
+  modelProfileId: z.string().trim().min(1).max(128),
+  modelProfileVersion: z.number().int().min(1),
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureId: z.string().trim().min(1).max(128),
+    agentId: z.string().trim().min(1).max(128)
+  }).strict()
+}).strict();
+
+export const modelTaskAssignmentListCommandSchema = z.object({
+  scope: z.object({
+    organizationId: z.string().trim().min(1).max(128),
+    ventureId: z.string().trim().min(1).max(128),
+    agentId: z.string().trim().min(1).max(128)
+  }).strict()
+}).strict();
+
+export const modelTaskAssignmentResolveCommandSchema = modelTaskAssignmentListCommandSchema.extend({
+  taskType: modelTaskSchema
 }).strict();
 
 export const modelRoutePolicySchema = z.object({
