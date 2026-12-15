@@ -13,6 +13,7 @@ use std::{
 use uuid::Uuid;
 
 
+#[derive(Clone)]
 pub struct RuntimeRequestContext {
     socket_path: PathBuf,
     capability: String,
@@ -61,6 +62,13 @@ impl RuntimeRequestContext {
         }
         response.get("result").cloned().ok_or_else(|| "Runtime returned an empty result.".to_string())
     }
+}
+
+pub struct RepositoryBrokerLaunchConfig {
+    pub socket_path: PathBuf,
+    pub capability: String,
+    pub expected_pid: u32,
+    pub runtime_context: RuntimeRequestContext,
 }
 
 pub struct RuntimeManager {
@@ -195,10 +203,27 @@ impl RuntimeManager {
         Ok(())
     }
 
+    pub fn repository_broker_launch_config(&mut self) -> Result<RepositoryBrokerLaunchConfig, String> {
+        self.ensure_running()?;
+        let expected_pid = self.child.as_ref()
+            .ok_or("Runtime process has not started.")?
+            .id();
+        Ok(RepositoryBrokerLaunchConfig {
+            socket_path: self.repository_broker_socket_path.clone(),
+            capability: self.repository_broker_capability.clone(),
+            expected_pid,
+            runtime_context: RuntimeRequestContext {
+                socket_path: self.socket_path.clone(),
+                capability: self.capability.clone(),
+                session_token: None,
+            },
+        })
+    }
+
     pub fn request_context(&mut self, operation: &str) -> Result<RuntimeRequestContext, String> {
         self.ensure_running()?;
         let session_token = match operation {
-            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" => None,
+            "health.get" | "auth.status" | "auth.login" | "auth.bootstrap" | "repository.read.authorize" => None,
             _ => self.session_token.clone(),
         };
         Ok(RuntimeRequestContext {
