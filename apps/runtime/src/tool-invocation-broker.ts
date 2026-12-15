@@ -4,7 +4,7 @@ import { policyActionRequestSchema, type PolicyActionRequest } from "@sidon/cont
 import type { PolicyDecision } from "@sidon/domain";
 import { assertActionPayloadDigest, canonicalizeActionPayload, createActionPayloadDigest } from "./action-payload.js";
 import { evaluateStoredPolicyAction } from "./policy-store.js";
-import { assertAgentRunLeaseForInvocation } from "./agent-run-worker.js";
+import { assertAgentRunLeaseForInvocation, assertAgentRunActiveForRepositoryRead } from "./agent-run-worker.js";
 
 type Row = Record<string, unknown>;
 
@@ -405,6 +405,81 @@ export function beginToolInvocation(
       dispatch: true,
       decision
     } satisfies ToolInvocationStartResult;
+  });
+  return transaction.immediate();
+}
+
+/**
+ * Authorizes one native repository read against the durable invocation receipt
+ * and the still-live project-bound agent run. This is called only from the
+ * native-host-authenticated runtime channel, never from renderer RPC.
+ */
+export function authorizeRepositoryRead(
+  db: Database.Database,
+  input: {
+    invocationId: string;
+    organizationId: string;
+    ventureId: string;
+    projectId: string;
+    now: string;
+  }
+): { runId: string; workerId: string; assignmentId: string; reservationGroupId: string } {
+  for (const value of [input.invocationId, input.organizationId, input.ventureId, input.projectId]) {
+    if (!value.trim() || value.length > 128) {
+      throw new ToolAuthorizationError("INVALID_REPOSITORY_READ_SCOPE", "Repository read authorization requires valid invocation and project scope identifiers.");
+    }
+  }
+  const nowMs = Date.parse(input.now);
+  if (!Number.isFinite(nowMs)) {
+    throw new ToolAuthorizationError("INVALID_REPOSITORY_READ_TIMESTAMP", "Repository read authorization requires a valid timestamp.");
+  }
+  const transaction = db.transaction(() => {
+    const row = db.prepare(`
+      SELECT r.id AS receipt_id, r.state AS receipt_state, r.adapter_ref,
+        a.request_json, a.outcome, a.actor_type, a.actor_id, a.tool_ref,
+        a.operation_id, a.organization_id, a.venture_id
+      FROM tool_invocation_receipts r
+      JOIN tool_action_authorizations a ON a.id = r.authorization_id
+      WHERE r.id = ?
+    `).get(input.invocationId) as Row | undefined;
+    if (!row || String(row.receipt_state) !== "started" ||
+        String(row.adapter_ref) !== "repository.read" ||
+        String(row.outcome) !== "allow" ||
+        String(row.actor_type) !== "agent" ||
+        String(row.tool_ref) !== "repository.read") {
+      throw new ToolAuthorizationError("REPOSITORY_INVOCATION_NOT_ACTIVE", "The repository read is not bound to an active, authorized agent invocation.");
+    }
+    const request = policyActionRequestSchema.parse(JSON.parse(String(row.request_json)));
+    if (request.actorType !== "agent" ||
+        request.toolRef !== "repository.read" ||
+        !request.agentRunId ||
+        request.scope.organizationId !== input.organizationId ||
+        request.scope.ventureId !== input.ventureId ||
+        request.scope.projectId !== input.projectId ||
+        request.actorId !== String(row.actor_id) ||
+        request.operationId !== String(row.operation_id) ||
+        String(row.organization_id) !== input.organizationId ||
+        String(row.venture_id) !== input.ventureId) {
+      throw new ToolAuthorizationError("REPOSITORY_INVOCATION_SCOPE_MISMATCH", "The invocation does not authorize repository access to this exact project.");
+    }
+    const active = assertAgentRunActiveForRepositoryRead(db, {
+      runId: request.agentRunId,
+      actorId: request.actorId,
+      operationId: request.operationId,
+      toolRef: request.toolRef,
+      scope: {
+        organizationId: input.organizationId,
+        ventureId: input.ventureId,
+        projectId: input.projectId
+      },
+      now: input.now
+    });
+    return {
+      runId: request.agentRunId,
+      workerId: active.workerId,
+      assignmentId: active.assignmentId,
+      reservationGroupId: active.reservationGroupId
+    };
   });
   return transaction.immediate();
 }
