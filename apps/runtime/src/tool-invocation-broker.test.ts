@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import test from "node:test";
+import { z } from "zod";
 import { createBudgetLimit, initializeControlStore, isBudgetAvailable, isBudgetReservationAvailable, reserveActionBudget, setEmergencyControl } from "./control-store.js";
 import {
   createPermissionGrant,
@@ -567,6 +568,48 @@ test("human actions cannot borrow an agent run's reserved budget group", () => {
   }
 });
 
+
+test("returns transient adapter output without persisting it in the durable receipt", async () => {
+  const db = setup();
+  try {
+    const authorized = authorize(db, {
+      idempotencyKey: randomUUID(),
+      request: request(),
+      payload,
+      now
+    });
+    const registry = new ToolAdapterRegistry();
+    registry.register({
+      ref: "repository.read",
+      version: "1.0.0",
+      idempotency: "required",
+      inputSchema: z.object({
+        repository: z.string(),
+        paths: z.array(z.string()),
+        depth: z.number()
+      }).strict(),
+      invoke: async () => ({
+        outcome: "succeeded" as const,
+        receipt: { filesRead: 1 },
+        output: { text: "transient source content" }
+      })
+    });
+    const result = await dispatchAuthorizedToolInvocation(db, registry, {
+      authorizationId: authorized.authorizationId,
+      payload,
+      idempotencyKey: randomUUID(),
+      now
+    });
+    assert.equal(result.state, "succeeded");
+    if (result.state !== "succeeded") throw new Error("Expected successful invocation.");
+    assert.deepEqual(result.output, { text: "transient source content" });
+    const stored = db.prepare("SELECT receipt_json FROM tool_invocation_receipts").get() as { receipt_json: string };
+    assert.equal(stored.receipt_json.includes("transient source content"), false);
+    assert.equal(stored.receipt_json.includes("filesRead"), true);
+  } finally {
+    db.close();
+  }
+});
 
 test("rejects adapter version drift before creating an invocation receipt", async () => {
   const db = setup();
