@@ -133,16 +133,24 @@ function boundedToolOutput(tool: string, output: unknown): string {
       fileCount?: unknown;
       totalBytes?: unknown;
     };
-    return JSON.stringify({
-      fileCount: result.fileCount,
-      totalBytes: result.totalBytes,
-      files: result.files.slice(0, 1).map(file => ({
-        relativePath: file.relativePath,
-        text: (file.text ?? "").slice(0, 4000),
-        textTruncated: (file.text ?? "").length > 4000,
-        bytesReturned: file.bytesReturned
-      }))
-    });
+    let maxTextCharacters = 4000;
+    while (maxTextCharacters >= 0) {
+      const text = (result.files[0]?.text ?? "").slice(0, maxTextCharacters);
+      const serialized = JSON.stringify({
+        fileCount: result.fileCount,
+        totalBytes: result.totalBytes,
+        files: result.files.slice(0, 1).map(file => ({
+          relativePath: file.relativePath,
+          text,
+          textTruncated: (file.text ?? "").length > text.length,
+          bytesReturned: file.bytesReturned
+        }))
+      });
+      if (serialized.length <= 12_000) return serialized;
+      if (maxTextCharacters === 0) break;
+      maxTextCharacters = Math.floor(maxTextCharacters / 2);
+    }
+    return JSON.stringify({ fileCount: result.fileCount, totalBytes: result.totalBytes, files: [] });
   }
   if (tool === "repository.inventory" && typeof output === "object" && output !== null &&
       "relativePaths" in output && Array.isArray((output as { relativePaths?: unknown }).relativePaths)) {
