@@ -168,7 +168,7 @@ export function AgentsPage(props: AgentsPageProps) {
                 {!props.canReadProjects ? <p className="text-[10px] text-slate-500">Project access is unavailable for your current role.</p> :
                   projects.length === 0 ? <p className="text-[10px] text-slate-500">No active projects are available in this venture.</p> :
                   projects.map(project => <label key={project.id} className="flex items-center gap-2 text-xs text-slate-300">
-                    <input type="checkbox" checked={selectedProjectIds.includes(project.id)} onChange={event => setSelectedProjectIds(current => event.target.checked ? [...current, project.id] : current.filter(id => id !== project.id))} />
+                    <input type="checkbox" checked={selectedProjectIds.includes(project.id)} disabled={!selectedProjectIds.includes(project.id) && selectedProjectIds.length >= 200} onChange={event => setSelectedProjectIds(current => event.target.checked ? [...current, project.id] : current.filter(id => id !== project.id))} />
                     {project.name}
                   </label>)}
                 {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
