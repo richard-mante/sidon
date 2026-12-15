@@ -12,6 +12,7 @@ import {
   revokePermissionGrant
 } from "./policy-store.js";
 import {
+  authorizeRepositoryInventory,
   authorizeRepositoryRead,
   beginToolInvocation,
   completeToolInvocation,
@@ -94,6 +95,44 @@ function authorize(
 ) {
   return evaluateAndRecordToolAuthorization(db, { ...input, adapterVersion: "1.0.0" });
 }
+
+test("repository inventory requires a started authorized agent receipt and bounded limits", () => {
+  const db = setup();
+  try {
+    assert.throws(
+      () => authorizeRepositoryInventory(db, {
+        invocationId: randomUUID(),
+        organizationId: "founder",
+        ventureId: "sidon",
+        projectId: "project",
+        rootId: "root",
+        rootVersion: 1,
+        maxDepth: 8,
+        maxEntries: 5000,
+        now
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError &&
+        error.code === "REPOSITORY_INVENTORY_INVOCATION_NOT_ACTIVE"
+    );
+    assert.throws(
+      () => authorizeRepositoryInventory(db, {
+        invocationId: randomUUID(),
+        organizationId: "founder",
+        ventureId: "sidon",
+        projectId: "project",
+        rootId: "root",
+        rootVersion: 1,
+        maxDepth: 9,
+        maxEntries: 5000,
+        now
+      }),
+      (error: unknown) => error instanceof ToolAuthorizationError &&
+        error.code === "INVALID_REPOSITORY_INVENTORY_SCOPE"
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test("repository reads require a started authorized agent receipt", () => {
   const db = setup();
