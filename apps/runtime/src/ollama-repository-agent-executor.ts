@@ -7,7 +7,7 @@ import {
   OllamaAgentRunExecutorError,
   type OllamaAgentGenerator
 } from "./ollama-agent-run-executor.js";
-import type { OllamaChatMessage } from "./ollama-provider.js";
+import { generateOllamaChat, type OllamaChatMessage } from "./ollama-provider.js";
 import { repositoryInventoryInputSchema } from "./repository-inventory-adapter.js";
 import { repositoryReadInputSchema } from "./repository-read-adapter.js";
 
@@ -218,9 +218,7 @@ async function invokeRepositoryTool(
  * authorizes every invocation independently.
  */
 export function createOllamaRepositoryAgentRunExecutor(
-  generate: OllamaAgentGenerator
-    = (modelId, messages, fetcher, options) => import("./ollama-provider.js").then(module =>
-      module.generateOllamaChat(modelId, messages, fetcher, options))
+  generate: OllamaAgentGenerator = generateOllamaChat
 ): AgentRunExecutor {
   const planningOnly = createOllamaAgentRunExecutor(generate);
   return async context => {
