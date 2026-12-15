@@ -19,7 +19,8 @@ import {
   heartbeatAgentRunLease,
   initializeAgentRunWorkerStore,
   recoverExpiredAgentRunLease,
-  assertAgentRunActiveForRepositoryRead
+  assertAgentRunActiveForRepositoryRead,
+  submitAgentRunForVerification
 } from "./agent-run-worker.js";
 
 const now = "2026-12-13T20:00:00.000Z";
@@ -193,6 +194,47 @@ test("the active lease guard permits inventory only when the approved assignment
       scope,
       now
     }), /outside the founder-approved assignment/);
+  } finally {
+    db.close();
+  }
+});
+
+test("verification handoff releases the worker lease and reservation without marking success", () => {
+  const { db, scope, runId, assignmentId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:verification-handoff", leaseSeconds: 120
+    }, now);
+    assert.throws(() => submitAgentRunForVerification(db, {
+      runId,
+      workerId: lease.workerId,
+      leaseToken: "wrong-token",
+      summary: "Completed repository inspection.",
+      evidenceRefs: ["artifact:report"]
+    }, now), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "LEASE_NOT_OWNED");
+
+    const result = submitAgentRunForVerification(db, {
+      runId,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      summary: "Inspected the approved repository paths and prepared evidence.",
+      evidenceRefs: ["artifact:report", "artifact:source-manifest"]
+    }, "2026-12-13T20:00:30.000Z");
+
+    assert.equal(result.status, "verifying");
+    assert.equal(result.evidenceCount, 2);
+    assert.equal(getAgentRun(db, runId)?.status, "verifying");
+    assert.equal(getAgentRun(db, runId)?.finishedAt, undefined);
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(assignmentId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "verifying");
+    const released = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?")
+      .get(runId) as { released_at: string | null };
+    assert.ok(released.released_at);
+    const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.verifying");
+    assert.ok(event);
+    assert.equal((event?.payload as { verificationRequired?: boolean }).verificationRequired, true);
   } finally {
     db.close();
   }

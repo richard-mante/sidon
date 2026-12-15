@@ -595,6 +595,112 @@ export function heartbeatAgentRunLease(
   return transaction.immediate();
 }
 
+/**
+ * Ends active execution without declaring success. A worker may only hand off
+ * a run for independent verification after its lease and unused budget have
+ * been safely released.
+ */
+export function submitAgentRunForVerification(
+  db: Database.Database,
+  input: {
+    runId: string;
+    workerId: string;
+    leaseToken: string;
+    summary: string;
+    evidenceRefs: string[];
+  },
+  now = new Date().toISOString()
+): { runId: string; status: "verifying"; operationId: string; evidenceCount: number } {
+  if (!input.runId.trim() || !input.workerId.trim() || input.workerId.length > 128 ||
+      !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 4000 ||
+      !Array.isArray(input.evidenceRefs) || input.evidenceRefs.length > 100 ||
+      input.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512) ||
+      new Set(input.evidenceRefs).size !== input.evidenceRefs.length) {
+    throw new AgentRunWorkerError("INVALID_VERIFICATION_HANDOFF", "The verification handoff requires a bounded summary and unique evidence references.");
+  }
+  const nowMs = Date.parse(now);
+  if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The verification handoff timestamp must be valid.");
+
+  const transaction = db.transaction(() => {
+    const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running" || !run.started_at) {
+      throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can be submitted for verification.");
+    }
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null ||
+        String(lease.worker_id) !== input.workerId ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken) ||
+        Date.parse(String(lease.expires_at)) <= nowMs) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "The worker must hold the current, unexpired run lease to submit verification evidence.");
+    }
+    const assignment = getAgentAssignment(db, String(run.assignment_id));
+    if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    const operation = getOperation(db, assignment.operationId);
+    if (!operation || operation.status !== "running") {
+      throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation must still be running for verification handoff.");
+    }
+    assertAssignmentCanStart(db, assignment, now, "running");
+
+    transitionOperation(db, {
+      operationId: operation.id,
+      expectedVersion: operation.version,
+      from: "running",
+      to: "verifying",
+      actorId: `worker:${input.workerId}`,
+      reason: "The agent submitted its bounded evidence package for independent acceptance verification.",
+      occurredAt: now
+    }, {});
+
+    const update = db.prepare(`
+      UPDATE agent_runs
+      SET status = 'verifying', updated_at = ?, version = version + 1
+      WHERE id = ? AND status = 'running' AND version = ?
+    `).run(now, input.runId, Number(run.version));
+    if (update.changes !== 1) {
+      throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed during verification handoff.");
+    }
+
+    const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
+    if (reservationGroupId) {
+      releaseBudgetReservation(db, {
+        groupId: reservationGroupId,
+        actorId: `worker:${input.workerId}`,
+        reason: "Release unused run budget when execution is handed to independent verification.",
+        occurredAt: now
+      });
+    }
+    const released = db.prepare(`
+      UPDATE agent_run_leases SET released_at = ?
+      WHERE run_id = ? AND worker_id = ? AND released_at IS NULL
+    `).run(now, input.runId, input.workerId);
+    if (released.changes !== 1) {
+      throw new AgentRunWorkerError("LEASE_LOST", "The worker lease changed during verification handoff.");
+    }
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.verifying', ?, ?, ?)
+    `).run(
+      randomUUID(), input.runId, String(run.assignment_id), `worker:${input.workerId}`,
+      JSON.stringify({
+        summary: input.summary,
+        evidenceRefs: input.evidenceRefs,
+        evidenceCount: input.evidenceRefs.length,
+        leaseReleased: true,
+        budgetReservationReleased: Boolean(reservationGroupId),
+        verificationRequired: true
+      }),
+      now
+    );
+    return {
+      runId: input.runId,
+      status: "verifying" as const,
+      operationId: operation.id,
+      evidenceCount: input.evidenceRefs.length
+    };
+  });
+  return transaction.immediate();
+}
+
 export function recoverExpiredAgentRunLease(
   db: Database.Database,
   runId: string,
