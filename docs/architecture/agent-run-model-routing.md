@@ -41,3 +41,12 @@ The executor exposes `repository.inventory` and `repository.read` only when both
 Repository inventory is capped at depth 4 and 200 entries per call. File reads are capped at 8 KiB per call. The executor allows at most 20 successful tool calls, rejects repeated identical requests, and submits evidence references only for successful durable tool receipts. Repository text is transient model context; it is not copied into durable receipts. File contents remain subject to native inspection exclusions and redaction.
 
 The executor remains read-only. It cannot edit files, run shell commands, install dependencies, access remote services or deploy code. Tool denial, approval-required outcomes, failed calls and uncertain receipts stop the run; there is no automatic retry. Assignments without project scope, assigned root references or both layers of tool permission fall back to planning without repository access.
+
+
+## Project-scoped setup and founder grants
+
+The desktop setup flow now supports project-scoped operations and agent profiles. An agent profile must explicitly include a project in its immutable `scope.projectIds`; an assignment must use the same project scope as its linked operation. The assignment UI lists only registered active repository folders for that operation's project and adds the selected root IDs and versions to `inputRefs`.
+
+Repository capability is an explicit founder-only choice when creating an agent profile. Enabling it issues one project-scoped permission grant per selected project, limited to `repository.inventory` and `repository.read`, local execution, low risk, and a 90-day expiry. The profile stores those grant references and the two read-only tool references. Non-founder administrators cannot issue these grants. Assignment approval remains a separate workflow, and the native broker continues to enforce the active grant and exact project/root scope on every invocation.
+
+Existing immutable agent profiles are not silently widened. To grant a project scope or repository capability to an existing agent, create a new profile through the appropriate versioned profile workflow; do not mutate the existing profile record.
