@@ -949,11 +949,12 @@ test("queued agent runs pin the exact model profile version assigned at creation
       scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" }
     }, founder.id, now);
 
+    const runIdempotencyKey = randomUUID();
     const queued = createAgentRun(db, {
       scope,
       assignmentId,
       taskType: "agentic_coding",
-      idempotencyKey: randomUUID()
+      idempotencyKey: runIdempotencyKey
     }, founder, now);
     assert.equal(queued.run.taskType, "agentic_coding");
     assert.equal(queued.run.modelProfileId, profileV1.id);
@@ -976,6 +977,16 @@ test("queued agent runs pin the exact model profile version assigned at creation
     const pinned = getAgentRun(db, queued.run.id);
     assert.equal(pinned?.modelProfileVersion, 1);
     assert.equal(pinned?.modelProfileId, profileV1.id);
+    const replay = createAgentRun(db, {
+      scope,
+      assignmentId,
+      taskType: "agentic_coding",
+      idempotencyKey: runIdempotencyKey
+    }, founder, "2026-12-13T20:02:00.000Z");
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.run.modelProfileVersion, 1);
+    assert.equal(listAgentRunEvents(db, queued.run.id).at(-1)?.payload && 
+      (listAgentRunEvents(db, queued.run.id).at(-1)?.payload as { modelRouting?: { profileVersion?: number } }).modelRouting?.profileVersion, 1);
     assert.equal(resolveAgentModelProfile(db, {
       scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" },
       taskType: "agentic_coding"
