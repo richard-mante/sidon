@@ -83,7 +83,31 @@ function boundedTaskContext(context: AgentRunExecutionContext, roots: AssignedRo
       evidenceType: item.evidenceType
     })),
     assignedRepositoryRoots: roots,
-    availableTools: tools
+    availableTools: tools,
+    toolContracts: {
+      ...(tools.includes("repository.inventory") ? {
+        repositoryInventory: {
+          tool: "repository.inventory",
+          arguments: {
+            rootId: "UUID from assignedRepositoryRoots",
+            rootVersion: "integer from assignedRepositoryRoots",
+            maxDepth: "optional integer 1..8; runtime caps this at 4",
+            maxEntries: "optional integer 1..5000; runtime caps this at 200"
+          }
+        }
+      } : {}),
+      ...(tools.includes("repository.read") ? {
+        repositoryRead: {
+          tool: "repository.read",
+          arguments: {
+            rootId: "UUID from assignedRepositoryRoots",
+            rootVersion: "integer from assignedRepositoryRoots",
+            relativePath: "one relative path discovered by repository.inventory",
+            maxBytes: "optional integer 1..262144; runtime caps this at 8192"
+          }
+        }
+      } : {})
+    }
   });
 }
 
@@ -99,7 +123,7 @@ function boundedToolOutput(tool: string, output: unknown): string {
       omittedFromModelContext: Math.max(0, result.relativePaths.length - relativePaths.length)
     }).slice(0, 12_000);
   }
-  return JSON.stringify(output).slice(0, 12_000);
+  return (JSON.stringify(output) ?? "null").slice(0, 12_000);
 }
 
 function toolEvidenceReference(result: unknown): string {
@@ -121,7 +145,7 @@ function assertSuccessfulToolResult(result: unknown): asserts result is {
 } {
   if (typeof result !== "object" || result === null ||
       (result as { state?: unknown }).state !== "succeeded" ||
-      !("output" in result)) {
+      !("output" in result) || (result as { output?: unknown }).output === undefined) {
     throw new OllamaAgentRunExecutorError(
       "AGENT_TOOL_NOT_COMPLETED",
       "The repository tool was denied, failed, uncertain, or returned no transient output. The agent will not retry it automatically."
