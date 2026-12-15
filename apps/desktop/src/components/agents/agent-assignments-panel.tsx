@@ -81,6 +81,9 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
   const selectedProjectId = selectedOperation?.scope.projectId ?? "";
   const selectedProject = projects.find(project => project.id === selectedProjectId) ?? null;
   const selectedAgentHasProjectScope = Boolean(selectedProjectId && selectedAgent?.profile.scope.projectIds.includes(selectedProjectId));
+  const selectedAgentHasRepositoryGrant = Boolean(selectedAgent &&
+    selectedAgent.profile.toolRefs.some(tool => tool === "repository.inventory" || tool === "repository.read") &&
+    selectedAgent.profile.permissionGrantRefs.length > 0);
   const selectedRoots = repositoryRoots.filter(root =>
     root.project_id === selectedProjectId && selectedRootIds.includes(root.id) && !root.revoked
   );
@@ -119,7 +122,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
 
   useEffect(() => {
     let cancelled = false;
-    if (!formOpen || !scope || !selectedProjectId || !canReadProjects || !selectedAgentHasProjectScope) {
+    if (!formOpen || !scope || !selectedProjectId || !canReadProjects || !selectedAgentHasProjectScope || !selectedAgentHasRepositoryGrant) {
       setRootsLoading(false);
       setRepositoryRoots([]);
       setSelectedRootIds([]);
@@ -146,7 +149,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
       if (!cancelled) setRootsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [formOpen, scope?.organizationId, scope?.ventureId, selectedProjectId, canReadProjects, selectedAgentHasProjectScope]);
+  }, [formOpen, scope?.organizationId, scope?.ventureId, selectedProjectId, canReadProjects, selectedAgentHasProjectScope, selectedAgentHasRepositoryGrant]);
 
   function openProposal(agent?: Agent) {
     const nextAgent = agent ?? agents[0];
@@ -312,8 +315,10 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
                   <p className="mt-1 text-xs text-slate-400">Venture-wide operation — repository access is unavailable.</p>}
                 {selectedProjectId && selectedAgent && !selectedAgentHasProjectScope &&
                   <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile is not scoped to the operation's project. Create a profile with explicit project access before assigning repository work.</p>}
+                {selectedProjectId && selectedAgentHasProjectScope && !selectedAgentHasRepositoryGrant &&
+                  <p className="mt-2 text-[10px] leading-5 text-amber-100/70">This agent profile has no founder-issued read-only repository grant. Create a new profile with repository research enabled before attaching folders.</p>}
               </div>
-              {selectedProject && selectedAgentHasProjectScope && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              {selectedProject && selectedAgentHasProjectScope && selectedAgentHasRepositoryGrant && <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <div className="text-[9px] uppercase tracking-wider text-slate-500">Repository folders available to this assignment</div>
                 {rootsLoading ? <p className="mt-2 text-xs text-slate-400">Loading registered folders…</p> :
                   repositoryRoots.length === 0 ? <p className="mt-2 text-xs text-slate-400">No active repository folders are registered for this project.</p> :
