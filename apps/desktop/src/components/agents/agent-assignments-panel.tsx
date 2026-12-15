@@ -126,6 +126,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
       return;
     }
     setRootsLoading(true);
+    setProjectLoadError("");
     void invoke<RepositoryRoot[]>("list_project_repository_roots", {
       organizationId: scope.organizationId,
       ventureId: scope.ventureId,
