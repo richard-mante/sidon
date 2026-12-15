@@ -238,6 +238,64 @@ test("agent executor failures interrupt the run, block its operation and release
   }
 });
 
+test("interruption retains the budget reservation while a tool receipt has an uncertain outcome", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, { runId, scope, workerId: "worker:uncertain-tool", leaseSeconds: 120 }, now);
+    const assignmentRow = db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)")
+      .get(runId) as { operation_id: string };
+    const payload = { organizationId: scope.organizationId, ventureId: scope.ventureId, projectId: scope.projectId, rootId: "root", rootVersion: 1, relativePaths: ["src/index.ts"] };
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: {
+        operationId: assignmentRow.operation_id,
+        scope,
+        agentRunId: runId,
+        actorType: "agent",
+        actorId: "agent:research",
+        actionClass: "B",
+        actionType: "repository.read",
+        toolRef: "repository.read",
+        risk: "low",
+        environment: "local",
+        estimatedCost: { amount: 1, currency: "USD" },
+        policyVersion: "1.0.0",
+        requestedAt: now
+      },
+      payload,
+      adapterVersion: "1.0.0",
+      budgetReservationGroupId: lease.reservationGroupId,
+      now
+    });
+    assert.equal(authorization.decision.outcome, "allow");
+    const receipt = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId,
+      payload,
+      adapterRef: "repository.read",
+      adapterVersion: "1.0.0",
+      idempotencyKey: randomUUID(),
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      now
+    });
+    assert.equal(receipt.state, "started");
+    interruptAgentRunLease(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      reason: "Worker stopped after a tool call began."
+    }, now);
+    const latestBudgetEvent = db.prepare(`
+      SELECT e.status FROM budget_reservation_events e
+      JOIN budget_reservations r ON r.id = e.reservation_id
+      WHERE r.group_id = ? ORDER BY e.sequence DESC LIMIT 1
+    `).get(lease.reservationGroupId) as { status: string };
+    assert.equal(latestBudgetEvent.status, "reserved");
+    const event = listAgentRunEvents(db, runId).find(item => item.eventType === "agent.run.interrupted");
+    assert.equal((event?.payload as { reservationHeldForReconciliation?: boolean }).reservationHeldForReconciliation, true);
+  } finally {
+    db.close();
+  }
+});
+
 test("only the live lease owner can interrupt a run", () => {
   const { db, scope, runId } = setup();
   try {
