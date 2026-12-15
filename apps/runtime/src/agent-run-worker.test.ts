@@ -18,7 +18,8 @@ import {
   claimAgentRun,
   heartbeatAgentRunLease,
   initializeAgentRunWorkerStore,
-  recoverExpiredAgentRunLease
+  recoverExpiredAgentRunLease,
+  assertAgentRunActiveForRepositoryRead
 } from "./agent-run-worker.js";
 
 const now = "2026-12-13T20:00:00.000Z";
@@ -87,7 +88,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     skills: [],
     knowledgeCollectionRefs: [],
     procedureRefs: [],
-    toolRefs: ["repository.read"],
+    toolRefs: ["repository.read", "repository.inventory"],
     permissionGrantRefs: ["grant:repository.read"],
     learningObjectives: ["Produce evidence-backed research"],
     budgetPolicyRef: "budget:research",
@@ -109,7 +110,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
       subjectType: "agent",
       subjectId: "agent:research",
       effect: "allow",
-      actionTypes: ["repository.read"],
+      actionTypes: ["repository.read", "repository.inventory"],
       toolRefs: ["repository.read"],
       riskCeiling: "critical",
       environments: [options.grantEnvironment ?? "local"],
@@ -144,7 +145,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     inputRefs: ["repository://workspace/project"],
     dependsOnAssignmentIds: [],
     acceptanceCriteria: criteria,
-    allowedToolRefs: ["repository.read"],
+    allowedToolRefs: ["repository.read", "repository.inventory"],
     permissionGrantRefs: ["grant:repository.read"],
     budgetPolicyRef: "budget:research",
     limits: {
@@ -166,6 +167,36 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   }, founder, now);
   return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
 }
+
+test("the active lease guard permits inventory only when the approved assignment allows it", () => {
+  const { db, scope, runId, assignmentId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:inventory-guard", leaseSeconds: 120
+    }, now);
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(assignmentId) as { operation_id: string }).operation_id;
+    const active = assertAgentRunActiveForRepositoryRead(db, {
+      runId,
+      actorId: "agent:research",
+      operationId,
+      toolRef: "repository.inventory",
+      scope,
+      now
+    });
+    assert.equal(active.workerId, lease.workerId);
+    assert.throws(() => assertAgentRunActiveForRepositoryRead(db, {
+      runId,
+      actorId: "agent:research",
+      operationId,
+      toolRef: "filesystem.enumerate",
+      scope,
+      now
+    }), /outside the founder-approved assignment/);
+  } finally {
+    db.close();
+  }
+});
 
 test("zero-cost runs still require budget coverage and create an auditable zero-value reservation", () => {
   const uncovered = setup({ budget: false, maxCost: 0 });
