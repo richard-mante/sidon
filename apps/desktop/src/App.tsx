@@ -1476,6 +1476,28 @@ export default function App() {
     }
   }
 
+  async function revokeAgentRepositoryGrant(agentId: string, projectId: string, grantId: string, version: number) {
+    if (busy || !selectedScope || authStatus.identity?.actorType !== "founder") return;
+    setBusy(true);
+    try {
+      await invoke("revoke_agent_repository_grant", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        agentId,
+        projectId,
+        grantId,
+        version,
+        reason: "Founder revoked repository access from the agent profile inspector."
+      });
+      await refresh(selectedScope);
+      setMessage("Repository access revoked. The grant remains in the audit history.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope"> & { projectId?: string }) {
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
@@ -2068,6 +2090,7 @@ export default function App() {
             onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
             onLearningObjectivesChange={setAgentLearningObjectives}
             onCreateAgent={createAgent}
+            onRevokeRepositoryGrant={revokeAgentRepositoryGrant}
             onCreateAssignment={createAgentAssignment}
             onDecideAssignment={decideAgentAssignment}
             onLoadAssignmentHistory={loadAgentAssignmentHistory}
