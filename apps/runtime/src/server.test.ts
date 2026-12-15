@@ -1761,3 +1761,44 @@ test("project commands create and discover projects within the selected venture"
  assert.equal(duplicate.ok, false);
  assert.equal(duplicate.error?.code, "PROJECT_SLUG_EXISTS");
 });
+
+test("founder can revoke only the matching agent's project-scoped repository grant", async () => {
+ const scope={organizationId:"founder",ventureId:"sandbox"};
+ const projectResponse=await request("projects.create",{
+  scope,name:"Revocation Project",slug:"revocation-project",description:"Repository grant revocation"
+ });
+ assert.equal(projectResponse.ok,true);
+ const projectId=(projectResponse.result as {project:{id:string}}).project.id;
+ const created=await request("agents.create",{
+  scope:{...scope,projectIds:[projectId]},
+  agentId:"agent:revocation:test",name:"Revocation Researcher",role:"researcher",
+  toolRefs:["repository.inventory","repository.read"],enableRepositoryRead:true
+ });
+ assert.equal(created.ok,true);
+ const profile=(created.result as {agent:{profile:{permissionGrantRefs:string[]}}}).agent.profile;
+ const grantId=profile.permissionGrantRefs[0];
+ assert.ok(grantId);
+ const revoked=await request("agents.repository-grants.revoke",{
+  scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
+  reason:"Repository access is no longer required."
+ });
+ assert.equal(revoked.ok,true);
+ assert.deepEqual(revoked.result,{revoked:true,grantId,version:1});
+ const inspectionDb=new Database(databasePath);
+ try {
+  const events=inspectionDb.prepare(
+   "SELECT event_type, actor_id, reason FROM permission_grant_events WHERE grant_id=? AND grant_version=1 ORDER BY sequence"
+  ).all(grantId) as Array<{event_type:string;actor_id:string;reason:string}>;
+  assert.deepEqual(events.map(event=>event.event_type),["issued","revoked"]);
+  assert.equal(events[1]?.actor_id,"founder:local");
+  assert.equal(events[1]?.reason,"Repository access is no longer required.");
+ } finally {
+  inspectionDb.close();
+ }
+ const repeated=await request("agents.repository-grants.revoke",{
+  scope,agentId:"agent:revocation:test",projectId,grantId,version:1,
+  reason:"Repeated revoke attempt."
+ });
+ assert.equal(repeated.ok,false);
+ assert.equal(repeated.error?.code,"GRANT_NOT_ACTIVE");
+});
