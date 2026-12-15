@@ -111,7 +111,7 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
       subjectId: "agent:research",
       effect: "allow",
       actionTypes: ["repository.read", "repository.inventory"],
-      toolRefs: ["repository.read"],
+      toolRefs: ["repository.read", "repository.inventory"],
       riskCeiling: "critical",
       environments: [options.grantEnvironment ?? "local"],
       requiresApproval: options.approvalRequired ?? false,
