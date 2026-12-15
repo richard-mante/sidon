@@ -148,6 +148,34 @@ test("repository executor uses only assigned roots and governed read-only tools"
   ]);
 });
 
+test("repository executor rejects conflicting versions of an assigned root", async () => {
+  const { context, calls } = createContext({
+    assignment: {
+      scope: { organizationId: "org-test", ventureId: "venture-test", projectId: "project-test" },
+      agentId: "agent:research",
+      objective: "Inspect the repository.",
+      inputRefs: [
+        `repository-root:${rootId}@1`,
+        `repository-root:${rootId}@2`
+      ],
+      allowedToolRefs: ["repository.inventory", "repository.read"],
+      acceptanceCriteria: [],
+      limits: { maxDurationSeconds: 300 }
+    }
+  });
+  const executor = createOllamaRepositoryAgentRunExecutor(generator([{
+    kind: "final",
+    summary: "No inspection was performed.",
+    evidenceRefs: []
+  }]));
+  await assert.rejects(
+    () => executor(context),
+    (error: unknown) => error instanceof OllamaAgentRunExecutorError &&
+      error.code === "AGENT_REPOSITORY_ROOT_REFERENCE_CONFLICT"
+  );
+  assert.equal(calls.length, 0);
+});
+
 test("repository executor rejects roots not attached to the approved assignment", async () => {
   const { context, calls } = createContext();
   const executor = createOllamaRepositoryAgentRunExecutor(generator([{
