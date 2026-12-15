@@ -220,7 +220,7 @@ mod tests {
         let root = temp_dir();
         let outside = temp_dir();
         fs::write(outside.join("secret.txt"), "outside").unwrap();
-        fs::symlink(&outside, root.join("linked-dir")).unwrap();
+        symlink(&outside, root.join("linked-dir")).unwrap();
         symlink(outside.join("secret.txt"), root.join("linked-file")).unwrap();
         fs::write(root.join("safe.txt"), "safe").unwrap();
         let (device, inode) = identity(&root);
