@@ -16,7 +16,7 @@ export type RepositoryReadScope = {
 };
 
 export type RepositoryBrokerClient = {
-  readFile(input: RepositoryReadScope & { relativePath: string; maxBytes?: number }): Promise<Buffer>;
+  readFile(input: RepositoryReadScope & { relativePath: string; maxBytes?: number; timeoutMs?: number }): Promise<Buffer>;
 };
 
 function validIdentifier(value: string): boolean {
@@ -121,6 +121,10 @@ export function createRepositoryBrokerClient(input: {
         throw new Error("Repository inspection file limit is invalid.");
       }
       const requestId = randomUUID();
+      const requestTimeout = request.timeoutMs ?? timeoutMs;
+      if (!Number.isInteger(requestTimeout) || requestTimeout < 1 || requestTimeout > timeoutMs) {
+        throw new Error("Repository inspection timeout is invalid.");
+      }
       const response = await requestOnce(input.socketPath, {
         version: PROTOCOL_VERSION,
         requestId,
@@ -134,7 +138,7 @@ export function createRepositoryBrokerClient(input: {
         invocationId: request.invocationId,
         relativePath: request.relativePath,
         maxBytes
-      }, timeoutMs);
+      }, requestTimeout);
       if (response.version !== PROTOCOL_VERSION || response.requestId !== requestId) {
         throw new Error("Repository broker response identity is invalid.");
       }
