@@ -82,8 +82,9 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
   const selectedProject = projects.find(project => project.id === selectedProjectId) ?? null;
   const selectedAgentHasProjectScope = Boolean(selectedProjectId && selectedAgent?.profile.scope.projectIds.includes(selectedProjectId));
   const selectedAgentHasRepositoryGrant = Boolean(selectedAgent &&
-    selectedAgent.profile.toolRefs.some(tool => tool === "repository.inventory" || tool === "repository.read") &&
-    selectedAgent.profile.permissionGrantRefs.length > 0);
+    lines(toolRefsText).some(tool => selectedAgent.profile.toolRefs.includes(tool) &&
+      (tool === "repository.inventory" || tool === "repository.read")) &&
+    lines(permissionRefsText).some(reference => selectedAgent.profile.permissionGrantRefs.includes(reference)));
   const selectedRoots = repositoryRoots.filter(root =>
     root.project_id === selectedProjectId && selectedRootIds.includes(root.id) && !root.revoked
   );
