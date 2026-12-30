@@ -134,7 +134,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, type AgentRunLease } from "./agent-run-worker.js";
+import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
 
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
@@ -227,16 +227,30 @@ export function startAgentRunWorker(
     heartbeatIntervalMs?: number;
     supportedTaskTypes?: AgentRunRecord["taskType"][];
     requirePinnedModelProfile?: boolean;
+    recoveryBatchSize?: number;
   }
 ): { stop: () => void; done: Promise<void> } {
   if (agentWorkerLoops.has(server)) throw new Error("An agent run worker is already active for this runtime.");
+  const db = runtimeDatabases.get(server);
+  if (!db) throw new Error("The runtime agent worker context is unavailable.");
   const controller = new AbortController();
   const pollIntervalMs = input.pollIntervalMs ?? 1500;
+  const recoveryBatchSize = input.recoveryBatchSize ?? 20;
   if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 100 || pollIntervalMs > 60_000) {
     throw new Error("Agent worker polling interval must be between 100 and 60000 milliseconds.");
   }
+  if (!Number.isInteger(recoveryBatchSize) || recoveryBatchSize < 1 || recoveryBatchSize > 100) {
+    throw new Error("Agent worker recovery batch size must be between 1 and 100.");
+  }
+  let lastRecoveryWarningAt = 0;
   const done = (async () => {
     while (!controller.signal.aborted) {
+      const recovery = recoverExpiredAgentRunLeases(db, recoveryBatchSize);
+      if (recovery.failed.length > 0 && Date.now() - lastRecoveryWarningAt >= 60_000) {
+        const codes = [...new Set(recovery.failed.map(item => item.code))].join(", ");
+        process.stderr.write(`SIDON deferred recovery of ${recovery.failed.length} expired agent run lease(s) (${codes}).\n`);
+        lastRecoveryWarningAt = Date.now();
+      }
       const result = await runNextAgentRun(server, { ...input, signal: controller.signal });
       if (result.state === "idle") {
         await new Promise<void>(resolve => {
