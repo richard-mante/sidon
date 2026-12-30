@@ -1055,3 +1055,53 @@ export function recoverExpiredAgentRunLease(
   });
   return transaction.immediate();
 }
+
+
+export type AgentRunRecoverySweepResult = {
+  scanned: number;
+  recoveredRunIds: string[];
+  failed: Array<{ runId: string; code: string }>;
+};
+
+/**
+ * Reconciles a bounded batch of expired leases. Recovery is conservative:
+ * uncertain tool receipts retain their reservation and every recovered run
+ * is interrupted for founder reconciliation rather than automatically retried.
+ */
+export function recoverExpiredAgentRunLeases(
+  db: Database.Database,
+  limit = 20,
+  now = new Date().toISOString()
+): AgentRunRecoverySweepResult {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new AgentRunWorkerError("INVALID_RECOVERY_BATCH_SIZE", "Lease recovery batches must be between 1 and 100 runs.");
+  }
+  if (!Number.isFinite(Date.parse(now))) {
+    throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The recovery timestamp must be a valid ISO timestamp.");
+  }
+
+  const expired = db.prepare(`
+    SELECT run_id
+    FROM agent_run_leases
+    WHERE released_at IS NULL AND expires_at <= ?
+    ORDER BY expires_at ASC, run_id ASC
+    LIMIT ?
+  `).all(now, limit) as Array<{ run_id: string }>;
+
+  const recoveredRunIds: string[] = [];
+  const failed: Array<{ runId: string; code: string }> = [];
+  for (const row of expired) {
+    const runId = String(row.run_id);
+    try {
+      const result = recoverExpiredAgentRunLease(db, runId, now);
+      if (result.recovered) recoveredRunIds.push(runId);
+    } catch (error) {
+      failed.push({
+        runId,
+        code: error instanceof AgentRunWorkerError ? error.code : "LEASE_RECOVERY_FAILED"
+      });
+    }
+  }
+
+  return { scanned: expired.length, recoveredRunIds, failed };
+}

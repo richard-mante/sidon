@@ -20,6 +20,7 @@ import {
   heartbeatAgentRunLease,
   initializeAgentRunWorkerStore,
   recoverExpiredAgentRunLease,
+  recoverExpiredAgentRunLeases,
   assertAgentRunActiveForRepositoryRead,
   submitAgentRunForVerification,
   recordAgentRunVerification,
@@ -1106,6 +1107,36 @@ test("queued agent runs pin the exact model profile version assigned at creation
       scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" },
       taskType: "agentic_coding"
     })?.version, 2);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("runtime recovery sweep reconciles expired leases in a bounded batch", () => {
+  const { db, scope, runId } = setup();
+  try {
+    claimAgentRun(db, {
+      runId,
+      scope,
+      workerId: "worker:recovery-sweep",
+      leaseSeconds: 10
+    }, now);
+
+    const recovered = recoverExpiredAgentRunLeases(db, 20, "2026-12-13T20:00:11.000Z");
+    assert.equal(recovered.scanned, 1);
+    assert.deepEqual(recovered.recoveredRunIds, [runId]);
+    assert.deepEqual(recovered.failed, []);
+    assert.equal(getAgentRun(db, runId)?.status, "interrupted");
+
+    const replay = recoverExpiredAgentRunLeases(db, 20, "2026-12-13T20:00:12.000Z");
+    assert.equal(replay.scanned, 0);
+    assert.deepEqual(replay.recoveredRunIds, []);
+
+    assert.throws(
+      () => recoverExpiredAgentRunLeases(db, 0, "2026-12-13T20:00:12.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "INVALID_RECOVERY_BATCH_SIZE"
+    );
   } finally {
     db.close();
   }
