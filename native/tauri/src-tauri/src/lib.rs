@@ -328,6 +328,30 @@ fn list_ollama_models(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn create_model_profile(state: State<'_, AppState>, payload: Value) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("model.profiles.create", payload)
+}
+
+#[tauri::command]
+fn list_model_profiles(state: State<'_, AppState>) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("model.profiles.list", json!({}))
+}
+
+#[tauri::command]
+fn assign_agent_model_profile(state: State<'_, AppState>, payload: Value) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("model.agents.assign", payload)
+}
+
+#[tauri::command]
+fn list_agent_model_assignments(state: State<'_, AppState>, payload: Value) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    runtime.request("model.agents.assignments.list", payload)
+}
+
+#[tauri::command]
 fn list_scopes(state: State<'_, AppState>) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
     runtime.request("scopes.list", Value::Null)
@@ -2297,6 +2321,10 @@ pub fn run() {
             remove_nvidia_api_key,
             get_ollama_status,
             list_ollama_models,
+            create_model_profile,
+            list_model_profiles,
+            assign_agent_model_profile,
+            list_agent_model_assignments,
             list_scopes,
             list_workspaces,
             create_conversation,
