@@ -23,7 +23,7 @@ function createDatabase(): Database.Database {
     profileVersion: 1,
     name: "Research Agent",
     role: "Research",
-    lifecycle: "active",
+    lifecycle: "proposed",
     scope: { organizationId: "org-1", ventureIds: ["venture-1"], projectIds: [] },
     skills: [],
     knowledgeCollectionRefs: [],
