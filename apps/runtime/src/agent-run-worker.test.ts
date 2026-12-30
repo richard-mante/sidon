@@ -263,6 +263,38 @@ test("model worker leaves unconfigured and unsupported queued runs untouched", a
   }
 });
 
+test("worker waits for an aborted executor to unwind before returning", async () => {
+  const { db, runId } = setup();
+  const controller = new AbortController();
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  let executorSettled = false;
+  try {
+    const running = runNextQueuedAgentRun(db, {
+      workerId: "worker:abort-unwind",
+      signal: controller.signal,
+      execute: async context => {
+        markStarted();
+        await new Promise<void>(resolve => {
+          if (context.signal.aborted) resolve();
+          else context.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        executorSettled = true;
+        return { summary: "Cancelled before completion.", evidenceRefs: [] };
+      },
+      invokeTool: async () => { throw new Error("No tool call expected."); }
+    });
+    await started;
+    controller.abort(new Error("Test shutdown"));
+    const result = await running;
+    assert.equal(result.state, "interrupted");
+    assert.equal(result.runId, runId);
+    assert.equal(executorSettled, true);
+  } finally {
+    db.close();
+  }
+});
+
 test("agent worker hands successful execution evidence to independent verification", async () => {
   const { db, runId } = setup();
   try {

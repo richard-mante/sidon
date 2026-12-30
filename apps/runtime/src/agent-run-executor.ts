@@ -164,8 +164,9 @@ export async function runNextQueuedAgentRun(
     }, heartbeatIntervalMs);
     heartbeat.unref?.();
 
+    let execution: Promise<AgentRunExecutionResult> | undefined;
     try {
-      const execution = input.execute({
+      execution = input.execute({
         run: lease.run,
         assignment,
         agent: registered.profile,
@@ -195,6 +196,11 @@ export async function runNextQueuedAgentRun(
       });
       return { state: "verifying", runId: handoff.runId, evidenceCount: handoff.evidenceCount };
     } catch (error) {
+      if (controller.signal.aborted && execution) {
+        // Executors must honor AbortSignal. Await their unwind before the runtime
+        // closes the database or releases native broker resources.
+        await execution.catch(() => undefined);
+      }
       const code = errorCode(error);
       try {
         interruptAgentRunLease(db, {
