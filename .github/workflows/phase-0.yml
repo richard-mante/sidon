@@ -1,12 +1,23 @@
-name: Phase 0 checks
+name: SIDON verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, "implementation/**", "fix/**"]
+    branches:
+      - main
+      - development
+      - "implementation/**"
+      - "fix/**"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - development
+
+permissions:
+  contents: read
+
 jobs:
-  runtime:
+  javascript:
+    name: JavaScript tests, types and builds
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -16,25 +27,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @sidon/runtime test
-      - run: pnpm --filter @sidon/runtime typecheck
-  desktop:
+      - name: Run all workspace tests
+        run: pnpm test
+      - name: Typecheck all workspace packages
+        run: pnpm typecheck
+      - name: Build runtime and desktop
+        run: pnpm build
+
+  native:
+    name: Tauri native compilation
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: native/tauri/src-tauri
       - uses: pnpm/action-setup@v4
         with:
           version: 12.26.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: pnpm
       - name: Install Tauri Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file pkg-config libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @sidon/desktop build
-      - run: cargo check --manifest-path native/tauri/src-tauri/Cargo.toml
+      - name: Check native Rust application
+        run: cargo check --manifest-path native/tauri/src-tauri/Cargo.toml
