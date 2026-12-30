@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { policyActionRequestSchema, type PolicyActionRequest } from "@sidon/contracts";
 import type { PolicyDecision } from "@sidon/domain";
@@ -31,6 +31,35 @@ export type ToolAuthorizationResult = {
   decision: PolicyDecision;
   replayed: boolean;
 };
+
+export function initializeAgentRunEvidenceStore(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_run_evidence (
+      receipt_id TEXT PRIMARY KEY REFERENCES tool_invocation_receipts(id),
+      run_id TEXT NOT NULL REFERENCES agent_runs(id),
+      assignment_id TEXT NOT NULL REFERENCES agent_assignments(id),
+      organization_id TEXT NOT NULL,
+      venture_id TEXT NOT NULL,
+      project_id TEXT,
+      tool_ref TEXT NOT NULL,
+      adapter_version TEXT NOT NULL,
+      payload_digest TEXT NOT NULL CHECK(length(payload_digest) = 64),
+      output_digest TEXT NOT NULL CHECK(length(output_digest) = 64),
+      evidence_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS agent_run_evidence_run_idx
+      ON agent_run_evidence(run_id, created_at, receipt_id);
+    CREATE TRIGGER IF NOT EXISTS agent_run_evidence_no_update
+      BEFORE UPDATE ON agent_run_evidence BEGIN
+        SELECT RAISE(ABORT, 'agent run evidence is immutable');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_run_evidence_no_delete
+      BEFORE DELETE ON agent_run_evidence BEGIN
+        SELECT RAISE(ABORT, 'agent run evidence is immutable');
+      END;
+  `);
+}
 
 export function initializeToolInvocationBroker(db: Database.Database): void {
   db.exec(`
@@ -134,6 +163,7 @@ export function initializeToolInvocationBroker(db: Database.Database): void {
         SELECT RAISE(ABORT, 'tool action authorization events are append-only');
       END;
   `);
+  initializeAgentRunEvidenceStore(db);
   const authorizationColumns = db.prepare("PRAGMA table_info(tool_action_authorizations)").all() as Array<{ name: string }>;
   if (!authorizationColumns.some((column) => column.name === "payload_json")) {
     db.exec("ALTER TABLE tool_action_authorizations ADD COLUMN payload_json TEXT");
@@ -712,8 +742,13 @@ export function completeToolInvocation(
     throw new ToolAuthorizationError("INVALID_ERROR_CODE", "Invocation error codes must contain 1–128 characters.");
   }
   const transaction = db.transaction(() => {
-    const row = db.prepare("SELECT state FROM tool_invocation_receipts WHERE id = ?")
-      .get(input.receiptId) as Row | undefined;
+    const row = db.prepare(`
+      SELECT r.state, r.authorization_id, r.payload_digest, r.adapter_ref, r.adapter_version,
+        a.request_json
+      FROM tool_invocation_receipts r
+      JOIN tool_action_authorizations a ON a.id = r.authorization_id
+      WHERE r.id = ?
+    `).get(input.receiptId) as Row | undefined;
     if (!row) throw new ToolAuthorizationError("INVOCATION_RECEIPT_NOT_FOUND", "The invocation receipt does not exist.");
     if (row.state !== "started") {
       throw new ToolAuthorizationError("INVOCATION_NOT_ACTIVE", "Only a started invocation can be completed directly.");
@@ -734,6 +769,58 @@ export function completeToolInvocation(
       JSON.stringify({ errorCode: input.errorCode ?? null, receiptBytes: Buffer.byteLength(receiptJson, "utf8") }),
       input.now
     );
+
+    if (input.outcome === "succeeded") {
+      let request: PolicyActionRequest;
+      try {
+        request = policyActionRequestSchema.parse(JSON.parse(String(row.request_json)));
+      } catch {
+        throw new ToolAuthorizationError("INVOCATION_CONTEXT_INVALID", "The successful invocation has an invalid trusted request context.");
+      }
+      if (request.actorType === "agent" && request.agentRunId) {
+        const run = db.prepare(`
+          SELECT assignment_id, organization_id, venture_id, project_id
+          FROM agent_runs WHERE id = ?
+        `).get(request.agentRunId) as Row | undefined;
+        const assignment = run
+          ? db.prepare("SELECT agent_id, operation_id, organization_id, venture_id, project_id FROM agent_assignments WHERE id = ?")
+              .get(String(run.assignment_id)) as Row | undefined
+          : undefined;
+        if (!run || !assignment ||
+            String(run.organization_id) !== request.scope.organizationId ||
+            String(run.venture_id) !== request.scope.ventureId ||
+            (String(run.project_id ?? "") || undefined) !== request.scope.projectId ||
+            String(assignment.organization_id) !== request.scope.organizationId ||
+            String(assignment.venture_id) !== request.scope.ventureId ||
+            (String(assignment.project_id ?? "") || undefined) !== request.scope.projectId ||
+            String(assignment.agent_id) !== request.actorId ||
+            String(assignment.operation_id) !== request.operationId ||
+            String(row.adapter_ref) !== request.toolRef ||
+            String(row.payload_digest) !== request.payloadDigest) {
+          throw new ToolAuthorizationError("EVIDENCE_SCOPE_MISMATCH", "The successful agent tool receipt does not match its run, assignment, scope or approved payload.");
+        }
+        const outputDigest = createHash("sha256").update(receiptJson, "utf8").digest("hex");
+        db.prepare(`
+          INSERT INTO agent_run_evidence(
+            receipt_id, run_id, assignment_id, organization_id, venture_id, project_id,
+            tool_ref, adapter_version, payload_digest, output_digest, evidence_json, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          input.receiptId,
+          request.agentRunId,
+          String(run.assignment_id),
+          request.scope.organizationId,
+          request.scope.ventureId,
+          request.scope.projectId ?? null,
+          request.toolRef,
+          String(row.adapter_version),
+          String(row.payload_digest),
+          outputDigest,
+          receiptJson,
+          input.now
+        );
+      }
+    }
   });
   transaction.immediate();
 }
