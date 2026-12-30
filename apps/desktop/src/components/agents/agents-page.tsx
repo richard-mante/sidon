@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
-import type { Agent, AgentAssignment, AgentAssignmentEvent, Health, Operation } from "@/app/contracts";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { Agent, AgentAssignment, AgentAssignmentEvent, Health, Operation, Scope } from "@/app/contracts";
 import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { AgentAssignmentsPanel } from "@/components/agents/agent-assignments-panel";
 import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
@@ -10,6 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
+type Project = { id: string; name: string; status: "active" | "archived" };
+type ProjectListResponse = { projects: Project[] };
+type AssignmentDraft = Omit<AgentAssignmentCreateCommand, "scope"> & { projectId?: string };
+type RepositoryGrant = { grantId: string; version: number; projectId: string; expiresAt: string; status: "active" | "revoked" | "expired" };
+
 type AgentsPageProps = {
   agents: Agent[];
   assignments: AgentAssignment[];
@@ -17,6 +23,9 @@ type AgentsPageProps = {
   busy: boolean;
   health: Health | null;
   hasScope: boolean;
+  scope: Scope | null;
+  canReadProjects: boolean;
+  canIssueRepositoryGrants: boolean;
   canManage: boolean;
   formOpen: boolean;
   agentId: string;
@@ -31,8 +40,9 @@ type AgentsPageProps = {
   onRoleChange: (value: string) => void;
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
-  onCreateAgent: (event: FormEvent<HTMLFormElement>) => void;
-  onCreateAssignment: (input: Omit<AgentAssignmentCreateCommand, "scope">) => Promise<void>;
+  onCreateAgent: (event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) => void;
+  onRevokeRepositoryGrant: (agentId: string, projectId: string, grantId: string, version: number) => Promise<boolean>;
+  onCreateAssignment: (input: AssignmentDraft) => Promise<void>;
   onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
   onRefresh: () => void;
@@ -44,7 +54,75 @@ export function AgentsPage(props: AgentsPageProps) {
   const [lifecycleFilter, setLifecycleFilter] = useState("all");
   const [familyFilter, setFamilyFilter] = useState("all");
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [repositoryGrants, setRepositoryGrants] = useState<RepositoryGrant[]>([]);
+  const [repositoryGrantsError, setRepositoryGrantsError] = useState("");
+  const [repositoryGrantsLoading, setRepositoryGrantsLoading] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [enableRepositoryRead, setEnableRepositoryRead] = useState(false);
+  const [projectLoadError, setProjectLoadError] = useState("");
   const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
+
+  useEffect(() => {
+    if (selectedProjectIds.length === 0) setEnableRepositoryRead(false);
+  }, [selectedProjectIds]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const agentId = selectedAgent?.profile.agentId;
+    if (!agentId || !props.scope || !props.canReadProjects) {
+      setRepositoryGrants([]);
+      setRepositoryGrantsError("");
+      setRepositoryGrantsLoading(false);
+      return;
+    }
+    setRepositoryGrants([]);
+    setRepositoryGrantsLoading(true);
+    setRepositoryGrantsError("");
+    void invoke<{ grants: RepositoryGrant[] }>("list_agent_repository_grants", {
+      organizationId: props.scope.organizationId,
+      ventureId: props.scope.ventureId,
+      agentId
+    }).then(result => {
+      if (!cancelled) setRepositoryGrants(result.grants);
+    }).catch(error => {
+      if (!cancelled) {
+        setRepositoryGrants([]);
+        setRepositoryGrantsError(error instanceof Error ? error.message : String(error));
+      }
+    }).finally(() => {
+      if (!cancelled) setRepositoryGrantsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [selectedAgent?.profile.agentId, props.scope?.organizationId, props.scope?.ventureId, props.canReadProjects]);
+
+
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!props.formOpen || !props.scope || !props.canReadProjects) {
+      setProjects([]);
+      setSelectedProjectIds([]);
+      setEnableRepositoryRead(false);
+      return;
+    }
+    setSelectedProjectIds([]);
+    setEnableRepositoryRead(false);
+    setProjectLoadError("");
+    void invoke<ProjectListResponse>("list_projects", {
+      organizationId: props.scope.organizationId,
+      ventureId: props.scope.ventureId,
+      includeArchived: false
+    }).then(response => {
+      if (!cancelled) setProjects(response.projects.filter(project => project.status === "active"));
+    }).catch(error => {
+      if (!cancelled) {
+        setProjects([]);
+        setProjectLoadError(error instanceof Error ? error.message : String(error));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [props.formOpen, props.scope?.organizationId, props.scope?.ventureId, props.canReadProjects]);
   const families = useMemo(() => [...new Set(agents.map(agent => {
     const template = agent.profile.templateRef && agentLibrary.find(item => item.id === agent.profile.templateRef?.id);
     return template?.category ?? "Custom";
@@ -81,6 +159,8 @@ export function AgentsPage(props: AgentsPageProps) {
         health={Boolean(health)}
         canManage={canManage}
         hasScope={hasScope}
+        scope={props.scope}
+        canReadProjects={props.canReadProjects}
         onCreate={props.onCreateAssignment}
         onDecide={props.onDecideAssignment}
         onLoadHistory={props.onLoadAssignmentHistory}
@@ -114,7 +194,7 @@ export function AgentsPage(props: AgentsPageProps) {
             <SheetDescription>Register an immutable first profile version for the selected venture.</SheetDescription>
           </SheetHeader>
           <SheetBody>
-            <form className="sidon-drawer-form" onSubmit={props.onCreateAgent}>
+            <form className="sidon-drawer-form" onSubmit={event => props.onCreateAgent(event, selectedProjectIds, enableRepositoryRead)}>
               <div className="workspace-form-grid">
                 <Label>Agent ID<Input value={agentId} onChange={event => props.onAgentIdChange(event.target.value)} placeholder="agent:research:market" maxLength={128} required /></Label>
                 <Label>Display name<Input value={name} onChange={event => props.onNameChange(event.target.value)} placeholder="Market Research Analyst" maxLength={160} required /></Label>
@@ -122,7 +202,24 @@ export function AgentsPage(props: AgentsPageProps) {
                 <Label>Budget policy reference (optional)<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Add after configuring a budget policy" maxLength={128} /></Label>
               </div>
               <Label>Learning objectives (one per line)<Textarea value={learningObjectives} onChange={event => props.onLearningObjectivesChange(event.target.value)} rows={5} maxLength={10000} placeholder={"Produce evidence-backed market research\nIdentify competitor positioning"} /></Label>
-              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment; permissions and tools are not granted by creating a profile.</div>
+              <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <div><span className="text-xs font-medium text-slate-200">Project scope</span><p className="mt-1 text-[10px] leading-5 text-slate-500">Select the projects this agent profile is allowed to work in. Repository folders can then be attached to individual assignments.</p></div>
+                {!props.canReadProjects ? <p className="text-[10px] text-slate-500">Project access is unavailable for your current role.</p> :
+                  projects.length === 0 ? <p className="text-[10px] text-slate-500">No active projects are available in this venture.</p> :
+                  projects.map(project => <label key={project.id} className="flex items-center gap-2 text-xs text-slate-300">
+                    <input type="checkbox" checked={selectedProjectIds.includes(project.id)} disabled={!selectedProjectIds.includes(project.id) && selectedProjectIds.length >= 200} onChange={event => setSelectedProjectIds(current => event.target.checked ? [...current, project.id] : current.filter(id => id !== project.id))} />
+                    {project.name}
+                  </label>)}
+                {projectLoadError && <p role="alert" className="text-[10px] text-rose-200">{projectLoadError}</p>}
+              </section>
+              <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <label className="flex items-start gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={enableRepositoryRead} disabled={selectedProjectIds.length === 0 || !props.canReadProjects || !props.canIssueRepositoryGrants} onChange={event => setEnableRepositoryRead(event.target.checked)} />
+                  <span><strong className="font-medium text-slate-200">Allow read-only repository research</strong><span className="mt-1 block text-[10px] leading-5 text-slate-500">Issues project-scoped grants for repository inventory and file reading only. Grants expire after 90 days. The agent still needs an approved assignment and explicitly selected repository folders.</span></span>
+                </label>
+                {!props.canIssueRepositoryGrants && <p className="text-[10px] text-slate-500">Only a founder can issue the time-limited repository permission grant.</p>}
+              </section>
+              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
             </form>
           </SheetBody>
@@ -178,6 +275,29 @@ export function AgentsPage(props: AgentsPageProps) {
                 {selectedAgent.profile.mission && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">MISSION</span><p>{selectedAgent.profile.mission}</p></section>}
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">RESPONSIBILITIES</span>{selectedAgent.profile.responsibilities?.length ? <ul>{selectedAgent.profile.responsibilities.map(item => <li key={item}>{item}</li>)}</ul> : <p>No responsibilities recorded.</p>}</section>
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">CAPABILITY REFERENCES</span><div className="grid grid-cols-3 gap-2"><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.skills.length}</strong><small className="text-[9px] text-slate-500">Skills</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.toolRefs.length}</strong><small className="text-[9px] text-slate-500">Tools</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.knowledgeCollectionRefs.length}</strong><small className="text-[9px] text-slate-500">Knowledge</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.permissionGrantRefs.length}</strong><small className="text-[9px] text-slate-500">Permissions</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.procedureRefs.length}</strong><small className="text-[9px] text-slate-500">Procedures</small></div></div></section>
+                {selectedAgent.profile.permissionGrantRefs.length > 0 && <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                  <div className="flex items-center justify-between gap-2"><span className="text-[9px] tracking-[.16em] text-slate-500">REPOSITORY ACCESS</span><span className="text-[10px] text-slate-500">{repositoryGrants.length} grants</span></div>
+                  {repositoryGrantsLoading ? <p className="text-xs text-slate-500">Loading grant status…</p> : repositoryGrantsError ? <p className="text-xs text-rose-300">{repositoryGrantsError}</p> : repositoryGrants.length === 0 ? <p className="text-xs text-slate-500">No project-scoped repository grants found.</p> : repositoryGrants.map(grant => (
+                    <div key={grant.grantId + ":" + grant.version} className="grid gap-2 rounded-md border border-white/10 p-2">
+                      <div className="flex items-center justify-between gap-2"><strong className="text-xs">{grant.projectId}</strong><span className={grant.status === "active" ? "text-[10px] text-emerald-300" : "text-[10px] text-slate-500"}>{grant.status}</span></div>
+                      <small className="text-[10px] text-slate-500">Expires {new Date(grant.expiresAt).toLocaleDateString()} · v{grant.version}</small>
+                      {grant.status === "active" && props.canIssueRepositoryGrants && <Button variant="outline" className="w-full" disabled={busy} onClick={() => {
+                        if (window.confirm("Revoke this agent's read-only repository access for the selected project? This takes effect immediately.")) {
+                          void props.onRevokeRepositoryGrant(selectedAgent.profile.agentId, grant.projectId, grant.grantId, grant.version).then(revoked => {
+                            if (revoked) {
+                              setRepositoryGrants(current => current.map(item =>
+                                item.grantId === grant.grantId && item.version === grant.version
+                                  ? { ...item, status: "revoked" }
+                                  : item
+                              ));
+                            }
+                          });
+                        }
+                      }}>Revoke repository access</Button>}
+                    </div>
+                  ))}
+                  {!props.canIssueRepositoryGrants && <p className="text-[10px] text-slate-500">Only the founder can revoke repository grants.</p>}
+                </section>}
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">VENTURE SCOPE</span><p>{selectedAgent.profile.scope.ventureIds.length} venture references · {selectedAgent.profile.scope.projectIds.length} project references</p></section>
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">LEARNING OBJECTIVES</span>{selectedAgent.profile.learningObjectives.length ? <ul>{selectedAgent.profile.learningObjectives.map(item => <li key={item}>{item}</li>)}</ul> : <p>No learning objectives recorded.</p>}</section>
                 {selectedAgent.profile.budgetPolicyRef && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">BUDGET POLICY REFERENCE</span><strong>{selectedAgent.profile.budgetPolicyRef}</strong></section>}

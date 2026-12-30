@@ -964,7 +964,7 @@ export default function App() {
     }
   }
 
-  async function createOperation(event: FormEvent<HTMLFormElement>) {
+  async function createOperation(event: FormEvent<HTMLFormElement>, projectId?: string) {
     event.preventDefault();
     if (busy || !selectedScope || !workspacePermissions.includes("operation.create")) return;
     const parsed = operationInputSchema.safeParse({ objective, category, priority });
@@ -977,6 +977,7 @@ export default function App() {
         priority: parsed.data.priority,
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
+        projectId,
         idempotencyKey: crypto.randomUUID()
       });
       setObjective("");
@@ -1424,7 +1425,7 @@ export default function App() {
     setAgentFormOpen(true);
   }
 
-  async function createAgent(event: FormEvent<HTMLFormElement>) {
+  async function createAgent(event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) {
     event.preventDefault();
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     const learningObjectives = agentLearningObjectives.split("\n").map(value => value.trim()).filter(Boolean);
@@ -1444,6 +1445,10 @@ export default function App() {
       await invoke("create_agent", {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
+        projectIds,
+        enableRepositoryRead,
+        toolRefs: enableRepositoryRead ? ["repository.inventory", "repository.read"] : [],
+        permissionGrantRefs: [],
         agentId: parsed.data.agentId,
         name: parsed.data.name,
         role: parsed.data.role,
@@ -1471,14 +1476,40 @@ export default function App() {
     }
   }
 
-  async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope">) {
+  async function revokeAgentRepositoryGrant(agentId: string, projectId: string, grantId: string, version: number): Promise<boolean> {
+    if (busy || !selectedScope || authStatus?.identity?.actorType !== "founder") return false;
+    setBusy(true);
+    try {
+      await invoke("revoke_agent_repository_grant", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        agentId,
+        projectId,
+        grantId,
+        version,
+        reason: "Founder revoked repository access from the agent profile inspector."
+      });
+      await refresh(selectedScope);
+      setMessage("Repository access revoked. The grant remains in the audit history.");
+      return true;
+    } catch (error) {
+      setMessage(String(error));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createAgentAssignment(input: Omit<AgentAssignmentCreateCommand, "scope"> & { projectId?: string }) {
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage")) return;
     setBusy(true);
     try {
+      const { projectId, ...assignment } = input;
       const result = await invoke<{ assignment: AgentAssignment; replayed: boolean }>("create_agent_assignment", {
         organizationId: selectedScope.organizationId,
         ventureId: selectedScope.ventureId,
-        assignment: input
+        projectId,
+        assignment
       });
       setAgentAssignments(previous => [result.assignment, ...previous.filter(item => item.id !== result.assignment.id)]);
       setMessage(result.replayed ? "This assignment proposal was already recorded." : "Assignment proposal saved. It is awaiting your review; no agent run has started.");
@@ -2043,6 +2074,9 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            scope={selectedScope}
+            canReadProjects={workspacePermissions.includes("project.read")}
+            canIssueRepositoryGrants={authStatus?.identity?.actorType === "founder"}
             canManage={workspacePermissions.includes("agent.manage")}
             formOpen={agentFormOpen}
             agentId={agentId}
@@ -2058,6 +2092,7 @@ export default function App() {
             onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
             onLearningObjectivesChange={setAgentLearningObjectives}
             onCreateAgent={createAgent}
+            onRevokeRepositoryGrant={revokeAgentRepositoryGrant}
             onCreateAssignment={createAgentAssignment}
             onDecideAssignment={decideAgentAssignment}
             onLoadAssignmentHistory={loadAgentAssignmentHistory}
@@ -2069,6 +2104,8 @@ export default function App() {
             busy={busy}
             health={health}
             hasScope={Boolean(selectedScope)}
+            scope={selectedScope}
+            canReadProjects={workspacePermissions.includes("project.read")}
             canCreateOperation={workspacePermissions.includes("operation.create")}
             formOpen={operationFormOpen}
             objective={objective}
