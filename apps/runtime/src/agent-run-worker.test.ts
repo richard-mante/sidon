@@ -558,6 +558,15 @@ test("only an independent founder can complete a run after every mandatory crite
     }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
       error instanceof AgentRunWorkerError && error.code === "MANDATORY_CRITERIA_FAILED");
     assert.equal(getAgentRun(db, runId)?.status, "verifying");
+    assert.throws(() => recordAgentRunVerification(db, {
+      ...verification,
+      criteriaResults: [{
+        criterionId: "deliverable",
+        passed: true,
+        evidenceRefs: ["sidon:tool-receipt:00000000-0000-4000-8000-000000000099"]
+      }]
+    }, "2026-12-13T20:00:30.000Z"), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "VERIFICATION_EVIDENCE_NOT_SUBMITTED");
 
     const result = recordAgentRunVerification(db, verification, "2026-12-13T20:00:30.000Z");
     assert.equal(result.status, "completed");
@@ -991,6 +1000,10 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
     assert.equal(evidence.tool_ref, "repository.read");
     assert.match(evidence.payload_digest, /^[a-f0-9]{64}$/);
     assert.match(evidence.output_digest, /^[a-f0-9]{64}$/);
+    assert.throws(
+      () => db.prepare("UPDATE agent_run_evidence SET evidence_json = '{}' WHERE receipt_id = ?").run(receiptId),
+      /agent run evidence is immutable/
+    );
 
     const handoff = submitAgentRunForVerification(db, {
       runId,

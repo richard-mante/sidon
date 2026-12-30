@@ -783,13 +783,16 @@ export function completeToolInvocation(
           FROM agent_runs WHERE id = ?
         `).get(request.agentRunId) as Row | undefined;
         const assignment = run
-          ? db.prepare("SELECT agent_id, operation_id FROM agent_assignments WHERE id = ?")
+          ? db.prepare("SELECT agent_id, operation_id, organization_id, venture_id, project_id FROM agent_assignments WHERE id = ?")
               .get(String(run.assignment_id)) as Row | undefined
           : undefined;
         if (!run || !assignment ||
             String(run.organization_id) !== request.scope.organizationId ||
             String(run.venture_id) !== request.scope.ventureId ||
             (String(run.project_id ?? "") || undefined) !== request.scope.projectId ||
+            String(assignment.organization_id) !== request.scope.organizationId ||
+            String(assignment.venture_id) !== request.scope.ventureId ||
+            (String(assignment.project_id ?? "") || undefined) !== request.scope.projectId ||
             String(assignment.agent_id) !== request.actorId ||
             String(assignment.operation_id) !== request.operationId ||
             String(row.adapter_ref) !== request.toolRef ||
