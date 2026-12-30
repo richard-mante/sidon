@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { AgentAssignment, AgentAssignmentEvent, Operation, Agent, Scope } from "@/app/contracts";
+import type { AgentAssignment, AgentAssignmentEvent, AgentRun, AgentRunEvent, Operation, Agent, Scope } from "@/app/contracts";
 import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ type Props = {
   agents: Agent[];
   operations: Operation[];
   assignments: AgentAssignment[];
+  runs: AgentRun[];
   busy: boolean;
   health: boolean;
   canManage: boolean;
@@ -33,6 +34,9 @@ type Props = {
   onCreate: (input: AssignmentDraft) => Promise<void>;
   onDecide: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
+  onCreateRun: (assignment: AgentAssignment) => Promise<void>;
+  onLoadRunHistory: (run: AgentRun) => Promise<AgentRunEvent[]>;
+  onVerifyRun: (run: AgentRun, decision: "approve" | "reject", summary: string, criteriaResults: Array<{ criterionId: string; passed: boolean; evidenceRefs: string[] }>) => Promise<void>;
 };
 
 function lines(value: string): string[] {
@@ -45,7 +49,7 @@ function formatDate(value?: string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-export function AgentAssignmentsPanel({ agents, operations, assignments, busy, health, canManage, hasScope, scope, canReadProjects, onCreate, onDecide, onLoadHistory }: Props) {
+export function AgentAssignmentsPanel({ agents, operations, assignments, runs, busy, health, canManage, hasScope, scope, canReadProjects, onCreate, onDecide, onLoadHistory, onCreateRun, onLoadRunHistory, onVerifyRun }: Props) {
   const [formOpen, setFormOpen] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -71,11 +75,24 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
   const [history, setHistory] = useState<AgentAssignmentEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [runHistory, setRunHistory] = useState<AgentRunEvent[]>([]);
+  const [runHistoryLoading, setRunHistoryLoading] = useState(false);
+  const [runHistoryError, setRunHistoryError] = useState("");
+  const [verificationSummary, setVerificationSummary] = useState("");
+  const [criterionResults, setCriterionResults] = useState<Record<string, boolean>>({});
+  const [criterionEvidence, setCriterionEvidence] = useState<Record<string, string>>({});
+  const [verificationBusy, setVerificationBusy] = useState(false);
 
   const eligibleOperations = useMemo(() => operations.filter(operation =>
     ["classified", "planning", "awaiting_approval", "ready"].includes(operation.status) &&
     Boolean(operation.procedure) && operation.acceptanceCriteria.length > 0
   ), [operations]);
+  const selectedRun = runs.find(run => run.id === selectedRunId) ?? null;
+  const selectedRunAssignment = selectedRun ? assignments.find(item => item.id === selectedRun.assignmentId) ?? null : null;
+  const selectedRunHandoff = runHistory.find(event => event.eventType === "agent.run.verifying");
+  const selectedRunHandoffPayload = selectedRunHandoff?.payload as { summary?: string; evidenceRefs?: string[] } | undefined;
+  const submittedEvidenceRefs = Array.isArray(selectedRunHandoffPayload?.evidenceRefs) ? selectedRunHandoffPayload.evidenceRefs.filter((value): value is string => typeof value === "string") : [];
   const selectedAgent = agents.find(agent => agent.profile.agentId === agentId) ?? null;
   const selectedOperation = eligibleOperations.find(operation => operation.id === operationId) ?? null;
   const selectedProjectId = selectedOperation?.scope.projectId ?? "";
@@ -244,6 +261,28 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
     }
   }
 
+  async function inspectRun(run: AgentRun) {
+    setSelectedRunId(run.id); setRunHistory([]); setRunHistoryError("");
+    setVerificationSummary(""); setCriterionResults({}); setCriterionEvidence({}); setRunHistoryLoading(true);
+    try {
+      const events = await onLoadRunHistory(run); setRunHistory(events);
+      // The founder must write an independent verification summary; never prefill the agent's own claim.
+    } catch (error) { setRunHistoryError(String(error)); }
+    finally { setRunHistoryLoading(false); }
+  }
+
+  async function submitRunVerification(decision: "approve" | "reject") {
+    if (!selectedRun || !selectedRunAssignment || !verificationSummary.trim()) return;
+    const criteria = selectedRunAssignment.acceptanceCriteria.map(criterion => ({
+      criterionId: criterion.id, passed: criterionResults[criterion.id] === true,
+      evidenceRefs: lines(criterionEvidence[criterion.id] ?? "")
+    }));
+    setVerificationBusy(true);
+    try { await onVerifyRun(selectedRun, decision, verificationSummary.trim(), criteria); setSelectedRunId(null); }
+    catch (error) { setRunHistoryError(String(error)); }
+    finally { setVerificationBusy(false); }
+  }
+
   async function submitDecision(decision: "approve" | "reject") {
     if (!decisionTarget || decisionReason.trim().length < 3) {
       setDecisionError("Provide a short reason for this decision.");
@@ -292,12 +331,58 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => void inspectAssignment(assignment)}>Inspect</Button>
                   {canManage && assignment.status === "proposed" && <Button size="sm" onClick={() => { setDecisionTarget(assignment); setDecisionReason(""); setDecisionError(""); }} disabled={busy}>Review</Button>}
+                  {canManage && assignment.status === "approved" && !runs.some(run => run.assignmentId === assignment.id && ["queued", "starting", "running", "awaiting_approval", "verifying"].includes(run.status)) &&
+                    <Button size="sm" disabled={busy || !health} onClick={() => void onCreateRun(assignment)}>Queue run</Button>}
                 </div>
               </article>;
             })}
           </div>
         )}
       </section>
+
+      <section className="panel mt-5">
+        <div className="panel-heading"><div><span className="section-kicker">EXECUTION / VERIFICATION</span><h2>Agent runs</h2></div><span className="count-pill">{runs.length} runs</span></div>
+        {runs.length === 0 ? <div className="empty-state compact-empty"><strong>No agent runs yet</strong><p>Approve a bounded assignment, then queue its first run.</p></div> :
+          <div className="mt-4 grid gap-2">{runs.map(run => {
+            const assignment = assignments.find(item => item.id === run.assignmentId);
+            const agent = assignment ? agents.find(item => item.profile.agentId === assignment.agentId) : null;
+            return <article key={run.id} className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-100">{agent?.profile.name ?? assignment?.agentId ?? run.assignmentId}</strong><span className="rounded-md border border-white/10 px-2 py-1 text-[9px] uppercase tracking-wider text-slate-400">{run.status.replaceAll("_", " ")}</span><span className="text-[9px] text-slate-500">Attempt {run.attempt}</span></div>
+                <p className="mt-1 text-xs text-slate-300">{assignment?.objective ?? run.assignmentId}</p>
+                <p className="mt-1 text-[10px] text-slate-500">{run.modelProfileId ? `Model ${run.modelProfileId} · v${run.modelProfileVersion}` : "Waiting for a pinned local planning model"} · Updated {formatDate(run.updatedAt)}</p></div>
+              <Button variant="outline" size="sm" onClick={() => void inspectRun(run)}>Inspect run</Button>
+            </article>;
+          })}</div>}
+      </section>
+
+      <Sheet open={Boolean(selectedRun)} onOpenChange={open => { if (!open) setSelectedRunId(null); }}>
+        <SheetContent><SheetHeader><span className="section-kicker">RUN / AUDIT INSPECTOR</span><SheetTitle>{selectedRunAssignment?.objective ?? "Agent run"}</SheetTitle><SheetDescription>Execution status, worker evidence and independent founder acceptance.</SheetDescription></SheetHeader>
+          <SheetBody>{selectedRun && <div className="grid gap-4 p-1 text-xs text-slate-300">
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.025] p-3"><strong>{selectedRun.status.replaceAll("_", " ")}</strong><span>Attempt {selectedRun.attempt} · v{selectedRun.version}</span></div>
+            {runHistoryLoading ? <p>Loading run history…</p> : runHistoryError ? <p role="alert" className="text-rose-200">{runHistoryError}</p> :
+              <section className="grid gap-3 rounded-lg border border-white/10 p-3"><span className="text-[9px] uppercase tracking-wider text-slate-500">Recorded events</span>
+                {runHistory.length === 0 ? <p>No events recorded.</p> : runHistory.map(event => {
+                  const payload = event.payload as { reason?: string; summary?: string; evidenceCount?: number; code?: string };
+                  return <div key={event.id} className="border-l border-cyan-200/20 pl-3"><strong>{event.eventType.replaceAll(".", " ")}</strong><p>{payload.summary ?? payload.reason ?? payload.code ?? "Event recorded by the trusted runtime."}</p>{typeof payload.evidenceCount === "number" && <small>{payload.evidenceCount} evidence receipts submitted</small>}<small className="block text-slate-500">{event.actorId} · {formatDate(event.occurredAt)}</small></div>;
+                })}</section>}
+            {selectedRun.status === "verifying" && selectedRunAssignment && canManage && <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <div><strong>Independent acceptance review</strong><p className="mt-1 text-[10px] leading-5 text-slate-500">Review the submitted evidence and mark each criterion based on what you can verify. The agent cannot approve its own work.</p></div>
+              {selectedRunHandoffPayload?.summary && <div className="rounded-md bg-white/[0.03] p-3"><small className="text-slate-500">Agent summary</small><p className="mt-1">{selectedRunHandoffPayload.summary}</p></div>}
+              {submittedEvidenceRefs.length > 0 && <div className="grid gap-1"><small className="text-slate-500">Submitted evidence references</small>{submittedEvidenceRefs.map(reference => <code key={reference} className="break-all text-[10px]">{reference}</code>)}</div>}
+              {selectedRunAssignment.acceptanceCriteria.map(criterion => <div key={criterion.id} className="grid gap-2 rounded-md bg-white/[0.025] p-3">
+                <label className="flex items-start gap-2"><input type="checkbox" checked={criterionResults[criterion.id] === true} onChange={event => setCriterionResults(current => ({ ...current, [criterion.id]: event.target.checked }))}/><span><strong>{criterion.description}</strong><small className="ml-1 text-slate-500">{criterion.mandatory ? "Required" : "Optional"}</small></span></label>
+                <Label>Evidence references (one per line)<Textarea value={criterionEvidence[criterion.id] ?? ""} onChange={event => setCriterionEvidence(current => ({ ...current, [criterion.id]: event.target.value }))} rows={2} placeholder={submittedEvidenceRefs.join("\n") || "No tool receipts submitted"}/></Label>
+              </div>)}
+              <Label>Founder verification summary<Textarea value={verificationSummary} onChange={event => setVerificationSummary(event.target.value)} rows={3} maxLength={2000} placeholder="Record what you checked and why the outcome passes or fails." required/></Label>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="destructive" disabled={busy || verificationBusy || !verificationSummary.trim() || !selectedRunAssignment.acceptanceCriteria.some(item => item.mandatory && criterionResults[item.id] !== true)} onClick={() => void submitRunVerification("reject")}>Reject run</Button>
+                <Button disabled={busy || verificationBusy || !verificationSummary.trim() || !selectedRunAssignment.acceptanceCriteria.filter(item => item.mandatory).every(item => criterionResults[item.id] === true)} onClick={() => void submitRunVerification("approve")}>Approve completion</Button>
+              </div>
+            </section>}
+            {selectedRun.status !== "verifying" && <p className="text-[10px] leading-5 text-slate-500">Founder verification becomes available when the worker submits its evidence package. A queued run without a model profile remains queued until Model Hub has a local planning route.</p>}
+          </div>}</SheetBody>
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={formOpen} onOpenChange={setFormOpen}>
         <SheetContent>
@@ -384,7 +469,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
                 const payload = event.payload as { reason?: string };
                 return <div key={event.id} className="border-l border-cyan-200/20 pl-3"><strong>{event.eventType.replaceAll(".", " ")}</strong><p>{payload.reason ?? "Event recorded by the trusted runtime."}</p><small className="text-slate-500">{event.actorId} · {formatDate(event.occurredAt)}</small></div>;
               }) : <p>No history events found.</p>}</section>
-              {selectedAssignment.status === "approved" && <p className="rounded-lg border border-amber-200/15 bg-amber-200/[0.04] p-3 text-amber-100/75">Approved proposal. No execution run has been created; worker, budget and lease controls are still pending.</p>}
+              {selectedAssignment.status === "approved" && <p className="rounded-lg border border-amber-200/15 bg-amber-200/[0.04] p-3 text-amber-100/75">Approved proposal. Queue a run when its local planning model route is configured.</p>}
             </div>}
           </SheetBody>
         </SheetContent>

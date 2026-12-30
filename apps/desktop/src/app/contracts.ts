@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentAssignmentRecord, AgentEvaluationResult } from "@sidon/contracts";
+import type { AgentAssignmentRecord, AgentEvaluationResult, AgentRunRecord } from "@sidon/contracts";
 
 export type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 export type WorkspaceTask = { id: string; workspaceId: string; title: string; description: string; status: "queued" | "completed" | "archived"; createdAt: string; updatedAt: string };
@@ -96,6 +96,8 @@ export type Operation = {
   version: number;
 };
 export type AgentAssignment = AgentAssignmentRecord;
+export type AgentRun = AgentRunRecord;
+export type AgentRunEvent = { id: string; runId: string; assignmentId: string; eventType: string; actorId: string; payload: unknown; occurredAt: string };
 export type AgentAssignmentEvent = { id: string; assignmentId: string; eventType: string; actorId: string; payload: unknown; occurredAt: string };
 export type OperationHistory = {
   events: Array<{

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { Agent, AgentAssignment, AgentAssignmentEvent, Health, Operation, Scope } from "@/app/contracts";
+import type { Agent, AgentAssignment, AgentAssignmentEvent, AgentRun, AgentRunEvent, Health, Operation, Scope } from "@/app/contracts";
 import type { AgentAssignmentCreateCommand } from "@sidon/contracts";
 import { AgentAssignmentsPanel } from "@/components/agents/agent-assignments-panel";
 import { agentLibrary, type AgentTemplate } from "@/components/agents/agent-library";
@@ -19,6 +19,7 @@ type RepositoryGrant = { grantId: string; version: number; projectId: string; ex
 type AgentsPageProps = {
   agents: Agent[];
   assignments: AgentAssignment[];
+  runs: AgentRun[];
   operations: Operation[];
   busy: boolean;
   health: Health | null;
@@ -52,6 +53,9 @@ type AgentsPageProps = {
   onCreateAssignment: (input: AssignmentDraft) => Promise<void>;
   onDecideAssignment: (id: string, expectedVersion: number, decision: "approve" | "reject", reason: string) => Promise<void>;
   onLoadAssignmentHistory: (id: string) => Promise<AgentAssignmentEvent[]>;
+  onCreateRun: (assignment: AgentAssignment) => Promise<void>;
+  onLoadRunHistory: (run: AgentRun) => Promise<AgentRunEvent[]>;
+  onVerifyRun: (run: AgentRun, decision: "approve" | "reject", summary: string, criteriaResults: Array<{ criterionId: string; passed: boolean; evidenceRefs: string[] }>) => Promise<void>;
   onRefresh: () => void;
 };
 
@@ -165,6 +169,7 @@ export function AgentsPage(props: AgentsPageProps) {
         agents={agents}
         operations={operations}
         assignments={assignments}
+        runs={props.runs}
         busy={busy}
         health={Boolean(health)}
         canManage={canManage}
@@ -174,6 +179,9 @@ export function AgentsPage(props: AgentsPageProps) {
         onCreate={props.onCreateAssignment}
         onDecide={props.onDecideAssignment}
         onLoadHistory={props.onLoadAssignmentHistory}
+        onCreateRun={props.onCreateRun}
+        onLoadRunHistory={props.onLoadRunHistory}
+        onVerifyRun={props.onVerifyRun}
       />
       <section className="agent-library-section">
         <div className="panel-heading"><div><span className="section-kicker">CURATED STARTING POINTS</span><h2>Agent library</h2></div><span className="count-pill">{agentLibrary.length} templates</span></div>
