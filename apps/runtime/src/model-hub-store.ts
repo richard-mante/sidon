@@ -219,6 +219,12 @@ export function listAgentModelAssignments(
   }));
 }
 
+export function getModelProfileVersion(db: Database.Database, profileId: string, version: number): ModelProfile | null {
+  const row = db.prepare("SELECT profile_json FROM model_profiles WHERE profile_id = ? AND profile_version = ?")
+    .get(profileId, version) as Row | undefined;
+  return row ? modelProfileSchema.parse(JSON.parse(String(row.profile_json))) : null;
+}
+
 export function resolveAgentModelProfile(
   db: Database.Database,
   inputValue: unknown

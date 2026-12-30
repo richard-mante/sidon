@@ -270,6 +270,9 @@ export function claimAgentRun(
         ...(row.project_id ? { projectId: String(row.project_id) } : {})
       },
       assignmentId: String(row.assignment_id),
+      taskType: String(row.task_type ?? "planning"),
+      ...(row.model_profile_id ? { modelProfileId: String(row.model_profile_id) } : {}),
+      ...(row.model_profile_version === null || row.model_profile_version === undefined ? {} : { modelProfileVersion: Number(row.model_profile_version) }),
       attempt: Number(row.attempt),
       status: String(row.status),
       createdAt: String(row.created_at),
@@ -944,6 +947,9 @@ export function interruptAgentRunLease(
         ...(updated.project_id ? { projectId: String(updated.project_id) } : {})
       },
       assignmentId: String(updated.assignment_id),
+      taskType: String(updated.task_type ?? "planning"),
+      ...(updated.model_profile_id ? { modelProfileId: String(updated.model_profile_id) } : {}),
+      ...(updated.model_profile_version === null || updated.model_profile_version === undefined ? {} : { modelProfileVersion: Number(updated.model_profile_version) }),
       attempt: Number(updated.attempt),
       status: "interrupted",
       createdAt: String(updated.created_at),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { operationAcceptanceCriterionSchema, operationScopeSchema } from "./operations.js";
+import { modelTaskSchema } from "./model-hub.js";
 
 export const agentAssignmentStatusSchema = z.enum([
   "proposed", "approved", "ready", "active", "blocked",
@@ -65,12 +66,18 @@ export const agentAssignmentDecisionCommandSchema = z.object({
 }).strict();
 
 export const agentRunCreateCommandSchema = z.object({
-  scope: operationScopeSchema, assignmentId: z.string().uuid(), idempotencyKey: z.string().uuid()
+  scope: operationScopeSchema,
+  assignmentId: z.string().uuid(),
+  taskType: modelTaskSchema.default("planning"),
+  idempotencyKey: z.string().uuid()
 }).strict();
 export const agentRunRecordSchema = z.object({
   id: z.string().uuid(),
   scope: operationScopeSchema,
   assignmentId: z.string().uuid(),
+  taskType: modelTaskSchema,
+  modelProfileId: z.string().trim().min(1).max(128).optional(),
+  modelProfileVersion: z.number().int().min(1).optional(),
   attempt: z.number().int().min(1).max(20),
   status: agentRunStatusSchema,
   createdAt: z.string().datetime(),
@@ -84,6 +91,9 @@ export const agentRunRecordSchema = z.object({
   }
   if (value.finishedAt && !value.startedAt) {
     ctx.addIssue({ code: "custom", path: ["startedAt"], message: "A finished run must have a start timestamp." });
+  }
+  if ((value.modelProfileId === undefined) !== (value.modelProfileVersion === undefined)) {
+    ctx.addIssue({ code: "custom", path: ["modelProfileId"], message: "A run model snapshot requires both profile ID and version." });
   }
 });
 export const agentRunIdCommandSchema = z.object({

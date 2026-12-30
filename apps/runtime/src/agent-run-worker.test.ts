@@ -9,8 +9,9 @@ import { createOperation, getOperation, initializeOperationStore } from "./opera
 import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
 import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
+import { assignAgentModelProfile, createModelProfile, initializeModelHubStore, resolveAgentModelProfile } from "./model-hub-store.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
-import { createAgentRun, initializeAgentRunStore, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
+import { createAgentRun, initializeAgentRunStore, migrateAgentRunModelRouting, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
 import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
 import {
@@ -43,10 +44,12 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   initializeProjectStore(db);
   initializeOperationStore(db);
   initializeAgentRegistry(db);
+  initializeModelHubStore(db);
   initializeAgentExecutionStore(db);
   initializeControlStore(db);
   initializePolicyStore(db);
   initializeAgentRunStore(db);
+  migrateAgentRunModelRouting(db);
   initializeAgentRunWorkerStore(db);
   initializeToolInvocationBroker(db);
 
@@ -926,5 +929,78 @@ test("project-scoped leases stop when their registered project is archived", () 
     assert.equal(getAgentRun(scoped.db, scoped.runId)?.status, "queued");
   } finally {
     scoped.db.close();
+  }
+});
+
+
+test("queued agent runs pin the exact model profile version assigned at creation", () => {
+  const { db, scope, assignmentId } = setup();
+  try {
+    const profileV1 = createModelProfile(db, {
+      id: "agent-local-model",
+      name: "Agent Local Model",
+      modelId: "ollama/qwen2.5-coder:7b",
+      taskTypes: ["agentic_coding"],
+      timeoutMs: 120000
+    }, founder.id, now);
+    assignAgentModelProfile(db, {
+      taskType: "agentic_coding",
+      modelProfileId: profileV1.id,
+      modelProfileVersion: profileV1.version,
+      scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" }
+    }, founder.id, now);
+
+    const runIdempotencyKey = randomUUID();
+    const queued = createAgentRun(db, {
+      scope,
+      assignmentId,
+      taskType: "agentic_coding",
+      idempotencyKey: runIdempotencyKey
+    }, founder, now);
+    assert.equal(queued.run.taskType, "agentic_coding");
+    assert.equal(queued.run.modelProfileId, profileV1.id);
+    assert.equal(queued.run.modelProfileVersion, 1);
+
+    const profileV2 = createModelProfile(db, {
+      id: "agent-local-model",
+      name: "Agent Local Model v2",
+      modelId: "ollama/llama3.2:3b",
+      taskTypes: ["agentic_coding"],
+      timeoutMs: 120000
+    }, founder.id, "2026-12-13T20:01:00.000Z");
+    assignAgentModelProfile(db, {
+      taskType: "agentic_coding",
+      modelProfileId: profileV2.id,
+      modelProfileVersion: profileV2.version,
+      scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" }
+    }, founder.id, "2026-12-13T20:01:00.000Z");
+
+    const pinned = getAgentRun(db, queued.run.id);
+    assert.equal(pinned?.modelProfileVersion, 1);
+    assert.equal(pinned?.modelProfileId, profileV1.id);
+    const replay = createAgentRun(db, {
+      scope,
+      assignmentId,
+      taskType: "agentic_coding",
+      idempotencyKey: runIdempotencyKey
+    }, founder, "2026-12-13T20:02:00.000Z");
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.run.modelProfileVersion, 1);
+    const claimed = claimAgentRun(db, {
+      runId: queued.run.id,
+      scope,
+      workerId: "worker:model-routing",
+      leaseSeconds: 120
+    }, "2026-12-13T20:02:00.000Z");
+    assert.equal(claimed.run.modelProfileId, profileV1.id);
+    assert.equal(claimed.run.modelProfileVersion, 1);
+    const queuedEvent = listAgentRunEvents(db, queued.run.id).find(event => event.eventType === "agent.run.queued");
+    assert.equal((queuedEvent?.payload as { modelRouting?: { profileVersion?: number } } | undefined)?.modelRouting?.profileVersion, 1);
+    assert.equal(resolveAgentModelProfile(db, {
+      scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" },
+      taskType: "agentic_coding"
+    })?.version, 2);
+  } finally {
+    db.close();
   }
 });
