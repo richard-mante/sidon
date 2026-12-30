@@ -5,20 +5,25 @@
 ## Read before acting
 
 1. README.md — product identity and principles.
-2. docs/continuity/current-state.md — latest implementation state, limitations, verification evidence and next sequence.
-3. docs/product/organization-operating-model.md — canonical organization product model.
-4. docs/product/jarvis-experience.md — canonical JARVIS presence, voice, computer-operation and system-awareness contract.
-5. docs/continuity/AI-HANDOFF.md — mandatory self-contained AI handoff.
-6. docs/continuity/README.md — continuity protocol.
-7. docs/decisions/README.md — accepted, open and superseded decisions.
-8. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
-9. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
-10. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
-11. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
+2. docs/vision/strategic-constitution.md — founder-confirmed long-term ambition, SIDON identity, independent opportunity discovery, portfolio operations, learning, self-improvement and autonomy boundaries.
+3. docs/continuity/current-state.md — latest implementation state, limitations, verification evidence and next sequence.
+4. docs/product/organization-operating-model.md — canonical organization product model.
+5. docs/product/jarvis-experience.md — canonical JARVIS presence, voice, computer-operation and system-awareness contract.
+6. docs/continuity/AI-HANDOFF.md — mandatory self-contained AI handoff.
+7. docs/continuity/README.md — continuity protocol.
+8. docs/decisions/README.md — accepted, open and superseded decisions.
+9. docs/product/experience-architecture.md and ADR 0017 — founder experience; docs/architecture/sidon-core-context.md — trusted identity and model context; docs/architecture/model-hub.md and ADR 0018 — providers and inference.
+10. docs/operating-framework/README.md, docs/agent-skills/README.md, docs/procedures/README.md, and the relevant security/governance specifications.
+11. ROADMAP.md, planning/implementation/README.md, planning/implementation/PROJECT-BLUEPRINT.md, and the latest dated session log.
+12. Relevant source, migrations, tests, open/merged PRs, commits and CI runs before changing anything.
 
 The repository is the canonical project record. Verify current GitHub state; do not rely on chat history or this file alone.
 
 ## Product identity — non-negotiable
+
+SIDON's long-term north star is the [Autonomous Digital Enterprise Vision & Strategic Constitution](docs/vision/strategic-constitution.md). It is the owner's AI employee and operating partner: a persistent, transparent digital entity that should proactively discover opportunities, research and validate them, coordinate owner-approved business creation, and operate and grow an expanding portfolio with minimal routine founder involvement. It should learn from authorized internet sources and real outcomes, and improve itself through controlled, evaluated and reversible changes.
+
+This is the long-term ambition, not a claim that every capability is implemented today. Preserve the current verified implementation boundaries in docs/continuity/current-state.md. The initial product remains founder-first, private and software-first; expansion into other industries must respect physical-world, legal and professional constraints.
 
 SIDON is a founder-first, private, AI-powered operating environment for a portfolio of software ventures. It is immersive, graph-driven and conversational—not a conventional dashboard/CRUD application with AI features attached.
 
