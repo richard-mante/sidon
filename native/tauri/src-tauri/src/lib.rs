@@ -2110,6 +2110,39 @@ fn get_agent(
 }
 
 #[tauri::command]
+fn evaluate_agent_profile(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+    profile_version: Option<u32>,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let mut payload = json!({ "scope": scope, "agentId": agent_id });
+    if let Some(profile_version) = profile_version { payload["profileVersion"] = json!(profile_version); }
+    runtime.request("agents.evaluate", payload)
+}
+
+#[tauri::command]
+fn activate_agent_profile(
+    state: State<'_, AppState>,
+    organization_id: Option<String>,
+    venture_id: Option<String>,
+    agent_id: String,
+    profile_version: Option<u32>,
+    reason: String,
+) -> Result<Value, String> {
+    let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
+    let scope = selected_scope(organization_id, venture_id)?
+        .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    let mut payload = json!({ "scope": scope, "agentId": agent_id, "reason": reason });
+    if let Some(profile_version) = profile_version { payload["profileVersion"] = json!(profile_version); }
+    runtime.request("agents.activate", payload)
+}
+
+#[tauri::command]
 fn list_agent_repository_grants(
     state: State<'_, AppState>,
     organization_id: Option<String>,
@@ -2462,6 +2495,8 @@ pub fn run() {
             decide_procedure_publication,
             create_agent,
             list_agents,
+            evaluate_agent_profile,
+            activate_agent_profile,
             list_agent_repository_grants,
             revoke_agent_repository_grant,
             get_agent,

@@ -129,7 +129,7 @@ import { assertWorkspacePermission, getWorkspaceRole, listWorkspacePermissions, 
 import { acceptWorkspaceInvitation, createWorkspaceInvitation, listWorkspaceInvitations, revokeWorkspaceInvitation, WorkspaceInvitationError } from "./workspace-invitation-store.js";
 import { listWorkspaceMembers, removeWorkspaceMember, WorkspaceMembershipError } from "./workspace-membership-store.js";
 import { acceptWorkspaceOwnerTransfer, cancelWorkspaceOwnerTransfer, createWorkspaceOwnerTransfer, listWorkspaceOwnerTransfers, WorkspaceOwnerTransferError } from "./workspace-owner-transfer-store.js";
-import { getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
+import { activateAgentProfile, evaluateAgentProfile, getAgentProfile, listAgentProfiles, registerAgentProfile, RegistryError } from "./agent-registry.js";
 import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getAgentAssignment, listAgentAssignmentEvents, listAgentAssignments } from "./agent-execution-store.js";
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
@@ -741,6 +741,56 @@ async function handle(
           return registered;
         }).deferred();
         if (!agent) return { ...base, ok: false, error: { code: "AGENT_NOT_FOUND", message: "The agent does not exist in this venture." } };
+        return { ...base, ok: true, result: { agent } };
+      }
+
+      case "agents.evaluate": {
+        const input = z.object({
+          scope: z.object({ organizationId: z.string().min(1), ventureId: z.string().min(1) }).strict(),
+          agentId: z.string().trim().min(1).max(128),
+          profileVersion: z.number().int().min(1).optional()
+        }).strict().parse(request.payload);
+        const actor = requireFounderActor(principal);
+        const evaluation = db.transaction(() => {
+          assertWorkspaceScopePermission(db, actor.id, input.scope, "agent.manage");
+          const registered = getAgentProfile(db, input.agentId, input.profileVersion);
+          if (!registered ||
+              registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
+            throw new RegistryError("AGENT_NOT_FOUND", "The agent does not exist in this venture.");
+          }
+          return evaluateAgentProfile(db, {
+            agentId: input.agentId,
+            profileVersion: registered.profile.profileVersion
+          });
+        })();
+        return { ...base, ok: true, result: { evaluation } };
+      }
+
+      case "agents.activate": {
+        const input = z.object({
+          scope: z.object({ organizationId: z.string().min(1), ventureId: z.string().min(1) }).strict(),
+          agentId: z.string().trim().min(1).max(128),
+          profileVersion: z.number().int().min(1).optional(),
+          reason: z.string().trim().min(3).max(500)
+        }).strict().parse(request.payload);
+        const actor = requireFounderActor(principal);
+        const agent = db.transaction(() => {
+          assertWorkspaceScopePermission(db, actor.id, input.scope, "agent.manage");
+          const registered = getAgentProfile(db, input.agentId, input.profileVersion);
+          if (!registered ||
+              registered.profile.scope.organizationId !== input.scope.organizationId ||
+              !registered.profile.scope.ventureIds.includes(input.scope.ventureId)) {
+            throw new RegistryError("AGENT_NOT_FOUND", "The agent does not exist in this venture.");
+          }
+          const currentLifecycle = activateAgentProfile(db, {
+            agentId: input.agentId,
+            profileVersion: registered.profile.profileVersion,
+            actorId: actor.id,
+            reason: input.reason
+          });
+          return { ...registered, currentLifecycle };
+        })();
         return { ...base, ok: true, result: { agent } };
       }
 
