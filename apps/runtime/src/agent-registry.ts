@@ -177,6 +177,21 @@ export function initializeAgentEvaluationStore(db: Database.Database): void {
       BEFORE DELETE ON agent_evaluations BEGIN
         SELECT RAISE(ABORT, 'agent evaluations are append-only');
       END;
+    CREATE TRIGGER IF NOT EXISTS agent_lifecycle_active_requires_evaluation
+      BEFORE INSERT ON agent_lifecycle_events
+      WHEN NEW.to_status = 'active' AND NOT EXISTS (
+        SELECT 1 FROM agent_evaluations e
+        WHERE e.agent_id = NEW.agent_id
+          AND e.profile_version = NEW.profile_version
+          AND e.sequence = (
+            SELECT MAX(latest.sequence) FROM agent_evaluations latest
+            WHERE latest.agent_id = NEW.agent_id AND latest.profile_version = NEW.profile_version
+          )
+          AND e.passed = 1
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'agent activation requires a passing readiness evaluation');
+      END;
   `);
 }
 
@@ -451,6 +466,8 @@ export function evaluateAgentProfile(
     checks.push({ id, label, passed, blocking, detail });
   };
 
+  addCheck("venture-scope", "Venture scope", profile.scope.ventureIds.length === 1, true,
+    profile.scope.ventureIds.length === 1 ? "The profile is scoped to one venture." : "The current readiness evaluator requires one venture per agent profile; create separate profiles for separate ventures.");
   addCheck("mission", "Mission", Boolean(profile.mission?.trim()), true,
     profile.mission?.trim() ? "A mission is defined." : "Add a clear mission before activating this agent.");
   addCheck("responsibilities", "Responsibilities", Boolean(profile.responsibilities?.length), true,

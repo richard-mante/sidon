@@ -5,6 +5,7 @@ import {
   getAgentProfile,
   listAgentProfiles,
   evaluateAgentProfile,
+  activateAgentProfile,
   getSkillVersion,
   initializeAgentRegistry,
   recordSkillEvaluation,
@@ -294,15 +295,14 @@ test("agent activation requires evaluation and explicit authorization", () => {
     });
     assert.equal(evaluation.passed, true);
     assert.equal(evaluation.checks.find(check => check.id === "planning-model-route")?.blocking, false);
-    transitionAgentLifecycle(db, {
+    const activated = activateAgentProfile(db, {
       agentId: "agent:engineering",
       profileVersion: 1,
-      target: "active",
       actorId: "founder",
       reason: "Founder approved the passing readiness evaluation.",
-      occurredAt: timestamp,
-      guards: { evaluationPassed: true, authorized: true }
+      now: timestamp
     });
+    assert.equal(activated, "active");
     assert.equal(getAgentProfile(db, "agent:engineering")?.currentLifecycle, "active");
     const firstProfile = getAgentProfile(db, "agent:engineering", 1)?.profile;
     assert.ok(firstProfile);
@@ -354,6 +354,14 @@ test("agent readiness evaluation fails closed when required profile details are 
         guards: { evaluationPassed: true, authorized: true }
       }),
       (error: unknown) => error instanceof RegistryError && error.code === "EVALUATION_REQUIRED"
+    );
+    assert.throws(
+      () => db.prepare(`
+        INSERT INTO agent_lifecycle_events(
+          id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at
+        ) VALUES ('activation-bypass', 'agent:incomplete', 1, 'evaluating', 'active', 'founder', 'Attempt direct SQL activation', '{}', ?)
+      `).run(timestamp),
+      /agent activation requires a passing readiness evaluation/
     );
   } finally {
     db.close();
