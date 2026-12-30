@@ -2256,18 +2256,18 @@ fn create_agent_run(
     state: State<'_, AppState>,
     organization_id: Option<String>,
     venture_id: Option<String>,
+    project_id: Option<String>,
     assignment_id: String,
     idempotency_key: String,
     task_type: Option<String>,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let scope = selected_scope(organization_id, venture_id)?
+    let mut scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
+    if let Some(project_id) = project_id { scope["projectId"] = json!(project_id); }
     runtime.request("agents.runs.create", json!({
-        "scope": scope,
-        "assignmentId": assignment_id,
-        "taskType": task_type.unwrap_or_else(|| "planning".to_string()),
-        "idempotencyKey": idempotency_key
+        "scope": scope, "assignmentId": assignment_id,
+        "taskType": task_type.unwrap_or_else(|| "planning".to_string()), "idempotencyKey": idempotency_key
     }))
 }
 
@@ -2292,15 +2292,14 @@ fn list_agent_run_history(
     state: State<'_, AppState>,
     organization_id: Option<String>,
     venture_id: Option<String>,
+    project_id: Option<String>,
     run_id: String,
 ) -> Result<Value, String> {
     let mut runtime = state.runtime.lock().map_err(|_| "Runtime manager lock is unavailable.".to_string())?;
-    let scope = selected_scope(organization_id, venture_id)?
+    let mut scope = selected_scope(organization_id, venture_id)?
         .ok_or_else(|| "A selected organization and venture are required.".to_string())?;
-    runtime.request("agents.runs.history", json!({
-        "scope": scope,
-        "runId": run_id
-    }))
+    if let Some(project_id) = project_id { scope["projectId"] = json!(project_id); }
+    runtime.request("agents.runs.history", json!({ "scope": scope, "runId": run_id }))
 }
 
 #[tauri::command]

@@ -27,6 +27,8 @@ import type {
   Agent,
   AgentAssignment,
   AgentAssignmentEvent,
+  AgentRun,
+  AgentRunEvent,
   AuthStatus,
   Health,
   Identity,
@@ -122,6 +124,7 @@ export default function App() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentAssignments, setAgentAssignments] = useState<AgentAssignment[]>([]);
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
   const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
   const [ollamaModels, setOllamaModels] = useState<OllamaModelSummary[]>([]);
   const [ollamaLoading, setOllamaLoading] = useState(false);
@@ -276,7 +279,7 @@ export default function App() {
         if (generation !== refreshGeneration.current) return;
         setWorkspacePermissions(access.permissions);
         const permissions = new Set(access.permissions);
-        const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse, assignmentResponse] = await Promise.all([
+        const [taskResponse, operationResponse, procedureResponse, publicationResponse, agentResponse, assignmentResponse, runResponse] = await Promise.all([
           permissions.has("task.read")
             ? invoke<{ tasks: Task[] }>("list_tasks", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId })
             : Promise.resolve({ tasks: [] as Task[] }),
@@ -294,7 +297,10 @@ export default function App() {
             : Promise.resolve({ agents: [] as Agent[] }),
           permissions.has("agent.read")
             ? invoke<{ assignments: AgentAssignment[] }>("list_agent_assignments", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
-            : Promise.resolve({ assignments: [] as AgentAssignment[] })
+            : Promise.resolve({ assignments: [] as AgentAssignment[] }),
+          permissions.has("agent.read")
+            ? invoke<{ runs: AgentRun[] }>("list_agent_runs", { organizationId: nextScope.organizationId, ventureId: nextScope.ventureId, limit: 100 })
+            : Promise.resolve({ runs: [] as AgentRun[] })
         ]);
         if (generation !== refreshGeneration.current) return;
         setTasks(taskResponse.tasks);
@@ -303,6 +309,7 @@ export default function App() {
         setPublicationRequests(publicationResponse.requests);
         setAgents(agentResponse.agents);
         setAgentAssignments(assignmentResponse.assignments);
+        setAgentRuns(runResponse.runs);
       } else {
         setWorkspacePermissions([]);
         setTasks([]);
@@ -311,6 +318,7 @@ export default function App() {
         setPublicationRequests([]);
         setAgents([]);
         setAgentAssignments([]);
+        setAgentRuns([]);
         setConversations([]);
         setActiveConversationId("");
         setConversationMessages([]);
@@ -1598,6 +1606,49 @@ export default function App() {
     return result.events;
   }
 
+  async function createAgentRun(assignment: AgentAssignment) {
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage") || authStatus?.identity?.actorType !== "founder") return;
+    setBusy(true);
+    try {
+      const result = await invoke<{ run: AgentRun; replayed: boolean }>("create_agent_run", {
+        organizationId: selectedScope.organizationId, ventureId: selectedScope.ventureId,
+        projectId: assignment.scope.projectId, assignmentId: assignment.id,
+        idempotencyKey: crypto.randomUUID(), taskType: "planning"
+      });
+      setAgentRuns(previous => [result.run, ...previous.filter(item => item.id !== result.run.id)]);
+      setMessage(result.replayed ? "This agent run was already queued." : result.run.modelProfileId
+        ? "Agent run queued. The local worker will execute it and submit its evidence for review."
+        : "Agent run queued, but no pinned local planning model is configured. Assign one in Model Hub before it can execute.");
+      await refresh(selectedScope);
+    } catch (error) { setMessage(String(error)); throw error; }
+    finally { setBusy(false); }
+  }
+
+  async function loadAgentRunHistory(run: AgentRun): Promise<AgentRunEvent[]> {
+    if (!selectedScope) return [];
+    const result = await invoke<{ events: AgentRunEvent[] }>("list_agent_run_history", {
+      organizationId: selectedScope.organizationId, ventureId: selectedScope.ventureId,
+      projectId: run.scope.projectId, runId: run.id
+    });
+    return result.events;
+  }
+
+  async function verifyAgentRun(run: AgentRun, decision: "approve" | "reject", summary: string,
+    criteriaResults: Array<{ criterionId: string; passed: boolean; evidenceRefs: string[] }>) {
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage") || authStatus?.identity?.actorType !== "founder") return;
+    setBusy(true);
+    try {
+      await invoke("verify_agent_run", {
+        organizationId: selectedScope.organizationId, ventureId: selectedScope.ventureId,
+        projectId: run.scope.projectId, runId: run.id, decision, summary,
+        reportRef: `sidon:founder-verification:${run.id}`, criteriaResults
+      });
+      await refresh(selectedScope);
+      setMessage(decision === "approve" ? "Run independently verified and marked complete." : "Run rejected. Its failed acceptance criteria and verification decision are recorded.");
+    } catch (error) { setMessage(String(error)); throw error; }
+    finally { setBusy(false); }
+  }
+
   async function restart() {
     setBusy(true);
     try {
@@ -2113,6 +2164,7 @@ export default function App() {
           {activePath === "/agents" && workspacePermissions.includes("agent.read") && <AgentsPage
             agents={agents}
             assignments={agentAssignments}
+            runs={agentRuns}
             operations={operations}
             busy={busy}
             health={health}
@@ -2146,6 +2198,9 @@ export default function App() {
             onCreateAssignment={createAgentAssignment}
             onDecideAssignment={decideAgentAssignment}
             onLoadAssignmentHistory={loadAgentAssignmentHistory}
+            onCreateRun={createAgentRun}
+            onLoadRunHistory={loadAgentRunHistory}
+            onVerifyRun={verifyAgentRun}
             onRefresh={() => void refresh()}
           />}
 
