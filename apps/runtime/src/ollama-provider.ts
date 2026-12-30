@@ -26,7 +26,7 @@ const tagsResponseSchema = z.object({
 }).passthrough();
 
 export class OllamaProviderError extends Error {
-  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED" | "OLLAMA_MODEL_NOT_INSTALLED" | "OLLAMA_GENERATION_FAILED" | "OLLAMA_GENERATION_TIMEOUT", message: string) {
+  constructor(readonly code: "OLLAMA_UNAVAILABLE" | "OLLAMA_INVALID_RESPONSE" | "OLLAMA_REQUEST_FAILED" | "OLLAMA_MODEL_NOT_INSTALLED" | "OLLAMA_GENERATION_FAILED" | "OLLAMA_GENERATION_TIMEOUT" | "OLLAMA_GENERATION_ABORTED", message: string) {
     super(message);
     this.name = "OllamaProviderError";
   }
@@ -149,6 +149,14 @@ const chatResponseSchema = z.object({
 }).passthrough();
 
 export type OllamaChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type OllamaChatOptions = {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  numPredict?: number;
+  temperature?: number;
+  topP?: number;
+  format?: "json";
+};
 
 export function normalizeOllamaChatMessages(messages: OllamaChatMessage[]): OllamaChatMessage[] {
   const normalized: OllamaChatMessage[] = [];
@@ -175,9 +183,18 @@ export const SIDON_SYSTEM_PROMPT = [
 export async function generateOllamaChat(
   modelId: string,
   messages: OllamaChatMessage[],
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  options: OllamaChatOptions = {}
 ): Promise<{ provider: "ollama"; model: string; content: string; completedAt: string }> {
   const normalizedModel = modelId.startsWith("ollama/") ? modelId.slice("ollama/".length) : modelId;
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const numPredict = options.numPredict ?? 1024;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600_000 ||
+      !Number.isInteger(numPredict) || numPredict < 1 || numPredict > 100_000 ||
+      (options.temperature !== undefined && (!Number.isFinite(options.temperature) || options.temperature < 0 || options.temperature > 2)) ||
+      (options.topP !== undefined && (!Number.isFinite(options.topP) || options.topP < 0 || options.topP > 1))) {
+    throw new OllamaProviderError("OLLAMA_GENERATION_FAILED", "The local model request limits are invalid.");
+  }
   if (!normalizedModel || normalizedModel.length > 256) {
     throw new OllamaProviderError("OLLAMA_MODEL_NOT_INSTALLED", "Select an installed Ollama model before sending a message.");
   }
@@ -208,16 +225,26 @@ export async function generateOllamaChat(
       body: JSON.stringify({
         model: installed.model,
         stream: false,
+        ...(options.format ? { format: options.format } : {}),
         messages: [
           ...(systemMessages.length > 0 ? systemMessages : [{ role: "system" as const, content: SIDON_SYSTEM_PROMPT }]),
           ...normalizeOllamaChatMessages(selectedContext)
         ],
-        options: { num_predict: 1024 }
+        options: {
+          num_predict: numPredict,
+          ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+          ...(options.topP === undefined ? {} : { top_p: options.topP })
+        }
       }),
-      signal: AbortSignal.timeout(120_000),
+      signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(options.timeoutMs ?? 120_000),
       redirect: "error"
     });
   } catch (error) {
+    if (options.signal?.aborted) {
+      throw new OllamaProviderError("OLLAMA_GENERATION_ABORTED", "The local model request was cancelled because the agent run was stopped.");
+    }
     if (error instanceof Error && error.name === "TimeoutError") {
       throw new OllamaProviderError("OLLAMA_GENERATION_TIMEOUT", "The local model took too long to respond. Try a smaller model or a shorter request.");
     }
