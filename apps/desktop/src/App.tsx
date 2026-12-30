@@ -1616,10 +1616,10 @@ export default function App() {
         idempotencyKey: crypto.randomUUID(), taskType: "planning"
       });
       setAgentRuns(previous => [result.run, ...previous.filter(item => item.id !== result.run.id)]);
+      await refresh(selectedScope);
       setMessage(result.replayed ? "This agent run was already queued." : result.run.modelProfileId
         ? "Agent run queued. The local worker will execute it and submit its evidence for review."
         : "Agent run queued, but no pinned local planning model is configured. Assign one in Model Hub before it can execute.");
-      await refresh(selectedScope);
     } catch (error) { setMessage(String(error)); throw error; }
     finally { setBusy(false); }
   }

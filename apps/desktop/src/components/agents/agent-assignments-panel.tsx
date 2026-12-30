@@ -266,8 +266,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, runs, b
     setVerificationSummary(""); setCriterionResults({}); setCriterionEvidence({}); setRunHistoryLoading(true);
     try {
       const events = await onLoadRunHistory(run); setRunHistory(events);
-      const payload = events.find(event => event.eventType === "agent.run.verifying")?.payload as { summary?: string } | undefined;
-      if (payload?.summary) setVerificationSummary(payload.summary);
+      // The founder must write an independent verification summary; never prefill the agent's own claim.
     } catch (error) { setRunHistoryError(String(error)); }
     finally { setRunHistoryLoading(false); }
   }
