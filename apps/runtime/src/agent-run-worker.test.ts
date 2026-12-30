@@ -309,10 +309,10 @@ test("agent worker hands successful execution evidence to independent verificati
         assert.equal(context.assignment.agentId, "agent:research");
         assert.equal(context.operation.status, "running");
         assert.equal(context.signal.aborted, false);
-        return { summary: "Evidence is ready for independent review.", evidenceRefs: ["artifact:inspection-report"] };
+        return { summary: "Evidence is ready for independent review.", evidenceRefs: [] };
       }
     });
-    assert.deepEqual(result, { state: "verifying", runId, evidenceCount: 1 });
+    assert.deepEqual(result, { state: "verifying", runId, evidenceCount: 0 });
     assert.equal(getAgentRun(db, runId)?.status, "verifying");
     const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = (SELECT assignment_id FROM agent_runs WHERE id = ?)").get(runId) as { operation_id: string }).operation_id;
     assert.equal(getOperation(db, operationId)?.status, "verifying");
@@ -469,7 +469,7 @@ test("verification handoff releases the worker lease and reservation without mar
       workerId: lease.workerId,
       leaseToken: "wrong-token",
       summary: "Completed repository inspection.",
-      evidenceRefs: ["artifact:report"]
+      evidenceRefs: []
     }, now), (error: unknown) =>
       error instanceof AgentRunWorkerError && error.code === "LEASE_NOT_OWNED");
 
@@ -478,11 +478,11 @@ test("verification handoff releases the worker lease and reservation without mar
       workerId: lease.workerId,
       leaseToken: lease.leaseToken,
       summary: "Inspected the approved repository paths and prepared evidence.",
-      evidenceRefs: ["artifact:report", "artifact:source-manifest"]
+      evidenceRefs: []
     }, "2026-12-13T20:00:30.000Z");
 
     assert.equal(result.status, "verifying");
-    assert.equal(result.evidenceCount, 2);
+    assert.equal(result.evidenceCount, 0);
     assert.equal(getAgentRun(db, runId)?.status, "verifying");
     assert.equal(getAgentRun(db, runId)?.finishedAt, undefined);
     const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
@@ -499,6 +499,26 @@ test("verification handoff releases the worker lease and reservation without mar
   }
 });
 
+test("verification handoff rejects evidence references without a successful run receipt", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:unverified-evidence", leaseSeconds: 120
+    }, now);
+    assert.throws(() => submitAgentRunForVerification(db, {
+      runId,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      summary: "A claimed report without a tool receipt.",
+      evidenceRefs: ["artifact:unverified-report"]
+    }, "2026-12-13T20:00:10.000Z"), (error: unknown) =>
+      error instanceof AgentRunWorkerError && error.code === "EVIDENCE_REFERENCE_INVALID");
+    assert.equal(getAgentRun(db, runId)?.status, "running");
+  } finally {
+    db.close();
+  }
+});
+
 test("only an independent founder can complete a run after every mandatory criterion passes", () => {
   const { db, scope, runId, assignmentId } = setup();
   try {
@@ -510,7 +530,7 @@ test("only an independent founder can complete a run after every mandatory crite
       workerId: lease.workerId,
       leaseToken: lease.leaseToken,
       summary: "Prepared the evidence package.",
-      evidenceRefs: ["artifact:report"]
+      evidenceRefs: []
     }, "2026-12-13T20:00:20.000Z");
 
     const verification = {
@@ -523,7 +543,7 @@ test("only an independent founder can complete a run after every mandatory crite
       criteriaResults: [{
         criterionId: "deliverable",
         passed: true,
-        evidenceRefs: ["artifact:report"]
+        evidenceRefs: []
       }]
     };
     assert.throws(() => recordAgentRunVerification(db, {
@@ -959,6 +979,27 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
     assert.equal(adapterCalls, 1);
     assert.equal((db.prepare("SELECT state FROM tool_invocation_receipts WHERE authorization_id = ?")
       .get(authorization.authorizationId) as { state: string }).state, "succeeded");
+    if (dispatched.state !== "succeeded" || !dispatched.receipt?.id) {
+      throw new Error("Expected a successful tool receipt.");
+    }
+    const receiptId = dispatched.receipt.id;
+    const evidence = db.prepare("SELECT * FROM agent_run_evidence WHERE receipt_id = ?")
+      .get(receiptId) as { run_id: string; assignment_id: string; tool_ref: string; payload_digest: string; output_digest: string } | undefined;
+    assert.ok(evidence);
+    assert.equal(evidence.run_id, runId);
+    assert.equal(evidence.assignment_id, lease.run.assignmentId);
+    assert.equal(evidence.tool_ref, "repository.read");
+    assert.match(evidence.payload_digest, /^[a-f0-9]{64}$/);
+    assert.match(evidence.output_digest, /^[a-f0-9]{64}$/);
+
+    const handoff = submitAgentRunForVerification(db, {
+      runId,
+      workerId: lease.workerId,
+      leaseToken: lease.leaseToken,
+      summary: "Repository inspection evidence is ready for review.",
+      evidenceRefs: [`sidon:tool-receipt:${receiptId}`]
+    }, "2026-12-13T20:00:30.000Z");
+    assert.equal(handoff.evidenceCount, 1);
   } finally {
     db.close();
   }

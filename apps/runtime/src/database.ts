@@ -6,7 +6,7 @@ import { initializeModelHubStore } from "./model-hub-store.js";
 import { initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { initializeAgentRunStore, migrateAgentRunModelRouting } from "./agent-run-store.js";
 import { initializeAgentRunWorkerStore } from "./agent-run-worker.js";
-import { initializeToolInvocationBroker } from "./tool-invocation-broker.js";
+import { initializeAgentRunEvidenceStore, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { initializeControlStore } from "./control-store.js";
 import { initializeIdentityStore } from "./identity-store.js";
 import { initializeOperationStore } from "./operation-store.js";
@@ -118,6 +118,9 @@ const migrations: Record<number, Migration> = {
   },
   26(db) {
     migrateAgentRunModelRouting(db);
+  },
+  27(db) {
+    initializeAgentRunEvidenceStore(db);
   }
 };
 
