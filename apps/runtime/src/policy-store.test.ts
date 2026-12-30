@@ -340,6 +340,45 @@ test("new permission grant versions supersede prior active versions", () => {
   }
 });
 
+test("renewing a permission grant appends a revocation for the prior version and preserves both versions", () => {
+  const db = setup();
+  try {
+    createPermissionGrant(db, permission(), { type: "founder", id: "founder" }, "Initial repository grant");
+    const renewedAt = "2026-12-06T00:00:00.000Z";
+    createPermissionGrant(db, {
+      ...permission(),
+      version: 2,
+      issuedAt: renewedAt,
+      expiresAt: "2027-03-06T00:00:00.000Z"
+    }, { type: "founder", id: "founder" }, "Founder renewed repository access");
+
+    const events = db.prepare(
+      "SELECT grant_version, event_type, actor_id, reason FROM permission_grant_events WHERE grant_id = ? ORDER BY sequence"
+    ).all("grant:release") as Array<{ grant_version: number; event_type: string; actor_id: string; reason: string }>;
+    assert.deepEqual(events.map(event => [event.grant_version, event.event_type]), [
+      [1, "issued"],
+      [1, "revoked"],
+      [2, "issued"]
+    ]);
+    assert.equal(events[1]?.actor_id, "founder");
+    assert.equal(events[1]?.reason, "Superseded by version 2");
+
+    const decision = evaluateStoredPolicyAction(db, action(), {
+      now: renewedAt,
+      budgetAvailable: true,
+      emergencyStop: false
+    });
+    assert.equal(decision.matchedGrantId, "grant:release");
+
+    assert.throws(
+      () => db.prepare("UPDATE permission_grants SET expires_at = ? WHERE id = ? AND version = 2")
+        .run("2028-01-01T00:00:00.000Z", "grant:release")
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("approval requests are immutable and require separate founder decision", () => {
   const db = setup();
   try {
