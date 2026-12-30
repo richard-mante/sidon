@@ -4,6 +4,8 @@ import {
   agentCapabilityProfileSchema,
   skillDefinitionSchema,
   skillEvaluationResultSchema,
+  agentEvaluationResultSchema,
+  type AgentEvaluationResult,
   type AgentCapabilityProfile,
   type AgentLifecycle,
   type SkillDefinition,
@@ -145,6 +147,35 @@ export function initializeAgentRegistry(db: Database.Database): void {
     CREATE TRIGGER IF NOT EXISTS agent_lifecycle_no_delete
       BEFORE DELETE ON agent_lifecycle_events BEGIN
         SELECT RAISE(ABORT, 'agent lifecycle history is append-only');
+      END;
+  `);
+  initializeAgentEvaluationStore(db);
+}
+
+export function initializeAgentEvaluationStore(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_evaluations (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      agent_id TEXT NOT NULL,
+      profile_version INTEGER NOT NULL,
+      suite_ref TEXT NOT NULL,
+      passed INTEGER NOT NULL CHECK(passed IN (0, 1)),
+      evaluator_id TEXT NOT NULL,
+      report_ref TEXT NOT NULL,
+      evaluated_at TEXT NOT NULL,
+      result_json TEXT NOT NULL,
+      FOREIGN KEY(agent_id, profile_version) REFERENCES agent_profiles(agent_id, profile_version)
+    );
+    CREATE INDEX IF NOT EXISTS agent_evaluations_latest_idx
+      ON agent_evaluations(agent_id, profile_version, sequence DESC);
+    CREATE TRIGGER IF NOT EXISTS agent_evaluations_no_update
+      BEFORE UPDATE ON agent_evaluations BEGIN
+        SELECT RAISE(ABORT, 'agent evaluations are append-only');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_evaluations_no_delete
+      BEFORE DELETE ON agent_evaluations BEGIN
+        SELECT RAISE(ABORT, 'agent evaluations are append-only');
       END;
   `);
 }
@@ -328,6 +359,12 @@ export function transitionAgentLifecycle(
     if (!profile) throw new RegistryError("AGENT_NOT_FOUND", "The agent profile does not exist.");
     const current = latestAgentLifecycle(db, input.agentId, input.profileVersion);
     if (!current) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
+    if (input.target === "active") {
+      const evaluation = getLatestAgentEvaluation(db, input.agentId, input.profileVersion);
+      if (!evaluation?.passed) {
+        throw new RegistryError("EVALUATION_REQUIRED", "A passing, persisted agent readiness evaluation is required before activation.");
+      }
+    }
     const guards = input.guards ?? {};
     const check = evaluateAgentLifecycleTransition(current, input.target, guards);
     if (!check.allowed) throw new RegistryError(check.code, check.message);
@@ -338,6 +375,203 @@ export function transitionAgentLifecycle(
     return input.target;
   });
   return transaction();
+}
+
+export function getLatestAgentEvaluation(
+  db: Database.Database,
+  agentId: string,
+  profileVersion: number
+): AgentEvaluationResult | null {
+  const row = db.prepare(`
+    SELECT result_json FROM agent_evaluations
+    WHERE agent_id = ? AND profile_version = ?
+    ORDER BY sequence DESC LIMIT 1
+  `).get(agentId, profileVersion) as Row | undefined;
+  return row ? agentEvaluationResultSchema.parse(JSON.parse(String(row.result_json))) : null;
+}
+
+export function recordAgentEvaluation(db: Database.Database, inputValue: unknown): AgentEvaluationResult {
+  const evaluation = agentEvaluationResultSchema.parse(inputValue);
+  const profileRow = db.prepare("SELECT profile_json FROM agent_profiles WHERE agent_id = ? AND profile_version = ?")
+    .get(evaluation.agentId, evaluation.profileVersion) as Row | undefined;
+  if (!profileRow) throw new RegistryError("AGENT_NOT_FOUND", "The agent profile does not exist.");
+  const profile = agentCapabilityProfileSchema.parse(JSON.parse(String(profileRow.profile_json)));
+  if (evaluation.evaluatorId === profile.createdBy) {
+    throw new RegistryError("INDEPENDENT_EVALUATION_REQUIRED", "The agent profile creator cannot evaluate their own profile.");
+  }
+  if (latestAgentLifecycle(db, evaluation.agentId, evaluation.profileVersion) !== "evaluating") {
+    throw new RegistryError("AGENT_NOT_EVALUATING", "Agent readiness can only be recorded while the profile is evaluating.");
+  }
+  db.prepare(`
+    INSERT INTO agent_evaluations(
+      id, agent_id, profile_version, suite_ref, passed, evaluator_id, report_ref, evaluated_at, result_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    evaluation.id,
+    evaluation.agentId,
+    evaluation.profileVersion,
+    evaluation.suiteRef,
+    evaluation.passed ? 1 : 0,
+    evaluation.evaluatorId,
+    evaluation.reportRef,
+    evaluation.evaluatedAt,
+    JSON.stringify(evaluation)
+  );
+  return evaluation;
+}
+
+const readinessEvaluatorId = "sidon:agent-readiness-evaluator";
+const readinessSuiteRef = "sidon.agent-readiness.v1";
+const supportedAgentToolRefs = new Set(["repository.read", "repository.inventory"]);
+
+export function evaluateAgentProfile(
+  db: Database.Database,
+  input: { agentId: string; profileVersion: number; now?: string }
+): AgentEvaluationResult {
+  const now = input.now ?? new Date().toISOString();
+  if (!Number.isFinite(Date.parse(now))) throw new RegistryError("INVALID_EVALUATION_TIME", "A valid evaluation timestamp is required.");
+  const registered = getAgentProfile(db, input.agentId, input.profileVersion);
+  if (!registered) throw new RegistryError("AGENT_NOT_FOUND", "The agent profile does not exist.");
+  if (registered.currentLifecycle === "active") throw new RegistryError("AGENT_ALREADY_ACTIVE", "An active agent does not need an activation evaluation.");
+  if (registered.currentLifecycle === "retired") throw new RegistryError("AGENT_RETIRED", "A retired agent profile cannot be reactivated.");
+  if (registered.currentLifecycle === "proposed" || registered.currentLifecycle === "suspended") {
+    transitionAgentLifecycle(db, {
+      agentId: input.agentId,
+      profileVersion: input.profileVersion,
+      target: "evaluating",
+      actorId: readinessEvaluatorId,
+      reason: "Begin automated agent readiness evaluation.",
+      occurredAt: now
+    });
+  }
+
+  const profile = registered.profile;
+  const checks: AgentEvaluationResult["checks"] = [];
+  const addCheck = (id: string, label: string, passed: boolean, blocking: boolean, detail: string) => {
+    checks.push({ id, label, passed, blocking, detail });
+  };
+
+  addCheck("mission", "Mission", Boolean(profile.mission?.trim()), true,
+    profile.mission?.trim() ? "A mission is defined." : "Add a clear mission before activating this agent.");
+  addCheck("responsibilities", "Responsibilities", Boolean(profile.responsibilities?.length), true,
+    profile.responsibilities?.length ? "At least one responsibility is defined." : "Define at least one responsibility.");
+  addCheck("learning-objectives", "Learning objectives", profile.learningObjectives.length > 0, true,
+    profile.learningObjectives.length ? "Learning objectives are recorded." : "Add at least one learning objective.");
+
+  const invalidSkills = profile.skills.filter(skill => {
+    const registeredSkill = getSkillVersion(db, skill.skillId, skill.skillVersion);
+    return !registeredSkill || !["published", "monitored"].includes(registeredSkill.currentLifecycle);
+  });
+  addCheck("skills", "Assigned skills", invalidSkills.length === 0, true,
+    invalidSkills.length ? `These skill versions are unavailable or unpublished: ${invalidSkills.map(skill => skill.skillId + "@" + skill.skillVersion).join(", ")}.`
+      : "All assigned skill versions are published or monitored.");
+
+  const unsupportedTools = profile.toolRefs.filter(toolRef => !supportedAgentToolRefs.has(toolRef));
+  addCheck("tool-capabilities", "Tool capabilities", unsupportedTools.length === 0, true,
+    unsupportedTools.length ? `Unsupported agent tools: ${unsupportedTools.join(", ")}. Only governed repository read and inventory tools are currently supported.`
+      : "All requested tools are within the currently supported read-only capability set.");
+
+  const repositoryTools = profile.toolRefs.filter(toolRef => toolRef === "repository.read" || toolRef === "repository.inventory");
+  const permissionStoreAvailable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'permission_grants'").get());
+  const validGrantDetails: Array<{ projectId: string; toolRefs: string[] }> = [];
+  const invalidGrantRefs: string[] = [];
+  if (profile.permissionGrantRefs.length > 0) {
+    for (const grantId of profile.permissionGrantRefs) {
+      const rows = permissionStoreAvailable
+        ? db.prepare("SELECT version, grant_json FROM permission_grants WHERE id = ? AND organization_id = ? AND venture_id = ? ORDER BY version DESC")
+            .all(grantId, profile.scope.organizationId, profile.scope.ventureIds[0]) as Array<{ version: number; grant_json: string }>
+        : [];
+      let valid = false;
+      for (const row of rows) {
+        let grant: {
+          subjectType: string; subjectId: string;
+          scope: { organizationId: string; ventureId: string; projectId?: string };
+          toolRefs: string[]; expiresAt: string;
+        };
+        try {
+          grant = JSON.parse(row.grant_json) as typeof grant;
+        } catch {
+          continue;
+        }
+        const latest = db.prepare(
+          "SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1"
+        ).get(grantId, row.version) as { event_type: string } | undefined;
+        const active = latest?.event_type === "issued" && Date.parse(grant.expiresAt) > Date.parse(now);
+        if (active && grant.subjectType === "agent" && grant.subjectId === profile.agentId &&
+            grant.scope.organizationId === profile.scope.organizationId &&
+            grant.scope.ventureId === profile.scope.ventureIds[0] &&
+            Boolean(grant.scope.projectId) && profile.scope.projectIds.includes(grant.scope.projectId!) &&
+            repositoryTools.every(toolRef => grant.toolRefs.includes(toolRef))) {
+          valid = true;
+          validGrantDetails.push({ projectId: grant.scope.projectId!, toolRefs: grant.toolRefs });
+        }
+      }
+      if (!valid) invalidGrantRefs.push(grantId);
+    }
+  }
+
+  let repositoryGrantsPassed = invalidGrantRefs.length === 0;
+  if (repositoryTools.length > 0) {
+    repositoryGrantsPassed = repositoryGrantsPassed &&
+      profile.scope.projectIds.length > 0 &&
+      profile.scope.projectIds.every(projectId => validGrantDetails.some(grant =>
+        grant.projectId === projectId && repositoryTools.every(toolRef => grant.toolRefs.includes(toolRef))
+      ));
+  }
+  addCheck("permission-grants", "Permission grants", repositoryGrantsPassed, true,
+    repositoryGrantsPassed
+      ? "All requested permission grants are active and match this agent's exact project scope."
+      : "Every requested permission must have an active, matching grant; repository tools require coverage for every scoped project.");
+
+  const modelRoutingAvailable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'").get());
+  const hasPlanningRoute = modelRoutingAvailable && Boolean(db.prepare(`
+    SELECT 1 FROM agent_model_task_assignments
+    WHERE organization_id = ? AND venture_id = ? AND agent_id = ? AND task_type = 'planning'
+    LIMIT 1
+  `).get(profile.scope.organizationId, profile.scope.ventureIds[0], profile.agentId));
+  addCheck("planning-model-route", "Planning model route", hasPlanningRoute, false,
+    hasPlanningRoute ? "A local planning model profile is assigned." : "No planning model route is assigned yet. Configure a local Ollama profile after activation; runs will remain unavailable until then.");
+
+  const passed = checks.filter(check => check.blocking).every(check => check.passed);
+  const id = randomUUID();
+  return recordAgentEvaluation(db, {
+    id,
+    agentId: profile.agentId,
+    profileVersion: profile.profileVersion,
+    suiteRef: readinessSuiteRef,
+    passed,
+    checks,
+    evaluatedAt: now,
+    evaluatorId: readinessEvaluatorId,
+    reportRef: `sidon:agent-evaluation:${id}`,
+    limitations: checks.filter(check => !check.passed).map(check => check.detail)
+  });
+}
+
+export function activateAgentProfile(
+  db: Database.Database,
+  input: { agentId: string; profileVersion: number; actorId: string; reason: string; now?: string }
+): AgentLifecycle {
+  const now = input.now ?? new Date().toISOString();
+  if (!input.reason.trim() || input.reason.length > 500 || !Number.isFinite(Date.parse(now))) {
+    throw new RegistryError("ACTIVATION_REASON_REQUIRED", "Activation requires a reason of 1–500 characters and a valid timestamp.");
+  }
+  const evaluation = getLatestAgentEvaluation(db, input.agentId, input.profileVersion);
+  if (!evaluation?.passed) {
+    throw new RegistryError("EVALUATION_REQUIRED", "A passing, persisted agent readiness evaluation is required before activation.");
+  }
+  if (latestAgentLifecycle(db, input.agentId, input.profileVersion) !== "evaluating") {
+    throw new RegistryError("AGENT_NOT_EVALUATING", "Only an evaluated agent profile awaiting founder activation can be activated.");
+  }
+  return transitionAgentLifecycle(db, {
+    agentId: input.agentId,
+    profileVersion: input.profileVersion,
+    target: "active",
+    actorId: input.actorId,
+    reason: input.reason,
+    occurredAt: now,
+    guards: { evaluationPassed: true, authorized: true }
+  });
 }
 
 export function getAgentProfile(
@@ -373,6 +607,7 @@ export function getSkillVersion(
 export type RegisteredAgent = {
   profile: AgentCapabilityProfile;
   currentLifecycle: AgentLifecycle;
+  latestEvaluation?: AgentEvaluationResult;
 };
 
 export function listAgentProfiles(
@@ -395,6 +630,7 @@ export function listAgentProfiles(
     if (profile.scope.organizationId !== organizationId || !profile.scope.ventureIds.includes(ventureId)) return [];
     const currentLifecycle = latestAgentLifecycle(db, profile.agentId, profile.profileVersion);
     if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
-    return [{ profile, currentLifecycle }];
+    const latestEvaluation = getLatestAgentEvaluation(db, profile.agentId, profile.profileVersion);
+    return [{ profile, currentLifecycle, ...(latestEvaluation ? { latestEvaluation } : {}) }];
   }).slice(0, limit);
 }
