@@ -2121,7 +2121,7 @@ export default function App() {
             canReadProjects={workspacePermissions.includes("project.read")}
             canIssueRepositoryGrants={authStatus?.identity?.actorType === "founder"}
             canManage={workspacePermissions.includes("agent.manage")}
-            canActivateAgents={workspacePermissions.includes("agent.manage") && authStatus.identity?.actorType === "founder"}
+            canActivateAgents={workspacePermissions.includes("agent.manage") && authStatus?.identity?.actorType === "founder"}
             formOpen={agentFormOpen}
             mission={agentMission}
             responsibilities={agentResponsibilities}

@@ -472,19 +472,19 @@ export function evaluateAgentProfile(
       : "All requested tools are within the currently supported read-only capability set.");
 
   const repositoryTools = profile.toolRefs.filter(toolRef => toolRef === "repository.read" || toolRef === "repository.inventory");
-  const permissionStoreAvailable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'permission_grants'").get());
+  const permissionStoreAvailable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'permission_grants'").get()) && Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'permission_grant_events'").get());
   const validGrantDetails: Array<{ projectId: string; toolRefs: string[] }> = [];
   const invalidGrantRefs: string[] = [];
   if (profile.permissionGrantRefs.length > 0) {
     for (const grantId of profile.permissionGrantRefs) {
       const rows = permissionStoreAvailable
-        ? db.prepare("SELECT version, grant_json FROM permission_grants WHERE id = ? AND organization_id = ? AND venture_id = ? ORDER BY version DESC")
+        ? db.prepare("SELECT version, grant_json FROM permission_grants WHERE id = ? AND organization_id = ? AND venture_id = ? ORDER BY version DESC LIMIT 1")
             .all(grantId, profile.scope.organizationId, profile.scope.ventureIds[0]) as Array<{ version: number; grant_json: string }>
         : [];
       let valid = false;
       for (const row of rows) {
         let grant: {
-          subjectType: string; subjectId: string;
+          subjectType: string; subjectId: string; effect: string;
           scope: { organizationId: string; ventureId: string; projectId?: string };
           toolRefs: string[]; expiresAt: string;
         };
@@ -497,7 +497,7 @@ export function evaluateAgentProfile(
           "SELECT event_type FROM permission_grant_events WHERE grant_id = ? AND grant_version = ? ORDER BY sequence DESC LIMIT 1"
         ).get(grantId, row.version) as { event_type: string } | undefined;
         const active = latest?.event_type === "issued" && Date.parse(grant.expiresAt) > Date.parse(now);
-        if (active && grant.subjectType === "agent" && grant.subjectId === profile.agentId &&
+        if (active && grant.effect === "allow" && grant.subjectType === "agent" && grant.subjectId === profile.agentId &&
             grant.scope.organizationId === profile.scope.organizationId &&
             grant.scope.ventureId === profile.scope.ventureIds[0] &&
             Boolean(grant.scope.projectId) && profile.scope.projectIds.includes(grant.scope.projectId!) &&
