@@ -6,7 +6,7 @@ import { createOrganization, createVenture, initializeOrganizationStore } from "
 import { createProject, initializeProjectStore } from "./project-store.js";
 import { createOperation, initializeOperationStore } from "./operation-store.js";
 import { initializeControlStore, setEmergencyControl } from "./control-store.js";
-import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
+import { initializeAgentRegistry, registerAgentProfile, recordAgentEvaluation, transitionAgentLifecycle } from "./agent-registry.js";
 import {
   AgentExecutionError,
   createAgentAssignment,
@@ -66,6 +66,22 @@ function setup() {
     createdBy: founder.id,
     createdAt: now,
     updatedAt: now
+  });
+  transitionAgentLifecycle(db, {
+    agentId: "agent:research", profileVersion: 1, target: "evaluating",
+    actorId: "sidon:agent-readiness-evaluator", reason: "Prepare active assignment fixture", occurredAt: now
+  });
+  recordAgentEvaluation(db, {
+    id: randomUUID(), agentId: "agent:research", profileVersion: 1,
+    suiteRef: "sidon.agent-readiness.v1", passed: true,
+    checks: [{ id: "fixture-ready", label: "Fixture readiness", passed: true, blocking: true, detail: "The test fixture is ready." }],
+    evaluatedAt: now, evaluatorId: "sidon:agent-readiness-evaluator",
+    reportRef: "sidon:agent-evaluation:assignment-fixture", limitations: []
+  });
+  transitionAgentLifecycle(db, {
+    agentId: "agent:research", profileVersion: 1, target: "active",
+    actorId: founder.id, reason: "Activate test fixture after passing evaluation", occurredAt: now,
+    guards: { evaluationPassed: true, authorized: true }
   });
   return { db, scope, operationId: created.operation.id };
 }

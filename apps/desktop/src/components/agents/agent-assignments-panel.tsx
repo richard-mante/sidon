@@ -266,7 +266,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           <div><span className="section-kicker">GOVERNED DELEGATION</span><h2>Agent assignments</h2></div>
           <div className="flex items-center gap-2">
             <span className="count-pill">{assignments.length} proposals</span>
-            {canManage && <Button size="sm" onClick={() => openProposal()} disabled={busy || !health || !hasScope || !agents.length || !eligibleOperations.length}>Propose work</Button>}
+            {canManage && <Button size="sm" onClick={() => openProposal()} disabled={busy || !health || !hasScope || !agents.some(agent => agent.currentLifecycle === "active") || !eligibleOperations.length}>Propose work</Button>}
           </div>
         </div>
         <p className="mt-2 max-w-3xl text-xs leading-6 text-muted-foreground">Proposals connect a specialist profile to a classified operation, recorded acceptance criteria and explicit limits. Founder approval records authorization for the proposal only; it does not start an agent run.</p>
@@ -305,9 +305,9 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
           <SheetBody>
             <form className="grid gap-4 p-1" onSubmit={event => void submitProposal(event)}>
               <Label>Agent profile
-                <select value={agentId} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setSelectedRootIds([]); setToolRefsText(next?.profile.toolRefs.join("\n") ?? ""); setPermissionRefsText(next?.profile.permissionGrantRefs.join("\n") ?? ""); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
+                <select value={agentId} disabled={!agents.some(agent => agent.currentLifecycle === "active")} onChange={event => { const next = agents.find(agent => agent.profile.agentId === event.target.value); setAgentId(event.target.value); setSelectedRootIds([]); setToolRefsText(next?.profile.toolRefs.join("\n") ?? ""); setPermissionRefsText(next?.profile.permissionGrantRefs.join("\n") ?? ""); setObjective(next?.profile.mission ?? objective); }} className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#0b121b] px-3 text-xs text-slate-200" required>
                   <option value="">Choose an agent</option>
-                  {agents.filter(agent => agent.currentLifecycle !== "suspended" && agent.currentLifecycle !== "retired").map(agent => <option key={agent.profile.agentId} value={agent.profile.agentId}>{agent.profile.name} · {agent.currentLifecycle}</option>)}
+                  {agents.filter(agent => agent.currentLifecycle === "active").map(agent => <option key={agent.profile.agentId} value={agent.profile.agentId}>{agent.profile.name}</option>)}
                 </select>
               </Label>
               <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
@@ -352,7 +352,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, busy, h
               </div>
               {selectedAgent?.profile.budgetPolicyRef && <p className="text-[10px] text-slate-500">Budget policy reference: {selectedAgent.profile.budgetPolicyRef}</p>}
               {formError && <p role="alert" className="rounded-md border border-rose-300/20 bg-rose-300/[0.05] p-3 text-xs text-rose-200">{formError}</p>}
-              <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button><Button type="submit" disabled={busy || !health || !hasScope || !selectedAgent || !selectedOperation || !objective.trim()}>Save proposal</Button></div>
+              <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button><Button type="submit" disabled={busy || !health || !hasScope || !selectedAgent || selectedAgent.currentLifecycle !== "active" || !selectedOperation || !objective.trim()}>Save proposal</Button></div>
             </form>
           </SheetBody>
         </SheetContent>

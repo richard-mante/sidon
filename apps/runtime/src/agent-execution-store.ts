@@ -194,8 +194,8 @@ export function createAgentAssignment(
     if (input.scope.projectId && !registered.profile.scope.projectIds.includes(input.scope.projectId)) {
       throw new AgentExecutionError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project; project access must be explicitly listed.");
     }
-    if (registered.currentLifecycle === "suspended" || registered.currentLifecycle === "retired") {
-      throw new AgentExecutionError("AGENT_NOT_ASSIGNABLE", "A suspended or retired agent profile cannot receive new assignments.");
+    if (registered.currentLifecycle !== "active") {
+      throw new AgentExecutionError("AGENT_NOT_ACTIVE", "Only a founder-activated agent profile can receive new assignments.");
     }
     if (input.allowedToolRefs.some(ref => !registered.profile.toolRefs.includes(ref))) {
       throw new AgentExecutionError("TOOL_REFERENCE_NOT_GRANTED", "An assignment cannot request tools outside the agent profile's granted tool references.");

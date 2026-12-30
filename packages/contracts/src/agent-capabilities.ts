@@ -69,6 +69,32 @@ export const agentCapabilityProfileSchema = z.object({
   updatedAt: z.string().datetime()
 }).strict();
 
+export const agentEvaluationCheckSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  label: z.string().trim().min(1).max(160),
+  passed: z.boolean(),
+  blocking: z.boolean(),
+  detail: z.string().trim().min(1).max(1000)
+}).strict();
+
+export const agentEvaluationResultSchema = z.object({
+  id: z.string().uuid(),
+  agentId: z.string().trim().min(1).max(128),
+  profileVersion: z.number().int().min(1),
+  suiteRef: z.string().trim().min(1).max(256),
+  passed: z.boolean(),
+  checks: z.array(agentEvaluationCheckSchema).min(1).max(100),
+  evaluatedAt: z.string().datetime(),
+  evaluatorId: z.string().trim().min(1).max(128),
+  reportRef: z.string().trim().min(1).max(512),
+  limitations: z.array(z.string().trim().min(1).max(1000)).max(100)
+}).strict().superRefine((value, ctx) => {
+  const expected = value.checks.filter(check => check.blocking).every(check => check.passed);
+  if (value.passed !== expected) {
+    ctx.addIssue({ code: "custom", path: ["passed"], message: "Agent evaluation outcome must match its blocking checks." });
+  }
+});
+
 export const skillEvaluationResultSchema = z.object({
   skillId: z.string().trim().min(1).max(128),
   skillVersion: z.string().trim().min(1).max(64),
@@ -87,6 +113,8 @@ export type SkillCategory = z.infer<typeof skillCategorySchema>;
 export type AgentLifecycle = z.infer<typeof agentLifecycleSchema>;
 export type SkillDefinition = z.infer<typeof skillDefinitionSchema>;
 export type AgentCapabilityProfile = z.infer<typeof agentCapabilityProfileSchema>;
+export type AgentEvaluationCheck = z.infer<typeof agentEvaluationCheckSchema>;
+export type AgentEvaluationResult = z.infer<typeof agentEvaluationResultSchema>;
 export type SkillEvaluationResult = z.infer<typeof skillEvaluationResultSchema>;
 
 

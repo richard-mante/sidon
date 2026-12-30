@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import Database from "better-sqlite3";
-import { initializeAgentRegistry } from "./agent-registry.js";
+import { initializeAgentRegistry, registerAgentProfile, recordAgentEvaluation, transitionAgentLifecycle } from "./agent-registry.js";
 import {
   assignAgentModelProfile,
   createModelProfile,
@@ -23,7 +23,7 @@ function createDatabase(): Database.Database {
     profileVersion: 1,
     name: "Research Agent",
     role: "Research",
-    lifecycle: "active",
+    lifecycle: "proposed",
     scope: { organizationId: "org-1", ventureIds: ["venture-1"], projectIds: [] },
     skills: [],
     knowledgeCollectionRefs: [],
@@ -35,13 +35,24 @@ function createDatabase(): Database.Database {
     createdAt,
     updatedAt: createdAt
   };
-  db.prepare("INSERT INTO agent_profiles(agent_id, profile_version, profile_json, created_at) VALUES (?, ?, ?, ?)")
-    .run(profile.agentId, profile.profileVersion, JSON.stringify(profile), createdAt);
-  db.prepare(`
-    INSERT INTO agent_lifecycle_events(
-      id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at
-    ) VALUES (?, ?, ?, NULL, 'active', ?, ?, '{}', ?)
-  `).run("lifecycle-1", profile.agentId, profile.profileVersion, "founder:local", "Activated for model profile tests", createdAt);
+  registerAgentProfile(db, profile);
+  transitionAgentLifecycle(db, {
+    agentId: profile.agentId, profileVersion: profile.profileVersion, target: "evaluating",
+    actorId: "sidon:agent-readiness-evaluator", reason: "Prepare model hub fixture", occurredAt: createdAt
+  });
+  recordAgentEvaluation(db, {
+    id: "00000000-0000-4000-8000-000000000001",
+    agentId: profile.agentId, profileVersion: profile.profileVersion,
+    suiteRef: "sidon.agent-readiness.v1", passed: true,
+    checks: [{ id: "fixture-ready", label: "Fixture readiness", passed: true, blocking: true, detail: "The test fixture is ready." }],
+    evaluatedAt: createdAt, evaluatorId: "sidon:agent-readiness-evaluator",
+    reportRef: "sidon:agent-evaluation:model-hub-fixture", limitations: []
+  });
+  transitionAgentLifecycle(db, {
+    agentId: profile.agentId, profileVersion: profile.profileVersion, target: "active",
+    actorId: "founder:local", reason: "Activate model hub fixture after passing evaluation", occurredAt: createdAt,
+    guards: { evaluationPassed: true, authorized: true }
+  });
   return db;
 }
 

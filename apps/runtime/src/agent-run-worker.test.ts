@@ -8,7 +8,7 @@ import { createProject, initializeProjectStore } from "./project-store.js";
 import { createOperation, getOperation, initializeOperationStore } from "./operation-store.js";
 import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "./control-store.js";
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
-import { initializeAgentRegistry, registerAgentProfile } from "./agent-registry.js";
+import { initializeAgentRegistry, registerAgentProfile, recordAgentEvaluation, transitionAgentLifecycle } from "./agent-registry.js";
 import { assignAgentModelProfile, createModelProfile, initializeModelHubStore, resolveAgentModelProfile } from "./model-hub-store.js";
 import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
 import { createAgentRun, initializeAgentRunStore, migrateAgentRunModelRouting, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
@@ -104,11 +104,22 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
     createdAt: now,
     updatedAt: now
   });
-  db.prepare(`
-    INSERT INTO agent_lifecycle_events(
-      id, agent_id, profile_version, from_status, to_status, actor_id, reason, guards_json, occurred_at
-    ) VALUES (?, 'agent:research', 1, 'proposed', 'active', ?, 'Worker test fixture activation', '{}', ?)
-  `).run(randomUUID(), founder.id, now);
+  transitionAgentLifecycle(db, {
+    agentId: "agent:research", profileVersion: 1, target: "evaluating",
+    actorId: "sidon:agent-readiness-evaluator", reason: "Prepare active worker fixture", occurredAt: now
+  });
+  recordAgentEvaluation(db, {
+    id: randomUUID(), agentId: "agent:research", profileVersion: 1,
+    suiteRef: "sidon.agent-readiness.v1", passed: true,
+    checks: [{ id: "fixture-ready", label: "Fixture readiness", passed: true, blocking: true, detail: "The test fixture is ready." }],
+    evaluatedAt: now, evaluatorId: "sidon:agent-readiness-evaluator",
+    reportRef: "sidon:agent-evaluation:worker-fixture", limitations: []
+  });
+  transitionAgentLifecycle(db, {
+    agentId: "agent:research", profileVersion: 1, target: "active",
+    actorId: founder.id, reason: "Activate test fixture after passing evaluation", occurredAt: now,
+    guards: { evaluationPassed: true, authorized: true }
+  });
 
   if (options.grant !== false) {
     createPermissionGrant(db, {
