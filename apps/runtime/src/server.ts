@@ -248,7 +248,7 @@ export function startAgentRunWorker(
       const recovery = recoverExpiredAgentRunLeases(db, recoveryBatchSize);
       if (recovery.failed.length > 0 && Date.now() - lastRecoveryWarningAt >= 60_000) {
         const codes = [...new Set(recovery.failed.map(item => item.code))].join(", ");
-        process.stderr.write(`SIDON deferred recovery of ${recovery.failed.length} expired agent run lease(s) (${codes}).\\n`);
+        process.stderr.write(`SIDON deferred recovery of ${recovery.failed.length} expired agent run lease(s) (${codes}).\n`);
         lastRecoveryWarningAt = Date.now();
       }
       const result = await runNextAgentRun(server, { ...input, signal: controller.signal });
