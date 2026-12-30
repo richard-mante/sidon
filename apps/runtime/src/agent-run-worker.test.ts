@@ -189,6 +189,80 @@ test("queued run polling is bounded and excludes claimed runs", () => {
   }
 });
 
+test("queued run SQL filters skip unsupported backlog without starving configured work", () => {
+  const { db, scope, assignmentId } = setup();
+  try {
+    const profile = createModelProfile(db, {
+      id: "planning-filter-profile",
+      name: "Planning Filter Profile",
+      modelId: "ollama/qwen3:8b",
+      taskTypes: ["planning"],
+      timeoutMs: 60_000
+    }, founder.id, now);
+    assignAgentModelProfile(db, {
+      taskType: "planning",
+      modelProfileId: profile.id,
+      modelProfileVersion: profile.version,
+      scope: { organizationId: scope.organizationId, ventureId: scope.ventureId, agentId: "agent:research" }
+    }, founder.id, now);
+
+    const configured = createAgentRun(db, {
+      scope,
+      assignmentId,
+      taskType: "planning",
+      idempotencyKey: randomUUID()
+    }, founder, "2026-12-13T20:01:00.000Z");
+    createAgentRun(db, {
+      scope,
+      assignmentId,
+      taskType: "agentic_coding",
+      idempotencyKey: randomUUID()
+    }, founder, "2026-12-13T20:02:00.000Z");
+
+    const filtered = listQueuedAgentRuns(db, 10, {
+      taskTypes: ["planning"],
+      requirePinnedModelProfile: true
+    });
+    assert.deepEqual(filtered.map(run => run.id), [configured.run.id]);
+  } finally {
+    db.close();
+  }
+});
+
+test("model worker leaves unconfigured and unsupported queued runs untouched", async () => {
+  const unconfigured = setup();
+  try {
+    const result = await runNextQueuedAgentRun(unconfigured.db, {
+      workerId: "worker:model-filter",
+      supportedTaskTypes: ["planning"],
+      requirePinnedModelProfile: true,
+      execute: async () => ({ summary: "must not run", evidenceRefs: [] }),
+      invokeTool: async () => { throw new Error("must not invoke tools"); }
+    });
+    assert.equal(result.state, "idle");
+    assert.deepEqual(result.skipped, []);
+    assert.equal(getAgentRun(unconfigured.db, unconfigured.runId)?.status, "queued");
+  } finally {
+    unconfigured.db.close();
+  }
+
+  const unsupported = setup();
+  try {
+    const result = await runNextQueuedAgentRun(unsupported.db, {
+      workerId: "worker:model-filter",
+      supportedTaskTypes: ["agentic_coding"],
+      requirePinnedModelProfile: true,
+      execute: async () => ({ summary: "must not run", evidenceRefs: [] }),
+      invokeTool: async () => { throw new Error("must not invoke tools"); }
+    });
+    assert.equal(result.state, "idle");
+    assert.deepEqual(result.skipped, []);
+    assert.equal(getAgentRun(unsupported.db, unsupported.runId)?.status, "queued");
+  } finally {
+    unsupported.db.close();
+  }
+});
+
 test("agent worker hands successful execution evidence to independent verification", async () => {
   const { db, runId } = setup();
   try {
