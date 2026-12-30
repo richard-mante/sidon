@@ -829,6 +829,31 @@ export function recordAgentRunVerification(
         ? handoffPayload.evidenceRefs.filter((reference): reference is string => typeof reference === "string")
         : []
     );
+    for (const reference of submittedEvidence) {
+      const match = /^sidon:tool-receipt:([0-9a-f-]{36})$/i.exec(reference);
+      if (!match) {
+        throw new AgentRunWorkerError("EVIDENCE_REFERENCE_INVALID", "The verification handoff contains evidence that is not a runtime-issued tool receipt.");
+      }
+      const evidence = db.prepare(`
+        SELECT e.*, r.state AS receipt_state, a.outcome AS authorization_outcome
+        FROM agent_run_evidence e
+        JOIN tool_invocation_receipts r ON r.id = e.receipt_id
+        JOIN tool_action_authorizations a ON a.id = r.authorization_id
+        WHERE e.receipt_id = ? AND e.run_id = ?
+      `).get(match[1], input.runId) as Row | undefined;
+      if (!evidence ||
+          String(evidence.receipt_state) !== "succeeded" ||
+          String(evidence.authorization_outcome) !== "allow" ||
+          String(evidence.assignment_id) !== assignment.id ||
+          String(evidence.organization_id) !== assignment.scope.organizationId ||
+          String(evidence.venture_id) !== assignment.scope.ventureId ||
+          (String(evidence.project_id ?? "") || undefined) !== assignment.scope.projectId ||
+          !assignment.allowedToolRefs.includes(String(evidence.tool_ref)) ||
+          !/^[a-f0-9]{64}$/i.test(String(evidence.payload_digest)) ||
+          !/^[a-f0-9]{64}$/i.test(String(evidence.output_digest))) {
+        throw new AgentRunWorkerError("EVIDENCE_REFERENCE_UNAVAILABLE", "The verification handoff contains a receipt that is not a successful tool result for this exact run, assignment and scope.");
+      }
+    }
     if (input.criteriaResults.some(result => result.evidenceRefs.some(reference => !submittedEvidence.has(reference)))) {
       throw new AgentRunWorkerError("VERIFICATION_EVIDENCE_NOT_SUBMITTED", "A criterion cannot cite evidence that was not included in the run's verification handoff.");
     }
