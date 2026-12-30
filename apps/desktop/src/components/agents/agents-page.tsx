@@ -27,7 +27,10 @@ type AgentsPageProps = {
   canReadProjects: boolean;
   canIssueRepositoryGrants: boolean;
   canManage: boolean;
+  canActivateAgents: boolean;
   formOpen: boolean;
+  mission: string;
+  responsibilities: string[];
   agentId: string;
   name: string;
   role: string;
@@ -40,6 +43,10 @@ type AgentsPageProps = {
   onRoleChange: (value: string) => void;
   onBudgetPolicyRefChange: (value: string) => void;
   onLearningObjectivesChange: (value: string) => void;
+  onMissionChange: (value: string) => void;
+  onResponsibilitiesChange: (value: string[]) => void;
+  onEvaluateAgent: (agentId: string, profileVersion: number) => Promise<void>;
+  onActivateAgent: (agentId: string, profileVersion: number, reason: string) => Promise<void>;
   onCreateAgent: (event: FormEvent<HTMLFormElement>, projectIds: string[], enableRepositoryRead: boolean) => void;
   onRevokeRepositoryGrant: (agentId: string, projectId: string, grantId: string, version: number) => Promise<boolean>;
   onCreateAssignment: (input: AssignmentDraft) => Promise<void>;
@@ -49,7 +56,7 @@ type AgentsPageProps = {
 };
 
 export function AgentsPage(props: AgentsPageProps) {
-  const { agents, assignments, operations, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives } = props;
+  const { agents, assignments, operations, busy, health, hasScope, canManage, formOpen, agentId, name, role, budgetPolicyRef, learningObjectives, mission, responsibilities } = props;
   const [search, setSearch] = useState("");
   const [lifecycleFilter, setLifecycleFilter] = useState("all");
   const [familyFilter, setFamilyFilter] = useState("all");
@@ -57,11 +64,14 @@ export function AgentsPage(props: AgentsPageProps) {
   const [repositoryGrants, setRepositoryGrants] = useState<RepositoryGrant[]>([]);
   const [repositoryGrantsError, setRepositoryGrantsError] = useState("");
   const [repositoryGrantsLoading, setRepositoryGrantsLoading] = useState(false);
+  const [activationReason, setActivationReason] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [enableRepositoryRead, setEnableRepositoryRead] = useState(false);
   const [projectLoadError, setProjectLoadError] = useState("");
   const selectedAgent = agents.find(agent => agent.profile.agentId === selectedAgentId) ?? null;
+
+  useEffect(() => { setActivationReason(""); }, [selectedAgent?.profile.agentId, selectedAgent?.profile.profileVersion]);
 
   useEffect(() => {
     if (selectedProjectIds.length === 0) setEnableRepositoryRead(false);
@@ -145,7 +155,7 @@ export function AgentsPage(props: AgentsPageProps) {
           <Button className="quiet-button" onClick={props.onRefresh} disabled={busy}><AppIcon name="refresh" /> Refresh</Button>
         </div>
       </div>
-      <p className="procedure-intro">Create and inspect persisted specialist profiles for the selected venture. New agents begin as proposed; model execution, tool access and activation are not enabled by profile creation.</p>
+      <p className="procedure-intro">Create and inspect specialist profiles. Each profile must pass readiness checks and receive founder activation before it can receive assignments.</p>
       <div className="stat-grid">
         <article className="stat-card"><div className="stat-icon violet"><AppIcon name="spark" /></div><div className="stat-label">Registered agents</div><strong>{agents.length.toString().padStart(2, "0")}</strong><span>Profiles in this venture</span></article>
         <article className="stat-card"><div className="stat-icon blue"><AppIcon name="layers" /></div><div className="stat-label">Published skill links</div><strong>{agents.reduce((total, agent) => total + agent.profile.skills.length, 0).toString().padStart(2, "0")}</strong><span>Versioned assignments</span></article>
@@ -201,6 +211,8 @@ export function AgentsPage(props: AgentsPageProps) {
                 <Label>Role<Input value={role} onChange={event => props.onRoleChange(event.target.value)} placeholder="market-research-specialist" maxLength={120} required /></Label>
                 <Label>Budget policy reference (optional)<Input value={budgetPolicyRef} onChange={event => props.onBudgetPolicyRefChange(event.target.value)} placeholder="Add after configuring a budget policy" maxLength={128} /></Label>
               </div>
+              <Label>Mission<Textarea value={mission} onChange={event => props.onMissionChange(event.target.value)} rows={3} maxLength={1000} placeholder="What outcome is this agent responsible for?" required /></Label>
+              <Label>Responsibilities (one per line)<Textarea value={responsibilities.join("\n")} onChange={event => props.onResponsibilitiesChange(event.target.value.split("\n").map(value => value.trim()).filter(Boolean))} rows={4} maxLength={6000} placeholder={"Research approved opportunities\nPrepare evidence-backed recommendations"} required /></Label>
               <Label>Learning objectives (one per line)<Textarea value={learningObjectives} onChange={event => props.onLearningObjectivesChange(event.target.value)} rows={5} maxLength={10000} placeholder={"Produce evidence-backed market research\nIdentify competitor positioning"} /></Label>
               <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
                 <div><span className="text-xs font-medium text-slate-200">Project scope</span><p className="mt-1 text-[10px] leading-5 text-slate-500">Select the projects this agent profile is allowed to work in. Repository folders can then be attached to individual assignments.</p></div>
@@ -219,7 +231,7 @@ export function AgentsPage(props: AgentsPageProps) {
                 </label>
                 {!props.canIssueRepositoryGrants && <p className="text-[10px] text-slate-500">Only a founder can issue the time-limited repository permission grant.</p>}
               </section>
-              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. A budget policy can be attached later; no budget is created or spending authorized here. Skills must already be published before assignment.</div>
+              <div className="agent-form-note">The creator and timestamps are supplied by the trusted runtime. New profiles start as proposed. Run the readiness evaluation and activate the profile before creating assignments. A budget policy can be attached later; no budget is created or spending authorized here.</div>
               <div className="form-footer"><span>Saved to the selected venture's local registry.</span><Button className="primary-button" type="submit" disabled={busy || !health || !hasScope}><AppIcon name="plus" /> Create agent profile</Button></div>
             </form>
           </SheetBody>
@@ -273,6 +285,28 @@ export function AgentsPage(props: AgentsPageProps) {
                 <div className="flex items-center justify-between rounded-lg border border-cyan-200/15 bg-cyan-200/[0.04] px-3 py-3 text-xs uppercase tracking-wider text-cyan-100"><span>{selectedAgent.currentLifecycle.replaceAll("_", " ")}</span><small>PROFILE v{selectedAgent.profile.profileVersion}</small></div>
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">IDENTITY</span><strong>{selectedAgent.profile.agentId}</strong><p>{selectedAgent.profile.role}</p></section>
                 {selectedAgent.profile.mission && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">MISSION</span><p>{selectedAgent.profile.mission}</p></section>}
+                <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                  <div className="flex items-center justify-between gap-2"><span className="text-[9px] tracking-[.16em] text-slate-500">READINESS EVALUATION</span>{selectedAgent.latestEvaluation && <span className={selectedAgent.latestEvaluation.passed ? "text-[10px] text-emerald-300" : "text-[10px] text-amber-300"}>{selectedAgent.latestEvaluation.passed ? "Passed" : "Blocked"}</span>}</div>
+                  {!selectedAgent.latestEvaluation ? <p className="text-xs text-slate-500">No evaluation recorded. Run the readiness checks before activating this profile.</p> :
+                    <div className="grid gap-2">
+                      <small className="text-[10px] text-slate-500">Evaluated {new Date(selectedAgent.latestEvaluation.evaluatedAt).toLocaleString()} · {selectedAgent.latestEvaluation.suiteRef}</small>
+                      {selectedAgent.latestEvaluation.checks.map(check => <div key={check.id} className="grid grid-cols-[auto_1fr] gap-2 rounded-md bg-white/[0.025] p-2">
+                        <span className={check.passed ? "text-emerald-300" : check.blocking ? "text-amber-300" : "text-slate-400"}>{check.passed ? "✓" : check.blocking ? "!" : "i"}</span>
+                        <div className="grid gap-1"><div className="flex items-center justify-between gap-2"><strong className="text-xs">{check.label}</strong><small className="text-[9px] text-slate-500">{check.blocking ? "Required" : "Advisory"}</small></div><p className="text-[11px] leading-5 text-slate-400">{check.detail}</p></div>
+                      </div>)}
+                    </div>}
+                  {props.canActivateAgents && selectedAgent.currentLifecycle !== "active" && selectedAgent.currentLifecycle !== "retired" &&
+                    <Button variant="outline" disabled={busy || !health} onClick={() => void props.onEvaluateAgent(selectedAgent.profile.agentId, selectedAgent.profile.profileVersion)}>
+                      <AppIcon name="shield" /> {selectedAgent.latestEvaluation ? "Run evaluation again" : "Evaluate readiness"}
+                    </Button>}
+                  {props.canActivateAgents && selectedAgent.currentLifecycle === "evaluating" && selectedAgent.latestEvaluation?.passed &&
+                    <div className="grid gap-2">
+                      <Label>Founder activation reason<Input value={activationReason} onChange={event => setActivationReason(event.target.value)} maxLength={500} placeholder="Why is this agent approved for activation?" /></Label>
+                      <Button className="primary-button" disabled={busy || activationReason.trim().length < 3 || !health} onClick={() => void props.onActivateAgent(selectedAgent.profile.agentId, selectedAgent.profile.profileVersion, activationReason.trim())}>
+                        <AppIcon name="check" /> Activate agent
+                      </Button>
+                    </div>}
+                </section>
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">RESPONSIBILITIES</span>{selectedAgent.profile.responsibilities?.length ? <ul>{selectedAgent.profile.responsibilities.map(item => <li key={item}>{item}</li>)}</ul> : <p>No responsibilities recorded.</p>}</section>
                 <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><span className="text-[9px] tracking-[.16em] text-slate-500">CAPABILITY REFERENCES</span><div className="grid grid-cols-3 gap-2"><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.skills.length}</strong><small className="text-[9px] text-slate-500">Skills</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.toolRefs.length}</strong><small className="text-[9px] text-slate-500">Tools</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.knowledgeCollectionRefs.length}</strong><small className="text-[9px] text-slate-500">Knowledge</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.permissionGrantRefs.length}</strong><small className="text-[9px] text-slate-500">Permissions</small></div><div className="grid rounded-md bg-white/[0.04] p-2"><strong>{selectedAgent.profile.procedureRefs.length}</strong><small className="text-[9px] text-slate-500">Procedures</small></div></div></section>
                 {selectedAgent.profile.permissionGrantRefs.length > 0 && <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">

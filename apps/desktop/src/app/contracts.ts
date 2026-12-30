@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentAssignmentRecord } from "@sidon/contracts";
+import type { AgentAssignmentRecord, AgentEvaluationResult } from "@sidon/contracts";
 
 export type Task = { id: string; title: string; description: string; status: "queued"; createdAt: string };
 export type WorkspaceTask = { id: string; workspaceId: string; title: string; description: string; status: "queued" | "completed" | "archived"; createdAt: string; updatedAt: string };
@@ -158,12 +158,14 @@ export type AgentProfile = {
   createdAt: string;
   updatedAt: string;
 };
-export type Agent = { profile: AgentProfile; currentLifecycle: string };
+export type Agent = { profile: AgentProfile; currentLifecycle: string; latestEvaluation?: AgentEvaluationResult };
 export const agentInputSchema = z.object({
   agentId: z.string().trim().min(3, "Enter an agent ID.").max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/, "Use letters, numbers, dots, underscores, colons or hyphens."),
   name: z.string().trim().min(2, "Enter an agent name.").max(160),
   role: z.string().trim().min(2, "Enter the agent's role.").max(120),
   budgetPolicyRef: z.string().trim().max(128).optional().or(z.literal("")),
+  mission: z.string().trim().min(1, "Define the agent's mission.").max(1000),
+  responsibilities: z.array(z.string().trim().min(1).max(1000)).min(1, "Define at least one responsibility.").max(100),
   learningObjectives: z.array(z.string().trim().min(1).max(1000)).max(100)
 });
 

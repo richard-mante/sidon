@@ -68,7 +68,7 @@ import { WorkspaceMembersPage } from "@/components/identity/workspace-members-pa
 import { SecuritySettingsPage } from "@/components/identity/security-settings-page";
 import { ProjectRepositoriesPanel } from "@/components/projects/project-repositories-panel";
 import type { AgentTemplate } from "@/components/agents/agent-library";
-import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand } from "@sidon/contracts";
+import { nvidiaFreeEndpoints, type AgentAssignmentCreateCommand, type AgentEvaluationResult } from "@sidon/contracts";
 import { PageTransition } from "@/components/layout/page-transition";
 import { getRouteTitle, resolveNavigationCommand } from "@/app/routes";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -1434,6 +1434,8 @@ export default function App() {
       name: agentName,
       role: agentRole,
       budgetPolicyRef: agentBudgetPolicyRef,
+      mission: agentMission,
+      responsibilities: agentResponsibilities,
       learningObjectives
     });
     if (!parsed.success) {
@@ -1455,8 +1457,8 @@ export default function App() {
         learningObjectives: parsed.data.learningObjectives,
         budgetPolicyRef: parsed.data.budgetPolicyRef || undefined,
         templateRef: agentTemplateRef ?? undefined,
-        mission: agentMission || undefined,
-        responsibilities: agentResponsibilities.length ? agentResponsibilities : undefined
+        mission: parsed.data.mission,
+        responsibilities: parsed.data.responsibilities
       });
       setAgentId("");
       setAgentName("");
@@ -1468,7 +1470,48 @@ export default function App() {
       setAgentResponsibilities([]);
       setAgentFormOpen(false);
       await refresh(selectedScope);
-      setMessage("Agent profile created in proposed state. Execution remains disabled until qualification and governance are complete.");
+      setMessage("Agent profile created in proposed state. Run its readiness evaluation before founder activation.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function evaluateAgentReadiness(agentId: string, profileVersion: number) {
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage") || authStatus?.identity?.actorType !== "founder") return;
+    setBusy(true);
+    try {
+      const result = await invoke<{ evaluation: AgentEvaluationResult }>("evaluate_agent_profile", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        agentId,
+        profileVersion
+      });
+      await refresh(selectedScope);
+      setMessage(result.evaluation.passed
+        ? "Readiness evaluation passed. Review its checks, then explicitly activate the agent."
+        : "Readiness evaluation found blockers. Review the failed checks before creating a new profile version.");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function activateAgent(agentId: string, profileVersion: number, reason: string) {
+    if (busy || !selectedScope || !workspacePermissions.includes("agent.manage") || authStatus?.identity?.actorType !== "founder") return;
+    setBusy(true);
+    try {
+      await invoke("activate_agent_profile", {
+        organizationId: selectedScope.organizationId,
+        ventureId: selectedScope.ventureId,
+        agentId,
+        profileVersion,
+        reason
+      });
+      await refresh(selectedScope);
+      setMessage("Agent activated. Assign a local planning model profile in Model Hub before queueing runs.");
     } catch (error) {
       setMessage(String(error));
     } finally {
@@ -1535,7 +1578,7 @@ export default function App() {
       });
       setAgentAssignments(previous => previous.map(item => item.id === result.assignment.id ? result.assignment : item));
       setMessage(decision === "approve"
-        ? "Assignment proposal approved. Execution is still unavailable until the governed worker runtime is connected."
+        ? "Assignment proposal approved. Configure a local planning model route before queueing a run."
         : "Assignment proposal rejected and recorded.");
     } catch (error) {
       setMessage(String(error));
@@ -2078,7 +2121,10 @@ export default function App() {
             canReadProjects={workspacePermissions.includes("project.read")}
             canIssueRepositoryGrants={authStatus?.identity?.actorType === "founder"}
             canManage={workspacePermissions.includes("agent.manage")}
+            canActivateAgents={workspacePermissions.includes("agent.manage") && authStatus.identity?.actorType === "founder"}
             formOpen={agentFormOpen}
+            mission={agentMission}
+            responsibilities={agentResponsibilities}
             agentId={agentId}
             name={agentName}
             role={agentRole}
@@ -2091,6 +2137,10 @@ export default function App() {
             onRoleChange={setAgentRole}
             onBudgetPolicyRefChange={setAgentBudgetPolicyRef}
             onLearningObjectivesChange={setAgentLearningObjectives}
+            onMissionChange={setAgentMission}
+            onResponsibilitiesChange={setAgentResponsibilities}
+            onEvaluateAgent={evaluateAgentReadiness}
+            onActivateAgent={activateAgent}
             onCreateAgent={createAgent}
             onRevokeRepositoryGrant={revokeAgentRepositoryGrant}
             onCreateAssignment={createAgentAssignment}
