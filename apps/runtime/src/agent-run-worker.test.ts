@@ -24,7 +24,8 @@ import {
   assertAgentRunActiveForRepositoryRead,
   submitAgentRunForVerification,
   recordAgentRunVerification,
-  interruptAgentRunLease
+  interruptAgentRunLease,
+  requestAgentRunCancellation
 } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun } from "./agent-run-executor.js";
 
@@ -199,6 +200,62 @@ test("run queue rejects an assignment whose pinned agent profile is no longer ac
       () => createAgentRun(db, { scope, assignmentId, taskType: "planning", idempotencyKey: randomUUID() }, founder, now),
       (error: unknown) => error instanceof AgentExecutionError && error.code === "AGENT_NOT_ACTIVE"
     );
+  } finally {
+    db.close();
+  }
+});
+
+test("founder cancellation immediately terminates queued runs and appends an event", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const result = requestAgentRunCancellation(db, {
+      runId, scope, requestedBy: founder.id, reason: "No longer needed."
+    }, "2026-12-13T20:00:01.000Z");
+    assert.equal(result.run.status, "cancelled");
+    assert.equal(result.run.startedAt, undefined);
+    assert.equal(result.run.finishedAt, "2026-12-13T20:00:01.000Z");
+    assert.equal(listAgentRunEvents(db, runId).at(-1)?.eventType, "agent.run.cancelled");
+    assert.throws(
+      () => claimAgentRun(db, { runId, scope, workerId: "worker:cancelled", leaseSeconds: 30 }, "2026-12-13T20:00:02.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "RUN_NOT_QUEUED"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("running cancellation aborts execution and closes the lease as cancelled", async () => {
+  const { db, scope, runId } = setup();
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  try {
+    const running = runNextQueuedAgentRun(db, {
+      workerId: "worker:founder-cancel",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 100,
+      execute: async context => {
+        markStarted();
+        await new Promise<void>(resolve => {
+          if (context.signal.aborted) resolve();
+          else context.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        return { summary: "Must not be handed off.", evidenceRefs: [] };
+      },
+      invokeTool: async () => { throw new Error("Cancellation must prevent tool invocation."); }
+    });
+    await started;
+    const requested = requestAgentRunCancellation(db, {
+      runId, scope, requestedBy: founder.id, reason: "Stop this run."
+    }, "2026-12-13T20:00:01.000Z");
+    assert.equal(requested.run.status, "running");
+    const result = await running;
+    assert.equal(result.state, "interrupted");
+    assert.equal(getAgentRun(db, runId)?.status, "cancelled");
+    const events = listAgentRunEvents(db, runId).map(event => event.eventType);
+    assert.ok(events.includes("agent.run.cancellation_requested"));
+    assert.ok(events.includes("agent.run.cancelled"));
+    const lease = db.prepare("SELECT released_at FROM agent_run_leases WHERE run_id = ?").get(runId) as { released_at: string | null };
+    assert.ok(lease.released_at);
   } finally {
     db.close();
   }
