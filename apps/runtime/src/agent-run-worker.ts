@@ -141,7 +141,11 @@ export function recordAgentRunCheckpoint(
   }
   let payloadJson: string;
   try {
-    payloadJson = JSON.stringify(input.payload);
+    const serialized = JSON.stringify(input.payload);
+    if (typeof serialized !== "string") {
+      throw new Error("Checkpoint serialization produced no JSON value.");
+    }
+    payloadJson = serialized;
   } catch {
     throw new AgentRunWorkerError("INVALID_CHECKPOINT", "The checkpoint payload must be JSON serializable.");
   }
