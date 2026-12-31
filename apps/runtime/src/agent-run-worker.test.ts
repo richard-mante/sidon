@@ -1387,6 +1387,53 @@ test("founder-authorized resume creates a successor attempt and passes checkpoin
   }
 });
 
+test("founder-authorized resume rejects successful tool receipts missing from the checkpoint", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:resume-uncheckpointed", leaseSeconds: 120
+    }, now);
+    recordAgentRunCheckpoint(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      payload: {
+        version: 1, phase: "repository-research", completedTurns: 1,
+        evidenceRefs: [], seenCallDigests: []
+      }
+    }, now);
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(lease.run.assignmentId) as { operation_id: string }).operation_id;
+    const payload = { organizationId: scope.organizationId, ventureId: scope.ventureId, rootId: "root", rootVersion: 1 };
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: {
+        operationId, scope, agentRunId: runId, actorType: "agent", actorId: "agent:research",
+        actionClass: "B", actionType: "repository.read", toolRef: "repository.read",
+        risk: "low", environment: "local", estimatedCost: { amount: 1, currency: "USD" },
+        policyVersion: "1.0.0", requestedAt: now
+      },
+      payload, adapterVersion: "1.0.0",
+      budgetReservationGroupId: lease.reservationGroupId, now
+    });
+    const receipt = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId, payload,
+      adapterRef: "repository.read", adapterVersion: "1.0.0",
+      idempotencyKey: randomUUID(), workerId: lease.workerId, leaseToken: lease.leaseToken, now
+    });
+    db.prepare("UPDATE tool_invocation_receipts SET state = 'succeeded', receipt_json = ?, completed_at = ? WHERE id = ?")
+      .run(JSON.stringify({ state: "succeeded" }), now, receipt.id);
+    interruptAgentRunLease(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      reason: "Interrupted after a successful tool receipt but before checkpoint persistence."
+    }, now);
+    assert.throws(
+      () => resumeInterruptedAgentRun(db, { runId, scope, founderId: founder.id }, "2026-12-13T20:00:02.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "UNCHECKPOINTED_TOOL_RECEIPT"
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("founder-authorized resume rejects a different founder", async () => {
   const { db, scope, runId } = setup();
   try {
