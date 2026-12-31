@@ -25,6 +25,8 @@ import {
   submitAgentRunForVerification,
   recordAgentRunVerification,
   interruptAgentRunLease,
+  recordAgentRunCheckpoint,
+  getLatestAgentRunCheckpoint,
   requestAgentRunCancellation
 } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun } from "./agent-run-executor.js";
@@ -376,6 +378,44 @@ test("worker waits for an aborted executor to unwind before returning", async ()
     assert.equal(result.state, "interrupted");
     assert.equal(result.runId, runId);
     assert.equal(executorSettled, true);
+  } finally {
+    db.close();
+  }
+});
+
+test("worker checkpoints are durable, sequenced, integrity checked and append-only", async () => {
+  const { db, runId } = setup();
+  try {
+    const result = await runNextQueuedAgentRun(db, {
+      workerId: "worker:checkpoint",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      execute: async context => {
+        const checkpoint = context.checkpoint({
+          version: 1,
+          phase: "test",
+          completedSteps: ["inventory", "read"],
+          evidenceRefs: ["receipt:one"]
+        });
+        assert.equal(checkpoint.runId, runId);
+        assert.equal(checkpoint.sequence, 1);
+        return { summary: "Checkpoint saved.", evidenceRefs: ["receipt:one"] };
+      },
+      invokeTool: async () => { throw new Error("No tool invocation expected."); }
+    });
+    assert.equal(result.state, "verifying");
+    const checkpoint = getLatestAgentRunCheckpoint(db, runId);
+    assert.equal(checkpoint?.sequence, 1);
+    assert.deepEqual(checkpoint?.payload.completedSteps, ["inventory", "read"]);
+    assert.match(checkpoint?.payloadDigest ?? "", /^[a-f0-9]{64}$/);
+    assert.throws(
+      () => db.prepare("UPDATE agent_run_checkpoints SET payload_json = '{}' WHERE run_id = ?").run(runId),
+      /append-only/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM agent_run_checkpoints WHERE run_id = ?").run(runId),
+      /append-only/
+    );
   } finally {
     db.close();
   }
