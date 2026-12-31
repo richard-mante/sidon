@@ -1039,7 +1039,7 @@ export function submitAgentRunForVerification(
       throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation must still be running for verification handoff.");
     }
     assertAssignmentCanStart(db, assignment, now, "running");
-    if (hasUncertainAgentToolReceipt(db, input.runId)) {
+    if (hasUncertainAgentToolReceipt(db, input.runId, assignment.operationId)) {
       throw new AgentRunWorkerError(
         "UNCERTAIN_TOOL_RECEIPT",
         "The run has a started or unknown tool receipt; reconcile it before handing the run to independent verification."
@@ -1364,7 +1364,7 @@ export function interruptAgentRunLease(
     }
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
     const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
-      hasUncertainAgentToolReceipt(db, input.runId);
+      hasUncertainAgentToolReceipt(db, input.runId, assignment.operationId);
     if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,
@@ -1467,7 +1467,7 @@ export function recoverExpiredAgentRunLease(
     }, {});
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : undefined;
     const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
-      hasUncertainAgentToolReceipt(db, runId);
+      hasUncertainAgentToolReceipt(db, runId, assignment.operationId);
     if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,
