@@ -134,7 +134,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, type AgentRunLease } from "./agent-run-worker.js";
+import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, requestAgentRunCancellation, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
 
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
@@ -941,6 +941,21 @@ async function handle(
           return listAgentRuns(db, input);
         }).deferred();
         return { ...base, ok: true, result: { runs } };
+      }
+
+      case "agents.runs.cancel": {
+        const input = agentRunIdCommandSchema.parse(request.payload);
+        const cancelled = db.transaction(() => {
+          const founder = requireFounderActor(principal);
+          assertWorkspaceScopePermission(db, founder.id, input.scope, "agent.manage");
+          return requestAgentRunCancellation(db, {
+            runId: input.runId,
+            scope: input.scope,
+            requestedBy: founder.id,
+            reason: "Founder requested cancellation."
+          });
+        })();
+        return { ...base, ok: true, result: cancelled };
       }
 
       case "agents.runs.verify": {

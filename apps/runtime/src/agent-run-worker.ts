@@ -9,6 +9,7 @@ import {
 } from "@sidon/contracts";
 import { getAgentProfile } from "./agent-registry.js";
 import { getAgentAssignment } from "./agent-execution-store.js";
+import { getAgentRun } from "./agent-run-store.js";
 import { getOperation, transitionOperation } from "./operation-store.js";
 import {
   isEmergencyStopActive,
@@ -37,6 +38,12 @@ export type AgentRunLease = {
 
 export function initializeAgentRunWorkerStore(db: Database.Database): void {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_run_cancellation_requests (
+      run_id TEXT PRIMARY KEY REFERENCES agent_runs(id),
+      requested_by TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      requested_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS agent_run_leases (
       run_id TEXT PRIMARY KEY REFERENCES agent_runs(id),
       worker_id TEXT NOT NULL,
@@ -85,6 +92,68 @@ function appendLeaseEvent(
     INSERT INTO agent_run_lease_events(id, run_id, worker_id, event_type, payload_json, occurred_at)
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(randomUUID(), runId, workerId, eventType, JSON.stringify(payload), occurredAt);
+}
+
+export function requestAgentRunCancellation(
+  db: Database.Database,
+  input: {
+    runId: string;
+    scope: { organizationId: string; ventureId: string; projectId?: string };
+    requestedBy: string;
+    reason: string;
+  },
+  now = new Date().toISOString()
+): { run: AgentRunRecord; requested: boolean } {
+  if (!input.requestedBy.trim() || input.requestedBy.length > 128 ||
+      !input.reason.trim() || input.reason.length > 1000) {
+    throw new AgentRunWorkerError("INVALID_CANCELLATION_REQUEST", "A requester and a bounded cancellation reason are required.");
+  }
+  if (!Number.isFinite(Date.parse(now))) {
+    throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The cancellation timestamp must be valid.");
+  }
+  const transaction = db.transaction(() => {
+    const row = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!row) throw new AgentRunWorkerError("RUN_NOT_FOUND", "The agent run does not exist.");
+    const scope = {
+      organizationId: String(row.organization_id),
+      ventureId: String(row.venture_id),
+      ...(row.project_id ? { projectId: String(row.project_id) } : {})
+    };
+    assertScopeMatches(scope, input.scope);
+    const status = String(row.status);
+    if (status === "queued") {
+      const update = db.prepare(`
+        UPDATE agent_runs SET status = 'cancelled', finished_at = ?, updated_at = ?, version = version + 1
+        WHERE id = ? AND status = 'queued' AND version = ?
+      `).run(now, now, input.runId, Number(row.version));
+      if (update.changes !== 1) throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The queued run changed before cancellation.");
+      db.prepare(`
+        INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+        VALUES (?, ?, ?, 'agent.run.cancelled', ?, ?, ?)
+      `).run(randomUUID(), input.runId, String(row.assignment_id), input.requestedBy,
+        JSON.stringify({ reason: input.reason, beforeExecution: true }), now);
+      return true;
+    }
+    if (status !== "running") {
+      throw new AgentRunWorkerError("RUN_NOT_CANCELLABLE", "Only queued or running runs can be cancelled.");
+    }
+    const inserted = db.prepare(`
+      INSERT INTO agent_run_cancellation_requests(run_id, requested_by, reason, requested_at)
+      VALUES (?, ?, ?, ?) ON CONFLICT(run_id) DO NOTHING
+    `).run(input.runId, input.requestedBy, input.reason, now);
+    if (inserted.changes === 1) {
+      db.prepare(`
+        INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+        VALUES (?, ?, ?, 'agent.run.cancellation_requested', ?, ?, ?)
+      `).run(randomUUID(), input.runId, String(row.assignment_id), input.requestedBy,
+        JSON.stringify({ reason: input.reason }), now);
+    }
+    return true;
+  });
+  const requested = transaction.immediate();
+  const run = getAgentRun(db, input.runId);
+  if (!run) throw new AgentRunWorkerError("RUN_NOT_FOUND", "The agent run disappeared after cancellation.");
+  return { run, requested };
 }
 
 function digestToken(token: string): Buffer {
@@ -448,6 +517,9 @@ export function assertAgentRunLeaseForInvocation(
       throw new AgentRunWorkerError("LEASE_NOT_OWNED", "The agent worker does not hold a current, unexpired lease for this run.");
     }
 
+    if (db.prepare("SELECT 1 FROM agent_run_cancellation_requests WHERE run_id = ?").get(input.runId)) {
+      throw new AgentRunWorkerError("RUN_CANCELLATION_REQUESTED", "The founder requested cancellation; stop before further tool activity.");
+    }
     const run = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
     if (!run || String(run.status) !== "running" || !run.started_at) {
       throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can invoke a tool.");
@@ -573,6 +645,9 @@ export function heartbeatAgentRunLease(
   const nowMs = Date.parse(now);
   if (!Number.isFinite(nowMs)) throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The worker timestamp must be a valid ISO timestamp.");
   const transaction = db.transaction(() => {
+    if (db.prepare("SELECT 1 FROM agent_run_cancellation_requests WHERE run_id = ?").get(input.runId)) {
+      throw new AgentRunWorkerError("RUN_CANCELLATION_REQUESTED", "The founder requested cancellation; stop the running executor.");
+    }
     const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
     if (!lease || lease.released_at !== null ||
         String(lease.worker_id) !== input.workerId ||
@@ -969,6 +1044,8 @@ export function interruptAgentRunLease(
     }
     const assignment = getAgentAssignment(db, String(run.assignment_id));
     if (!assignment) throw new AgentRunWorkerError("ASSIGNMENT_NOT_FOUND", "The run's assignment no longer exists.");
+    const cancellation = db.prepare("SELECT requested_by, reason FROM agent_run_cancellation_requests WHERE run_id = ?").get(input.runId) as Row | undefined;
+    const terminalStatus = cancellation ? "cancelled" : "interrupted";
     const operation = getOperation(db, assignment.operationId);
     if (operation?.status === "running") {
       transitionOperation(db, {
@@ -977,7 +1054,7 @@ export function interruptAgentRunLease(
         from: "running",
         to: "blocked",
         actorId: `worker:${input.workerId}`,
-        reason: "Agent execution was interrupted; founder reconciliation is required before continuing.",
+        reason: cancellation ? "Agent execution was cancelled at the founder request; reconcile any uncertain tool receipts before continuing." : "Agent execution was interrupted; founder reconciliation is required before continuing.",
         occurredAt: now
       }, {});
     }
@@ -993,9 +1070,9 @@ export function interruptAgentRunLease(
       });
     }
     const update = db.prepare(`
-      UPDATE agent_runs SET status = 'interrupted', finished_at = ?, updated_at = ?, version = version + 1
+      UPDATE agent_runs SET status = ?, finished_at = ?, updated_at = ?, version = version + 1
       WHERE id = ? AND status = 'running' AND version = ?
-    `).run(now, now, input.runId, Number(run.version));
+    `).run(terminalStatus, now, now, input.runId, Number(run.version));
     if (update.changes !== 1) {
       throw new AgentRunWorkerError("RUN_VERSION_CONFLICT", "The run changed before interruption was committed.");
     }
@@ -1014,11 +1091,12 @@ export function interruptAgentRunLease(
     }, now);
     db.prepare(`
       INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
-      VALUES (?, ?, ?, 'agent.run.interrupted', ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(
-      randomUUID(), input.runId, String(run.assignment_id), `worker:${input.workerId}`,
+      randomUUID(), input.runId, String(run.assignment_id), cancellation ? "agent.run.cancelled" : "agent.run.interrupted", `worker:${input.workerId}`,
       JSON.stringify({
-        reason: input.reason,
+        reason: cancellation ? String(cancellation.reason) : input.reason,
+        requestedBy: cancellation ? String(cancellation.requested_by) : undefined,
         operationBlocked: operation?.status === "running",
         reservationReleased: Boolean(reservationGroupId) && !reservationHeldForReconciliation,
         reservationHeldForReconciliation,
@@ -1039,7 +1117,7 @@ export function interruptAgentRunLease(
       ...(updated.model_profile_id ? { modelProfileId: String(updated.model_profile_id) } : {}),
       ...(updated.model_profile_version === null || updated.model_profile_version === undefined ? {} : { modelProfileVersion: Number(updated.model_profile_version) }),
       attempt: Number(updated.attempt),
-      status: "interrupted",
+      status: terminalStatus,
       createdAt: String(updated.created_at),
       updatedAt: String(updated.updated_at),
       startedAt: String(updated.started_at),

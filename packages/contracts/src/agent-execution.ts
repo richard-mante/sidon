@@ -89,7 +89,7 @@ export const agentRunRecordSchema = z.object({
   if (["completed", "failed", "cancelled"].includes(value.status) && !value.finishedAt) {
     ctx.addIssue({ code: "custom", path: ["finishedAt"], message: "A terminal run requires a finish timestamp." });
   }
-  if (value.finishedAt && !value.startedAt) {
+  if (value.finishedAt && !value.startedAt && value.status !== "cancelled") {
     ctx.addIssue({ code: "custom", path: ["startedAt"], message: "A finished run must have a start timestamp." });
   }
   if ((value.modelProfileId === undefined) !== (value.modelProfileVersion === undefined)) {

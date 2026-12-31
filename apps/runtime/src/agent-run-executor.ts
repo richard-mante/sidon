@@ -53,7 +53,7 @@ export type AgentRunExecutor = (
 export type AgentRunWorkerTickResult =
   | { state: "idle"; skipped: Array<{ runId: string; code: string }> }
   | { state: "verifying"; runId: string; evidenceCount: number }
-  | { state: "interrupted"; runId: string; code: string };
+  | { state: "interrupted" | "cancelled"; runId: string; code: string };
 
 function errorCode(error: unknown): string {
   if (error instanceof AgentRunWorkerError) return error.code;
@@ -202,17 +202,19 @@ export async function runNextQueuedAgentRun(
         await execution.catch(() => undefined);
       }
       const code = errorCode(error);
+      let terminalStatus: AgentRunRecord["status"] = "interrupted";
       try {
-        interruptAgentRunLease(db, {
+        const finalized = interruptAgentRunLease(db, {
           runId: lease.run.id,
           workerId: lease.workerId,
           leaseToken: lease.leaseToken,
           reason: `Agent executor stopped safely (${code}). Automatic retry is disabled; reconcile any uncertain tool receipts before resuming.`
         });
+        terminalStatus = finalized.status;
       } catch {
         // Expired leases are deliberately left to crash recovery.
       }
-      return { state: "interrupted", runId: lease.run.id, code };
+      return { state: terminalStatus === "cancelled" ? "cancelled" : "interrupted", runId: lease.run.id, code };
     } finally {
       clearInterval(heartbeat);
       input.signal?.removeEventListener("abort", externalAbort);
