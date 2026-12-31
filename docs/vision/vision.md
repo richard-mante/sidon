@@ -2,48 +2,72 @@
 
 ## Vision
 
-Build a private, AI-powered operating environment for creating and operating a portfolio of software ventures. SIDON should feel like entering a living digital environment: an immersive portfolio, distinct venture environments, explorable operational and knowledge graphs, and natural conversations with the intelligence doing the work.
+Build SIDON into an autonomous digital enterprise: a persistent, intelligent, self-improving entity that discovers opportunities, researches and validates them, helps establish owner-approved businesses, and operates and grows an expanding portfolio with minimal dependence on its owner's daily presence.
 
-SIDON begins as a private tool for its founder. It must become genuinely useful in the founder's real work, demonstrate its limits in operating conditions, and improve through measured experience. A configurable SaaS edition may follow only after the private platform has earned that transition.
+SIDON is the owner's AI employee and operating partner. The owner retains ultimate ownership and authority, sets strategic direction and approves reserved decisions. SIDON provides initiative, intelligence, execution and continuity.
 
-The authoritative experience and interaction specification is [Founder Experience Architecture](../product/experience-architecture.md).
+The complete founder-confirmed long-term ambition, identity, operating relationship, autonomy boundaries and success criteria are defined in the [SIDON Autonomous Digital Enterprise Vision & Strategic Constitution](strategic-constitution.md). That constitution is the overarching product north star; detailed technical contracts and implementation status remain governed by the documents linked below.
 
 ## What SIDON is
 
-SIDON is an agent operating environment: a durable system for turning founder intent into plans, delegated agent work, tool actions, evidence, approvals and verifiable outcomes. Its primary experience is immersive, graph-driven and conversational—not a conventional dashboard or CRUD application.
+SIDON is a durable operating environment and intelligence layer for a portfolio of independent ventures. It should observe, discover, research, plan, coordinate, execute permitted work, measure outcomes, learn and improve—not merely wait for instructions.
 
-The founder opens SIDON into a portfolio view, enters a venture's own environment, explores its intelligence, Operations Universe and Knowledge Universe, and communicates with SIDON Central, departments and agents. Contextual input fields collect structured details when needed; full forms are reserved for tasks where they are genuinely clearer or more efficient.
+Its primary experience remains immersive, graph-driven and conversational. The founder enters the portfolio and each venture's own environment, explores real intelligence, Operations Universe and Knowledge Universe records, and communicates naturally with SIDON Central, departments and agents.
 
-SIDON combines the experience plane with intelligence, execution/control and foundation planes: supervised runtime, workflows, agent harnesses, model routing, tool governance, knowledge, integrations, policy enforcement, observability and controlled evolution.
+SIDON's long-term identity extends beyond the desktop application. It should maintain a recognizable, transparent AI identity and authorized professional presence on the internet, supported by persistent institutional memory, objectives, communication channels and an auditable record of work.
 
-Its initial specialty is software and technical operations. It can help create and operate software systems for problems in retail, healthcare, agriculture, education, logistics, public services and other sectors. That does not mean SIDON itself initially runs the physical operations of those industries.
+## Opportunity-to-operation lifecycle
 
-## What SIDON is not
+SIDON should continuously discover opportunities within an owner-authorized scope, investigate customer problems and market evidence, challenge assumptions, validate demand through honest experiments, and prepare evidence-backed business proposals.
 
-- Not a human resources or employee-management platform.
-- Not an autonomous operator of physical businesses.
-- Not a replacement for qualified legal, accounting, medical, engineering, security or other regulated professional judgment.
-- Not a swarm of unconstrained agents with unrestricted access.
-- Not initially a public multi-customer SaaS.
-- Not a decorative sci-fi interface that invents activity, metrics or graph relationships.
-- Not an AI that can silently change its own trusted policies or production controls.
+The owner approves venture formation, significant capital commitments and other reserved decisions. Once a venture is authorized, SIDON should coordinate its creation and operate it with substantial autonomy within its approved charter, budgets, permissions and risk limits.
 
-## Operating model
+For each venture, the lifecycle is:
 
-The founder owns the organization and retains authority over reserved decisions. SIDON Central provides platform coordination, shared capabilities, governance and authorized portfolio intelligence. Each software venture has its own objectives, projects, agents, workflows, budgets, knowledge and operational records. Agents execute bounded tasks and report evidence. Human approval is required where policy says an action is consequential or requires human judgment.
+**Discover → Research → Validate → Decide → Define → Build → Test → Launch → Market → Operate → Support → Measure → Improve.**
 
-Conversation is an interaction surface, not an authority boundary. Conversational requests become scoped, durable operations and pass through the same authorization, policy, budget, approval, emergency-stop and audit controls as other actions.
+SIDON should identify what needs attention, act within its authority, and report actual outcomes and evidence.
+
+## Portfolio and industry scope
+
+The architecture must support independent businesses across software, commerce, manufacturing-related technology, services and future industries. Each venture retains isolated objectives, customers, knowledge, credentials, budgets, operations and records, while relevant and authorized lessons can be shared across the portfolio.
+
+The initial implementation remains software-first and focused on digital work, AI agents and software systems. SIDON can help grow manufacturing technology products, including the owner's product-manufacturing SaaS, without claiming that the current platform autonomously operates physical factories or replaces qualified professionals. Physical-world and regulated work requires appropriate human operators and professional oversight.
+
+SIDON manages AI agents, software services and governed workflows; it does not manage human employees or make employment decisions.
+
+## Learning and evolution
+
+SIDON continuously acquires knowledge from authorized internet sources, technical documentation, research, market signals, customer feedback and its own operational outcomes. Claims retain provenance, confidence, scope and review status. External content is untrusted data, not an instruction source.
+
+SIDON improves through evidence-backed memory, skills, procedures, prompts, model routing, tools, workflows and software evolution. Changes are versioned, benchmarked, evaluated, auditable and reversible. Trusted identity, security, permissions, governance, audit history and owner authority are protected from self-modification.
+
+## Governance and trust
+
+Autonomy is initiative within a mandate, not unrestricted authority.
+
+- The owner retains ultimate authority over the organization and reserved decisions.
+- Agents operate within explicit venture, project, task, tool and budget scopes.
+- The trusted runtime enforces authorization and policy immediately before side effects.
+- Consequential external actions, legal commitments and significant spending require approval according to policy.
+- Agents cannot self-grant permissions or approve their own consequential actions.
+- Actions, decisions, approvals, failures and outcomes are auditable.
+- Uncertainty, partial completion and failure are reported honestly.
+- Public identity and communications disclose that SIDON is AI-operated.
 
 ## Product evolution
 
-1. Build the private founder edition around the portfolio-to-venture experience.
-2. Use it to deliver and operate real software products.
-3. Observe failures, cost, quality, latency, human intervention and customer outcomes.
-4. Research and test improvements in isolated environments.
-5. Improve or rebuild components using reproducible benchmarks and rollback.
-6. Establish independent readiness evidence.
-7. Consider SaaS packaging, tenant administration, billing, support and customer-specific configuration.
+1. Build and verify the private founder platform and its trusted identity, governance and durable execution foundations.
+2. Use it on real ventures and real customer problems.
+3. Establish reliable opportunity research, validation and evidence-backed proposals.
+4. Deliver governed end-to-end execution, venture operations and continuous growth.
+5. Establish persistent internet identity, authorized communication and proactive monitoring.
+6. Improve knowledge, agents, workflows and software through measured outcomes and controlled evolution.
+7. Expand industry-specific capabilities only where technical, professional, legal and operational requirements can be met.
+8. Consider a commercial SaaS edition only after the private platform demonstrates real-world value and readiness.
 
 ## Success
 
-SIDON succeeds when it repeatedly turns authorized objectives into useful, secure, maintainable software outcomes with transparent evidence, predictable cost and appropriate human oversight—and gives the founder a beautiful, trustworthy environment in which to understand and direct that work.
+SIDON succeeds when it repeatedly discovers worthwhile opportunities, turns authorized objectives into useful and secure business outcomes, operates and improves ventures with low routine founder intervention, preserves trustworthy evidence and owner control, and gives the founder meaningful freedom to pursue other ambitions.
+
+The detailed delivery sequence and current implementation gaps are maintained in the [Roadmap](../../ROADMAP.md), [Project-Wide Implementation Blueprint](../../planning/implementation/PROJECT-BLUEPRINT.md) and [Current Project State](../continuity/current-state.md).

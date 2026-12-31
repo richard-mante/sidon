@@ -10,6 +10,8 @@ SIDON is being built for its founder first. The founder will use it in real work
 
 **Working definition:** SIDON turns objectives into evidence-backed plans and verified outcomes, while continuously improving the systems and agent capabilities that produce those outcomes.
 
+**Long-term ambition:** SIDON becomes the owner's autonomous digital enterprise: an AI employee with a persistent, transparent internet identity that independently discovers and validates opportunities, coordinates owner-approved venture creation, and operates and grows an expanding business portfolio. The [Autonomous Digital Enterprise Vision & Strategic Constitution](docs/vision/strategic-constitution.md) is the foundational product north star. It extends the current founder-first software platform without misrepresenting future capabilities as implemented.
+
 ## Product stages
 
 1. **Private platform:** one founder-controlled organization and a portfolio of independent software ventures.
@@ -62,6 +64,7 @@ The push workflow run for PR #175's merge commit `fb92cf0ed81d9f2b156dd5aa99d60e
 - Canonical organization operating model: [docs/product/organization-operating-model.md](docs/product/organization-operating-model.md)
 - Mandatory AI handoff contract: [docs/continuity/AI-HANDOFF.md](docs/continuity/AI-HANDOFF.md)
 
+- Foundational autonomous enterprise vision and strategic constitution: [docs/vision/strategic-constitution.md](docs/vision/strategic-constitution.md)
 - Product vision: [docs/vision/vision.md](docs/vision/vision.md)
 - Founder experience architecture: [docs/product/experience-architecture.md](docs/product/experience-architecture.md)
 - Founder experience decision: [ADR 0017](docs/decisions/0017-founder-experience-and-conversational-interaction.md)
