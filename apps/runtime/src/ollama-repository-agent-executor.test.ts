@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { AgentRunExecutionContext } from "./agent-run-executor.js";
 import {
   createOllamaRepositoryAgentRunExecutor,
@@ -68,6 +68,13 @@ function createContext(overrides: Record<string, unknown> = {}) {
     },
     lease: { acquiredAt: "2026-12-15T00:00:00.000Z" },
     signal: controller.signal,
+    checkpoint: () => ({
+      id: randomUUID(),
+      runId: "run-test",
+      sequence: 1,
+      payloadDigest: "a".repeat(64),
+      createdAt: "2026-12-15T00:00:00.000Z"
+    }),
     invokeTool: async (input: { request: Record<string, unknown>; payload: Record<string, unknown> }) => {
       calls.push(input);
       return {
@@ -326,4 +333,64 @@ test("repository executor falls back to planning when no project root is assigne
   assert.equal(calls.length, 0);
   assert.equal(result.evidenceRefs.length, 0);
   assert.match(result.summary, /project-scoped/);
+});
+
+
+test("repository executor safely skips a completed tool call when resuming with fresh context", async () => {
+  const callKey = JSON.stringify({
+    tool: "repository.inventory",
+    arguments: { rootId, rootVersion }
+  });
+  const completedDigest = createHash("sha256").update(callKey, "utf8").digest("hex");
+  const checkpoints: Array<Record<string, unknown>> = [];
+  const { context, calls } = createContext({
+    resumeCheckpoint: {
+      id: randomUUID(),
+      runId: "source-run",
+      sequence: 1,
+      payload: {
+        version: 1,
+        phase: "repository-research",
+        completedTurns: 1,
+        evidenceRefs: ["sidon:tool-receipt:prior-receipt"],
+        seenCallDigests: [completedDigest]
+      },
+      payloadDigest: "b".repeat(64),
+      createdAt: "2026-12-15T00:00:00.000Z"
+    },
+    checkpoint: (payload: Record<string, unknown>) => {
+      checkpoints.push(payload);
+      return {
+        id: randomUUID(),
+        runId: "successor-run",
+        sequence: checkpoints.length,
+        payloadDigest: "c".repeat(64),
+        createdAt: "2026-12-15T00:00:01.000Z"
+      };
+    }
+  });
+  const executor = createOllamaRepositoryAgentRunExecutor(generator([
+    {
+      kind: "tool_call",
+      tool: "repository.inventory",
+      arguments: { rootId, rootVersion }
+    },
+    {
+      kind: "tool_call",
+      tool: "repository.read",
+      arguments: { rootId, rootVersion, relativePath: "src/index.ts" }
+    },
+    {
+      kind: "final",
+      summary: "Fresh evidence confirms the repository entry point.",
+      evidenceRefs: [`sidon:tool-receipt:${receiptOne}`]
+    }
+  ]));
+
+  const result = await executor(context);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.request.toolRef, "repository.read");
+  assert.equal(checkpoints.length, 1);
+  assert.equal(checkpoints[0]?.completedTurns, 3);
+  assert.deepEqual(result.evidenceRefs, [`sidon:tool-receipt:${receiptOne}`]);
 });

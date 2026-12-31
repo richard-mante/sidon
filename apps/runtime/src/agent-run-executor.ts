@@ -42,6 +42,7 @@ export type AgentRunExecutionContext = {
   signal: AbortSignal;
   invokeTool: (input: AgentToolInvocationInput) => Promise<unknown>;
   checkpoint: (payload: Record<string, unknown>) => Omit<AgentRunCheckpoint, "payload">;
+  resumeCheckpoint?: AgentRunCheckpoint;
 };
 
 export type AgentRunExecutionResult = {
@@ -180,6 +181,7 @@ export async function runNextQueuedAgentRun(
         lease,
         signal: controller.signal,
         invokeTool: toolInput => input.invokeTool(lease, toolInput),
+        ...(lease.resumeCheckpoint ? { resumeCheckpoint: lease.resumeCheckpoint } : {}),
         checkpoint: payload => recordAgentRunCheckpoint(db, {
           runId: lease.run.id,
           workerId: lease.workerId,

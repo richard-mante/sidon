@@ -27,7 +27,8 @@ import {
   interruptAgentRunLease,
   recordAgentRunCheckpoint,
   getLatestAgentRunCheckpoint,
-  requestAgentRunCancellation
+  requestAgentRunCancellation,
+  resumeInterruptedAgentRun
 } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun } from "./agent-run-executor.js";
 
@@ -1330,6 +1331,132 @@ test("runtime recovery sweep reconciles expired leases in a bounded batch", () =
       () => recoverExpiredAgentRunLeases(db, 0, "2026-12-13T20:00:12.000Z"),
       (error: unknown) => error instanceof AgentRunWorkerError && error.code === "INVALID_RECOVERY_BATCH_SIZE"
     );
+  } finally {
+    db.close();
+  }
+});
+
+
+test("founder-authorized resume creates a successor attempt and passes checkpoint metadata", async () => {
+  const { db, scope, runId } = setup();
+  try {
+    const interrupted = await runNextQueuedAgentRun(db, {
+      workerId: "worker:resume-source",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      execute: async context => {
+        context.checkpoint({
+          version: 1,
+          phase: "repository-research",
+          completedTurns: 2,
+          evidenceRefs: [],
+          seenCallDigests: []
+        });
+        throw new Error("Simulate worker interruption after checkpoint.");
+      },
+      invokeTool: async () => { throw new Error("No tool call expected."); }
+    });
+    assert.equal(interrupted.state, "interrupted");
+    const resumed = resumeInterruptedAgentRun(db, {
+      runId,
+      scope,
+      founderId: founder.id
+    }, "2026-12-13T20:00:02.000Z");
+    assert.equal(resumed.resumedFromRunId, runId);
+    assert.equal(resumed.run.attempt, 2);
+    assert.equal(resumed.run.status, "queued");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(getAgentRun(db, runId)!.assignmentId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "ready");
+
+    let receivedCheckpoint = false;
+    const next = await runNextQueuedAgentRun(db, {
+      workerId: "worker:resume-successor",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      execute: async context => {
+        receivedCheckpoint = context.resumeCheckpoint?.runId === runId &&
+          context.resumeCheckpoint.payload.completedTurns === 2;
+        return { summary: "Resumed from bounded checkpoint metadata.", evidenceRefs: [] };
+      },
+      invokeTool: async () => { throw new Error("No tool call expected."); }
+    });
+    assert.equal(next.state, "verifying");
+    assert.equal(receivedCheckpoint, true);
+  } finally {
+    db.close();
+  }
+});
+
+test("founder-authorized resume rejects successful tool receipts missing from the checkpoint", () => {
+  const { db, scope, runId } = setup();
+  try {
+    const lease = claimAgentRun(db, {
+      runId, scope, workerId: "worker:resume-uncheckpointed", leaseSeconds: 120
+    }, now);
+    recordAgentRunCheckpoint(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      payload: {
+        version: 1, phase: "repository-research", completedTurns: 1,
+        evidenceRefs: [], seenCallDigests: []
+      }
+    }, now);
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?")
+      .get(lease.run.assignmentId) as { operation_id: string }).operation_id;
+    const payload = { organizationId: scope.organizationId, ventureId: scope.ventureId, rootId: "root", rootVersion: 1 };
+    const authorization = evaluateAndRecordToolAuthorization(db, {
+      idempotencyKey: randomUUID(),
+      request: {
+        operationId, scope, agentRunId: runId, actorType: "agent", actorId: "agent:research",
+        actionClass: "B", actionType: "repository.read", toolRef: "repository.read",
+        risk: "low", environment: "local", estimatedCost: { amount: 1, currency: "USD" },
+        policyVersion: "1.0.0", requestedAt: now
+      },
+      payload, adapterVersion: "1.0.0",
+      budgetReservationGroupId: lease.reservationGroupId, now
+    });
+    const receipt = beginToolInvocation(db, {
+      authorizationId: authorization.authorizationId, payload,
+      adapterRef: "repository.read", adapterVersion: "1.0.0",
+      idempotencyKey: randomUUID(), workerId: lease.workerId, leaseToken: lease.leaseToken, now
+    });
+    db.prepare("UPDATE tool_invocation_receipts SET state = 'succeeded', receipt_json = ?, completed_at = ? WHERE id = ?")
+      .run(JSON.stringify({ state: "succeeded" }), now, receipt.receiptId);
+    interruptAgentRunLease(db, {
+      runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
+      reason: "Interrupted after a successful tool receipt but before checkpoint persistence."
+    }, now);
+    assert.throws(
+      () => resumeInterruptedAgentRun(db, { runId, scope, founderId: founder.id }, "2026-12-13T20:00:02.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "UNCHECKPOINTED_TOOL_RECEIPT"
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("founder-authorized resume rejects a different founder", async () => {
+  const { db, scope, runId } = setup();
+  try {
+    await runNextQueuedAgentRun(db, {
+      workerId: "worker:resume-guard",
+      leaseSeconds: 120,
+      heartbeatIntervalMs: 1000,
+      execute: async context => {
+        context.checkpoint({
+          version: 1, phase: "repository-research", completedTurns: 1,
+          evidenceRefs: [], seenCallDigests: []
+        });
+        throw new Error("Interrupt after checkpoint.");
+      },
+      invokeTool: async () => { throw new Error("No tool call expected."); }
+    });
+    assert.throws(
+      () => resumeInterruptedAgentRun(db, { runId, scope, founderId: "founder:other" }, "2026-12-13T20:00:02.000Z"),
+      (error: unknown) => error instanceof AgentRunWorkerError && error.code === "ASSIGNMENT_REAUTHORIZATION_REQUIRED"
+    );
+    resumeInterruptedAgentRun(db, { runId, scope, founderId: founder.id }, "2026-12-13T20:00:02.000Z");
+    const successor = getAgentRun(db, listQueuedAgentRuns(db, 1)[0]!.id);
+    assert.equal(successor?.attempt, 2);
   } finally {
     db.close();
   }

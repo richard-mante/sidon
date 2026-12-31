@@ -12,6 +12,7 @@ import { getAgentAssignment } from "./agent-execution-store.js";
 import { getAgentRun } from "./agent-run-store.js";
 import { getOperation, transitionOperation } from "./operation-store.js";
 import {
+  isBudgetAvailable,
   isEmergencyStopActive,
   releaseBudgetReservation,
   reserveActionBudget
@@ -37,6 +38,7 @@ export type AgentRunCheckpoint = {
 
 export type AgentRunLease = {
   run: AgentRunRecord;
+  resumeCheckpoint?: AgentRunCheckpoint;
   workerId: string;
   leaseToken: string;
   acquiredAt: string;
@@ -47,6 +49,14 @@ export type AgentRunLease = {
 
 export function initializeAgentRunWorkerStore(db: Database.Database): void {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_run_resumptions (
+      run_id TEXT PRIMARY KEY REFERENCES agent_runs(id),
+      source_run_id TEXT NOT NULL UNIQUE REFERENCES agent_runs(id),
+      checkpoint_json TEXT NOT NULL,
+      checkpoint_digest TEXT NOT NULL CHECK(length(checkpoint_digest) = 64),
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS agent_run_checkpoints (
       id TEXT PRIMARY KEY,
       run_id TEXT NOT NULL REFERENCES agent_runs(id),
@@ -284,13 +294,14 @@ function tokenMatches(storedHash: string, candidateToken: string): boolean {
   return stored.length === candidate.length && timingSafeEqual(stored, candidate);
 }
 
-function hasUncertainAgentToolReceipt(db: Database.Database, runId: string): boolean {
+function hasUncertainAgentToolReceipt(db: Database.Database, runId: string, operationId: string): boolean {
+  if (!operationId) return true;
   const rows = db.prepare(`
     SELECT r.state, a.request_json
     FROM tool_invocation_receipts r
     JOIN tool_action_authorizations a ON a.id = r.authorization_id
-    WHERE r.state IN ('started', 'unknown')
-  `).all() as Row[];
+    WHERE r.state IN ('started', 'unknown') AND a.operation_id = ?
+  `).all(operationId) as Row[];
   return rows.some(row => {
     try {
       const request = JSON.parse(String(row.request_json)) as { agentRunId?: unknown };
@@ -425,6 +436,170 @@ function assertAssignmentCanStart(
       throw new AgentRunWorkerError("PERMISSION_RISK_EXCEEDED", `No active permission grant permits "${toolRef}" at this operation risk level.`);
     }
   }
+}
+
+export function resumeInterruptedAgentRun(
+  db: Database.Database,
+  input: {
+    runId: string;
+    scope: { organizationId: string; ventureId: string; projectId?: string };
+    founderId: string;
+  },
+  now = new Date().toISOString()
+): { run: AgentRunRecord; resumedFromRunId: string; checkpointId: string } {
+  if (!input.founderId.trim() || input.founderId.length > 128 || !Number.isFinite(Date.parse(now))) {
+    throw new AgentRunWorkerError("INVALID_RESUME_REQUEST", "A founder identity and valid timestamp are required.");
+  }
+  const transaction = db.transaction(() => {
+    const sourceRow = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!sourceRow) throw new AgentRunWorkerError("RUN_NOT_FOUND", "The source agent run does not exist.");
+    const source = agentRunRecordSchema.parse({
+      id: String(sourceRow.id),
+      scope: { organizationId: String(sourceRow.organization_id), ventureId: String(sourceRow.venture_id),
+        ...(sourceRow.project_id ? { projectId: String(sourceRow.project_id) } : {}) },
+      assignmentId: String(sourceRow.assignment_id), taskType: String(sourceRow.task_type ?? "planning"),
+      ...(sourceRow.model_profile_id ? { modelProfileId: String(sourceRow.model_profile_id) } : {}),
+      ...(sourceRow.model_profile_version == null ? {} : { modelProfileVersion: Number(sourceRow.model_profile_version) }),
+      attempt: Number(sourceRow.attempt), status: String(sourceRow.status),
+      createdAt: String(sourceRow.created_at), updatedAt: String(sourceRow.updated_at),
+      ...(sourceRow.started_at ? { startedAt: String(sourceRow.started_at) } : {}),
+      ...(sourceRow.finished_at ? { finishedAt: String(sourceRow.finished_at) } : {}),
+      version: Number(sourceRow.version)
+    });
+    assertScopeMatches(source.scope, input.scope);
+    if (source.status !== "interrupted") {
+      throw new AgentRunWorkerError("RUN_NOT_RESUMABLE", "Only an interrupted run can be resumed; cancelled and other terminal runs are ineligible.");
+    }
+    if (db.prepare("SELECT 1 FROM agent_run_cancellation_requests WHERE run_id = ?").get(source.id) ||
+        db.prepare("SELECT 1 FROM agent_run_events WHERE run_id = ? AND event_type = 'agent.run.cancelled'").get(source.id)) {
+      throw new AgentRunWorkerError("RUN_CANCELLED", "A founder-cancelled run can never be resumed.");
+    }
+    if (db.prepare("SELECT 1 FROM agent_run_resumptions WHERE source_run_id = ?").get(source.id)) {
+      throw new AgentRunWorkerError("RUN_ALREADY_RESUMED", "This interrupted attempt already has a successor run.");
+    }
+    const assignment = getAgentAssignment(db, source.assignmentId);
+    if (hasUncertainAgentToolReceipt(db, source.id, assignment?.operationId ?? "")) {
+      throw new AgentRunWorkerError("UNCERTAIN_TOOL_RECEIPT", "Reconcile every uncertain tool receipt before resuming this run.");
+    }
+    const checkpoint = getLatestAgentRunCheckpoint(db, source.id);
+    const checkpointPayload = checkpoint?.payload;
+    const checkpointEvidence = checkpointPayload?.evidenceRefs;
+    const checkpointDigests = checkpointPayload?.seenCallDigests;
+    if (!checkpoint || !checkpointPayload || source.taskType !== "planning" || !source.modelProfileId || !source.modelProfileVersion ||
+        checkpointPayload.version !== 1 || checkpointPayload.phase !== "repository-research" ||
+        !Number.isInteger(checkpointPayload.completedTurns) || Number(checkpointPayload.completedTurns) < 1 ||
+        Number(checkpointPayload.completedTurns) > 22 ||
+        !Array.isArray(checkpointEvidence) || checkpointEvidence.length > 20 ||
+        checkpointEvidence.some(reference => typeof reference !== "string" || reference.length > 160) ||
+        !Array.isArray(checkpointDigests) || checkpointDigests.length > 20 ||
+        checkpointDigests.some(digest => typeof digest !== "string" || !/^[a-f0-9]{64}$/i.test(digest))) {
+      throw new AgentRunWorkerError("RESUME_CHECKPOINT_UNAVAILABLE", "A supported, integrity-checked repository research checkpoint with bounded progress metadata is required.");
+    }
+    const successfulReceipts = db.prepare(`
+      SELECT r.id, a.request_json
+      FROM tool_invocation_receipts r
+      JOIN tool_action_authorizations a ON a.id = r.authorization_id
+      WHERE r.state = 'succeeded' AND a.operation_id = ?
+    `).all(assignment?.operationId ?? "") as Row[];
+    const checkpointEvidenceRefs = new Set(checkpointEvidence as string[]);
+    for (const receipt of successfulReceipts) {
+      try {
+        const request = JSON.parse(String(receipt.request_json)) as { agentRunId?: unknown };
+        if (request.agentRunId === source.id &&
+            !checkpointEvidenceRefs.has(`sidon:tool-receipt:${String(receipt.id)}`)) {
+          throw new AgentRunWorkerError(
+            "UNCHECKPOINTED_TOOL_RECEIPT",
+            "A successful tool receipt is missing from the latest checkpoint; reconcile or inspect the source run before resuming."
+          );
+        }
+      } catch (error) {
+        if (error instanceof AgentRunWorkerError) throw error;
+        throw new AgentRunWorkerError("TOOL_RECEIPT_INTEGRITY_FAILURE", "A tool receipt could not be safely associated with the source run.");
+      }
+    }
+    if (!assignment || assignment.status !== "approved" || assignment.approvedBy !== input.founderId || !assignment.approvedAt) {
+      throw new AgentRunWorkerError("ASSIGNMENT_REAUTHORIZATION_REQUIRED", "Only the founder who approved the still-approved assignment may authorize its resume.");
+    }
+    assertScopeMatches(assignment.scope, input.scope);
+    const operation = getOperation(db, assignment.operationId);
+    if (!operation || operation.status !== "blocked" ||
+        operation.scope.organizationId !== input.scope.organizationId ||
+        operation.scope.ventureId !== input.scope.ventureId ||
+        (operation.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
+      throw new AgentRunWorkerError("OPERATION_NOT_RESUMABLE", "The linked operation must remain blocked in the same scope before founder reauthorization.");
+    }
+    const dependencies = db.prepare(`SELECT status FROM agent_assignments WHERE id IN (${assignment.dependsOnAssignmentIds.map(() => "?").join(",") || "NULL"})`)
+      .all(...assignment.dependsOnAssignmentIds) as Row[];
+    if (dependencies.some(item => String(item.status) !== "completed")) {
+      throw new AgentRunWorkerError("PREREQUISITES_NOT_SATISFIED", "Every assignment prerequisite must be completed before resuming.");
+    }
+    const registered = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
+    if (!registered || registered.currentLifecycle !== "active" ||
+        registered.profile.scope.organizationId !== assignment.scope.organizationId ||
+        !registered.profile.scope.ventureIds.includes(assignment.scope.ventureId)) {
+      throw new AgentRunWorkerError("AGENT_NOT_ACTIVE", "The exact approved agent profile must remain active before resuming.");
+    }
+    if (assignment.scope.projectId && !registered.profile.scope.projectIds.includes(assignment.scope.projectId)) {
+      throw new AgentRunWorkerError("AGENT_PROJECT_SCOPE_MISMATCH", "The agent profile is not authorized for this project.");
+    }
+    if (isEmergencyStopActive(db, input.scope)) {
+      throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks run resumption.");
+    }
+    const active = db.prepare(`SELECT id FROM agent_runs WHERE assignment_id = ? AND status IN ('queued','starting','running','awaiting_approval','verifying') LIMIT 1`)
+      .get(assignment.id);
+    if (active) throw new AgentRunWorkerError("ASSIGNMENT_ALREADY_RUNNING", "Another run for this assignment is already active.");
+    const attemptRow = db.prepare("SELECT COUNT(*) AS count FROM agent_runs WHERE assignment_id = ?").get(assignment.id) as Row;
+    const attempt = Number(attemptRow.count) + 1;
+    if (attempt > assignment.limits.maxAttempts) {
+      throw new AgentRunWorkerError("ATTEMPT_LIMIT_REACHED", "The assignment has exhausted its founder-approved attempt limit.");
+    }
+    const id = randomUUID();
+    const budgetAvailable = isBudgetAvailable(db, {
+      scope: assignment.scope,
+      agentRunId: id,
+      estimatedCost: assignment.limits.maxCost
+    }, now);
+    if (!budgetAvailable) throw new AgentRunWorkerError("BUDGET_UNAVAILABLE", "An active budget with sufficient remaining capacity is required to resume.");
+    transitionOperation(db, {
+      operationId: operation.id, expectedVersion: operation.version, from: "blocked", to: "ready",
+      actorId: input.founderId, reason: "Founder explicitly reauthorized a checkpoint-based successor attempt.",
+      occurredAt: now
+    }, { prerequisitesSatisfied: true, authorizationSatisfied: true, budgetAvailable: true });
+    assertAssignmentCanStart(db, assignment, now, "ready");
+    const run = agentRunRecordSchema.parse({
+      id, scope: assignment.scope, assignmentId: assignment.id, taskType: source.taskType,
+      ...(source.modelProfileId ? { modelProfileId: source.modelProfileId } : {}),
+      ...(source.modelProfileVersion ? { modelProfileVersion: source.modelProfileVersion } : {}),
+      attempt, status: "queued", createdAt: now, updatedAt: now, version: 1
+    });
+    db.prepare(`INSERT INTO agent_runs(
+      id, assignment_id, organization_id, venture_id, project_id, task_type,
+      model_profile_id, model_profile_version, attempt, status,
+      created_at, updated_at, started_at, finished_at, version, idempotency_key
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, NULL, NULL, 1, ?)`).run(
+      id, assignment.id, assignment.scope.organizationId, assignment.scope.ventureId,
+      assignment.scope.projectId ?? null, source.taskType, source.modelProfileId ?? null,
+      source.modelProfileVersion ?? null, attempt, now, now, randomUUID()
+    );
+    const checkpointJson = JSON.stringify(checkpoint);
+    const checkpointDigest = createHash("sha256").update(checkpointJson, "utf8").digest("hex");
+    db.prepare(`INSERT INTO agent_run_resumptions(run_id, source_run_id, checkpoint_json, checkpoint_digest, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(id, source.id, checkpointJson, checkpointDigest, input.founderId, now);
+    db.prepare(`INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.queued', ?, ?, ?)`).run(randomUUID(), id, assignment.id, input.founderId,
+      JSON.stringify({ attempt, assignmentVersion: assignment.version, resumedFromRunId: source.id,
+        checkpointId: checkpoint.id, budgetLimit: assignment.limits.maxCost,
+        reason: "Founder-authorized successor queued from bounded checkpoint metadata; model conversation is not restored." }), now);
+    db.prepare(`INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.resumed', ?, ?, ?)`).run(randomUUID(), id, assignment.id, input.founderId,
+      JSON.stringify({ sourceRunId: source.id, checkpointId: checkpoint.id, checkpointDigest,
+        continuation: "fresh-model-context-from-checkpoint-metadata", priorEvidenceMayNotBeCited: true }), now);
+    db.prepare(`INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.resume_authorized', ?, ?, ?)`).run(randomUUID(), source.id, assignment.id, input.founderId,
+      JSON.stringify({ successorRunId: id, checkpointId: checkpoint.id }), now);
+    return { run, resumedFromRunId: source.id, checkpointId: checkpoint.id };
+  });
+  return transaction.immediate();
 }
 
 export function claimAgentRun(
@@ -577,8 +752,19 @@ export function claimAgentRun(
       reservationGroupId: reservationGroupId ?? null
     }, now);
 
+    const resumeRow = db.prepare("SELECT checkpoint_json, checkpoint_digest FROM agent_run_resumptions WHERE run_id = ?").get(run.id) as Row | undefined;
+    let resumeCheckpoint: AgentRunCheckpoint | undefined;
+    if (resumeRow) {
+      const serialized = String(resumeRow.checkpoint_json);
+      const digest = createHash("sha256").update(serialized, "utf8").digest("hex");
+      if (digest !== String(resumeRow.checkpoint_digest)) {
+        throw new AgentRunWorkerError("CHECKPOINT_INTEGRITY_FAILURE", "The resume checkpoint failed its integrity check.");
+      }
+      resumeCheckpoint = JSON.parse(serialized) as AgentRunCheckpoint;
+    }
     const updated = db.prepare("SELECT * FROM agent_runs WHERE id = ?").get(run.id) as Row;
     return {
+      ...(resumeCheckpoint ? { resumeCheckpoint } : {}),
       run: {
         id: String(updated.id),
         scope: run.scope,
@@ -853,7 +1039,7 @@ export function submitAgentRunForVerification(
       throw new AgentRunWorkerError("OPERATION_NOT_EXECUTABLE", "The linked operation must still be running for verification handoff.");
     }
     assertAssignmentCanStart(db, assignment, now, "running");
-    if (hasUncertainAgentToolReceipt(db, input.runId)) {
+    if (hasUncertainAgentToolReceipt(db, input.runId, assignment.operationId)) {
       throw new AgentRunWorkerError(
         "UNCERTAIN_TOOL_RECEIPT",
         "The run has a started or unknown tool receipt; reconcile it before handing the run to independent verification."
@@ -1178,7 +1364,7 @@ export function interruptAgentRunLease(
     }
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : "";
     const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
-      hasUncertainAgentToolReceipt(db, input.runId);
+      hasUncertainAgentToolReceipt(db, input.runId, assignment.operationId);
     if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,
@@ -1281,7 +1467,7 @@ export function recoverExpiredAgentRunLease(
     }, {});
     const reservationGroupId = lease.reservation_group_id ? String(lease.reservation_group_id) : undefined;
     const reservationHeldForReconciliation = Boolean(reservationGroupId) &&
-      hasUncertainAgentToolReceipt(db, runId);
+      hasUncertainAgentToolReceipt(db, runId, assignment.operationId);
     if (reservationGroupId && !reservationHeldForReconciliation) {
       releaseBudgetReservation(db, {
         groupId: reservationGroupId,

@@ -134,7 +134,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, requestAgentRunCancellation, type AgentRunLease } from "./agent-run-worker.js";
+import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, requestAgentRunCancellation, resumeInterruptedAgentRun, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
 
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
@@ -956,6 +956,20 @@ async function handle(
           });
         })();
         return { ...base, ok: true, result: cancelled };
+      }
+
+      case "agents.runs.resume": {
+        const input = agentRunIdCommandSchema.parse(request.payload);
+        const resumed = db.transaction(() => {
+          const founder = requireFounderActor(principal);
+          assertWorkspaceScopePermission(db, founder.id, input.scope, "agent.manage");
+          return resumeInterruptedAgentRun(db, {
+            runId: input.runId,
+            scope: input.scope,
+            founderId: founder.id
+          });
+        })();
+        return { ...base, ok: true, result: resumed };
       }
 
       case "agents.runs.verify": {
