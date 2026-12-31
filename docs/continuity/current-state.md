@@ -1,5 +1,50 @@
 # SIDON Current Project State
 
+## Roadmap progress snapshot — 2026-12-31
+
+This snapshot supersedes older status summaries below where they conflict. It is based on the current `development` branch and the merged PRs listed here. A merged change is not automatically a verified build or passing test suite.
+
+**Integration branch:** `development` at `14a511bdb521edfda14457630767249297ce3a5f`.
+**Release branch:** `main` has not been changed by this work.
+**Recent merged implementation:** PR #197 (founder-controlled run cancellation) and PR #198 (durable bounded execution checkpoints).
+**Open implementation:** PR #199 (founder-authorized checkpoint resume), 14 commits, six files; tests have not executed because GitHub Actions jobs continue to fail before runner assignment.
+**Open documentation:** PR #200 corrects the AI handoff branch/release instruction; documentation-only and not merged.
+
+### Phase status
+
+| Blueprint phase | Status | Evidence / remaining work |
+|---|---|---|
+| 0 — Baseline verification | **Blocked / incomplete** | Repository and architecture have been inspected, but founder-machine install, tests, typecheck, Rust checks, desktop build and restart verification remain unconfirmed. Actions currently fails before runner assignment. |
+| 1 — Engineering foundation | **Partial** | Typed contracts, domain/runtime packages, SQLite persistence and migrations exist. Full modularization, observability, migration/recovery discipline and verified test layers remain. |
+| 2 — Identity, security and governance | **Partial** | Authenticated runtime boundary, workspace/venture scopes, policy/approval/budget/emergency-stop foundations and audit/event records exist. MFA/recovery/session administration and a complete per-tool authorization + budget + approval + audit enforcement gate remain. |
+| 3 — Background runtime and durable framework | **Partial; active priority** | Durable queued runs, worker leases/heartbeat, interruption recovery, cancellation (PR #197) and bounded integrity-checked checkpoints (PR #198) are on `development`. Founder-authorized checkpoint resume is pending in PR #199. A complete supervised background lifecycle, workflow/dependency engine, approval waits, idempotent side-effect recovery, replayable outbox/cursors and verified desktop-detach/restart behavior remain. |
+| 4 — Model Hub and conversational intelligence | **Partial foundation delivered** | Provider-neutral Model Hub, Ollama, consent-gated NVIDIA inference/catalogue, persistent conversations and specialist adapters exist. Streaming/cancellation/usage, complete provider adapters, model routing/fallback policy and fully verified provider management remain. |
+| 5 — Founder experience | **Partial foundation delivered** | Portfolio/venture shell, central conversation, immersive JARVIS-style presence and deterministic in-app navigation exist. The complete live organization experience, real runtime-driven presence, contextual durable operation intake and founder-machine verification remain. |
+| 6 — Agent execution platform | **Partial; not end-to-end** | Agent profiles/skills, founder-approved assignments, durable run records, worker lifecycle foundations, cancellation and checkpoints exist. The fail-closed tool broker, sandboxed tool execution, complete bounded harness, multi-agent/department coordination, artifacts/evidence pipeline and independent automated acceptance handoff remain. PR #199 adds a constrained resume path but is unverified and not merged. |
+| 7 — Knowledge Universe | **Partial** | Source/document/chunk ingestion, lexical search, evidence-backed entities/claims, review and graph foundations exist. Full venture-scoped retrieval in agent runs, semantic retrieval evaluation, source versioning/connectors and complete graph UX remain. |
+| 8 — Operations Universe | **Partial** | Canonical operation/task/run/event foundations and operational UI/graph work exist. Complete event-derived department/agent state, durable replay/cursors, dependencies, handoffs, as-of-time views and full workflow linkage remain. |
+| 9 — Existing-venture pilot | **Not started as an accepted end-to-end proof** | Select an existing venture/workflow, execute a real scoped lifecycle and measure an accepted outcome. |
+| 10 — Continuous intelligence / evolution | **Not started** | Provenance-backed learning, evaluation benchmarks, isolated experiments, reviewed promotion and rollback. |
+| 11 — System Universe | **Deferred / proposed** | Real service/infrastructure inventory and telemetry first; not an immediate dependency. |
+| 12 — Android, voice and private-platform hardening | **Not started end-to-end** | Android companion, local push-to-talk/STT/TTS/interruption, system telemetry, backups/restore, signed updates and operational readiness. JARVIS UI/presence foundations do not mean voice or computer control is implemented. |
+| 13 — Conditional SaaS readiness | **Deferred** | Only after private product readiness and real venture proof, with explicit founder approval. |
+
+### Immediate ordered work
+
+1. Unblock CI runner allocation or establish an approved reproducible verification path; until then, do not describe tests as passing.
+2. Finish review of PR #199, but do not merge it while its required tests remain unexecuted.
+3. Complete Phase 3 recovery semantics: checkpoint-to-receipt consistency, idempotency, retry/approval-wait behavior, worker restart and desktop-detach verification.
+4. Implement the fail-closed tool broker only after the full authorization, budget, emergency-stop, approval and audit path is proven.
+5. Deliver the first bounded read-only repository inspection tool through that broker; then artifact/evidence capture and independent acceptance verification.
+6. Connect scoped Knowledge retrieval to venture conversations and agent runs.
+7. Finish event-derived Operations Universe and department/agent routing from canonical records.
+8. Choose an existing-venture pilot and prove one complete objective-to-accepted-outcome workflow.
+9. Resume JARVIS voice, system awareness and narrow computer-use work once the shared governed command/execution path is ready.
+
+**Verification warning:** PRs #197 and #198 are merged, and their changes are present on `development`; that does not establish that the runtime suite, typecheck, Rust build or desktop build passed. The current Actions failure mode has been pre-runner allocation (runner ID 0, no job steps/logs), including on a `development` push. Record actual results only after execution.
+
+---
+
 > Live handoff snapshot. Recheck GitHub, open PRs and CI before relying on time-sensitive status.
 
 **Last updated:** 2026-12-13

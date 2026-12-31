@@ -1,5 +1,9 @@
 # SIDON Roadmap
 
+## Roadmap progress snapshot — 2026-12-31
+
+The detailed phase-by-phase status and immediate ordered backlog are maintained in [Current Project State](docs/continuity/current-state.md#roadmap-progress-snapshot--2026-12-31). In brief: Phases 4–5 have substantial foundations but are incomplete; Phases 2, 3, 6, 7 and 8 are partial; Phase 0 verification remains blocked; the existing-venture pilot and continuous evolution (Phases 9–10) are not yet proven; System Universe, Android/voice hardening and SaaS readiness remain deferred/later phases. Do not equate merged PRs with verified builds or completed end-to-end capabilities.
+
 **Authoritative direction:** founder-first, private, immersive, graph-driven and conversational operating environment for a portfolio of software ventures. The detailed phase plan lives in the [Project-Wide Implementation Blueprint](planning/implementation/PROJECT-BLUEPRINT.md). If older roadmap text conflicts with that blueprint or ADR 0017/0018, the blueprint and accepted ADRs govern.
 
 ## Product reorientation — 2026-12-08
