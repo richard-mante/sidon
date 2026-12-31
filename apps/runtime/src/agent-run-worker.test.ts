@@ -249,7 +249,7 @@ test("running cancellation aborts execution and closes the lease as cancelled", 
     }, "2026-12-13T20:00:01.000Z");
     assert.equal(requested.run.status, "running");
     const result = await running;
-    assert.equal(result.state, "interrupted");
+    assert.equal(result.state, "cancelled");
     assert.equal(getAgentRun(db, runId)?.status, "cancelled");
     const events = listAgentRunEvents(db, runId).map(event => event.eventType);
     assert.ok(events.includes("agent.run.cancellation_requested"));
