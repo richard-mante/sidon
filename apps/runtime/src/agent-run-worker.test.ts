@@ -1420,7 +1420,7 @@ test("founder-authorized resume rejects successful tool receipts missing from th
       idempotencyKey: randomUUID(), workerId: lease.workerId, leaseToken: lease.leaseToken, now
     });
     db.prepare("UPDATE tool_invocation_receipts SET state = 'succeeded', receipt_json = ?, completed_at = ? WHERE id = ?")
-      .run(JSON.stringify({ state: "succeeded" }), now, receipt.id);
+      .run(JSON.stringify({ state: "succeeded" }), now, receipt.receiptId);
     interruptAgentRunLease(db, {
       runId, workerId: lease.workerId, leaseToken: lease.leaseToken,
       reason: "Interrupted after a successful tool receipt but before checkpoint persistence."
