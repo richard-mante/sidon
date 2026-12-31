@@ -294,13 +294,14 @@ function tokenMatches(storedHash: string, candidateToken: string): boolean {
   return stored.length === candidate.length && timingSafeEqual(stored, candidate);
 }
 
-function hasUncertainAgentToolReceipt(db: Database.Database, runId: string): boolean {
+function hasUncertainAgentToolReceipt(db: Database.Database, runId: string, operationId: string): boolean {
+  if (!operationId) return true;
   const rows = db.prepare(`
     SELECT r.state, a.request_json
     FROM tool_invocation_receipts r
     JOIN tool_action_authorizations a ON a.id = r.authorization_id
-    WHERE r.state IN ('started', 'unknown')
-  `).all() as Row[];
+    WHERE r.state IN ('started', 'unknown') AND a.operation_id = ?
+  `).all(operationId) as Row[];
   return rows.some(row => {
     try {
       const request = JSON.parse(String(row.request_json)) as { agentRunId?: unknown };
@@ -476,7 +477,8 @@ export function resumeInterruptedAgentRun(
     if (db.prepare("SELECT 1 FROM agent_run_resumptions WHERE source_run_id = ?").get(source.id)) {
       throw new AgentRunWorkerError("RUN_ALREADY_RESUMED", "This interrupted attempt already has a successor run.");
     }
-    if (hasUncertainAgentToolReceipt(db, source.id)) {
+    const assignment = getAgentAssignment(db, source.assignmentId);
+    if (hasUncertainAgentToolReceipt(db, source.id, assignment?.operationId ?? "")) {
       throw new AgentRunWorkerError("UNCERTAIN_TOOL_RECEIPT", "Reconcile every uncertain tool receipt before resuming this run.");
     }
     const checkpoint = getLatestAgentRunCheckpoint(db, source.id);
@@ -497,8 +499,8 @@ export function resumeInterruptedAgentRun(
       SELECT r.id, a.request_json
       FROM tool_invocation_receipts r
       JOIN tool_action_authorizations a ON a.id = r.authorization_id
-      WHERE r.state = 'succeeded'
-    `).all() as Row[];
+      WHERE r.state = 'succeeded' AND a.operation_id = ?
+    `).all(assignment?.operationId ?? "") as Row[];
     const checkpointEvidenceRefs = new Set(checkpointEvidence as string[]);
     for (const receipt of successfulReceipts) {
       try {
@@ -515,7 +517,6 @@ export function resumeInterruptedAgentRun(
         throw new AgentRunWorkerError("TOOL_RECEIPT_INTEGRITY_FAILURE", "A tool receipt could not be safely associated with the source run.");
       }
     }
-    const assignment = getAgentAssignment(db, source.assignmentId);
     if (!assignment || assignment.status !== "approved" || assignment.approvedBy !== input.founderId || !assignment.approvedAt) {
       throw new AgentRunWorkerError("ASSIGNMENT_REAUTHORIZATION_REQUIRED", "Only the founder who approved the still-approved assignment may authorize its resume.");
     }
