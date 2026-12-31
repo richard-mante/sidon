@@ -134,7 +134,7 @@ import { AgentExecutionError, createAgentAssignment, decideAgentAssignment, getA
 import { createAgentRun, getAgentRun, listAgentRunEvents, listAgentRuns } from "./agent-run-store.js";
 import { openRuntimeDatabase } from "./database.js";
 import { authorizeRepositoryInventory, authorizeRepositoryRead, evaluateAndRecordToolAuthorization, recoverInterruptedToolInvocations, ToolAuthorizationError } from "./tool-invocation-broker.js";
-import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, requestAgentRunCancellation, type AgentRunLease } from "./agent-run-worker.js";
+import { AgentRunWorkerError, assertAgentRunLeaseForInvocation, recordAgentRunVerification, recoverExpiredAgentRunLeases, requestAgentRunCancellation, resumeInterruptedAgentRun, type AgentRunLease } from "./agent-run-worker.js";
 import { runNextQueuedAgentRun, type AgentRunExecutor } from "./agent-run-executor.js";
 
 import { createRepositoryBrokerClient, type RepositoryBrokerClient } from "./repository-broker-client.js";
