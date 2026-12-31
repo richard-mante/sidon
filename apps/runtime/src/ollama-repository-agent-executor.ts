@@ -351,7 +351,6 @@ export function createOllamaRepositoryAgentRunExecutor(
       ? resumePayload.seenCallDigests.filter((value): value is string => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value))
       : [];
     const seenCallDigests = new Set<string>(priorDigests);
-    const seenCalls = new Set<string>();
     const startedAt = Date.now();
     const deadline = startedAt + context.assignment.limits.maxDurationSeconds * 1000;
     const maxToolCalls = 20;
@@ -394,7 +393,7 @@ export function createOllamaRepositoryAgentRunExecutor(
       if (!tools.includes(parsed.data.tool)) {
         throw new OllamaAgentRunExecutorError("AGENT_TOOL_NOT_ASSIGNED", "The model requested a repository tool that is not enabled for this agent assignment.");
       }
-      if (evidenceRefs.length >= maxToolCalls) {
+      if (seenCallDigests.size >= maxToolCalls) {
         throw new OllamaAgentRunExecutorError("AGENT_TOOL_CALL_LIMIT", "The repository agent reached its maximum number of tool calls.");
       }
       const callKey = JSON.stringify({ tool: parsed.data.tool, arguments: parsed.data.arguments });
@@ -402,7 +401,6 @@ export function createOllamaRepositoryAgentRunExecutor(
       if (seenCallDigests.has(callDigest)) {
         throw new OllamaAgentRunExecutorError("AGENT_TOOL_CALL_REPEATED", "The model repeated an identical repository tool request; automatic retries are disabled.");
       }
-      seenCalls.add(callKey);
       seenCallDigests.add(callDigest);
 
       const toolResult = await invokeRepositoryTool(context, parsed.data.tool, parsed.data.arguments, roots);

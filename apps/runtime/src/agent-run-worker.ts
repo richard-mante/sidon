@@ -532,6 +532,7 @@ export function resumeInterruptedAgentRun(
       actorId: input.founderId, reason: "Founder explicitly reauthorized a checkpoint-based successor attempt.",
       occurredAt: now
     }, { prerequisitesSatisfied: true, authorizationSatisfied: true, budgetAvailable: true });
+    assertAssignmentCanStart(db, assignment, now, "ready");
     const run = agentRunRecordSchema.parse({
       id, scope: assignment.scope, assignmentId: assignment.id, taskType: source.taskType,
       ...(source.modelProfileId ? { modelProfileId: source.modelProfileId } : {}),
