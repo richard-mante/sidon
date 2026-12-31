@@ -1365,7 +1365,8 @@ test("founder-authorized resume creates a successor attempt and passes checkpoin
     assert.equal(resumed.resumedFromRunId, runId);
     assert.equal(resumed.run.attempt, 2);
     assert.equal(resumed.run.status, "queued");
-    assert.equal(getOperation(db, getAgentRun(db, runId)!.assignmentId)?.status, "ready");
+    const operationId = (db.prepare("SELECT operation_id FROM agent_assignments WHERE id = ?").get(getAgentRun(db, runId)!.assignmentId) as { operation_id: string }).operation_id;
+    assert.equal(getOperation(db, operationId)?.status, "ready");
 
     let receivedCheckpoint = false;
     const next = await runNextQueuedAgentRun(db, {
@@ -1386,7 +1387,7 @@ test("founder-authorized resume creates a successor attempt and passes checkpoin
   }
 });
 
-test("founder-authorized resume rejects a different founder and exhausted attempt limit", async () => {
+test("founder-authorized resume rejects a different founder", async () => {
   const { db, scope, runId } = setup();
   try {
     await runNextQueuedAgentRun(db, {
