@@ -10,7 +10,7 @@ import { createBudgetLimit, initializeControlStore, setEmergencyControl } from "
 import { createPermissionGrant, initializePolicyStore } from "./policy-store.js";
 import { initializeAgentRegistry, registerAgentProfile, recordAgentEvaluation, transitionAgentLifecycle } from "./agent-registry.js";
 import { assignAgentModelProfile, createModelProfile, initializeModelHubStore, resolveAgentModelProfile } from "./model-hub-store.js";
-import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore } from "./agent-execution-store.js";
+import { createAgentAssignment, decideAgentAssignment, initializeAgentExecutionStore, AgentExecutionError } from "./agent-execution-store.js";
 import { createAgentRun, initializeAgentRunStore, migrateAgentRunModelRouting, getAgentRun, listAgentRunEvents, listQueuedAgentRuns } from "./agent-run-store.js";
 import { evaluateAndRecordToolAuthorization, beginToolInvocation, initializeToolInvocationBroker } from "./tool-invocation-broker.js";
 import { dispatchAuthorizedToolInvocation, ToolAdapterRegistry } from "./tool-adapter-registry.js";
@@ -186,6 +186,23 @@ function setup(options: { budget?: boolean; grant?: boolean; approvalRequired?: 
   }, founder, now);
   return { db, scope, assignmentId: assignment.id, runId: queued.run.id };
 }
+
+test("run queue rejects an assignment whose pinned agent profile is no longer active", () => {
+  const { db, scope, assignmentId } = setup();
+  try {
+    transitionAgentLifecycle(db, {
+      agentId: "agent:research", profileVersion: 1, target: "suspended",
+      actorId: founder.id, reason: "Suspend the agent before a new run is queued.", occurredAt: now,
+      guards: { authorized: true }
+    });
+    assert.throws(
+      () => createAgentRun(db, { scope, assignmentId, taskType: "planning", idempotencyKey: randomUUID() }, founder, now),
+      (error: unknown) => error instanceof AgentExecutionError && error.code === "AGENT_NOT_ACTIVE"
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test("queued run polling is bounded and excludes claimed runs", () => {
   const { db, runId } = setup();
@@ -1024,6 +1041,20 @@ test("agent tool dispatch is bound to its live run lease, approved assignment an
       evidenceRefs: [`sidon:tool-receipt:${receiptId}`]
     }, "2026-12-13T20:00:30.000Z");
     assert.equal(handoff.evidenceCount, 1);
+    const handoffEvent = db.prepare(`
+      SELECT payload_json FROM agent_run_events
+      WHERE run_id = ? AND event_type = 'agent.run.verifying'
+      ORDER BY sequence DESC LIMIT 1
+    `).get(runId) as { payload_json: string };
+    const handoffPayload = JSON.parse(handoffEvent.payload_json);
+    assert.equal(handoffPayload.evidenceDetails.length, 1);
+    assert.equal(handoffPayload.evidenceDetails[0].reference, `sidon:tool-receipt:${receiptId}`);
+    assert.equal(handoffPayload.evidenceDetails[0].toolRef, "repository.read");
+    assert.equal(handoffPayload.evidenceDetails[0].adapterVersion, "1.0.0");
+    assert.deepEqual(handoffPayload.evidenceDetails[0].receipt, {
+      filesInspected: 12,
+      reportArtifact: "artifact:research-brief"
+    });
   } finally {
     db.close();
   }

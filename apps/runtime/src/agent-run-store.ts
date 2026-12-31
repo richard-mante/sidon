@@ -8,6 +8,7 @@ import {
 } from "@sidon/contracts";
 import { isEmergencyStopActive } from "./control-store.js";
 import { getAgentAssignment, AgentExecutionError } from "./agent-execution-store.js";
+import { getAgentProfile } from "./agent-registry.js";
 import { resolveAgentModelProfile } from "./model-hub-store.js";
 
 type Row = Record<string, unknown>;
@@ -114,7 +115,7 @@ function appendRunEvent(
 /**
  * Creates a durable queue entry for an approved assignment.
  * This does not reserve budget, start a worker or authorize tool execution.
- * A future worker must reserve budget and obtain a trusted execution lease
+ * The runtime worker must reserve budget and obtain a trusted execution lease
  * before any model or tool activity can begin.
  */
 export function createAgentRun(
@@ -149,6 +150,11 @@ export function createAgentRun(
         throw new AgentExecutionError("RUN_IDEMPOTENCY_CONFLICT", "This run idempotency key was reused with a different task type.");
       }
       return { run: replay, replayed: true };
+    }
+
+    const registeredAgent = getAgentProfile(db, assignment.agentId, assignment.profileVersion);
+    if (!registeredAgent || registeredAgent.currentLifecycle !== "active") {
+      throw new AgentExecutionError("AGENT_NOT_ACTIVE", "Only a currently active agent can receive a new run.");
     }
     const modelHubAvailable = Boolean(db.prepare(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'"
