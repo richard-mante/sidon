@@ -480,8 +480,18 @@ export function resumeInterruptedAgentRun(
       throw new AgentRunWorkerError("UNCERTAIN_TOOL_RECEIPT", "Reconcile every uncertain tool receipt before resuming this run.");
     }
     const checkpoint = getLatestAgentRunCheckpoint(db, source.id);
-    if (!checkpoint || checkpoint.payload.version !== 1 || checkpoint.payload.phase !== "repository-research") {
-      throw new AgentRunWorkerError("RESUME_CHECKPOINT_UNAVAILABLE", "A supported, integrity-checked repository research checkpoint is required.");
+    const checkpointPayload = checkpoint?.payload;
+    const checkpointEvidence = checkpointPayload?.evidenceRefs;
+    const checkpointDigests = checkpointPayload?.seenCallDigests;
+    if (!checkpoint || source.taskType !== "planning" || !source.modelProfileId || !source.modelProfileVersion ||
+        checkpointPayload.version !== 1 || checkpointPayload.phase !== "repository-research" ||
+        !Number.isInteger(checkpointPayload.completedTurns) || Number(checkpointPayload.completedTurns) < 1 ||
+        Number(checkpointPayload.completedTurns) > 22 ||
+        !Array.isArray(checkpointEvidence) || checkpointEvidence.length > 20 ||
+        checkpointEvidence.some(reference => typeof reference !== "string" || reference.length > 160) ||
+        !Array.isArray(checkpointDigests) || checkpointDigests.length > 20 ||
+        checkpointDigests.some(digest => typeof digest !== "string" || !/^[a-f0-9]{64}$/i.test(digest))) {
+      throw new AgentRunWorkerError("RESUME_CHECKPOINT_UNAVAILABLE", "A supported, integrity-checked repository research checkpoint with bounded progress metadata is required.");
     }
     const assignment = getAgentAssignment(db, source.assignmentId);
     if (!assignment || assignment.status !== "approved" || assignment.approvedBy !== input.founderId || !assignment.approvedAt) {
