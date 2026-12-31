@@ -493,6 +493,28 @@ export function resumeInterruptedAgentRun(
         checkpointDigests.some(digest => typeof digest !== "string" || !/^[a-f0-9]{64}$/i.test(digest))) {
       throw new AgentRunWorkerError("RESUME_CHECKPOINT_UNAVAILABLE", "A supported, integrity-checked repository research checkpoint with bounded progress metadata is required.");
     }
+    const successfulReceipts = db.prepare(`
+      SELECT r.id, a.request_json
+      FROM tool_invocation_receipts r
+      JOIN tool_action_authorizations a ON a.id = r.authorization_id
+      WHERE r.state = 'succeeded'
+    `).all() as Row[];
+    const checkpointEvidenceRefs = new Set(checkpointEvidence as string[]);
+    for (const receipt of successfulReceipts) {
+      try {
+        const request = JSON.parse(String(receipt.request_json)) as { agentRunId?: unknown };
+        if (request.agentRunId === source.id &&
+            !checkpointEvidenceRefs.has(`sidon:tool-receipt:${String(receipt.id)}`)) {
+          throw new AgentRunWorkerError(
+            "UNCHECKPOINTED_TOOL_RECEIPT",
+            "A successful tool receipt is missing from the latest checkpoint; reconcile or inspect the source run before resuming."
+          );
+        }
+      } catch (error) {
+        if (error instanceof AgentRunWorkerError) throw error;
+        throw new AgentRunWorkerError("TOOL_RECEIPT_INTEGRITY_FAILURE", "A tool receipt could not be safely associated with the source run.");
+      }
+    }
     const assignment = getAgentAssignment(db, source.assignmentId);
     if (!assignment || assignment.status !== "approved" || assignment.approvedBy !== input.founderId || !assignment.approvedAt) {
       throw new AgentRunWorkerError("ASSIGNMENT_REAUTHORIZATION_REQUIRED", "Only the founder who approved the still-approved assignment may authorize its resume.");
