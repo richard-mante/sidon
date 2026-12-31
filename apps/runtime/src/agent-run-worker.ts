@@ -483,7 +483,7 @@ export function resumeInterruptedAgentRun(
     const checkpointPayload = checkpoint?.payload;
     const checkpointEvidence = checkpointPayload?.evidenceRefs;
     const checkpointDigests = checkpointPayload?.seenCallDigests;
-    if (!checkpoint || source.taskType !== "planning" || !source.modelProfileId || !source.modelProfileVersion ||
+    if (!checkpoint || !checkpointPayload || source.taskType !== "planning" || !source.modelProfileId || !source.modelProfileVersion ||
         checkpointPayload.version !== 1 || checkpointPayload.phase !== "repository-research" ||
         !Number.isInteger(checkpointPayload.completedTurns) || Number(checkpointPayload.completedTurns) < 1 ||
         Number(checkpointPayload.completedTurns) > 22 ||
