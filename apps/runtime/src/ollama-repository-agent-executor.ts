@@ -351,11 +351,15 @@ export function createOllamaRepositoryAgentRunExecutor(
       ? resumePayload.seenCallDigests.filter((value): value is string => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value))
       : [];
     const seenCallDigests = new Set<string>(priorDigests);
+    const priorCompletedTurns = Number.isInteger(resumePayload?.completedTurns)
+      ? Number(resumePayload.completedTurns)
+      : 0;
     const startedAt = Date.now();
     const deadline = startedAt + context.assignment.limits.maxDurationSeconds * 1000;
     const maxToolCalls = 20;
+    const maxTurns = maxToolCalls + 2;
 
-    for (let turn = 0; turn < maxToolCalls + 2; turn += 1) {
+    for (let turn = 0; turn < Math.max(0, maxTurns - priorCompletedTurns); turn += 1) {
       if (context.signal.aborted) {
         throw new OllamaAgentRunExecutorError("AGENT_RUN_CANCELLED", "The agent run was cancelled during repository research.");
       }
@@ -399,7 +403,21 @@ export function createOllamaRepositoryAgentRunExecutor(
       const callKey = JSON.stringify({ tool: parsed.data.tool, arguments: parsed.data.arguments });
       const callDigest = createHash("sha256").update(callKey, "utf8").digest("hex");
       if (seenCallDigests.has(callDigest)) {
-        throw new OllamaAgentRunExecutorError("AGENT_TOOL_CALL_REPEATED", "The model repeated an identical repository tool request; automatic retries are disabled.");
+        const repeatMessages = [
+          ...messages,
+          { role: "assistant" as const, content: response.content },
+          {
+            role: "user" as const,
+            content: "That exact repository tool request was already completed in an earlier attempt. It was not executed again, and its prior output is unavailable in this fresh context. Choose a different, narrowly scoped request or provide a final answer using only evidence gathered in this attempt."
+          }
+        ];
+        const repeatContextCharacters = repeatMessages.reduce((total, message) => total + message.content.length, 0);
+        if (repeatContextCharacters > 64_000) {
+          throw new OllamaAgentRunExecutorError("AGENT_CONTEXT_LIMIT", "Repository research exceeded the bounded model context budget.");
+        }
+        messages.push({ role: "assistant", content: response.content });
+        messages.push(repeatMessages[repeatMessages.length - 1]!);
+        continue;
       }
       seenCallDigests.add(callDigest);
 
@@ -425,7 +443,7 @@ export function createOllamaRepositoryAgentRunExecutor(
       context.checkpoint({
         version: 1,
         phase: "repository-research",
-        completedTurns: turn + 1,
+        completedTurns: priorCompletedTurns + turn + 1,
         evidenceRefs: [...evidenceRefs],
         seenCallDigests: [...seenCallDigests]
       });
