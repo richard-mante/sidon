@@ -54,7 +54,7 @@ Read [docs/product/jarvis-experience.md](../product/jarvis-experience.md) before
 9. **Standing founder instruction: implementation PRs target and merge into `development`, never `main` by default.** Use feature branches from `development`. After review and required checks pass, merge completed implementation PRs into `development`; resolve conflicts rather than asking the founder to merge. If checks cannot execute, keep the PR open and report the blocker—do not treat missing CI as a pass or merge unverified execution/security changes.
 10. **Never merge into `main` without the founder's explicit release approval.** A `main` merge is a deliberate release boundary, not the default integration path.
 11. Verify the merge commit and update continuity docs. A merge is not a green build.
-11. Keep important decisions and state in the repository, never only in chat.
+12. Keep important decisions and state in the repository, never only in chat.
 
 ## Status vocabulary
 
