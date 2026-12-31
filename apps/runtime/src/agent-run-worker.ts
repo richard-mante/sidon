@@ -512,7 +512,7 @@ export function resumeInterruptedAgentRun(
     if (isEmergencyStopActive(db, input.scope)) {
       throw new AgentRunWorkerError("EMERGENCY_STOP", "The emergency stop blocks run resumption.");
     }
-    const active = db.prepare(`SELECT id FROM agent_runs WHERE assignment_id = ? AND status IN ('starting','running','awaiting_approval','verifying') LIMIT 1`)
+    const active = db.prepare(`SELECT id FROM agent_runs WHERE assignment_id = ? AND status IN ('queued','starting','running','awaiting_approval','verifying') LIMIT 1`)
       .get(assignment.id);
     if (active) throw new AgentRunWorkerError("ASSIGNMENT_ALREADY_RUNNING", "Another run for this assignment is already active.");
     const attemptRow = db.prepare("SELECT COUNT(*) AS count FROM agent_runs WHERE assignment_id = ?").get(assignment.id) as Row;
