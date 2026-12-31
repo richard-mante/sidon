@@ -51,8 +51,9 @@ Read [docs/product/jarvis-experience.md](../product/jarvis-experience.md) before
 6. Implement vertical slices: contracts → domain rules → persistence → runtime → UI → tests → docs.
 7. Never create decorative activity or claim a capability is live before its runtime path exists.
 8. Use focused branches/PRs; inspect the complete diff and CI/check evidence.
-9. **Standing founder instruction: merge PRs to main by default.** Merge after review when mergeable and no known blocker remains. Do not wait for another merge request. If tests cannot be run, state that clearly; merge only when the diff is reviewed and no known blocker remains. Do not merge through real correctness, security, data-loss or conflict blockers.
-10. Verify the merge commit and update continuity docs. A merge is not a green build.
+9. **Standing founder instruction: implementation PRs target and merge into `development`, never `main` by default.** Use feature branches from `development`. After review and required checks pass, merge completed implementation PRs into `development`; resolve conflicts rather than asking the founder to merge. If checks cannot execute, keep the PR open and report the blocker—do not treat missing CI as a pass or merge unverified execution/security changes.
+10. **Never merge into `main` without the founder's explicit release approval.** A `main` merge is a deliberate release boundary, not the default integration path.
+11. Verify the merge commit and update continuity docs. A merge is not a green build.
 11. Keep important decisions and state in the repository, never only in chat.
 
 ## Status vocabulary
