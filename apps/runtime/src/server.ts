@@ -958,6 +958,20 @@ async function handle(
         return { ...base, ok: true, result: cancelled };
       }
 
+      case "agents.runs.resume": {
+        const input = agentRunIdCommandSchema.parse(request.payload);
+        const resumed = db.transaction(() => {
+          const founder = requireFounderActor(principal);
+          assertWorkspaceScopePermission(db, founder.id, input.scope, "agent.manage");
+          return resumeInterruptedAgentRun(db, {
+            runId: input.runId,
+            scope: input.scope,
+            founderId: founder.id
+          });
+        })();
+        return { ...base, ok: true, result: resumed };
+      }
+
       case "agents.runs.verify": {
         const input = z.object({
           scope: z.object({
