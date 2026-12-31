@@ -28,6 +28,8 @@ type Props = {
   busy: boolean;
   health: boolean;
   canManage: boolean;
+  canQueueRuns: boolean;
+  canVerifyRuns: boolean;
   hasScope: boolean;
   scope: Scope | null;
   canReadProjects: boolean;
@@ -49,7 +51,7 @@ function formatDate(value?: string): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-export function AgentAssignmentsPanel({ agents, operations, assignments, runs, busy, health, canManage, hasScope, scope, canReadProjects, onCreate, onDecide, onLoadHistory, onCreateRun, onLoadRunHistory, onVerifyRun }: Props) {
+export function AgentAssignmentsPanel({ agents, operations, assignments, runs, busy, health, canManage, canQueueRuns, canVerifyRuns, hasScope, scope, canReadProjects, onCreate, onDecide, onLoadHistory, onCreateRun, onLoadRunHistory, onVerifyRun }: Props) {
   const [formOpen, setFormOpen] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -90,9 +92,10 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, runs, b
   ), [operations]);
   const selectedRun = runs.find(run => run.id === selectedRunId) ?? null;
   const selectedRunAssignment = selectedRun ? assignments.find(item => item.id === selectedRun.assignmentId) ?? null : null;
-  const selectedRunHandoff = runHistory.find(event => event.eventType === "agent.run.verifying");
-  const selectedRunHandoffPayload = selectedRunHandoff?.payload as { summary?: string; evidenceRefs?: string[] } | undefined;
+  const selectedRunHandoff = [...runHistory].reverse().find(event => event.eventType === "agent.run.verifying");
+  const selectedRunHandoffPayload = selectedRunHandoff?.payload as { summary?: string; evidenceRefs?: string[]; evidenceDetails?: Array<{ reference: string; toolRef: string; adapterVersion: string; payloadDigest: string; outputDigest: string; createdAt: string; receipt: unknown }> } | undefined;
   const submittedEvidenceRefs = Array.isArray(selectedRunHandoffPayload?.evidenceRefs) ? selectedRunHandoffPayload.evidenceRefs.filter((value): value is string => typeof value === "string") : [];
+  const submittedEvidenceDetails = Array.isArray(selectedRunHandoffPayload?.evidenceDetails) ? selectedRunHandoffPayload.evidenceDetails : [];
   const selectedAgent = agents.find(agent => agent.profile.agentId === agentId) ?? null;
   const selectedOperation = eligibleOperations.find(operation => operation.id === operationId) ?? null;
   const selectedProjectId = selectedOperation?.scope.projectId ?? "";
@@ -308,7 +311,7 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, runs, b
             {canManage && <Button size="sm" onClick={() => openProposal()} disabled={busy || !health || !hasScope || !agents.some(agent => agent.currentLifecycle === "active") || !eligibleOperations.length}>Propose work</Button>}
           </div>
         </div>
-        <p className="mt-2 max-w-3xl text-xs leading-6 text-muted-foreground">Proposals connect a specialist profile to a classified operation, recorded acceptance criteria and explicit limits. Founder approval records authorization for the proposal only; it does not start an agent run.</p>
+        <p className="mt-2 max-w-3xl text-xs leading-6 text-muted-foreground">Proposals connect a specialist profile to a classified operation, recorded acceptance criteria and explicit limits. Founder approval authorizes the proposal only. Queueing is separate and requires an active agent with a pinned local planning model.</p>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3"><small className="text-[9px] uppercase tracking-wider text-slate-500">Total proposals</small><strong className="mt-1 block text-xl text-slate-100">{assignments.length}</strong></div>
           <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3"><small className="text-[9px] uppercase tracking-wider text-slate-500">Awaiting decision</small><strong className="mt-1 block text-xl text-amber-200">{pendingCount}</strong></div>
@@ -331,7 +334,8 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, runs, b
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => void inspectAssignment(assignment)}>Inspect</Button>
                   {canManage && assignment.status === "proposed" && <Button size="sm" onClick={() => { setDecisionTarget(assignment); setDecisionReason(""); setDecisionError(""); }} disabled={busy}>Review</Button>}
-                  {canManage && assignment.status === "approved" && !runs.some(run => run.assignmentId === assignment.id && ["queued", "starting", "running", "awaiting_approval", "verifying"].includes(run.status)) &&
+                  {canQueueRuns && assignment.status === "approved" && !agent?.hasPlanningModelRoute && <small className="text-[10px] text-amber-200/70">Assign a planning model in Model Hub</small>}
+                  {canQueueRuns && assignment.status === "approved" && agent?.hasPlanningModelRoute && !runs.some(run => run.assignmentId === assignment.id && ["queued", "starting", "running", "awaiting_approval", "verifying"].includes(run.status)) &&
                     <Button size="sm" disabled={busy || !health} onClick={() => void onCreateRun(assignment)}>Queue run</Button>}
                 </div>
               </article>;
@@ -365,10 +369,23 @@ export function AgentAssignmentsPanel({ agents, operations, assignments, runs, b
                   const payload = event.payload as { reason?: string; summary?: string; evidenceCount?: number; code?: string };
                   return <div key={event.id} className="border-l border-cyan-200/20 pl-3"><strong>{event.eventType.replaceAll(".", " ")}</strong><p>{payload.summary ?? payload.reason ?? payload.code ?? "Event recorded by the trusted runtime."}</p>{typeof payload.evidenceCount === "number" && <small>{payload.evidenceCount} evidence receipts submitted</small>}<small className="block text-slate-500">{event.actorId} · {formatDate(event.occurredAt)}</small></div>;
                 })}</section>}
-            {selectedRun.status === "verifying" && selectedRunAssignment && canManage && <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+            {selectedRunHandoffPayload?.summary && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3"><small className="text-slate-500">Agent summary</small><p>{selectedRunHandoffPayload.summary}</p></section>}
+            {submittedEvidenceRefs.length > 0 && <section className="grid gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3"><small className="text-slate-500">Submitted evidence references</small>{submittedEvidenceRefs.map(reference => <code key={reference} className="break-all text-[10px]">{reference}</code>)}</section>}
+            {submittedEvidenceDetails.length > 0 && <section className="grid gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <small className="text-slate-500">Runtime-verified receipt details</small>
+              {submittedEvidenceDetails.map(detail => <details key={detail.reference} className="rounded-md border border-white/10 bg-white/[0.02] p-3">
+                <summary className="cursor-pointer text-xs text-slate-200">{detail.toolRef} · {detail.adapterVersion}</summary>
+                <div className="mt-2 grid gap-2 text-[10px] text-slate-400">
+                  <p>Created {formatDate(detail.createdAt)}</p>
+                  <p className="break-all">Payload SHA-256: {detail.payloadDigest}</p>
+                  <p className="break-all">Output SHA-256: {detail.outputDigest}</p>
+                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-black/20 p-2">{JSON.stringify(detail.receipt, null, 2)}</pre>
+                </div>
+              </details>)}
+            </section>}
+            {selectedRun.status === "verifying" && selectedRunAssignment && canVerifyRuns && <section className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
               <div><strong>Independent acceptance review</strong><p className="mt-1 text-[10px] leading-5 text-slate-500">Review the submitted evidence and mark each criterion based on what you can verify. The agent cannot approve its own work.</p></div>
-              {selectedRunHandoffPayload?.summary && <div className="rounded-md bg-white/[0.03] p-3"><small className="text-slate-500">Agent summary</small><p className="mt-1">{selectedRunHandoffPayload.summary}</p></div>}
-              {submittedEvidenceRefs.length > 0 && <div className="grid gap-1"><small className="text-slate-500">Submitted evidence references</small>{submittedEvidenceRefs.map(reference => <code key={reference} className="break-all text-[10px]">{reference}</code>)}</div>}
+
               {selectedRunAssignment.acceptanceCriteria.map(criterion => <div key={criterion.id} className="grid gap-2 rounded-md bg-white/[0.025] p-3">
                 <label className="flex items-start gap-2"><input type="checkbox" checked={criterionResults[criterion.id] === true} onChange={event => setCriterionResults(current => ({ ...current, [criterion.id]: event.target.checked }))}/><span><strong>{criterion.description}</strong><small className="ml-1 text-slate-500">{criterion.mandatory ? "Required" : "Optional"}</small></span></label>
                 <Label>Evidence references (one per line)<Textarea value={criterionEvidence[criterion.id] ?? ""} onChange={event => setCriterionEvidence(current => ({ ...current, [criterion.id]: event.target.value }))} rows={2} placeholder={submittedEvidenceRefs.join("\n") || "No tool receipts submitted"}/></Label>

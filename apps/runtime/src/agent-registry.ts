@@ -625,6 +625,7 @@ export type RegisteredAgent = {
   profile: AgentCapabilityProfile;
   currentLifecycle: AgentLifecycle;
   latestEvaluation?: AgentEvaluationResult;
+  hasPlanningModelRoute?: boolean;
 };
 
 export function listAgentProfiles(
@@ -648,6 +649,17 @@ export function listAgentProfiles(
     const currentLifecycle = latestAgentLifecycle(db, profile.agentId, profile.profileVersion);
     if (!currentLifecycle) throw new RegistryError("AGENT_LIFECYCLE_MISSING", "The agent lifecycle record is missing.");
     const latestEvaluation = getLatestAgentEvaluation(db, profile.agentId, profile.profileVersion);
-    return [{ profile, currentLifecycle, ...(latestEvaluation ? { latestEvaluation } : {}) }];
+    const modelRoutingAvailable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_model_task_assignments'").get());
+    const hasPlanningModelRoute = modelRoutingAvailable && Boolean(db.prepare(`
+      SELECT 1 FROM agent_model_task_assignments
+      WHERE organization_id = ? AND venture_id = ? AND agent_id = ? AND task_type = 'planning'
+      LIMIT 1
+    `).get(profile.scope.organizationId, profile.scope.ventureIds[0], profile.agentId));
+    return [{
+      profile,
+      currentLifecycle,
+      hasPlanningModelRoute,
+      ...(latestEvaluation ? { latestEvaluation } : {})
+    }];
   }).slice(0, limit);
 }

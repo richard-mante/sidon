@@ -28,6 +28,8 @@ type AgentsPageProps = {
   canReadProjects: boolean;
   canIssueRepositoryGrants: boolean;
   canManage: boolean;
+  canQueueRuns: boolean;
+  canVerifyRuns: boolean;
   canActivateAgents: boolean;
   formOpen: boolean;
   mission: string;
@@ -173,6 +175,8 @@ export function AgentsPage(props: AgentsPageProps) {
         busy={busy}
         health={Boolean(health)}
         canManage={canManage}
+        canQueueRuns={props.canQueueRuns}
+        canVerifyRuns={props.canVerifyRuns}
         hasScope={hasScope}
         scope={props.scope}
         canReadProjects={props.canReadProjects}

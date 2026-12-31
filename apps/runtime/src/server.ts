@@ -992,7 +992,20 @@ async function handle(
               (run.scope.projectId ?? null) !== (input.scope.projectId ?? null)) {
             throw new AgentExecutionError("RUN_NOT_FOUND", "The agent run does not exist in this venture.");
           }
-          return listAgentRunEvents(db, input.runId);
+          let canReadEvidence = true;
+          try {
+            assertWorkspaceScopePermission(db, principal.actor.id, input.scope, "agent.manage");
+          } catch {
+            canReadEvidence = false;
+          }
+          const events = listAgentRunEvents(db, input.runId);
+          return canReadEvidence ? events : events.map(event => {
+            if (event.eventType !== "agent.run.verifying") return event;
+            const redactedPayload = { ...(event.payload as Record<string, unknown>) };
+            delete redactedPayload.evidenceRefs;
+            delete redactedPayload.evidenceDetails;
+            return { ...event, payload: redactedPayload };
+          });
         }).deferred();
         return { ...base, ok: true, result: { events: history } };
       }

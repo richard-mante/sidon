@@ -160,7 +160,7 @@ export type AgentProfile = {
   createdAt: string;
   updatedAt: string;
 };
-export type Agent = { profile: AgentProfile; currentLifecycle: string; latestEvaluation?: AgentEvaluationResult };
+export type Agent = { profile: AgentProfile; currentLifecycle: string; latestEvaluation?: AgentEvaluationResult; hasPlanningModelRoute?: boolean };
 export const agentInputSchema = z.object({
   agentId: z.string().trim().min(3, "Enter an agent ID.").max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/, "Use letters, numbers, dots, underscores, colons or hyphens."),
   name: z.string().trim().min(2, "Enter an agent name.").max(160),

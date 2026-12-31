@@ -633,7 +633,7 @@ export function submitAgentRunForVerification(
 ): { runId: string; status: "verifying"; operationId: string; evidenceCount: number } {
   if (!input.runId.trim() || !input.workerId.trim() || input.workerId.length > 128 ||
       !input.leaseToken.trim() || !input.summary.trim() || input.summary.length > 2000 ||
-      !Array.isArray(input.evidenceRefs) || input.evidenceRefs.length > 100 ||
+      !Array.isArray(input.evidenceRefs) || input.evidenceRefs.length > 20 ||
       input.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512) ||
       new Set(input.evidenceRefs).size !== input.evidenceRefs.length) {
     throw new AgentRunWorkerError("INVALID_VERIFICATION_HANDOFF", "The verification handoff requires a bounded summary and unique evidence references.");
@@ -667,6 +667,15 @@ export function submitAgentRunForVerification(
       );
     }
 
+    const evidenceDetails: Array<{
+      reference: string;
+      toolRef: string;
+      adapterVersion: string;
+      payloadDigest: string;
+      outputDigest: string;
+      createdAt: string;
+      receipt: unknown;
+    }> = [];
     for (const reference of input.evidenceRefs) {
       const match = /^sidon:tool-receipt:([0-9a-f-]{36})$/i.exec(reference);
       if (!match) {
@@ -691,6 +700,15 @@ export function submitAgentRunForVerification(
           !/^[a-f0-9]{64}$/i.test(String(evidence.output_digest))) {
         throw new AgentRunWorkerError("EVIDENCE_REFERENCE_UNAVAILABLE", "The evidence receipt is not a successful tool result for this exact run, assignment and scope.");
       }
+      evidenceDetails.push({
+        reference,
+        toolRef: String(evidence.tool_ref),
+        adapterVersion: String(evidence.adapter_version),
+        payloadDigest: String(evidence.payload_digest),
+        outputDigest: String(evidence.output_digest),
+        createdAt: String(evidence.created_at),
+        receipt: JSON.parse(String(evidence.evidence_json))
+      });
     }
 
     transitionOperation(db, {
@@ -736,6 +754,7 @@ export function submitAgentRunForVerification(
       JSON.stringify({
         summary: input.summary,
         evidenceRefs: input.evidenceRefs,
+        evidenceDetails,
         evidenceCount: input.evidenceRefs.length,
         leaseReleased: true,
         budgetReservationReleased: Boolean(reservationGroupId),
@@ -782,7 +801,7 @@ export function recordAgentRunVerification(
       input.criteriaResults.some(result =>
         !result.criterionId.trim() || result.criterionId.length > 128 ||
         typeof result.passed !== "boolean" ||
-        !Array.isArray(result.evidenceRefs) || result.evidenceRefs.length > 100 ||
+        !Array.isArray(result.evidenceRefs) || result.evidenceRefs.length > 20 ||
         result.evidenceRefs.some(ref => typeof ref !== "string" || !ref.trim() || ref.length > 512)
       ) ||
       new Set(input.criteriaResults.map(result => result.criterionId)).size !== input.criteriaResults.length) {

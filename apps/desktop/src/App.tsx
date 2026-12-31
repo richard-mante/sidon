@@ -1608,6 +1608,11 @@ export default function App() {
 
   async function createAgentRun(assignment: AgentAssignment) {
     if (busy || !selectedScope || !workspacePermissions.includes("agent.manage") || authStatus?.identity?.actorType !== "founder") return;
+    const assignedAgent = agents.find(agent => agent.profile.agentId === assignment.agentId);
+    if (!assignedAgent?.hasPlanningModelRoute) {
+      setMessage("Assign a local planning model to this agent in Model Hub before queueing a run.");
+      return;
+    }
     setBusy(true);
     try {
       const result = await invoke<{ run: AgentRun; replayed: boolean }>("create_agent_run", {
@@ -2173,6 +2178,8 @@ export default function App() {
             canReadProjects={workspacePermissions.includes("project.read")}
             canIssueRepositoryGrants={authStatus?.identity?.actorType === "founder"}
             canManage={workspacePermissions.includes("agent.manage")}
+            canQueueRuns={workspacePermissions.includes("agent.manage") && authStatus?.identity?.actorType === "founder"}
+            canVerifyRuns={workspacePermissions.includes("agent.manage") && authStatus?.identity?.actorType === "founder"}
             canActivateAgents={workspacePermissions.includes("agent.manage") && authStatus?.identity?.actorType === "founder"}
             formOpen={agentFormOpen}
             mission={agentMission}
