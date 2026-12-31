@@ -13,7 +13,9 @@ import {
   claimAgentRun,
   heartbeatAgentRunLease,
   interruptAgentRunLease,
+  recordAgentRunCheckpoint,
   submitAgentRunForVerification,
+  type AgentRunCheckpoint,
   type AgentRunLease
 } from "./agent-run-worker.js";
 import { listQueuedAgentRuns } from "./agent-run-store.js";
@@ -39,6 +41,7 @@ export type AgentRunExecutionContext = {
   lease: AgentRunLease;
   signal: AbortSignal;
   invokeTool: (input: AgentToolInvocationInput) => Promise<unknown>;
+  checkpoint: (payload: Record<string, unknown>) => Omit<AgentRunCheckpoint, "payload">;
 };
 
 export type AgentRunExecutionResult = {
@@ -176,7 +179,13 @@ export async function runNextQueuedAgentRun(
           : null,
         lease,
         signal: controller.signal,
-        invokeTool: toolInput => input.invokeTool(lease, toolInput)
+        invokeTool: toolInput => input.invokeTool(lease, toolInput),
+        checkpoint: payload => recordAgentRunCheckpoint(db, {
+          runId: lease.run.id,
+          workerId: lease.workerId,
+          leaseToken: lease.leaseToken,
+          payload
+        })
       });
       const aborted = new Promise<never>((_, reject) => {
         const rejectAbort = () => reject(

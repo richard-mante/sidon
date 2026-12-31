@@ -26,6 +26,15 @@ export class AgentRunWorkerError extends Error {
   }
 }
 
+export type AgentRunCheckpoint = {
+  id: string;
+  runId: string;
+  sequence: number;
+  payload: Record<string, unknown>;
+  payloadDigest: string;
+  createdAt: string;
+};
+
 export type AgentRunLease = {
   run: AgentRunRecord;
   workerId: string;
@@ -38,6 +47,26 @@ export type AgentRunLease = {
 
 export function initializeAgentRunWorkerStore(db: Database.Database): void {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS agent_run_checkpoints (
+      id TEXT PRIMARY KEY,
+      run_id TEXT NOT NULL REFERENCES agent_runs(id),
+      sequence INTEGER NOT NULL CHECK(sequence >= 1),
+      worker_id TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      payload_digest TEXT NOT NULL CHECK(length(payload_digest) = 64),
+      created_at TEXT NOT NULL,
+      UNIQUE(run_id, sequence)
+    );
+    CREATE INDEX IF NOT EXISTS agent_run_checkpoints_latest_idx
+      ON agent_run_checkpoints(run_id, sequence DESC);
+    CREATE TRIGGER IF NOT EXISTS agent_run_checkpoints_no_update
+      BEFORE UPDATE ON agent_run_checkpoints BEGIN
+        SELECT RAISE(ABORT, 'agent run checkpoints are append-only');
+      END;
+    CREATE TRIGGER IF NOT EXISTS agent_run_checkpoints_no_delete
+      BEFORE DELETE ON agent_run_checkpoints BEGIN
+        SELECT RAISE(ABORT, 'agent run checkpoints are append-only');
+      END;
     CREATE TABLE IF NOT EXISTS agent_run_cancellation_requests (
       run_id TEXT PRIMARY KEY REFERENCES agent_runs(id),
       requested_by TEXT NOT NULL,
@@ -92,6 +121,91 @@ function appendLeaseEvent(
     INSERT INTO agent_run_lease_events(id, run_id, worker_id, event_type, payload_json, occurred_at)
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(randomUUID(), runId, workerId, eventType, JSON.stringify(payload), occurredAt);
+}
+
+export function recordAgentRunCheckpoint(
+  db: Database.Database,
+  input: {
+    runId: string;
+    workerId: string;
+    leaseToken: string;
+    payload: Record<string, unknown>;
+  },
+  now = new Date().toISOString()
+): Omit<AgentRunCheckpoint, "payload"> {
+  if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) {
+    throw new AgentRunWorkerError("INVALID_CHECKPOINT", "A checkpoint must be a JSON object.");
+  }
+  if (!Number.isFinite(Date.parse(now))) {
+    throw new AgentRunWorkerError("INVALID_TIMESTAMP", "The checkpoint timestamp must be valid.");
+  }
+  let payloadJson: string;
+  try {
+    payloadJson = JSON.stringify(input.payload);
+  } catch {
+    throw new AgentRunWorkerError("INVALID_CHECKPOINT", "The checkpoint payload must be JSON serializable.");
+  }
+  if (!payloadJson || Buffer.byteLength(payloadJson, "utf8") > 64 * 1024) {
+    throw new AgentRunWorkerError("CHECKPOINT_TOO_LARGE", "Agent checkpoints are limited to 64 KiB.");
+  }
+  const payloadDigest = createHash("sha256").update(payloadJson, "utf8").digest("hex");
+  const transaction = db.transaction(() => {
+    const lease = db.prepare("SELECT * FROM agent_run_leases WHERE run_id = ?").get(input.runId) as Row | undefined;
+    if (!lease || lease.released_at !== null ||
+        String(lease.worker_id) !== input.workerId ||
+        Date.parse(String(lease.expires_at)) <= Date.parse(now) ||
+        !tokenMatches(String(lease.token_hash), input.leaseToken)) {
+      throw new AgentRunWorkerError("LEASE_NOT_OWNED", "Only the current worker holding an unexpired lease can checkpoint a run.");
+    }
+    const run = db.prepare("SELECT status FROM agent_runs WHERE id = ?").get(input.runId) as Row | undefined;
+    if (!run || String(run.status) !== "running") {
+      throw new AgentRunWorkerError("RUN_NOT_RUNNING", "Only a running agent run can be checkpointed.");
+    }
+    if (db.prepare("SELECT 1 FROM agent_run_cancellation_requests WHERE run_id = ?").get(input.runId)) {
+      throw new AgentRunWorkerError("RUN_CANCELLATION_REQUESTED", "A cancellation request prevents new checkpoints.");
+    }
+    const sequenceRow = db.prepare("SELECT COALESCE(MAX(sequence), 0) AS sequence FROM agent_run_checkpoints WHERE run_id = ?")
+      .get(input.runId) as Row;
+    const sequence = Number(sequenceRow.sequence) + 1;
+    const id = randomUUID();
+    db.prepare(`
+      INSERT INTO agent_run_checkpoints(id, run_id, sequence, worker_id, payload_json, payload_digest, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, input.runId, sequence, input.workerId, payloadJson, payloadDigest, now);
+    const assignmentId = String((db.prepare("SELECT assignment_id FROM agent_runs WHERE id = ?").get(input.runId) as Row).assignment_id);
+    db.prepare(`
+      INSERT INTO agent_run_events(id, run_id, assignment_id, event_type, actor_id, payload_json, occurred_at)
+      VALUES (?, ?, ?, 'agent.run.checkpoint_saved', ?, ?, ?)
+    `).run(randomUUID(), input.runId, assignmentId, `worker:${input.workerId}`,
+      JSON.stringify({ checkpointId: id, sequence, payloadDigest }), now);
+    return { id, runId: input.runId, sequence, payloadDigest, createdAt: now };
+  });
+  return transaction.immediate();
+}
+
+export function getLatestAgentRunCheckpoint(db: Database.Database, runId: string): AgentRunCheckpoint | null {
+  const row = db.prepare(`
+    SELECT id, run_id, sequence, payload_json, payload_digest, created_at
+    FROM agent_run_checkpoints WHERE run_id = ? ORDER BY sequence DESC LIMIT 1
+  `).get(runId) as Row | undefined;
+  if (!row) return null;
+  const payloadJson = String(row.payload_json);
+  const payloadDigest = createHash("sha256").update(payloadJson, "utf8").digest("hex");
+  if (payloadDigest !== String(row.payload_digest)) {
+    throw new AgentRunWorkerError("CHECKPOINT_INTEGRITY_FAILURE", "The latest agent checkpoint failed its integrity check.");
+  }
+  const payload = JSON.parse(payloadJson) as Record<string, unknown>;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AgentRunWorkerError("CHECKPOINT_INTEGRITY_FAILURE", "The latest agent checkpoint is not a JSON object.");
+  }
+  return {
+    id: String(row.id),
+    runId: String(row.run_id),
+    sequence: Number(row.sequence),
+    payload,
+    payloadDigest,
+    createdAt: String(row.created_at)
+  };
 }
 
 export function requestAgentRunCancellation(
